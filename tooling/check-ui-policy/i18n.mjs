@@ -323,6 +323,19 @@ const closedProps = new Map([
   ['domains/work-items/src/fields/dates.tsx', { 'GridValue.tone': ['date'] }],
   ['domains/work-items/src/content.tsx', { 'Feed.part': ['all', 'comments'] }],
   [
+    'domains/work-items/src/record/entries.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
+  [
+    'packages/ui/src/comment-thread.tsx',
+    {
+      'PopoverContent.size': ['bar'],
+      'PopoverContent.align': ['end'],
+      'CommentMark.size': ['sm'],
+      'CardAction.variant': ['ghost'],
+    },
+  ],
+  [
     'packages/ui/src/account-menu.tsx',
     {
       'MenuParts.side': ['right'],
@@ -411,6 +424,7 @@ const codeNames = new Map([
   ['domains/work-items/src/records/move-dialog.tsx', ['detail', 'step']],
   ['domains/work-items/src/records/view-tools.tsx', ['CircleAlert']],
   ['packages/view-query/src/view-toolbar.tsx', ['Rows3']],
+  ['packages/ui/src/comment-thread.tsx', ['SmilePlus']],
   ['domains/work-items/src/people/page.tsx', ['metadata', 'space-members']],
   ['domains/work-items/src/people/toolbar.tsx', ['person']],
   [

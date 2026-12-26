@@ -79,7 +79,7 @@ export function PopoverContent({
   children,
 }: Required<Pick<PopoverProps, 'titleHidden' | 'title' | 'children'>> &
   Pick<PopoverProps, 'side' | 'align'> & {
-    size?: PopoverProps['size'] | 'search'
+    size?: PopoverProps['size'] | 'search' | 'bar'
     anchor?: RefObject<HTMLButtonElement | null> | undefined
     finalFocus?: RefObject<HTMLButtonElement | null> | undefined
     // The content takes the focus itself.

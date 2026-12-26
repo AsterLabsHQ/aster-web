@@ -80,6 +80,12 @@ const {
     requestBodies: Record<string, RequestBody>
   }
 }
+const reaction = {
+  key: 'heart',
+  count: 1,
+  reactedByMe: true,
+  memberIds: ['maya'],
+}
 const operations = new Map(
   Object.entries(paths).flatMap(([path, item]) =>
     Object.entries(item)
@@ -585,6 +591,9 @@ const answers = new Map<string, unknown>([
   ],
   ['createRecord', record],
   ['updateRecordComment', comments[0]],
+  ['deleteRecordComment', undefined],
+  ['addRecordCommentReaction', { reactions: [reaction] }],
+  ['removeRecordCommentReaction', { reactions: [] }],
   [
     'listMemberNotifications',
     { items: messages, nextCursor: 'next', unreadCount: 3 },
@@ -628,6 +637,7 @@ function serve() {
           .replace('{sessionId}', sessionId)
           .replace('{definitionRevision}', '3')
           .replace('{commentId}', 'c1')
+          .replace('{key}', 'heart')
           .replace('{entryId}', workTimeEntryId)
           .replace('{eventId}', 'e1')
           .replace('{nodeId}', 'plan')
@@ -710,16 +720,22 @@ function serve() {
                           ['limit', '50'],
                           ['cursor', 'a+b'],
                         ]
-                      : id === 'listRecordComments' ||
-                          id === 'listRecordHistory'
-                        ? [['cursor', 'a+b']]
-                        : id === 'listMyWork'
-                          ? [
-                              ['limit', '50'],
-                              ['sort', 'dueDate'],
-                              ['includeCompleted', 'false'],
-                            ]
-                          : lifecycleRequest(id, init, body),
+                      : id === 'listRecordComments'
+                        ? [
+                            ['topLevel', 'true'],
+                            ['cursor', 'a+b'],
+                          ]
+                        : id === 'deleteRecordComment'
+                          ? [['revision', '1']]
+                          : id === 'listRecordHistory'
+                            ? [['cursor', 'a+b']]
+                            : id === 'listMyWork'
+                              ? [
+                                  ['limit', '50'],
+                                  ['sort', 'dueDate'],
+                                  ['includeCompleted', 'false'],
+                                ]
+                              : lifecycleRequest(id, init, body),
     )
     seen.push(id)
     const answer =
@@ -1086,7 +1102,7 @@ it('sends every listed operation as the contract describes it', async () => {
     items: history.map(({ id }) => ({ id })),
     nextCursor: 'next',
   })
-  expect(await api.listComments(place, 'a+b', signal)).toEqual({
+  expect(await api.listComments(place, undefined, 'a+b', signal)).toEqual({
     items: comments,
     nextCursor: 'next',
   })
@@ -1095,6 +1111,10 @@ it('sends every listed operation as the contract describes it', async () => {
     { ...place, commentId: 'c1' },
     { body: 'Hello', revision: 1 },
   )
+  await api.deleteComment({ ...place, commentId: 'c1' }, 1)
+  const heart = { ...place, commentId: 'c1', key: 'heart' } as const
+  expect(await api.addReaction(heart)).toEqual([reaction])
+  expect(await api.removeReaction(heart)).toEqual([])
   expect(
     await api.workTimeSummary(place, { groupBy: 'member' }, signal),
   ).toEqual({

@@ -25,8 +25,8 @@ export type RecordPageProps = {
   readonly archive: NavTarget
   readonly place: RecordPlace
   readonly types: readonly RecordType[]
-  // This person may not change anything in the project.
-  readonly readOnly: boolean
+  // What this person may do there.
+  readonly role: RecordContext['role']
   // The member who is signed in.
   readonly me: string
   readonly mark?: (typeId: string) => ReactNode

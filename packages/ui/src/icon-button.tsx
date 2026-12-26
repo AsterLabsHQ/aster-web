@@ -109,7 +109,7 @@ export function ToolbarIcon({
   pressed?: boolean
   label: string
   disabled: boolean
-  attach: React.Ref<HTMLButtonElement>
+  attach?: React.Ref<HTMLButtonElement>
   onClear?: () => void
   onFocus?: (() => void) | undefined
 }) {

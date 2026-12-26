@@ -3,12 +3,14 @@ import {
   ArrowRight,
   Bot,
   ChevronRight,
+  Trash,
   Zap,
   type IconName,
 } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import {
+  createContext,
   Fragment,
   memo,
   useId,
@@ -39,7 +41,8 @@ export type ActivityActor = {
       readonly memberId: string
       readonly src?: string | undefined
     }
-  | { readonly kind: 'agent' | 'automation' }
+  // Nobody is left of a comment that was deleted. Its name says so.
+  | { readonly kind: 'agent' | 'automation' | 'nobody' }
 )
 
 export type ActivityTime = {
@@ -84,6 +87,10 @@ export type ActivityComment = {
   readonly edited?: string | undefined
   readonly body: ReactNode
   readonly menu?: ReactNode
+  // `ReactionList`, once somebody chose one.
+  readonly reactions?: ReactNode
+  // `CommentThread`, once somebody answers.
+  readonly thread?: ReactNode
   readonly delivery?: Delivery | undefined
 }
 
@@ -100,6 +107,12 @@ export type ActivityFeedProps = {
   readonly toText: string
   readonly emptyText: string
 }
+
+// What the parts of one feed share.
+export const FeedParts = createContext<
+  | { readonly reader: ReadingPosition; readonly hints: TooltipHandle }
+  | undefined
+>(undefined)
 
 type TooltipHandle = ReturnType<typeof BaseTooltip.createHandle<string>>
 
@@ -239,7 +252,13 @@ function ChangeLine({
   )
 }
 
-function CommentMark({ actor }: { actor: ActivityActor }) {
+export function CommentMark({
+  actor,
+  size = 'md',
+}: {
+  actor: ActivityActor
+  size?: 'sm' | 'md'
+}) {
   if (actor.kind === 'member')
     return (
       <Avatar
@@ -247,14 +266,20 @@ function CommentMark({ actor }: { actor: ActivityActor }) {
         memberId={actor.memberId}
         name={actor.name}
         src={actor.src}
-        size="md"
+        size={size}
       />
     )
   if (actor.kind === 'agent')
-    return <AgentAvatar decorative name={actor.name} size="md" />
+    return <AgentAvatar decorative name={actor.name} size={size} />
   return (
-    <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-foreground select-none">
-      <Zap size="sm" />
+    <span
+      className={
+        size === 'sm'
+          ? 'inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-foreground select-none'
+          : 'inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-foreground select-none'
+      }
+    >
+      {actor.kind === 'nobody' ? <Trash size="sm" /> : <Zap size="sm" />}
     </span>
   )
 }
@@ -280,33 +305,38 @@ function groupIcon(changes: readonly ActivityChange[]): IconName {
   return 'Pencil'
 }
 
-function ActivityCommentRow({
-  entry,
-  marked,
+// Who said what and when, in the frame of a comment or below another one.
+export function CommentContent({
+  entry: { actor, time, edited, body, menu, reactions, thread, delivery },
+  authorId,
   hints,
+  inset,
 }: {
   entry: ActivityComment
-  marked: boolean
+  authorId: string
   hints: TooltipHandle
+  // Keeps its content away from the frame around it.
+  inset: boolean
 }) {
-  const authorId = useId()
-  const { actor, time, edited, body, menu, delivery } = entry
   const sending = delivery?.state === 'sending'
+  const nobody = actor.kind === 'nobody'
   return (
-    <article
-      aria-labelledby={authorId}
-      data-activity-comment=""
-      className={
-        marked
-          ? 'min-w-0 rounded-md border border-primary bg-card text-card-foreground'
-          : 'min-w-0 rounded-md border border-border-subtle bg-card text-card-foreground'
-      }
-    >
-      <div className="flex h-9 min-w-0 items-center gap-2 px-3">
+    <>
+      <div
+        className={
+          inset
+            ? 'flex h-9 min-w-0 items-center gap-2 px-3'
+            : 'flex h-control-sm min-w-0 items-center gap-2'
+        }
+      >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <span
             id={authorId}
-            className="min-w-0 truncate text-body font-medium text-foreground"
+            className={
+              nobody
+                ? 'min-w-0 truncate text-body text-muted-foreground'
+                : 'min-w-0 truncate text-body font-medium text-foreground'
+            }
           >
             {actor.name}
           </span>
@@ -329,23 +359,58 @@ function ActivityCommentRow({
         {!sending && menu != null && menu !== false && (
           <div
             data-activity-menu=""
-            className="shrink-0 motion-safe:transition-opacity motion-safe:duration-fast"
+            className="flex shrink-0 items-center motion-safe:transition-opacity motion-safe:duration-fast"
           >
             {menu}
           </div>
         )}
       </div>
-      <div
-        data-activity-body=""
-        className="min-w-0 px-3 pb-3 text-body-lg wrap-anywhere"
-      >
-        {body}
-      </div>
+      {!nobody && (
+        <div
+          data-activity-body=""
+          className={
+            inset
+              ? 'min-w-0 px-3 pb-3 text-body-lg wrap-anywhere'
+              : 'min-w-0 pb-1 text-body wrap-anywhere'
+          }
+        >
+          {body}
+        </div>
+      )}
       {delivery?.state === 'failed' && (
-        <div className="px-3 pb-2">
+        <div className={inset ? 'px-3 pb-2' : 'pb-1'}>
           <DeliveryProblem delivery={delivery} />
         </div>
       )}
+      {reactions != null && reactions !== false && (
+        <div className={inset ? 'px-3 pb-3' : 'pb-1'}>{reactions}</div>
+      )}
+      {thread}
+    </>
+  )
+}
+
+function ActivityCommentRow({
+  entry,
+  marked,
+  hints,
+}: {
+  entry: ActivityComment
+  marked: boolean
+  hints: TooltipHandle
+}) {
+  const authorId = useId()
+  return (
+    <article
+      aria-labelledby={authorId}
+      data-activity-comment=""
+      className={
+        marked
+          ? 'min-w-0 rounded-md border border-primary bg-card text-card-foreground'
+          : 'min-w-0 rounded-md border border-border-subtle bg-card text-card-foreground'
+      }
+    >
+      <CommentContent entry={entry} authorId={authorId} hints={hints} inset />
     </article>
   )
 }
@@ -535,6 +600,7 @@ export function ActivityFeed({
   const pane = usePaneScroll()
   const [reader] = useState(createFeedReader)
   const [hints] = useState(createHints)
+  const [parts] = useState({ reader, hints })
   const [unseenCount, setUnseenCount] = useState(0)
   const feed = useRef<HTMLDivElement>(null)
   const { target, enter, leave } = usePanelFocus<HTMLOListElement>(true)
@@ -591,27 +657,30 @@ export function ActivityFeed({
           <CardAction variant="secondary" action={earlier} />
         </div>
       )}
-      <ol
-        ref={target}
-        tabIndex={-1}
-        aria-label={label}
-        className="flex min-w-0 flex-col"
-      >
-        {entries.map((entry, index) => (
-          <ActivityRow
-            key={entry.id}
-            entry={entry}
-            reader={reader}
-            hints={hints}
-            toText={toText}
-            unreadText={unread?.from === entry.id ? unread.text : undefined}
-            beforeUnread={
-              unread !== undefined && entries.at(index + 1)?.id === unread.from
-            }
-            marked={reveal?.id === entry.id && reveal.marked}
-          />
-        ))}
-      </ol>
+      <FeedParts value={parts}>
+        <ol
+          ref={target}
+          tabIndex={-1}
+          aria-label={label}
+          className="flex min-w-0 flex-col"
+        >
+          {entries.map((entry, index) => (
+            <ActivityRow
+              key={entry.id}
+              entry={entry}
+              reader={reader}
+              hints={hints}
+              toText={toText}
+              unreadText={unread?.from === entry.id ? unread.text : undefined}
+              beforeUnread={
+                unread !== undefined &&
+                entries.at(index + 1)?.id === unread.from
+              }
+              marked={reveal?.id === entry.id && reveal.marked}
+            />
+          ))}
+        </ol>
+      </FeedParts>
       <BaseTooltip.Root handle={hints}>{renderHint}</BaseTooltip.Root>
       {entries.length === 0 && (
         <p className="py-6 text-center text-body wrap-anywhere text-muted-foreground">

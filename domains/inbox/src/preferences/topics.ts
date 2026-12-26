@@ -34,6 +34,11 @@ export const groups: readonly Group[] = [
     locked: false,
     topics: [
       ['space_access_result', 'preferenceAccess', 'preferenceAccessDetail'],
+      [
+        'project_access_result',
+        'preferenceProjectAccess',
+        'preferenceProjectAccessDetail',
+      ],
       ['record_import_completed', 'preferenceImport', 'preferenceImportDetail'],
       ['automation_work_item', 'preferenceRules', 'preferenceRulesDetail'],
       ['metric_digest', 'preferenceMetrics', 'preferenceMetricsDetail'],
@@ -46,7 +51,13 @@ export const groups: readonly Group[] = [
     locked: true,
     topics: [
       ['comment_mention', 'preferenceMentions', 'preferenceMentionsDetail'],
+      ['comment_reply', 'preferenceReplies', 'preferenceRepliesDetail'],
       ['space_access_review', 'preferenceRequests', 'preferenceRequestsDetail'],
+      [
+        'project_access_review',
+        'preferenceProjectRequests',
+        'preferenceProjectRequestsDetail',
+      ],
       ['agent_question', 'preferenceQuestions', 'preferenceQuestionsDetail'],
     ],
   },

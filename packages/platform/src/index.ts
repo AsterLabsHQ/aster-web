@@ -5,6 +5,7 @@ export {
   QueryScope,
   useAnswer,
   useKept,
+  useKeptPages,
   useForget,
   useOnScreen,
   usePages,

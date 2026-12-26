@@ -448,14 +448,16 @@ export interface components {
       ownerId?: components['schemas']['WorkItemId']
       /** @description Optional human node of the active parent work item. Requires ownerId and authorization to manage that node's tasks. */
       ownerNodeId?: components['schemas']['Id']
+      /** @description Start from this preset of the same type. Values in the request win, then those of the preset, then the defaults. Values that are no longer valid or that the caller may not write are left out. For members only. */
+      presetId?: components['schemas']['WorkItemId']
       roleAppearanceOverrides?: components['schemas']['RoleAppearanceOverrides']
       roleAssignments?: components['schemas']['RecordRoleAssignments']
       schedule?: components['schemas']['Schedule']
       /** @description Set true to choose no line on a visible field with a configured default. The policy still enforces required selection. */
       skipBusinessLineDefault?: boolean
       taskTemplate?: components['schemas']['CreateRecordTaskTemplate']
-      /** @description Leading and trailing whitespace is trimmed. */
-      title: string
+      /** @description Leading and trailing whitespace is trimmed. Can be omitted when presetId gives one. */
+      title?: string
       typeId: components['schemas']['Id']
       /** @description Values keyed by field ID. For space-backed records, null suppresses an optional field default. */
       values?: Record<string, components['schemas']['NullableFieldValue']>
@@ -464,8 +466,12 @@ export interface components {
     }
     CreateRecordCommentInput: {
       body: components['schemas']['RecordCommentBody']
+      /** @description Claim the caller's unused, verified, unexpired uploads in this project in the supplied order. Omit or send an empty array for no files. */
+      fileIds?: components['schemas']['RecordCommentFileIds']
       /** @description Supply active project member IDs other than the author. Recipients must be able to read the work item, except for configured agents mentioned by a human. A denied agent consultation records a failed run. Omission and an empty list create a comment without mentions. */
       mentionMemberIds?: components['schemas']['RecordCommentMentionMemberIds']
+      /** @description Omit to start a thread. To reply, supply the ID of a live top-level comment on this work item. */
+      parentCommentId?: components['schemas']['RecordCommentId']
     }
     CreateRecordCrossSpaceRelatedView: {
       anchorProjectId: components['schemas']['Id']
@@ -570,6 +576,9 @@ export interface components {
       | 'work_item_assigned'
       | 'work_item_node_assigned'
       | 'work_item_due'
+      | 'comment_reply'
+      | 'project_access_review'
+      | 'project_access_result'
     EmailNotificationPreferences: {
       /** @description The verified address of the account, masked. Absent when there is none; no mail is sent then. */
       address?: string
@@ -693,6 +702,8 @@ export interface components {
     FieldValue:
       | components['schemas']['ScalarFieldValue']
       | components['schemas']['CompoundFieldValue']
+    /** Format: uuid */
+    FileUploadId: string
     FormulaExpression: {
       args?: components['schemas']['FormulaExpression'][]
       fieldId?: components['schemas']['Id']
@@ -875,6 +886,32 @@ export interface components {
       recordId: components['schemas']['WorkItemId']
       triggerActor?: components['schemas']['MemberNotificationActor']
     }
+    /** @description One notice per recipient and reply. createdAt and latestAt both use the creation event time. The notice is hidden if the reply or work item is deleted or the recipient loses access. */
+    MemberCommentReplyNotification: {
+      /** @constant */
+      actionable: false
+      /** @description The link targets the reply on an active work item and the item itself when archived. */
+      content: components['schemas']['NotificationContent']
+      /** Format: date-time */
+      createdAt: string
+      /** @constant */
+      eventType: 'work_item.comment_created'
+      id: components['schemas']['Id']
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'comment_reply'
+      /** Format: date-time */
+      latestAt: string
+      /** @constant */
+      mergeCount: 1
+      projectId: components['schemas']['Id']
+      /** Format: date-time */
+      readAt?: string
+      recordId: components['schemas']['WorkItemId']
+      triggerActor?: components['schemas']['MemberNotificationActor']
+    }
     MemberFollowedWorkItemNotification: {
       actionable: boolean
       content: components['schemas']['NotificationContent']
@@ -971,6 +1008,8 @@ export interface components {
       | components['schemas']['MemberWorkItemAssignedNotification']
       | components['schemas']['MemberWorkItemNodeAssignedNotification']
       | components['schemas']['MemberWorkItemDueNotification']
+      | components['schemas']['MemberCommentReplyNotification']
+      | components['schemas']['MemberProjectAccessNotification']
     MemberNotificationActor: {
       id?: components['schemas']['Id']
       /** @enum {string} */
@@ -981,7 +1020,7 @@ export interface components {
      * @description An unread work item notification can absorb another event for the same
      *     recipient, work item, node, and source within ten minutes of its most
      *     recent event. latestAt tracks the most recent event and mergeCount starts
-     *     at one. Comment mentions have separate notifications.
+     *     at one. Comment mentions and replies have separate notifications.
      */
     MemberNotificationPage: {
       items: components['schemas']['MemberNotification'][]
@@ -1003,6 +1042,29 @@ export interface components {
       id: components['schemas']['Id']
       name: string
       revision: components['schemas']['Revision']
+    }
+    MemberProjectAccessNotification: {
+      /** @description Whether the caller may still decide the pending request. */
+      actionable: boolean
+      /** Format: date-time */
+      createdAt: string
+      id: components['schemas']['Id']
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'project_access_review' | 'project_access_result'
+      /** Format: date-time */
+      latestAt: string
+      /** @constant */
+      mergeCount: 1
+      projectId: components['schemas']['Id']
+      /** Format: date-time */
+      readAt?: string
+      requestId: components['schemas']['Id']
+      status: components['schemas']['ProjectAccessRequestStatus']
+      /** @description The applicant, visible only on review notifications. */
+      triggerActor?: components['schemas']['MemberNotificationActor']
     }
     MemberRecordImportNotification: {
       /** @constant */
@@ -1254,6 +1316,7 @@ export interface components {
       | 'work_item_assigned'
       | 'work_item_node_assigned'
       | 'work_item_due'
+      | 'project_access_result'
     MyWorkPage: {
       /** @description Number of work items for each due date on all pages, the earliest date first and items without a date last. Present on the first page when sort is dueDate, unless there are no items. */
       dueDates?: {
@@ -1278,6 +1341,16 @@ export interface components {
            * @description Planned due date of the node or of the work item. A node without its own date has the date of the work item. Absent when neither has one.
            */
           dueDate?: string
+          /**
+           * @description waiting_for_me means the node needs the caller's confirmation. waiting_for_others means the caller's submission awaits other confirmations. pending_execution means the caller's submission awaits execution. frozen takes precedence for all reasons. in_progress denotes an ordinary assignment. Node commands still check permissions and prerequisites.
+           * @enum {string}
+           */
+          handlingState?:
+            | 'waiting_for_me'
+            | 'waiting_for_others'
+            | 'pending_execution'
+            | 'frozen'
+            | 'in_progress'
           /**
            * @description assignee when the caller is assigned to the work item, node when the caller handles one of its active workflow nodes.
            * @enum {string}
@@ -1314,6 +1387,14 @@ export interface components {
         typeName: string
       }[]
       nextCursor?: string
+      /** @description First page only, in either order. Counts distinct work items per state across all pages using every filter except handlingStates. An item with different reasons can count in multiple states. */
+      summary?: {
+        frozen: number
+        inProgress: number
+        pendingExecution: number
+        waitingForMe: number
+        waitingForOthers: number
+      }
     }
     /**
      * Format: password
@@ -1403,6 +1484,10 @@ export interface components {
       fileName?: string
       skippedRows: number
       totalRows: number
+      /** @description Present for an import that updates items. */
+      unchangedRows?: number
+      /** @description Present for an import that updates items. */
+      updatedRows?: number
     }
     NotificationLink: {
       /**
@@ -1841,6 +1926,12 @@ export interface components {
       templateId?: components['schemas']['Id']
       templateRevision?: components['schemas']['Revision']
     }
+    /**
+     * @description A pending request closes without a decision if the applicant joins another way or the project becomes inactive.
+     * @enum {string}
+     */
+    ProjectAccessRequestStatus:
+      'pending' | 'approved' | 'rejected' | 'withdrawn' | 'closed'
     ProjectAggregateField: {
       fieldKind: components['schemas']['RelatedViewFieldKind']
       id: components['schemas']['Id']
@@ -3062,19 +3153,47 @@ export interface components {
     }
     RecordComment: {
       authorMemberId?: components['schemas']['Id']
-      body: components['schemas']['RecordCommentBody']
+      /** @description Markdown source. Only a deleted root has an empty body. */
+      body: string
       /** Format: date-time */
       createdAt: string
+      /**
+       * @description Present only in lists for a deleted root with live replies. The author is omitted and the body, mentions, files and reactions are empty.
+       * @constant
+       */
+      deleted?: true
+      /** @description Files in binding order. Field values and listRecordAttachments exclude comment files. */
+      files: components['schemas']['RecordCommentFile'][]
       id: components['schemas']['RecordCommentId']
       /** @description Current mention member identifiers in ascending order. An empty list represents zero mentions. */
       mentionMemberIds: components['schemas']['RecordCommentMentionMemberIds']
+      /** @description Root comment ID, present only on replies. */
+      parentCommentId?: components['schemas']['RecordCommentId']
+      /** @description One entry per nonempty key in ascending key order. */
+      reactions: components['schemas']['RecordCommentReaction'][]
       recordId: components['schemas']['WorkItemId']
+      /** @description Number of live direct replies. Every root includes this count, even when it is zero. */
+      replyCount?: number
       revision: components['schemas']['Revision']
       /** Format: date-time */
       updatedAt: string
     }
-    /** @description Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed. The syntax and the object links are those of a rich_text field value. Write a mention as the Markdown link [name](aster:member/<member ID>) and list the same member in mentionMemberIds. The server does not read mentions from the text, and it notifies only the listed members. */
+    /** @description Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace, required even with files. Internal line breaks and tabs are retained. The NUL character is disallowed. The syntax and the object links are those of a rich_text field value. Write a mention as the Markdown link [name](aster:member/<member ID>) and list the same member in mentionMemberIds. Only the list determines explicit mentions. Thread participants and followers may also receive notifications. */
     RecordCommentBody: string
+    RecordCommentFile: {
+      /** @description Media type inferred from the file extension, or application/octet-stream. The server does not verify the content type. */
+      contentType: string
+      /** @description Use this upload ID as attachmentId in getWorkItemAttachmentDownload. */
+      id: components['schemas']['FileUploadId']
+      /** @description Original single-component file name, 1 to 255 UTF-8 bytes. Uploads reject surrounding whitespace, control characters and dot segments. */
+      name: string
+      /**
+       * Format: int64
+       * @description Size in bytes. Upload limits default to 20 GiB per file and 100 GiB per project. Multipart uploads cannot exceed 10000 GiB.
+       */
+      size: number
+    }
+    RecordCommentFileIds: components['schemas']['FileUploadId'][]
     /**
      * Format: uuid
      * @description Nonzero UUID in canonical lowercase form.
@@ -3084,6 +3203,29 @@ export interface components {
     RecordCommentPage: {
       items: components['schemas']['RecordComment'][]
       nextCursor?: string
+    }
+    RecordCommentReaction: {
+      /** @description Total members who reacted with this key, including those outside the preview. */
+      count: number
+      key: components['schemas']['RecordCommentReactionKey']
+      /** @description First 20 members in ascending order of reaction time, then member ID. */
+      memberIds: components['schemas']['Id'][]
+      /** @description Whether the caller reacted with this key, even if absent from memberIds. */
+      reactedByMe: boolean
+    }
+    /** @enum {string} */
+    RecordCommentReactionKey:
+      | 'thumbs_up'
+      | 'thumbs_down'
+      | 'heart'
+      | 'laugh'
+      | 'celebrate'
+      | 'confused'
+      | 'eyes'
+      | 'rocket'
+    RecordCommentReactions: {
+      /** @description One entry per nonempty key in ascending key order after the change. Empty if no reactions remain. */
+      reactions: components['schemas']['RecordCommentReaction'][]
     }
     RecordCrossSpaceField: {
       id: components['schemas']['Id']
@@ -3161,6 +3303,10 @@ export interface components {
       /** @description The work item uses node commands to advance its workflow. */
       hasNodeFlow?: boolean
       id: components['schemas']['WorkItemId']
+      /** @description The original in another project that this item was moved from. Present in item details when the caller can read it. */
+      movedFrom?: components['schemas']['RecordMoveReference']
+      /** @description The item in another project that continues this one. Present in item details when the caller can read it. */
+      movedTo?: components['schemas']['RecordMoveReference']
       /** @description The task owner when visible to the caller. */
       ownerId?: components['schemas']['WorkItemId']
       parent?: components['schemas']['RecordHierarchyParent']
@@ -3416,6 +3562,12 @@ export interface components {
         /** @enum {string} */
         kind: 'title' | 'status' | 'type' | 'project' | 'field'
       }[]
+    }
+    RecordMoveReference: {
+      displayCode?: string
+      projectId: components['schemas']['Id']
+      recordId: components['schemas']['WorkItemId']
+      title: string
     }
     RecordNodeAction: {
       /** @enum {string} */
@@ -3792,6 +3944,10 @@ export interface components {
       /** @description Present in project and cross-project work item queries. True when the pinned workflow has changed or been retired in the current published definition. */
       readonly hasNewWorkflowVersion?: boolean
       id: components['schemas']['WorkItemId']
+      /** @description The original in another project that this item was moved from. Present in item details when the caller can read it. */
+      movedFrom?: components['schemas']['RecordMoveReference']
+      /** @description The item in another project that continues this one. Present in item details when the caller can read it. */
+      movedTo?: components['schemas']['RecordMoveReference']
       parent?: components['schemas']['RecordHierarchyParent']
       /** @description The planned dates and effort of the work item itself, independent of fieldIds. Present in project and cross-project work item queries and in view rows when at least one of them is set. */
       schedule?: components['schemas']['Schedule']
@@ -4698,6 +4854,8 @@ export interface components {
     }
     UpdateRecordCommentInput: {
       body: components['schemas']['RecordCommentBody']
+      /** @description Omit to keep the files. An array replaces them in order, and an empty array removes them all. Retained files can change position without a new claim. New uploads must meet the same requirements as on creation. */
+      fileIds?: components['schemas']['RecordCommentFileIds']
       /** @description Omit to preserve the existing mentions. Supply an empty array to clear them. A supplied list replaces the existing mentions and uses the same eligibility rules as creation. */
       mentionMemberIds?: components['schemas']['RecordCommentMentionMemberIds']
       revision: components['schemas']['Revision']
@@ -5171,6 +5329,9 @@ export interface components {
       | 'work_item_assigned'
       | 'work_item_node_assigned'
       | 'work_item_due'
+      | 'comment_reply'
+      | 'project_access_review'
+      | 'project_access_result'
     /** @description Scope notifications to one project. */
     NotificationProjectFilter: components['schemas']['Id']
     /** @description Revision of a project-owned definition release. */
@@ -5510,6 +5671,7 @@ export interface operations {
       path?: never
       cookie?: never
     }
+    /** @description One JSON object, up to 64 KiB. */
     requestBody: {
       content: {
         'application/json': components['schemas']['UpdateMemberNotificationPreferences']
@@ -5527,6 +5689,8 @@ export interface operations {
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
       409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -5571,6 +5735,7 @@ export interface operations {
       path?: never
       cookie?: never
     }
+    /** @description One JSON object, up to 64 KiB. */
     requestBody: {
       content: {
         'application/json': {
@@ -5596,6 +5761,7 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      413: components['responses']['Error']
       415: components['responses']['Error']
       default: components['responses']['Error']
     }
@@ -5609,6 +5775,7 @@ export interface operations {
       }
       cookie?: never
     }
+    /** @description One JSON object, up to 64 KiB. An invalid merge count returns 400 invalid_notification_read_snapshot. */
     requestBody: {
       content: {
         'application/json': {
@@ -5629,6 +5796,7 @@ export interface operations {
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
       404: components['responses']['Error']
+      413: components['responses']['Error']
       415: components['responses']['Error']
       default: components['responses']['Error']
     }
@@ -5844,11 +6012,27 @@ export interface operations {
       query?: {
         /** @description Opaque continuation value from the previous page, for the same sort and includeCompleted. */
         cursor?: string
+        /** @description Keep reasons due on or after this date. Excludes undated reasons. */
+        dueDateFrom?: string
+        /** @description Keep reasons due on or before this date. Excludes undated reasons. */
+        dueDateTo?: string
+        /** @description Keep reasons in any of these states. */
+        handlingStates?: (
+          | 'waiting_for_me'
+          | 'waiting_for_others'
+          | 'pending_execution'
+          | 'frozen'
+          | 'in_progress'
+        )[]
         /** @description Include work items whose status has the category done. */
         includeCompleted?: boolean
         limit?: number
+        /** @description Only work items in these accessible projects. */
+        projectIds?: components['schemas']['Id'][]
         /** @description Orders the work items by project, or by due date with items without a date last. */
         sort?: 'project' | 'dueDate'
+        /** @description Only work items of these types in each project. */
+        typeIds?: components['schemas']['Id'][]
       }
       header?: never
       path?: never
@@ -7103,6 +7287,10 @@ export interface operations {
         /** @description Opaque nextCursor returned by the previous page of this query. */
         cursor?: components['parameters']['RecordPageCursor']
         limit?: components['parameters']['RecordPageLimit']
+        /** @description List only this root's live replies, oldest first. A valid ID with no matching replies returns an empty page. */
+        parentId?: components['schemas']['RecordCommentId']
+        /** @description Set to true for roots only, newest first. With parentId, omit this parameter or set it to false. */
+        topLevel?: boolean
       }
       header?: never
       path: {
@@ -7131,7 +7319,7 @@ export interface operations {
     parameters: {
       query?: never
       header?: {
-        /** @description Retry the same comment body and mention set on the same work item under the current permissions. Each work item has a separate key scope. */
+        /** @description Retry key scoped to the caller, project and work item. Reuse it with the same trimmed body, mention set, parent and ordered file IDs. Retries check current permissions. */
         'Idempotency-Key'?: components['schemas']['Id']
       }
       path: {
@@ -7140,6 +7328,7 @@ export interface operations {
       }
       cookie?: never
     }
+    /** @description Send one UTF-8 JSON object. A wrong shape or null, duplicate or unknown properties return 400 invalid_json. Bodies over 128 KiB return 413 body_too_large. A missing or unsupported Content-Type returns 415 unsupported_media_type. */
     requestBody: {
       content: {
         'application/json': components['schemas']['CreateRecordCommentInput']
@@ -7163,6 +7352,34 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  deleteRecordComment: {
+    parameters: {
+      query: {
+        revision: components['schemas']['Revision']
+      }
+      header?: never
+      path: {
+        commentId: components['schemas']['RecordCommentId']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The comment was deleted. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   updateRecordComment: {
     parameters: {
       query?: never
@@ -7174,6 +7391,7 @@ export interface operations {
       }
       cookie?: never
     }
+    /** @description Send one UTF-8 JSON object. A wrong shape or null, duplicate or unknown properties return 400 invalid_json. Bodies over 128 KiB return 413 body_too_large. A missing or unsupported Content-Type returns 415 unsupported_media_type. */
     requestBody: {
       content: {
         'application/json': components['schemas']['UpdateRecordCommentInput']
@@ -7194,6 +7412,64 @@ export interface operations {
       409: components['responses']['Error']
       413: components['responses']['Error']
       415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  addRecordCommentReaction: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        commentId: components['schemas']['RecordCommentId']
+        key: components['schemas']['RecordCommentReactionKey']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description All reactions on the comment after the addition. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordCommentReactions']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  removeRecordCommentReaction: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        commentId: components['schemas']['RecordCommentId']
+        key: components['schemas']['RecordCommentReactionKey']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description All remaining reactions on the comment, with an empty reactions array if none remain. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordCommentReactions']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

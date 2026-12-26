@@ -3,7 +3,7 @@ import { openForm } from './form-parts'
 import { settled } from './settled'
 import { holdReply, reply } from './story-reply'
 
-export const activityPictures = ['feed', 'states', 'narrow'] as const
+export const activityPictures = ['feed', 'states', 'narrow', 'threads'] as const
 
 const pane = (page: Page) =>
   page.locator('[data-detail-drawer] [data-pane-body]')
@@ -93,6 +93,22 @@ export async function activityPicture(
   locale: string,
   ready?: (scope: Locator) => Promise<void>,
 ) {
+  if (state === 'threads') {
+    await page.setViewportSize({ width: 580, height: 700 })
+    const threads = await openForm(
+      page,
+      book,
+      'comment-thread--states',
+      theme,
+      density,
+      locale,
+    )
+    await expect(threads.getByRole('article')).toHaveCount(6)
+    await ready?.(threads)
+    await page.evaluate(() => document.fonts.ready)
+    await page.mouse.move(0, 0)
+    return threads
+  }
   const width = state === 'narrow' ? 320 : 580
   await page.setViewportSize({
     width,

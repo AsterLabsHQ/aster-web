@@ -1,9 +1,7 @@
-import type { ComposerMessage } from '@aster/editor'
 import { useMessages } from '@aster/i18n/work-items'
 import { useKept, usePages, useQueue, type Reading } from '@aster/platform'
 import { useState } from 'react'
 import type { WorkItemChange } from '../types'
-import { useRefusalToast } from '../use-saves'
 import type {
   RecordDetail,
   RecordPlace,
@@ -165,102 +163,4 @@ export function useRecordHistory(api: RecordsApi, place: RecordPlace) {
     staleTime: 0,
     read: (cursor, signal) => api.listHistory(place, cursor, signal),
   })
-}
-
-export type UnsentComment = {
-  readonly key: string
-  readonly message: ComposerMessage
-  // Why the server does not have it. Without a reason it is on its way.
-  readonly reason?: string | undefined
-}
-
-export function useRecordComments(
-  api: RecordsApi,
-  place: RecordPlace,
-  me: string,
-) {
-  const t = useMessages()
-  const refusalText = useRefusals()
-  const answer = useRefusalToast(t('recordCommentNotSent'))
-  const [draft, setDraft] = useState('')
-  const [unsent, setUnsent] = useState<readonly UnsentComment[]>([])
-  const enqueue = useQueue()
-  const pages = usePages({
-    kind: 'detail',
-    name: ['comments', place.projectId, place.recordId],
-    staleTime: 0,
-    read: (cursor, signal) => api.listComments(place, cursor, signal),
-  })
-  function mark(key: string, change: Partial<UnsentComment>) {
-    setUnsent((current) =>
-      current.map((one) => (one.key === key ? { ...one, ...change } : one)),
-    )
-  }
-  function discard(key: string) {
-    setUnsent((current) => current.filter((one) => one.key !== key))
-  }
-  // The server refuses a mention of the author.
-  function others({ text, mentions }: ComposerMessage) {
-    return { text, mentions: mentions.filter((id) => id !== me) }
-  }
-  async function post(key: string, message: ComposerMessage) {
-    const result = await api.addComment(place, key, others(message))
-    if (typeof result === 'string') return refusalText(result)
-    pages.change((page, index) =>
-      index === 0
-        ? {
-            ...page,
-            items: [result, ...page.items.filter(({ id }) => id !== result.id)],
-          }
-        : page,
-    )
-    discard(key)
-    void pages.refresh()
-    return
-  }
-  async function replace(id: string, message: ComposerMessage) {
-    const comment = pages
-      .get()
-      .flatMap(({ items }) => items)
-      .find((one) => one.id === id)
-    if (!comment) return t('placeGone')
-    // The same text again, such as a second press.
-    if (comment.body === message.text) return
-    const result = await api.correctComment(place, comment, others(message))
-    if (typeof result === 'string') {
-      if (result !== 'stale') return refusalText(result)
-      await pages.refresh()
-      return t('recordCommentStale')
-    }
-    pages.change((page) => ({
-      ...page,
-      items: page.items.map((one) => (one.id === id ? result : one)),
-    }))
-    return
-  }
-  // In the order of writing. The same key never adds a second comment.
-  function send(key: string, message: ComposerMessage) {
-    void enqueue(async () => {
-      const reason = await answer(post(key, message))
-      if (reason !== undefined) mark(key, { reason })
-    })
-  }
-  return {
-    pages,
-    draft,
-    setDraft,
-    unsent,
-    discard,
-    add: (message: ComposerMessage) => {
-      const key = api.newKey()
-      setUnsent((current) => [...current, { key, message }])
-      send(key, message)
-    },
-    retry: ({ key, message }: UnsentComment) => {
-      mark(key, { reason: undefined })
-      send(key, message)
-    },
-    correct: (id: string, message: ComposerMessage) =>
-      enqueue(() => answer(replace(id, message))),
-  }
 }

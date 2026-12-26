@@ -10,6 +10,10 @@ const shell = [
   'a value that is cut shows in full',
   'a work item keeps the change of somebody else',
   'a comment is sent once',
+  'a comment takes replies',
+  'a reaction shows at once and goes back when refused',
+  'a deleted comment stays while it has replies',
+  'a viewer only reads comments',
   'the activity shows changes and comments in order',
   'a longer text and tags change in place',
   'a text of somebody else is not replaced unseen',
@@ -205,7 +209,9 @@ const confirmPictures = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
 )
 const activity = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
-    ['feed', 'states', 'narrow'].map((name) => 'activity-' + name + '-' + cell),
+    ['feed', 'states', 'narrow', 'threads'].map(
+      (name) => 'activity-' + name + '-' + cell,
+    ),
 )
 const markdown = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>

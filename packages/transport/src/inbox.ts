@@ -16,6 +16,7 @@ import {
 
 type Notification = Schemas['MemberNotification']
 type AccessNotification = Schemas['MemberSpaceAccessNotification']
+type ProjectAccessNotification = Schemas['MemberProjectAccessNotification']
 type NotificationContent = Pick<
   Schemas['NotificationContent'],
   | 'title'
@@ -81,6 +82,7 @@ const anyNotification = z.object({
 const inProject = z.extend(anyNotification, { projectId: id, content })
 type Special =
   | (Pick<AccessNotification, 'kind' | 'spaceId'> & { status: string })
+  | (Pick<ProjectAccessNotification, 'kind' | 'projectId'> & { status: string })
   | { kind: 'node_consent_revoked' }
   | {
       kind: 'record_import_completed'
@@ -112,6 +114,11 @@ const notification: z.ZodMiniType<
     spaceId: id,
     status: displayKind,
   }),
+  z.extend(anyNotification, {
+    kind: z.enum(['project_access_review', 'project_access_result']),
+    projectId: id,
+    status: displayKind,
+  }),
   z.extend(anyNotification, { kind: z.literal('node_consent_revoked') }),
   z.extend(inProject, { kind: z.literal('metric_digest') }),
   // Events and import outcomes only supply words. A new one can use the server's title.
@@ -131,6 +138,7 @@ const notification: z.ZodMiniType<
       'agent_failed',
       'automation_work_item',
       'comment_mention',
+      'comment_reply',
       'review_issue',
       'work_item_assigned',
       'work_item_node_assigned',

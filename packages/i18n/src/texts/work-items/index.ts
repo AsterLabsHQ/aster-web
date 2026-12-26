@@ -32,6 +32,8 @@ export type Variables = {
   itemsRangeEnd: { field: string }
   itemsNoStep: { title: string }
   activityLatest: { count: number }
+  commentReplyCount: { count: number }
+  reactionMore: { count: number }
   composerBytesLeft: { count: number }
   composerBytesOver: { count: number }
   composerAgentNote: { names: string }

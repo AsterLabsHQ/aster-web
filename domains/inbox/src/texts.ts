@@ -7,6 +7,7 @@ import {
   CircleCheck,
   Clock,
   ListTodo,
+  Reply,
   SquareCheck,
   Table,
   User,
@@ -127,14 +128,10 @@ export function noticeTexts(
     timeZone: 'UTC',
   })
   function accessTitle(
-    {
-      spaceId,
-      status,
-      triggerActor,
-    }: Extract<Notification, { spaceId: string }>,
+    { status, triggerActor }: Extract<Notification, { status: string }>,
+    space: string,
     asked: boolean,
   ) {
-    const space = names.space(spaceId) ?? t('inboxSpace')
     const name = triggerActor?.name
     if (asked)
       return name === undefined
@@ -164,9 +161,17 @@ export function noticeTexts(
         : workItem.displayCode + ' ' + workItem.title)
     switch (one.kind) {
       case 'space_access_review':
-        return { icon: User, title: accessTitle(one, true) }
-      case 'space_access_result':
-        return { icon: User, title: accessTitle(one, false) }
+      case 'space_access_result': {
+        const space = names.space(one.spaceId) ?? t('inboxSpace')
+        const asked = one.kind === 'space_access_review'
+        return { icon: User, title: accessTitle(one, space, asked) }
+      }
+      case 'project_access_review':
+      case 'project_access_result': {
+        const project = names.project(one.projectId) ?? t('inboxProject')
+        const asked = one.kind === 'project_access_review'
+        return { icon: User, title: accessTitle(one, project, asked) }
+      }
       case 'agent_question':
         return { icon: 'agent', title: t('inboxAgentAsks'), detail: item }
       case 'agent_completed':
@@ -196,6 +201,16 @@ export function noticeTexts(
               : one.triggerActor?.name === undefined
                 ? t('inboxMentionUnknown', { item })
                 : t('inboxMention', { item, name: one.triggerActor.name }),
+        }
+      case 'comment_reply':
+        return {
+          icon: Reply,
+          title:
+            item === undefined
+              ? one.content.title
+              : one.triggerActor?.name === undefined
+                ? t('inboxReplyUnknown', { item })
+                : t('inboxReply', { item, name: one.triggerActor.name }),
         }
       case 'review_issue':
         return {
@@ -248,6 +263,8 @@ export function noticeTexts(
     } = 'content' in one ? one.content : {}
     const { projectId, triggerActor, mergeCount } = one
     const { icon, title, detail } = heading(one)
+    // The title of a request for access already names the person and the place.
+    const access = 'status' in one && !('content' in one)
     return {
       title,
       icon,
@@ -259,8 +276,10 @@ export function noticeTexts(
       ]),
       // Who did it, where, and what became of the item.
       origin: joined([
-        'spaceId' in one ? undefined : triggerActor?.name,
-        projectId === undefined ? undefined : names.project(projectId),
+        access ? undefined : triggerActor?.name,
+        access || projectId === undefined
+          ? undefined
+          : names.project(projectId),
         mergeCount > 1 ? t('inboxMerged', { count: mergeCount }) : undefined,
         link?.archived === true ? t('inboxArchived') : undefined,
         link?.recycleBin === true ? t('inboxDeleted') : undefined,

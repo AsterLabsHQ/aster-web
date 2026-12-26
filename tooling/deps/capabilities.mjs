@@ -80,6 +80,7 @@ export function formHandler(file, tag, name) {
 
 const formTags = new Map([
   ['packages/ui/src/breadcrumb.tsx', ['ol', 'li']],
+  ['packages/ui/src/comment-thread.tsx', ['article', 'ol', 'li']],
   ['packages/ui/src/place-list.tsx', ['ul', 'li']],
   ['packages/ui/src/page-sections.tsx', ['ul', 'li']],
   ['packages/ui/src/notice-list.tsx', ['ul', 'li']],

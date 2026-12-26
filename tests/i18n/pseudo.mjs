@@ -336,6 +336,20 @@ try {
   // DateField shows today's ISO date by default in the log work time dialog.
   messages.unshift(today)
   const moment = '2020-03-05T12:00:00Z'
+  const comment = {
+    id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e91',
+    recordId,
+    body: mark('modules'),
+    authorMemberId: 'maya',
+    revision: 1,
+    createdAt: moment,
+    updatedAt: moment,
+    mentionMemberIds: [],
+    files: [],
+    reactions: [
+      { key: 'heart', count: 1, reactedByMe: true, memberIds: ['maya'] },
+    ],
+  }
   const earlier = moment.slice(0, 10)
   const assignment = {
     project,
@@ -1020,7 +1034,19 @@ try {
     },
     '/open/v1/projects/test/records/archived': { items: [] },
     '/open/v1/projects/test/record-recycle-bin': { items: [] },
-    [recordPath + '/comments']: { items: [] },
+    [recordPath + '/comments']: {
+      items: [
+        {
+          ...comment,
+          id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e92',
+          body: '',
+          reactions: [],
+          replyCount: 2,
+          deleted: true,
+        },
+        { ...comment, replyCount: 1 },
+      ],
+    },
     [recordPath + '/history']: { items: [] },
     [recordPath + '/time-entries']: {
       items: [
@@ -1156,6 +1182,18 @@ try {
       return route.fulfill({
         status: 404,
         json: { code: 'record_not_found', message: 'Missing' },
+      })
+    if (url.searchParams.get('parentId') === comment.id)
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              ...comment,
+              id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e93',
+              parentCommentId: comment.id,
+            },
+          ],
+        },
       })
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
@@ -1512,6 +1550,44 @@ try {
       await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })
     }
+    await page
+      .getByRole('tab', { name: mark('tabComments'), exact: true })
+      .click()
+    const thread = page.getByRole('button', { name: /commentReplyCount_/ })
+    await thread.first().click()
+    await page
+      .getByRole('list', { name: mark('commentReplies'), exact: true })
+      .waitFor()
+    await page
+      .getByRole('button', { name: mark('commentReply'), exact: true })
+      .last()
+      .click()
+    await page
+      .getByRole('textbox', { name: mark('commentReply'), exact: true })
+      .waitFor()
+    await check('replies to a comment')
+    await page
+      .getByRole('button', { name: mark('reactionAdd'), exact: true })
+      .first()
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('reactions to choose')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', {
+        name: mark('activityCommentActions'),
+        exact: true,
+      })
+      .first()
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('commentDelete'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('delete a comment')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
     await page
       .getByRole('tab', { name: mark('workTimeTab'), exact: true })
       .click()

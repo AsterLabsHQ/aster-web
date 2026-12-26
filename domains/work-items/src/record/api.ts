@@ -407,13 +407,36 @@ type Days = { startDate: string; endDate: string }
 export type RecordComment = {
   readonly id: string
   readonly body: string
+  // Nobody, once the comment is deleted.
   readonly authorMemberId?: string
   readonly revision: number
   readonly createdAt: string
   readonly updatedAt: string
+  // The comment that this one answers. Only that one counts its replies.
+  readonly parentCommentId?: string
+  readonly replyCount?: number
+  // It is gone, and only its replies are left.
+  readonly deleted?: true
+  readonly reactions: readonly RecordReaction[]
 }
-type RecordComments = {
-  // The newest first.
+export type ReactionKey =
+  | 'thumbs_up'
+  | 'thumbs_down'
+  | 'heart'
+  | 'laugh'
+  | 'celebrate'
+  | 'confused'
+  | 'eyes'
+  | 'rocket'
+export type RecordReaction = {
+  readonly key: ReactionKey
+  readonly count: number
+  readonly reactedByMe: boolean
+  // The first of them.
+  readonly memberIds: readonly string[]
+}
+export type RecordComments = {
+  // Those that start a thread have the newest first, replies the oldest.
   readonly items: readonly RecordComment[]
   readonly nextCursor?: string
 }
@@ -530,8 +553,10 @@ export type RecordsApi = {
     cursor: string | undefined,
     signal: CancellationSignal,
   ) => Promise<RecordHistory>
+  // Without a comment that they answer: those that start a thread.
   readonly listComments: (
     place: RecordPlace,
+    parent: string | undefined,
     cursor: string | undefined,
     signal: CancellationSignal,
   ) => Promise<RecordComments>
@@ -541,12 +566,24 @@ export type RecordsApi = {
     place: RecordPlace,
     key: string,
     message: ComposerMessage,
+    parent: string | undefined,
   ) => Promise<RecordComment | RecordRefusal>
   readonly correctComment: (
     place: RecordPlace,
     comment: Pick<RecordComment, 'id' | 'revision'>,
     message: ComposerMessage,
   ) => Promise<RecordComment | RecordRefusal>
+  readonly deleteComment: (
+    place: RecordPlace,
+    comment: Pick<RecordComment, 'id' | 'revision'>,
+  ) => Promise<RecordRefusal | undefined>
+  // Answers with all reactions of the comment.
+  readonly react: (
+    place: RecordPlace,
+    commentId: string,
+    key: ReactionKey,
+    on: boolean,
+  ) => Promise<readonly RecordReaction[] | RecordRefusal>
 }
 
 export type LifecycleRefusal =

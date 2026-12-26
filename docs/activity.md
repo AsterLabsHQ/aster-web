@@ -23,7 +23,7 @@ type ActivityActor = {
       readonly memberId: string
       readonly src?: string
     }
-  | { readonly kind: 'agent' | 'automation' }
+  | { readonly kind: 'agent' | 'automation' | 'nobody' }
 )
 
 type ActivityTime = {
@@ -59,7 +59,9 @@ type ActivityComment = {
   readonly time: ActivityTime
   readonly edited?: string // "Edited"
   readonly body: ReactNode
-  readonly menu?: ReactNode // edit, copy link, delete
+  readonly menu?: ReactNode // react, reply, edit, delete
+  readonly reactions?: ReactNode // `ReactionList`
+  readonly thread?: ReactNode // `CommentThread`
   readonly delivery?:
     | { readonly state: 'sending'; readonly text: string } // "Sending…"
     | {
@@ -97,6 +99,15 @@ type ActivityFeedProps = {
 - The menu button shows on hover, on focus inside the comment, while its menu is open, and always on devices without hover. The header does not move when it appears.
 - **Sending:** the text of `delivery` with a small `Spinner` replaces the time. The body keeps its color, because it is already said. There is no menu.
 - **Failed:** below the body, a row with `CircleAlert` and the reason in `destructive-text`, and the actions as small ghost buttons at its end. The row wraps in a narrow frame. A comment that failed keeps its text and its place. The reason is announced once.
+
+- **Deleted:** a comment that others answered keeps its place. Its actor is `nobody`, its name says that it was deleted, and it has neither a body nor a menu.
+
+### Reactions and replies
+
+- **Tools stand in the header**, before the menu, and show with it: `ReactionPicker` and a button that starts an answer. A comment that nobody answered or reacted to is as quiet as before.
+- **Reactions** are glyphs of the icon set, so they look the same on every system. `ReactionList` shows the ones that somebody chose, each with its count. The person's own have the colors of a selection. The tooltip names the people. The list and the picker are toolbars: one stop for the Tab key, arrows between the reactions.
+- **A thread** stands below a line at the end of the frame. A disclosure says how many replies there are. The replies have avatars of 20 px and the text size of a form, and no frame of their own. There is one level: an answer to a reply joins the same thread.
+- The caller loads the replies when the thread opens, and keeps the draft of an answer while the person looks elsewhere.
 
 ### A change
 
