@@ -174,7 +174,7 @@ export function useCommentEntry(
           label={t('reactions')}
           reactions={chosen.map((one) => ({
             ...one,
-            count: String(one.count),
+            count: t('badgeCount', { count: one.count }),
           }))}
           onReact={onReact && react}
         />

@@ -46,7 +46,8 @@ export function CommentForm({
   return (
     <CommentComposer
       text={text}
-      sent={sent}
+      // Nobody has a reply yet, so its draft is never the text that is there already.
+      sent={answers ? '' : sent}
       onTextChange={onTextChange}
       onSend={onSend}
       onCancel={onCancel}

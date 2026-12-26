@@ -1,6 +1,6 @@
 import { useMessages } from '@aster/i18n/work-items'
 import { usePages } from '@aster/platform'
-import { Button, CommentThread, ReplyList } from '@aster/ui'
+import { Button, CommentThread, Inline, ReplyList } from '@aster/ui'
 import {
   useCommentEntry,
   type CommentContext,
@@ -98,16 +98,18 @@ export function RecordThread({ root, source, context, talk }: ThreadProps) {
       ) : (
         !source.readOnly &&
         root.deleted !== true && (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon="Reply"
-            onClick={() => {
-              threads.answer(root.id)
-            }}
-          >
-            {t('commentReply')}
-          </Button>
+          <Inline>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="Reply"
+              onClick={() => {
+                threads.answer(root.id)
+              }}
+            >
+              {t('commentReply')}
+            </Button>
+          </Inline>
         )
       )}
     </CommentThread>

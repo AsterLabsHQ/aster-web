@@ -141,6 +141,8 @@ export async function serveTalk(
     const root = state.comments.find(({ id }) => id === found.parentCommentId)
     if (root) root.replyCount = (root.replyCount ?? 1) - 1
     state.replies = state.replies.filter((one) => one !== found)
+    if (root?.deleted && root.replyCount === 0)
+      state.comments = state.comments.filter((one) => one !== root)
     if ((found.replyCount ?? 0) > 0) {
       delete found.authorMemberId
       Object.assign(found, { body: '', deleted: true, reactions: [] })

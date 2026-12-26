@@ -209,7 +209,9 @@ const confirmPictures = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
 )
 const activity = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
-    ['feed', 'states', 'narrow'].map((name) => 'activity-' + name + '-' + cell),
+    ['feed', 'states', 'narrow', 'threads'].map(
+      (name) => 'activity-' + name + '-' + cell,
+    ),
 )
 const markdown = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
