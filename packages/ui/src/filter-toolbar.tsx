@@ -308,13 +308,15 @@ export function FilterToolbar({
           <div className="w-toolbar" />
           <div className="flex items-center gap-2 whitespace-nowrap">
             {triggers.map((item) => (
-              <span key={item.icon} className={small}>
-                <Glyph name={item.icon} size="sm" />
-                <span>{item.label} </span>
-                {item.count !== '' && (
-                  <span className="tabular-nums">{item.count}</span>
-                )}
-              </span>
+              <Fragment key={item.icon}>
+                <span className={small}>
+                  <Glyph name={item.icon} size="sm" />
+                  <span>{item.label} </span>
+                  {item.count !== '' && (
+                    <span className="tabular-nums">{item.count}</span>
+                  )}
+                </span>
+              </Fragment>
             ))}
             {chips.length > 0 && (
               <span className={small}>{overflowText(chips.length)}</span>
