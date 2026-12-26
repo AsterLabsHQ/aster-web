@@ -1,28 +1,28 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { ActionList, Description, EmptyState } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
-import type { Form, ItemType } from '../api'
-import { same } from '../changes'
-import type { PartDialogProps } from '../part-list'
-import type { SectionProps } from '../section-props'
-import { kindOfType, lookOfKind } from '../types/kinds'
-import { formIn, type FormSlot } from './edit'
+import type { Definition, ItemType } from './api'
+import { same } from './changes'
+import type { PartDialogProps } from './part-list'
+import type { SectionProps } from './section-props'
+import { kindOfType, lookOfKind } from './types/kinds'
 
 export type TypeDialog = Omit<PartDialogProps<ItemType>, 'item' | 'published'>
 
-// The types of the project, each with the form that it has in one place.
-export function TypeForms({
+// The types of the project, each with what one section says about it.
+export function TypeList<Part>({
   settings: { published, draft },
-  slot,
+  partOf,
   label,
   description,
   detailOf,
   renderDialog,
 }: {
-  readonly slot: FormSlot
+  // The section changes nothing else, so a type with another part counts as changed.
+  readonly partOf: (definition: Definition, type: ItemType) => Part
   readonly label: string
   readonly description: string
-  readonly detailOf: (form: Form | undefined) => string
+  readonly detailOf: (part: Part) => string
   readonly renderDialog: (type: ItemType, dialog: TypeDialog) => ReactNode
 } & Pick<SectionProps, 'settings'>) {
   const t = useMessages()
@@ -30,18 +30,17 @@ export function TypeForms({
   function rowOf(type: ItemType) {
     const { id, name } = type
     const { icon, name: kindName } = lookOfKind(kindOfType(type))
-    const form = formIn(draft.definition, type, slot)
+    const part = partOf(draft.definition, type)
     const before = published.definition.types.find((one) => one.id === id)
     const changed =
-      before !== undefined &&
-      !same(formIn(published.definition, before, slot), form)
+      before !== undefined && !same(partOf(published.definition, before), part)
     const kind = t(kindName)
     return {
       id,
       name,
       icon,
       meta: changed ? t('fieldUpdated', { kind }) : kind,
-      detail: detailOf(form),
+      detail: detailOf(part),
       actionLabel: t('fieldChange'),
       actionAriaLabel: t('fieldEdit', { name }),
       onAction: () => {

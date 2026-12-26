@@ -31,13 +31,16 @@ export type Field = {
   readonly options?: readonly Option[]
 }
 
-type FieldBinding = {
+export type FieldBinding = {
   readonly fieldId: string
   // No item of the type goes without it.
   readonly required?: boolean
   // Only these can see the field.
   readonly readRoleIds?: readonly string[]
   readonly readGroupIds?: readonly string[]
+  // Without them, everybody who can change the item.
+  readonly writeRoleIds?: readonly string[]
+  readonly writeGroupIds?: readonly string[]
 }
 
 export type ItemType = {
@@ -49,6 +52,8 @@ export type ItemType = {
   readonly isTask?: boolean
   // Nobody makes new items of it. Those that exist stay.
   readonly disabled?: boolean
+  // Who sees its items: everybody in the project, or whoever takes part in one.
+  readonly visibility?: 'project' | 'participants'
   readonly fieldBindings: readonly FieldBinding[]
   // What a new item asks for. Without it, for every field.
   readonly createFormId?: string

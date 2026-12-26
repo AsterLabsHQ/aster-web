@@ -108,6 +108,18 @@ Without a page of its own, a type shows every field, one after the other. An adm
 
 `forms/` holds what the page and the form for a new item share: which field is required when, and how a type gets a form of its own. [Work items](work-items.md) shows the result.
 
+## Access
+
+Whoever can open a project sees its items, and whoever can change an item changes all of its fields. An administrator can make both narrower for each type.
+
+- **The items** are for everybody in the project, or only for whoever takes part: the administrators, whoever made the item, its assignees, and everybody with a role in it.
+- **A field** can name the roles that see it and those that change it. The other fields stay open. The server computes formulas, so they only have the first of the two.
+- **A role that is gone** stays in the limit as "Removed role". Without it the field would open to everybody. The server refuses to publish until somebody chooses again.
+- **User groups** in a limit stay as they are. The app shows that there are some, and cannot choose them yet.
+- **Fields that decide something**, such as when another one is required, have to be open to everybody. The dialogs offer no others.
+
+`type-list.tsx` lists the types for this section, for new items and for the item page. Each says only which part of a type it is about.
+
 ## Versions
 
 Publishing makes a version that nobody can change. The section lists them, the newest first.

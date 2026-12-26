@@ -34,6 +34,10 @@ export type Variables = {
   flowWayReview: { name: string }
   flowNewAfter: { name: string }
   flowNewBeside: { name: string }
+  accessEdit: { type: string }
+  accessLimits: { who: string; count: number }
+  accessRead: { name: string }
+  accessWrite: { name: string }
   stepFormUses: { count: number }
   stepFormDetail: { fields: string; steps: string }
   stepNode: { workflow: string; name: string }

@@ -56,14 +56,18 @@ const itemType: z.ZodMiniType<
     Partial<
       Pick<
         Schemas['ProjectWorkItemType'],
-        'isTask' | 'disabled' | 'createFormId' | 'detailFormId'
+        'isTask' | 'disabled' | 'visibility' | 'createFormId' | 'detailFormId'
       >
     > & {
       fieldBindings: (Pick<Schemas['ProjectFieldBinding'], 'fieldId'> &
         Partial<
           Pick<
             Schemas['ProjectFieldBinding'],
-            'required' | 'readRoleIds' | 'readGroupIds'
+            | 'required'
+            | 'readRoleIds'
+            | 'readGroupIds'
+            | 'writeRoleIds'
+            | 'writeGroupIds'
           >
         >)[]
     }
@@ -73,6 +77,7 @@ const itemType: z.ZodMiniType<
   name,
   isTask: z.exactOptional(z.boolean()),
   disabled: z.exactOptional(z.boolean()),
+  visibility: z.exactOptional(z.enum(['project', 'participants'])),
   fieldBindings: z
     .array(
       z.looseObject({
@@ -80,6 +85,8 @@ const itemType: z.ZodMiniType<
         required: z.exactOptional(z.boolean()),
         readRoleIds: z.exactOptional(z.array(id)),
         readGroupIds: z.exactOptional(z.array(id)),
+        writeRoleIds: z.exactOptional(z.array(id)),
+        writeGroupIds: z.exactOptional(z.array(id)),
       }),
     )
     .check(z.maxLength(80)),

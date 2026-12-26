@@ -1,16 +1,16 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { newItemSlot } from '../forms/edit'
-import { TypeForms } from '../forms/type-list'
+import { formIn, newItemSlot } from '../forms/edit'
 import type { SectionProps } from '../section-props'
+import { TypeList } from '../type-list'
 import { NewItemDialog } from './dialog'
 
 // What people fill in for a new item, for each type.
 export function NewItemsSection({ api, settings, save }: SectionProps) {
   const t = useMessages()
   return (
-    <TypeForms
+    <TypeList
       settings={settings}
-      slot={newItemSlot}
+      partOf={(definition, type) => formIn(definition, type, newItemSlot)}
       label={t('newItems')}
       description={t('newItemsDetail')}
       detailOf={(form) =>

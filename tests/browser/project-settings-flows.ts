@@ -577,6 +577,31 @@ async function stepForms(page: Page) {
   expect(moves()).toEqual(before)
 }
 
+async function access(page: Page) {
+  const state = await serveDefinition(page)
+  giveFields(state)
+  await open(page)
+  await page.getByRole('tab', { name: 'Access' }).click()
+  const line = row(page, 'Story', 'Access')
+  await expect(line).toContainText('Everybody in the project')
+  await button(page, 'Edit “Story”').click()
+  const dialog = page.getByRole('dialog', { name: 'Access to “Story”' })
+  await dialog.getByRole('radio', { name: 'People who take part' }).click()
+  await pick(page, 'Fields for some people only', 'Size')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Choose who can see or change it')
+  await pick(page, 'Who can change “Size”', 'Owner')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(line).toContainText('People who take part · 1 limited field')
+  await expect(line).toContainText('Changed')
+  const type = state.draft.types[0]
+  expect(type).toMatchObject({ visibility: 'participants' })
+  expect(
+    type?.fieldBindings.filter((binding) => 'writeRoleIds' in binding),
+  ).toEqual([{ fieldId: 'size', writeRoleIds: ['owner'] }])
+}
+
 async function relations(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
@@ -849,6 +874,7 @@ export const projectSettingsFlows = [
   ['an administrator says which way an item takes', 'admin', branches],
   ['an administrator adds a role and removes another', 'admin', roles],
   ['an administrator says how items belong together', 'admin', relations],
+  ['an administrator says who sees and changes what', 'admin', access],
   ['an administrator says what a step asks for', 'admin', stepForms],
   ['an administrator chooses what a new item asks for', 'admin', newItems],
   ['an administrator orders the navigation of a project', 'admin', navigation],
