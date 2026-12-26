@@ -100,6 +100,7 @@ function RuleRow({
         <RuleFields
           left={
             <Input
+              size="md"
               label={t('flowRulePercent')}
               value={rule.percent}
               disabled={disabled}
