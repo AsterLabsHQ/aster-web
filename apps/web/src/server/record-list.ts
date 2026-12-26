@@ -1,9 +1,16 @@
+import type { CancellationSignal } from '@aster/platform'
 import { newKey } from '@aster/platform/browser'
-import { connectRecordList } from '@aster/transport/record-list'
+import { HttpError } from '@aster/transport'
+import {
+  connectRecordList,
+  connectSavedViews,
+} from '@aster/transport/record-list'
 import type {
   RecordListApi,
   RecordQuestion,
   RecordRefusal,
+  SavedViewsApi,
+  ViewRefusal,
 } from '@aster/work-items'
 import { settle, type Server } from './guard'
 import { itemRefusal, recordRefusal } from './records'
@@ -15,9 +22,24 @@ function batchRefusal(code: string): RecordRefusal {
   return itemRefusal(code) ?? 'invalid'
 }
 // The answer in the words of the server.
-function recordQuery({ typeId, search, filter, sorts }: RecordQuestion) {
+function recordQuery({
+  typeId,
+  search,
+  filter,
+  sorts,
+  viewId,
+  quickFilterIds,
+  fieldIds,
+  formulaSort,
+  sort,
+}: RecordQuestion) {
   return {
     typeIds: [typeId],
+    ...(viewId !== undefined && { viewId }),
+    ...(quickFilterIds !== undefined && { quickFilterIds }),
+    ...(fieldIds !== undefined && { fieldIds }),
+    ...(formulaSort !== undefined && { formulaSort }),
+    ...(sort !== undefined && { sort }),
     ...(search !== '' && { search }),
     ...(filter && { filter }),
     ...(sorts.length > 0 && { fieldSorts: sorts }),
@@ -27,15 +49,44 @@ function recordQuery({ typeId, search, filter, sorts }: RecordQuestion) {
 export function openRecordList({ token, guard }: Server): RecordListApi {
   const api = connectRecordList(token)
   const settled = settle(guard, recordRefusal)
+  async function read(
+    question: RecordQuestion,
+    window: {
+      limit: number
+      includeTotal: boolean
+      offset?: number
+      positionOf?: string
+    },
+    signal: CancellationSignal,
+  ) {
+    try {
+      return await guard(
+        api.queryRecords(
+          question.projectId,
+          { ...recordQuery(question), ...window },
+          signal,
+        ),
+      )
+    } catch (error) {
+      if (question.viewId !== undefined && error instanceof HttpError) {
+        if (error.status === 403 || error.status === 404)
+          throw new Error('VIEW_UNAVAILABLE')
+        if (
+          error.status === 400 &&
+          error.code === 'view_quick_filter_not_found'
+        )
+          throw new Error('VIEW_QUICK_FILTER_GONE')
+      }
+      throw error
+    }
+  }
   return {
     query: async (question, window, signal) => {
       const { projectId, typeId } = question
-      const { items, total, configRevision } = await guard(
-        api.queryRecords(
-          projectId,
-          { ...recordQuery(question), ...window, includeTotal: true },
-          signal,
-        ),
+      const { items, total, configRevision } = await read(
+        question,
+        { ...window, includeTotal: true },
+        signal,
       )
       if (total === undefined) throw new Error('RECORDS_TOTAL')
       if (items.length === 0) return { items: [], total, configRevision }
@@ -106,17 +157,10 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
       }
     },
     locate: async (question, recordId, signal) => {
-      const { position } = await guard(
-        api.queryRecords(
-          question.projectId,
-          {
-            ...recordQuery(question),
-            limit: 1,
-            includeTotal: false,
-            positionOf: recordId,
-          },
-          signal,
-        ),
+      const { position } = await read(
+        question,
+        { limit: 1, includeTotal: false, positionOf: recordId },
+        signal,
       )
       return position ?? null
     },
@@ -153,5 +197,50 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
       // What the list shows is old, which matters more than any other reason.
       return others.find((one) => one === 'stale' || one === 'gone') ?? first
     },
+  }
+}
+
+function viewRefusal(error: unknown): ViewRefusal {
+  if (error instanceof HttpError) {
+    if (error.recovery === 'diff') return 'stale'
+    if (error.status === 400) return 'invalid'
+    if (error.status === 403) return 'forbidden'
+    if (error.status === 404) return 'gone'
+  } else if (
+    error instanceof Error &&
+    (error.message === 'TRANSPORT_BODY' ||
+      error.message === 'TRANSPORT_PRECONDITION')
+  )
+    return 'invalid'
+  return 'failed'
+}
+
+export function openSavedViews({ token, guard }: Server): SavedViewsApi {
+  const api = connectSavedViews(token)
+  const settled = settle(guard, viewRefusal)
+  return {
+    listSavedViews: async (projectId, signal) => {
+      const views = await guard(api.listSavedViews(projectId, signal))
+      return views.filter((view) => view.businessLineFilter === undefined)
+    },
+    getSavedView: async (projectId, viewId, signal) => {
+      try {
+        const view = await guard(api.getSavedView(projectId, viewId, signal))
+        return view.businessLineFilter === undefined ? view : null
+      } catch (error) {
+        if (
+          error instanceof HttpError &&
+          (error.status === 403 || error.status === 404)
+        )
+          return null
+        throw error
+      }
+    },
+    createSavedView: (projectId, body) =>
+      settled(api.createSavedView(projectId, body)),
+    updateSavedView: (projectId, viewId, body) =>
+      settled(api.updateSavedView(projectId, viewId, body)),
+    deleteSavedView: (projectId, viewId, lifecycleRevision) =>
+      settled(api.deleteSavedView(projectId, viewId, lifecycleRevision)),
   }
 }

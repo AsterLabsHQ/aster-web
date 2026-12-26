@@ -124,6 +124,10 @@ export async function serveSpaces(
       await route.fulfill({ status: 204 })
     else await route.fulfill({ json: { items: [] } })
   })
+  await page.route(
+    '**/open/v1/projects/*/views',
+    answer(() => ({ items: [] })),
+  )
   for (const project of projects)
     await page.route(
       '/open/v1/projects/' + project.id + '/workspace',

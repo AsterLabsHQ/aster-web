@@ -29,6 +29,7 @@ import {
   scrollDrawer,
 } from './drawer'
 import { viewFlows, viewPictures, picture } from './view-query'
+import { checkViewBar } from './view-bar'
 import {
   formFlows,
   formStories,
@@ -604,6 +605,7 @@ storyTest('component interactions', async ({ page, storybook }) => {
   await expect(items.last()).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('status')).toHaveText(owners)
+  await checkViewBar(page, open)
   await open('tabs--short-label')
   const short = page.getByRole('tab', { name: 'X', exact: true })
   await expect(short).toHaveAttribute('aria-selected', 'false')

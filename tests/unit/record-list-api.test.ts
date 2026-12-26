@@ -155,6 +155,90 @@ it('accepts an absent position and an empty window, but requires the requested t
   expect(sent.map(({ path }) => path)).toEqual([query, query, query])
 })
 
+it('locates and reads through the same saved view, quick filters and explicit ordering', async () => {
+  const empty = { configRevision, items: [] }
+  const { list, sent } = serve([empty, { ...empty, total: 0 }, empty])
+  const selected = {
+    viewId: 'review',
+    quickFilterIds: ['mine', 'today'],
+    fieldIds: ['goal', 'area'],
+    sort: 'created_desc' as const,
+  }
+  const current = {
+    ...question,
+    ...selected,
+    search: '',
+    filter: undefined,
+    sorts: [],
+  }
+  await list.locate(current, recordId, signal)
+  await list.query(current, range, signal)
+  const formulaSort = { fieldId: 'score', direction: 'desc' } as const
+  await list.locate({ ...question, formulaSort, sorts: [] }, recordId, signal)
+  const locate = { limit: 1, includeTotal: false, positionOf: recordId }
+  const typeIds = ['task']
+  expect(sent).toEqual([
+    { path: query, body: { ...selected, ...locate, typeIds } },
+    {
+      path: query,
+      body: { ...selected, ...range, typeIds, includeTotal: true },
+    },
+    {
+      path: query,
+      body: {
+        ...locate,
+        typeIds,
+        search: question.search,
+        filter: question.filter,
+        formulaSort,
+      },
+    },
+  ])
+})
+
+it('rejects unknown view operands and incompatible ordering before sending a window', async () => {
+  const { list, sent } = serve([])
+  for (const patch of [
+    { viewId: 'bad/view' },
+    { quickFilterIds: ['mine'] },
+    { viewId: 'review', quickFilterIds: ['mine', 'mine'] },
+    {
+      viewId: 'review',
+      quickFilterIds: Array.from({ length: 11 }, (_, index) => String(index)),
+    },
+    { viewId: 'review', quickFilterIds: ['bad/id'] },
+    { sort: 'created_desc' as const },
+    { formulaSort: { fieldId: 'score', direction: 'desc' as const } },
+    { fieldIds: Array.from({ length: 85 }, (_, index) => String(index)) },
+  ]) {
+    await expect(
+      list.query({ ...question, ...patch }, range, signal),
+    ).rejects.toThrow('TRANSPORT_BODY')
+  }
+  expect(sent).toHaveLength(0)
+})
+
+it('separates a lost view or quick filter from ordinary query failures', async () => {
+  const { list } = serve([])
+  for (const [status, code, reason] of [
+    [403, 'forbidden', 'VIEW_UNAVAILABLE'],
+    [404, 'not_found', 'VIEW_UNAVAILABLE'],
+    [400, 'view_quick_filter_not_found', 'VIEW_QUICK_FILTER_GONE'],
+    [400, 'invalid_filter', 'TRANSPORT_HTTP_400'],
+    [503, 'unavailable', 'TRANSPORT_HTTP_503'],
+  ] as const) {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(Response.json({ code, message: '' }, { status })),
+    )
+    const current = { ...question, viewId: 'review', quickFilterIds: ['mine'] }
+    await expect(list.query(current, range, signal)).rejects.toThrow(reason)
+    await expect(list.locate(current, recordId, signal)).rejects.toThrow(reason)
+    await expect(list.query(question, range, signal)).rejects.toThrow(
+      'TRANSPORT_HTTP_' + String(status),
+    )
+  }
+})
+
 it('keeps invalid choices and dates out of a query', async () => {
   const { list, sent } = serve([])
   for (const filter of [

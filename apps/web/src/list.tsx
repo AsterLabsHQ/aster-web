@@ -1,59 +1,133 @@
 import { useMessages } from '@aster/i18n/web'
 import { ProjectGate, useWorkspaceRefresh } from '@aster/spaces'
 import { EmptyState, EntryIcon, PageHeader } from '@aster/ui'
-import { RecordListPage } from '@aster/work-items'
 import {
+  RecordListPage,
+  type RecordListPageProps,
+  useSavedViews,
+} from '@aster/work-items'
+import {
+  Navigate,
   useLocation,
   useNavigate,
   useRouter,
   useSearch,
 } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import type { PlaceAt } from './addresses'
+import { moduleAddress, viewAddress, type PlaceAt } from './addresses'
 import { NewItemPart } from './new-item'
+import { PlaceLoading } from './page-states'
 import { part } from './part'
-import { openRecordList } from './server/record-list'
+import { openRecordList, openSavedViews } from './server/record-list'
 import { openEdits } from './server/records'
 import { useFrame, type Project } from './surroundings'
 
-const address = '/s/$spaceId/p/$projectId/m/$moduleId'
-type ListPlace = PlaceAt<typeof address>
+type ListPlace = PlaceAt<typeof moduleAddress> | PlaceAt<typeof viewAddress>
+type Module = Project['modules'][number]
 
 // The table needs no reader of Markdown, so the item loads by itself.
 const bring = async () => (await import('./work')).WorkDrawer
 const Later = part(bring)
 
-// The item in the drawer, which the address names.
-function useOpened() {
-  const { record } = useSearch({ from: `/member${address}` })
-  const navigate = useNavigate({ from: address })
+function useListAddress(place: ListPlace) {
+  const { spaceId, projectId } = place
+  const search = useSearch({
+    from:
+      'viewId' in place ? `/member${viewAddress}` : `/member${moduleAddress}`,
+  })
+  const { record } = search
+  const all = 'all' in search ? search.all : undefined
+  const quickFilterIds =
+    'quickFilterIds' in search ? search.quickFilterIds : undefined
+  const navigate = useNavigate()
   const { history } = useRouter()
-  const behind = useLocation({ select: ({ state }) => state.listBehind })
+  const { listBehind, focusView } = useLocation({
+    select: ({ state }) => state,
+  })
   // Going back takes a moment. A second press must not go back twice.
   const [leaving, setLeaving] = useState(false)
   if (leaving && record === undefined) setLeaving(false)
   function open(next: string | undefined) {
-    if (next === undefined && behind === true) {
+    if (next === undefined && listBehind === true) {
       if (!leaving) history.back()
       setLeaving(true)
       return
     }
-    void navigate({
-      search: next === undefined ? {} : { record: next },
-      // Going back leaves the drawer at once, however many items it showed.
+    // Going back leaves the drawer at once, however many items it showed.
+    const options = {
       replace: record !== undefined,
       state: {
         listBehind:
-          next !== undefined && (record === undefined || behind === true),
+          next !== undefined && (record === undefined || listBehind === true),
       },
+    }
+    if ('viewId' in place)
+      void navigate({
+        ...options,
+        to: viewAddress,
+        params: place,
+        search: { quickFilterIds, record: next },
+      })
+    else
+      void navigate({
+        ...options,
+        to: moduleAddress,
+        params: place,
+        search: { all, record: next },
+      })
+  }
+  function showView(viewId: string) {
+    void navigate({
+      to: viewAddress,
+      params: { spaceId, projectId, viewId },
+      search: {},
+      state: { focusView: true },
     })
   }
-  return [record, open] as const
+  function showAll(module: Module) {
+    void navigate({
+      to: moduleAddress,
+      params: { spaceId, projectId, moduleId: module.id },
+      search: module.defaultViewId === undefined ? {} : { all: '1' },
+      state: { focusView: true },
+    })
+  }
+  function changeQuickFilters(ids: readonly string[]) {
+    if ('viewId' in place)
+      void navigate({
+        to: viewAddress,
+        params: place,
+        search: {
+          quickFilterIds: ids.length > 0 ? ids.join(',') : undefined,
+          record,
+        },
+        replace: record !== undefined,
+      })
+  }
+  return {
+    record,
+    open,
+    showView,
+    showAll,
+    all,
+    focusView,
+    quick: quickFilterIds?.split(',') ?? [],
+    changeQuickFilters,
+  }
 }
 
-// The items of a module of a project.
 export function ListRoute({ place }: { place: ListPlace }) {
-  const { places } = useFrame()
+  const { places, api } = useFrame()
+  const [records] = useState(() => ({
+    ...openEdits(api.server),
+    ...openRecordList(api.server),
+    ...openSavedViews(api.server),
+  }))
+  const views = useSavedViews(
+    records,
+    place.projectId,
+    'viewId' in place ? place.viewId : undefined,
+  )
   useEffect(() => {
     // It is there before somebody opens an item. Opening one says when it failed.
     bring().catch(() => undefined)
@@ -64,21 +138,35 @@ export function ListRoute({ place }: { place: ListPlace }) {
       spaceId={place.spaceId}
       projectId={place.projectId}
     >
-      {(workspace) => <ModuleItems place={place} workspace={workspace} />}
+      {(workspace) => (
+        <ModuleItems
+          place={place}
+          workspace={workspace}
+          records={records}
+          answer={views}
+        />
+      )}
     </ProjectGate>
   )
 }
 
-function MissingModule({
-  place: { spaceId, projectId },
+function ListNotice({
+  title,
+  message,
+  label,
+  onClick,
+  failed = false,
 }: {
-  place: ListPlace
+  title: string
+  message: string
+  label: string
+  onClick: () => void
+  failed?: boolean
 }) {
   const {
-    places: { sidebarButton, onTitle, links },
+    places: { sidebarButton, onTitle },
   } = useFrame()
   const t = useMessages()
-  const title = t('placeGone')
   useLayoutEffect(() => {
     onTitle(title)
   }, [onTitle, title])
@@ -87,13 +175,10 @@ function MissingModule({
       <PageHeader title={title} sidebarButton={sidebarButton} />
       <EmptyState
         level={2}
-        icon="CircleHelp"
-        title={title}
-        description={t('placeGoneDetail')}
-        action={{
-          label: t('recordProject'),
-          onClick: links.project(spaceId, projectId).onFollow,
-        }}
+        icon={failed ? 'CircleAlert' : 'CircleHelp'}
+        title={message}
+        description={t(failed ? 'invitationFailedDetail' : 'placeGoneDetail')}
+        action={{ label, onClick }}
       />
     </>
   )
@@ -101,22 +186,84 @@ function MissingModule({
 
 function ModuleItems({
   place,
-  workspace: { configRevision, role, types, modules },
+  workspace: { configRevision, role, types, modules, project },
+  records,
+  answer,
 }: {
   place: ListPlace
   workspace: Project
+  records: RecordListPageProps['api']
+  answer: ReturnType<typeof useSavedViews>
 }) {
-  const { projectId, moduleId } = place
+  const { spaceId, projectId } = place
   const { places, api, me } = useFrame()
-  const [records] = useState(() => ({
-    ...openEdits(api.server),
-    ...openRecordList(api.server),
-  }))
-  const [opened, onOpen] = useOpened()
+  const address = useListAddress(place)
+  const t = useMessages()
   const refresh = useWorkspaceRefresh(projectId)
-  const module = modules.find(({ id }) => id === moduleId)
+  const [unavailable, setUnavailable] = useState(false)
+  const [focus] = useState(() => (address.focusView === true ? {} : undefined))
+  if (answer.state === 'loading') return <PlaceLoading />
+  if (answer.state === 'failed')
+    return (
+      <ListNotice
+        failed
+        title={project.name}
+        message={t('placesFailed')}
+        label={t('drawerRetry')}
+        onClick={answer.onRetry}
+      />
+    )
+  const { views, current } = answer.value
+  const direct = 'viewId' in place
+  const module = direct
+    ? (modules.find(
+        (entry) => entry.typeId === current?.typeId && entry.hidden !== true,
+      ) ?? modules.find((entry) => entry.typeId === current?.typeId))
+    : modules.find((entry) => entry.id === place.moduleId)
   const type = types.find(({ id }) => id === module?.typeId)
-  if (!module || !type) return <MissingModule place={place} />
+  const back = places.links.project(spaceId, projectId).onFollow
+  if (direct && (unavailable || !current || !type || !module)) {
+    // A removed view no longer says which type it belonged to.
+    const destination =
+      module ??
+      modules.find((entry) => entry.defaultViewId === place.viewId) ??
+      modules.find(
+        (entry) =>
+          entry.hidden !== true && types.some(({ id }) => id === entry.typeId),
+      )
+    function leaveMissing() {
+      if (destination) address.showAll(destination)
+      else back()
+    }
+    return (
+      <ListNotice
+        title={project.name}
+        message={t('savedMissing')}
+        label={t(destination ? 'savedOpenAll' : 'recordProject')}
+        onClick={leaveMissing}
+      />
+    )
+  }
+  if (!module || !type)
+    return (
+      <ListNotice
+        title={t('placeGone')}
+        message={t('placeGone')}
+        label={t('recordProject')}
+        onClick={back}
+      />
+    )
+  const ofType = views.filter((view) => view.typeId === type.id)
+  const initial = ofType.find((view) => view.id === module.defaultViewId)
+  if (!direct && address.all === undefined && initial)
+    return (
+      <Navigate
+        to={viewAddress}
+        replace
+        params={{ spaceId, projectId, viewId: initial.id }}
+        search={{ record: address.record }}
+      />
+    )
   return (
     <RecordListPage
       api={records}
@@ -127,13 +274,31 @@ function ModuleItems({
         void refresh()
       }}
       readOnly={role === 'viewer'}
+      views={{
+        items: ofType,
+        current,
+        canShare: role === 'admin',
+        bound:
+          current !== undefined &&
+          modules.some((entry) => entry.defaultViewId === current.id),
+        quick: address.quick,
+        onQuickChange: address.changeQuickFilters,
+        onSelect: (id) => {
+          if (id === undefined) address.showAll(module)
+          else address.showView(id)
+        },
+        onUnavailable: () => {
+          setUnavailable(true)
+        },
+        focus,
+      }}
       me={me}
       title={module.name}
       mark={<EntryIcon icon={module.icon} />}
       sidebarButton={places.sidebarButton}
       onTitle={places.onTitle}
-      opened={opened}
-      onOpen={onOpen}
+      opened={address.record}
+      onOpen={address.open}
       renderNewItem={(state) => (
         <NewItemPart
           api={api}
@@ -142,10 +307,11 @@ function ModuleItems({
           me={me}
           open={state.open}
           day={state.day}
+          calendarFields={state.calendarFields}
           returnFocus={state.returnFocus}
           onClose={state.onClose}
           onCreated={state.onCreated}
-          onOpenItem={onOpen}
+          onOpenItem={address.open}
         />
       )}
       renderItem={(item) => (

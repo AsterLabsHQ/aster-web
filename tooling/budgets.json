@@ -61,7 +61,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 170,
+      "jsKiB": 171,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -111,7 +111,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 93,
+      "jsKiB": 94,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -349,7 +349,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 167,
+      "jsKiB": 168,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -380,7 +380,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 135,
+      "jsKiB": 151,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -391,6 +391,18 @@
           "@base-ui/react/combobox",
           "@base-ui/react/select",
           "@base-ui/react/toolbar"
+        ]
+      }
+    },
+    "../../domains/work-items/src/records/view-editor.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 15,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
         ]
       }
     },

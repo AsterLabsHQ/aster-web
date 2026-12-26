@@ -40,6 +40,7 @@ export function NewItemPart({
           me={item.me}
           open={item.open}
           day={item.day}
+          calendarFields={item.calendarFields}
           returnFocus={item.returnFocus}
           onClose={item.onClose}
           onCreated={({ id, displayCode, title }, stays) => {

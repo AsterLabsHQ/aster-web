@@ -2607,8 +2607,70 @@ export interface components {
       rootSort?: components['schemas']['RecordTreeSort']
       treeId: components['schemas']['Id']
     }
+    /** @description Date fields of the view's work item type that place an item on the calendar: one date range field, or one or two date fields. To load a period, filter the start field with within, or combine lte and gte on two date fields. */
+    ProjectViewCalendarSettings: {
+      /** @description Last day of the item. Omit it for a date range field or a single day. */
+      endFieldId?: components['schemas']['Id']
+      startFieldId: components['schemas']['Id']
+    }
+    ProjectViewEditInput: components['schemas']['SavedViewWritableFields'] & {
+      /** @description Explicitly replace query criteria or change a shared view audience. A shared view requires a direct project administrator. */
+      replaceCriteria?: boolean
+      revision: components['schemas']['ProjectViewSettingsRevision']
+    }
+    /** @description Opaque actor-bound precondition for the current active or deleted saved view. */
+    ProjectViewLifecycleRevision: string
+    /** @description Opaque caller-scoped fixed view membership precondition. */
+    ProjectViewMembershipRevision: string
     /** @description Opaque revision of the caller's readable view settings and active fixed members. */
     ProjectViewReadRevision: string
+    ProjectViewScheduleLevel: {
+      columns: components['schemas']['Id'][]
+      level: number
+    }
+    ProjectViewScheduleNodeFilter: {
+      /** @description Current project member IDs. This filter cannot be included in a project template. */
+      assigneeIds?: components['schemas']['Id'][]
+      /** @description Substring of the readable node name. */
+      name?: string
+      /** @description True selects nodes with at least one actual date. False selects undated nodes including nodes without a stored schedule. Omission includes in-window dates and explicit undated schedules. */
+      scheduled?: boolean
+      scheduleRequired?: boolean
+      statuses?: ('inactive' | 'waiting' | 'active' | 'completed' | 'skipped')[]
+    }
+    /** @description Enables the schedule projection for a saved list or tree view. Omission on a replaceCriteria update removes it. */
+    ProjectViewScheduleSettings: {
+      /** @description Omit to place work items by their schedule dates. An update without replaceCriteria keeps the saved calendar if this is omitted. A response omits it if the caller cannot read one of the fields. */
+      calendar?: components['schemas']['ProjectViewCalendarSettings']
+      /** @description Schedule-specific display columns. Omission uses the default eligible columns and an empty array displays title only. */
+      columns?: components['schemas']['Id'][]
+      /**
+       * @description Layout that opens first. table shows the list or tree. An update without replaceCriteria keeps the saved layout if this is omitted.
+       * @default table
+       * @enum {string}
+       */
+      layout: 'table' | 'gantt' | 'calendar'
+      /** @description Schedule display columns for unique levels within the configured tree. List views have no level overrides. */
+      levels?: components['schemas']['ProjectViewScheduleLevel'][]
+      nodeFilter?: components['schemas']['ProjectViewScheduleNodeFilter']
+      /** @default false */
+      showDependencies: boolean
+      /** @default false */
+      showTasks: boolean
+    }
+    ProjectViewSettings: components['schemas']['SavedViewMetadata'] & {
+      /** @description The caller can add to this fixed view under the complete authority required by its capacity limit. */
+      canAddFixedMembers?: boolean
+      /** @description The caller may request a full replacement of criteria. */
+      canReplaceCriteria: boolean
+      /** @description Current deletion precondition for the private owner or a direct shared-view administrator. */
+      lifecycleRevision?: components['schemas']['ProjectViewLifecycleRevision']
+      /** @description Current fixed membership proof on the editable view detail and mutation responses. */
+      membershipRevision?: components['schemas']['ProjectViewMembershipRevision']
+      revision: components['schemas']['ProjectViewSettingsRevision']
+    }
+    /** @description Opaque version of the caller's visible saved view settings. */
+    ProjectViewSettingsRevision: string
     ProjectWorkflow: {
       id: components['schemas']['Id']
       /** @description May be empty while editing. Publication requires an initial status. */
@@ -3964,6 +4026,97 @@ export interface components {
     }[]
     /** Format: int64 */
     RoleDefaultsRevision: number
+    SavedViewInput: components['schemas']['SavedViewWritableFields'] & {
+      /** @description Create-only access settings for shared views. Omission uses project-wide access with an empty grant roster. */
+      access?: components['schemas']['ViewAccessSettings']
+      /** @description Create-only seed for a fixed view. IDs must identify active readable work items of the selected type in this project. */
+      recordIds?: components['schemas']['WorkItemId'][]
+    }
+    SavedViewMetadata: {
+      /** @description Access mode for a shared view. The access endpoint returns the roster to project administrators. */
+      accessMode?: components['schemas']['ViewAccessMode']
+      assigneeId?: components['schemas']['Id']
+      businessLineFilter?: components['schemas']['BusinessLineFilter']
+      /** @description The caller can delete the view subject to existing module bindings. */
+      canDelete: boolean
+      /** @description The caller can save readable view settings and manage fixed membership for a fixed view. */
+      canEdit: boolean
+      /** @description The caller can read and replace access settings on the shared view. */
+      canManageAccess: boolean
+      /** @description The caller is authorized to execute the view criteria through the applicable query operation. Tree views use query-tree or query-schedule when enabled. Flat export and saved metric chart queries are unavailable for trees. */
+      canQuery: boolean
+      columns?: components['schemas']['Id'][]
+      /**
+       * @description Visible query audience for a shared view. Private views omit this field.
+       * @enum {string}
+       */
+      criteriaAudience?: 'view_readers' | 'project_administrators'
+      descending: boolean
+      fieldSorts?: components['schemas']['RecordQueryFieldSort'][]
+      filter?: components['schemas']['RecordQueryFilter']
+      formulaSort?: components['schemas']['RecordQueryFormulaSort']
+      groupFieldId?: components['schemas']['Id']
+      id: components['schemas']['Id']
+      /** @enum {string} */
+      mode: 'list' | 'board' | 'metrics' | 'tree'
+      name: string
+      /** @description Named filters available to this reader. Conditions on unreadable fields, types or sprints are removed. Filters with no remaining conditions are omitted. Pass the IDs of the selected filters in quickFilterIds. */
+      quickFilters?: components['schemas']['ViewQuickFilter'][]
+      schedule?: components['schemas']['ProjectViewScheduleSettings']
+      /**
+       * @description The fixed value identifies a fixed view. Omitted scope means condition.
+       * @enum {string}
+       */
+      scope?: 'condition' | 'fixed'
+      search?: string
+      /** @description Some saved filters, formula ordering, columns, or grouping settings need review after project configuration changes. */
+      stale?: boolean
+      statusId?: components['schemas']['Id']
+      tree?: components['schemas']['ProjectTreeViewSettings']
+      typeId?: components['schemas']['Id']
+      /** @enum {string} */
+      visibility: 'private' | 'shared'
+    }
+    SavedViewWritableFields: {
+      assigneeId?: components['schemas']['Id']
+      /** @description Local line IDs must belong to this project's space. Shared views with local IDs are excluded when capturing a reusable project template. */
+      businessLineFilter?: components['schemas']['BusinessLineFilter']
+      /** @description Ordered custom field IDs and built-in column keys. Omission uses defaults. An empty array shows title only. */
+      columns?: components['schemas']['Id'][]
+      /**
+       * @description Shared views default to view_readers on create. On update, omission preserves the current audience. A direct project administrator can change it with replaceCriteria. The view_readers audience requires readable criteria and dependencies.
+       * @enum {string}
+       */
+      criteriaAudience?: 'view_readers' | 'project_administrators'
+      /** @description Fallback title ordering in the absence of formula or explicit query ordering. */
+      descending?: boolean
+      /** @description Saved ordering for list and board views, not combined with formulaSort. An explicit sort, formulaSort or fieldSorts in a query or query export takes precedence. Tree and schedule queries keep their own order. */
+      fieldSorts?: components['schemas']['RecordQueryFieldSort'][]
+      /** @description Saved structured filter for the selected work item type. An explicit query filter intersects this condition. */
+      filter?: components['schemas']['RecordQueryFilter']
+      /** @description Saved formula ordering for the selected work item type. An explicit sort or formulaSort in a query or query export takes precedence. */
+      formulaSort?: components['schemas']['RecordQueryFormulaSort']
+      /** @description Optional select field to group the board of a single work item type. */
+      groupFieldId?: components['schemas']['Id']
+      /** @enum {string} */
+      mode: 'list' | 'board' | 'metrics' | 'tree'
+      name: string
+      /** @description Named filters that readers of the view switch on and off. A filter on fields that the caller cannot read is left out. */
+      quickFilters?: components['schemas']['ViewQuickFilter'][]
+      schedule?: components['schemas']['ProjectViewScheduleSettings']
+      /**
+       * @description Defaults to condition on create. On update, omission preserves the stored scope.
+       * @enum {string}
+       */
+      scope?: 'condition' | 'fixed'
+      search?: string
+      /** @description A workflow status for the selected type, or a status category for an all-types view. */
+      statusId?: components['schemas']['Id']
+      tree?: components['schemas']['ProjectTreeViewSettings']
+      typeId?: components['schemas']['Id']
+      /** @enum {string} */
+      visibility: 'private' | 'shared'
+    }
     SaveProjectDefinitionDraft: {
       baseProjectRevision: components['schemas']['Revision']
       /** @description Complete replacement of the draft definitions. The server assigns the nested revision. */
@@ -4413,6 +4566,44 @@ export interface components {
     }
     /** @description Typed field values keyed by stable field ID. */
     Values: Record<string, components['schemas']['FieldValue']>
+    ViewAccessGrant: {
+      memberId: components['schemas']['Id']
+      /**
+       * @description A viewer can open the view and query accessible records. A collaborator can also save view settings and manage membership on a fixed project view.
+       * @enum {string}
+       */
+      role: 'viewer' | 'collaborator'
+    }
+    /** @description The array may be empty. Each memberId may appear once, regardless of role. */
+    ViewAccessGrants: components['schemas']['ViewAccessGrant'][]
+    ViewAccessGroupGrant: {
+      groupId: components['schemas']['Id']
+      /**
+       * @description The view role for eligible members of the permission group.
+       * @enum {string}
+       */
+      role: 'viewer' | 'collaborator'
+    }
+    /** @description Each groupId may appear once, regardless of role. Member and group grants count toward the same 200-grant limit. */
+    ViewAccessGroupGrants: components['schemas']['ViewAccessGroupGrant'][]
+    /**
+     * @description Project mode admits eligible project members. Restricted mode admits project administrators and eligible project members with direct or effective permission group grants.
+     * @enum {string}
+     */
+    ViewAccessMode: 'project' | 'restricted'
+    ViewAccessSettings: {
+      grants: components['schemas']['ViewAccessGrants']
+      /** @description Optional permission group grants at creation. Omission starts with an empty array. */
+      groupGrants?: components['schemas']['ViewAccessGroupGrants']
+      mode: components['schemas']['ViewAccessMode']
+    }
+    ViewQuickFilter: {
+      filter: components['schemas']['RecordQueryFilter']
+      /** @description Unique in the view. A new filter gets its ID from the client. */
+      id: components['schemas']['Id']
+      /** @description Unique in the view. */
+      name: string
+    }
     /**
      * Format: int64
      * @description Revision zero denotes the built-in Monday through Friday calendar.
@@ -7107,6 +7298,148 @@ export interface operations {
           'application/json': components['schemas']['RecordBatchUpdatePreview']
         }
       }
+      default: components['responses']['Error']
+    }
+  }
+  listSavedViews: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Visible saved views */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['ProjectViewSettings'][]
+          }
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createSavedView: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SavedViewInput']
+      }
+    }
+    responses: {
+      /** @description Saved view */
+      201: {
+        headers: {
+          /** @description Relative URI of the saved view metadata. */
+          Location?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProjectViewSettings']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSavedView: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Visible saved view metadata */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectViewSettings']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateSavedView: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProjectViewEditInput']
+      }
+    }
+    responses: {
+      /** @description Updated saved view */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectViewSettings']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  deleteSavedView: {
+    parameters: {
+      query: {
+        revision: components['schemas']['ProjectViewLifecycleRevision']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The saved view is absent from active views. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

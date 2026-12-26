@@ -7,7 +7,6 @@ import {
   lifecycleGrants,
   recordFields,
   recordRevision,
-  scalar,
   schedule,
   statusCategory,
 } from './fields'
@@ -27,6 +26,8 @@ import {
   type Registry,
   type Schemas,
 } from './operations'
+import { fieldSorts, formulaSort, recordFilter } from './record-criteria'
+export { connectSavedViews } from './saved-views'
 
 const count = z.int().check(z.nonnegative())
 type Snapshot = Schemas['WorkItemQuerySnapshot']
@@ -71,149 +72,14 @@ const recordPage = z.object({
   total: z.exactOptional(count),
   position: z.exactOptional(count),
 })
-type Filter = Schemas['RecordQueryFilter']
-const dateOffset = z.int().check(z.gte(-999), z.lte(999))
-const predicate = {
-  operator: z.enum([
-    'eq',
-    'ne',
-    'lt',
-    'lte',
-    'gt',
-    'gte',
-    'contains',
-    'is_empty',
-    'is_set',
-    'any_of',
-    'none_of',
-    'all_of',
-    'not_contains',
-    'within',
-  ]),
-  value: z.exactOptional(scalar),
-  includeCurrentMember: z.exactOptional(z.literal(true)),
-  relativeDate: z.exactOptional(
-    z
-      .strictObject({
-        unit: z.enum(['day', 'week', 'month']),
-        from: dateOffset,
-        to: dateOffset,
-      })
-      .check(z.refine(({ from, to }) => from <= to)),
-  ),
-}
-const choices = new Set(['status', 'type', 'state', 'sprint'])
-const dates = new Set(['start_date', 'due_date', 'created_at', 'updated_at'])
-function validOperand({
-  operator,
-  property,
-  part,
-  value,
-  includeCurrentMember,
-  relativeDate,
-}: Filter) {
-  if (operator === 'is_empty' || operator === 'is_set')
-    return (
-      property !== 'state' &&
-      value === undefined &&
-      includeCurrentMember === undefined &&
-      relativeDate === undefined
-    )
-  if (
-    operator === 'any_of' ||
-    operator === 'none_of' ||
-    operator === 'all_of'
-  ) {
-    if (part !== undefined || relativeDate !== undefined) return false
-    if (property !== undefined && property !== 'assignee')
-      return (
-        choices.has(property) &&
-        operator !== 'all_of' &&
-        includeCurrentMember === undefined &&
-        Array.isArray(value)
-      )
-    return value === undefined
-      ? includeCurrentMember === true
-      : Array.isArray(value)
-  }
-  if (
-    includeCurrentMember !== undefined ||
-    property === 'state' ||
-    property === 'sprint'
-  )
-    return false
-  if (property === 'assignee' && (operator === 'eq' || operator === 'ne'))
-    return false
-  if (
-    (relativeDate !== undefined || operator === 'within') &&
-    property !== undefined &&
-    !dates.has(property)
-  )
-    return false
-  if (relativeDate !== undefined)
-    return (
-      value === undefined &&
-      (operator === 'lt' ||
-        operator === 'lte' ||
-        operator === 'gt' ||
-        operator === 'gte' ||
-        operator === 'within')
-    )
-  if (operator === 'within')
-    return typeof value === 'object' && !Array.isArray(value)
-  if (operator === 'contains' || operator === 'not_contains')
-    return typeof value === 'string'
-  return value !== undefined
-}
-const leaf = z
-  .union([
-    z.strictObject({
-      fieldId: id,
-      part: z.exactOptional(z.enum(['start', 'end'])),
-      ...predicate,
-    }),
-    z.strictObject({
-      property: z.enum([
-        'title',
-        'number',
-        'type',
-        'status',
-        'assignee',
-        'created_at',
-        'updated_at',
-        'start_date',
-        'due_date',
-        'estimate_minutes',
-        'state',
-        'sprint',
-      ]),
-      ...predicate,
-    }),
-  ])
-  .check(z.refine(validOperand))
-
-function filterAt(level: number): z.ZodMiniType<Filter> {
-  if (level === 4) return leaf
-  const children = z
-    .array(filterAt(level + 1))
-    .check(z.minLength(1), z.maxLength(64))
-  return z.union([
-    z.strictObject({ all: children }),
-    z.strictObject({ any: children }),
-    leaf,
-  ])
-}
-function nodes(filter: Filter): number {
-  const children = filter.all ?? filter.any ?? []
-  return children.reduce((total, item) => total + nodes(item), 1)
-}
-const recordFilter = filterAt(1).check(
-  z.refine((filter) => nodes(filter) <= 64),
-)
-const direction = z.enum(['asc', 'desc'])
 type Query = Pick<
   Body<'queryRecords'>,
   | 'typeIds'
+  | 'viewId'
+  | 'quickFilterIds'
+  | 'fieldIds'
+  | 'formulaSort'
+  | 'sort'
   | 'search'
   | 'filter'
   | 'fieldSorts'
@@ -222,37 +88,35 @@ type Query = Pick<
   | 'includeTotal'
   | 'positionOf'
 >
-const recordQuery: z.ZodMiniType<Query> = z.strictObject({
-  typeIds: z.array(id).check(z.length(1)),
-  search: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
-  filter: z.exactOptional(recordFilter),
-  fieldSorts: z.exactOptional(
-    z
-      .array(
-        z.union([
-          z.strictObject({ fieldId: id, direction }),
-          z.strictObject({
-            property: z.enum([
-              'title',
-              'number',
-              'status',
-              'created_at',
-              'updated_at',
-              'start_date',
-              'due_date',
-              'manual',
-            ]),
-            direction,
-          }),
-        ]),
-      )
-      .check(z.minLength(1), z.maxLength(3)),
-  ),
-  limit: z.int().check(z.gte(1), z.lte(100)),
-  offset: z.exactOptional(z.int().check(z.gte(0), z.lte(1_000_000))),
-  includeTotal: z.boolean(),
-  positionOf: z.exactOptional(recordId),
-})
+const recordQuery: z.ZodMiniType<Query> = z
+  .strictObject({
+    typeIds: z.array(id).check(z.length(1)),
+    viewId: z.exactOptional(id),
+    quickFilterIds: z.exactOptional(
+      z.array(id).check(z.maxLength(10), z.refine(distinct)),
+    ),
+    fieldIds: z.exactOptional(z.array(id).check(z.maxLength(84))),
+    sort: z.exactOptional(
+      z.enum(['created_desc', 'created_asc', 'title_asc', 'title_desc']),
+    ),
+    formulaSort: z.exactOptional(formulaSort),
+    search: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
+    filter: z.exactOptional(recordFilter),
+    fieldSorts: z.exactOptional(fieldSorts),
+    limit: z.int().check(z.gte(1), z.lte(100)),
+    offset: z.exactOptional(z.int().check(z.gte(0), z.lte(1_000_000))),
+    includeTotal: z.boolean(),
+    positionOf: z.exactOptional(recordId),
+  })
+  .check(
+    z.refine(
+      (query) =>
+        (query.quickFilterIds === undefined || query.viewId !== undefined) &&
+        [query.sort, query.formulaSort, query.fieldSorts].filter(
+          (order) => order !== undefined,
+        ).length <= 1,
+    ),
+  )
 
 function records(max: number) {
   return z.strictObject({

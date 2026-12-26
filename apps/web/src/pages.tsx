@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import {
   useAddress,
   usePath,
+  moduleAddress,
+  viewAddress,
   type Address,
   type PlaceAt,
   type SpaceAddress,
@@ -52,6 +54,7 @@ function later<Place>(
 }
 
 const Members = later(async () => (await import('./members')).MembersRoute)
+const List = later(async () => (await import('./list')).ListRoute)
 
 // Every page of the product. An address without a page does not compile. The entries of
 // the rail are in `rail.tsx`, those of the sidebar in `space-menu.tsx`.
@@ -100,11 +103,8 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
       async () => (await import('./project-settings')).ProjectSettingsRoute,
     ),
   },
-  '/s/$spaceId/p/$projectId/m/$moduleId': {
-    Page: later(async () => (await import('./list')).ListRoute),
-  },
-  // Until the pages of views exist, the address of a view shows its project.
-  '/s/$spaceId/p/$projectId/v/$viewId': { Page: ProjectRoute, first: true },
+  [moduleAddress]: { Page: List },
+  [viewAddress]: { Page: List },
   '/s/$spaceId/p/$projectId/r/$recordId': {
     // The page of a work item brings the reader of Markdown with it.
     Page: later(async () => (await import('./record')).RecordRoute),

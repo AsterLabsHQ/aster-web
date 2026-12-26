@@ -9,6 +9,7 @@ import {
   reportError,
   validateDrawer,
   validateEmpty,
+  validateView,
   validAddress,
   validPlace,
 } from '../../apps/web/src/policy'
@@ -45,6 +46,33 @@ it('limits the initial URL to the route-specific allowlist', () => {
   const settings = { ...valid, pathname: '/s/a/p/b/settings' }
   expect(validAddress({ ...settings, search: '?section=types' })).toBe(true)
   expect(validAddress(settings)).toBe(false)
+})
+
+it('keeps quick filter IDs on a view and the All override on a module only', () => {
+  const view = { pathname: '/s/a/p/b/v/c', hash: '' }
+  const list = { ...view, pathname: '/s/a/p/b/m/story' }
+  const search = '?quickFilterIds=1%2Cdoing.now&record=' + recordId
+  expect(validAddress({ ...view, search })).toBe(true)
+  expect(validateView(parseSearch(search))).toEqual({
+    quickFilterIds: '1,doing.now',
+    record: recordId,
+  })
+  expect(validAddress({ ...list, search })).toBe(false)
+  expect(validAddress({ ...list, search: '?all=1' })).toBe(true)
+  expect(validAddress({ ...list, search: '?all=0' })).toBe(false)
+  expect(validAddress({ ...view, search: '?all=1' })).toBe(false)
+  for (const value of [
+    '',
+    'a,a',
+    'x,,y',
+    '..',
+    'a%2Fb',
+    'a&quickFilterIds=b',
+    'a,b,c,d,e,f,g,h,i,j,k',
+  ])
+    expect(validAddress({ ...view, search: '?quickFilterIds=' + value })).toBe(
+      false,
+    )
 })
 
 it('reads the token only from an exact invitation link', () => {

@@ -15,6 +15,7 @@ import type {
 } from '@aster/ui'
 import type { PersonChoice, ViewField, ViewQuery } from '@aster/view-query'
 import type { ComponentProps, ReactNode } from 'react'
+import type { ViewSchedule } from './records/view-types'
 
 export type WorkItemType = ComponentProps<typeof TypeIcon>['type']
 
@@ -247,6 +248,7 @@ export type WorkItemDetail = {
 // The answered items of the days that a person looks at. The caller loads them when the days change.
 export type WorkItemDays = {
   readonly items: readonly WorkItem[]
+  readonly calendar?: ViewSchedule['calendar']
   readonly loading: boolean
   readonly onRangeChange: (first: CalendarDate, last: CalendarDate) => void
 }
@@ -256,8 +258,8 @@ export type WorkItemStart = Partial<BoardList> & {
   readonly day?: CalendarDate | undefined
 }
 
-// Each one has its entry in `view-list.tsx`.
-export type WorkItemView = 'table' | 'gantt' | 'board' | 'calendar'
+// Each one has its entry in `view-looks.ts`.
+export type WorkItemView = NonNullable<ViewSchedule['layout']> | 'board'
 
 // The server took some of the changes before it refused the next ones.
 export type WorkItemRefusal = {
