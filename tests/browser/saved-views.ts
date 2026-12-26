@@ -137,7 +137,8 @@ export async function serveViews(page: Page, role = 'admin') {
       if (expected !== view.revision)
         return rejected(route, 409, 'stale_view_revision')
       expect(fields.visibility).toBe(view.visibility)
-      const { search, filter, fieldSorts, descending, quickFilters } = view
+      const { search, filter, fieldSorts, descending, quickFilters, board } =
+        view
       const keep =
         replaceCriteria === true
           ? {}
@@ -148,7 +149,14 @@ export async function serveViews(page: Page, role = 'admin') {
               descending,
               ...(quickFilters && { quickFilters }),
             }
-      return route.fulfill({ json: store(id, { ...keep, ...fields }) })
+      const boardOnly = fields.mode === 'board' && { board }
+      return route.fulfill({
+        json: store(id, {
+          ...keep,
+          ...(board && boardOnly),
+          ...fields,
+        }),
+      })
     },
   )
   return { state, initial, edits, creates, deleted, reads, competingSave }

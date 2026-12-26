@@ -14,6 +14,7 @@ import type {
   RecordCondition,
   RecordFilter,
   RecordGroupBy,
+  RecordLaneBy,
   RecordQuestion,
   RecordSelector,
   RecordSort,
@@ -71,6 +72,27 @@ export function groupBy(
   if (id === task.owner && type.isTask) return { property: 'assignee' }
   const field = type.fields.find((one) => id === fieldPrefix + one.id)
   return field && groupable(field.kind) ? { fieldId: field.id } : undefined
+}
+
+// Lanes need one value for each item, or its people.
+export function laneBy(type: RecordType, id: string): RecordLaneBy | undefined {
+  const by = groupBy(type, id)
+  if (!by) return
+  if ('property' in by) {
+    const { property } = by
+    return property === 'assignee' ? { property } : undefined
+  }
+  const field = type.fields.find((one) => one.id === by.fieldId)
+  const nested =
+    field?.options?.some(({ parentId }) => parentId !== undefined) === true
+  return field?.kind === 'select' && !nested ? by : undefined
+}
+
+export function laneFields(type: RecordType, owner: string) {
+  return [
+    { id: task.owner, name: owner },
+    ...type.fields.map(({ id, name }) => ({ id: fieldPrefix + id, name })),
+  ].filter(({ id }) => laneBy(type, id) !== undefined)
 }
 
 // The field in the toolbar for a grouping of the server.

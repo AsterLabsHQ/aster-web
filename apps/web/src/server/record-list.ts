@@ -75,11 +75,15 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
     }
   }
   return {
-    group: (question, groupBy, signal) => {
+    group: (question, { groupBy, swimlaneBy }, signal) => {
       const { fieldIds: _, ...query } = recordQuery(question)
       return read(
         question,
-        api.groupRecords(question.projectId, { query, groupBy }, signal),
+        api.groupRecords(
+          question.projectId,
+          { query, groupBy, ...(swimlaneBy && { swimlaneBy }) },
+          signal,
+        ),
       )
     },
     query: async (question, { offset, limit, forBoard }, signal) => {

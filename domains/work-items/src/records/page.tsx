@@ -28,7 +28,7 @@ import type {
   WorkItemStart,
 } from '../types'
 import { useSaves } from '../use-saves'
-import { isSorted } from './view'
+import { dividersOf, isSorted } from './view'
 import { createPart } from '../part'
 import { PartLoader } from '../part-loader'
 import type { MoveContext } from './move-dialog'
@@ -157,6 +157,7 @@ export function RecordListPage({
     members: directory,
     sorted: isSorted(type, views.current, draft),
     field,
+    ...dividersOf(draft),
     board,
     revision: views.current?.revision,
     onUnavailable: views.onUnavailable,
@@ -185,7 +186,7 @@ export function RecordListPage({
     button: FormDialogProps['returnFocus'],
   ) {
     setDay(start.day)
-    setPreset(list.preset(start.columnId))
+    setPreset(list.preset(start))
     setOpener(button ?? focus.ref)
     setCreating(true)
   }

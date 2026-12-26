@@ -298,6 +298,52 @@ async function orders(page: Page) {
   )
 }
 
+async function crosses(page: Page) {
+  // Few enough that both lanes fit on the screen.
+  const { state } = await show(page, {
+    counts: [8, 4],
+    prepare: ({ state }) => {
+      state.rows = state.rows.slice(0, 12)
+    },
+  })
+  await button(page, 'Board settings').click()
+  await page.getByRole('menuitemradio', { name: 'Area' }).click()
+  const lane = (name: string) =>
+    board(page).getByRole('group', { name: new RegExp('^' + name + ' \\d') })
+  const cell = (column: string, name: string) =>
+    board(page).getByRole('listbox', {
+      name: new RegExp('^' + column + ' ' + name + ' '),
+    })
+  await expect(card(cell('Open', 'App'), story(2))).toBeVisible()
+  await expect(lane('Web')).toBeVisible()
+  async function pull(title: string, column: string, name: string) {
+    const from = await card(board(page), title).boundingBox()
+    const to = await cell(column, name).boundingBox()
+    if (!from || !to) throw Error('BOARD_PLACE')
+    await page.mouse.move(from.x + 40, from.y + 40)
+    await page.mouse.down()
+    await page.mouse.move(to.x + 60, to.y + 40, { steps: 12 })
+    await page.mouse.up()
+  }
+  // The column and the lane change in one request.
+  await pull(story(2), 'In progress', 'Web')
+  await expect(card(cell('In progress', 'Web'), story(2))).toBeVisible()
+  await expect.poll(() => state.changes).toHaveLength(1)
+  expect(state.changes[0]).toMatchObject({
+    status: 'doing',
+    values: { area: 'web' },
+  })
+  expect([state.batches, state.ranks]).toEqual([[], []])
+  // A new item takes the value of its lane.
+  await serveCreating(page)
+  await button(lane('Web'), /^New item in Web/).click()
+  await expect(
+    page
+      .getByRole('dialog', { name: 'New Story' })
+      .getByRole('combobox', { name: /^Area/ }),
+  ).toHaveText('Web', { timeout: 20_000 })
+}
+
 async function reads(page: Page) {
   const { state } = await show(page, { role: 'viewer' })
   await card(page, story(2)).click({ modifiers: ['Control'] })
@@ -347,5 +393,6 @@ export const boardFlows = [
   ['a column starts a new item with its value', 'editor', adds],
   ['a grouped table folds and moves an edited item', 'editor', groups],
   ['rows are put in order by hand', 'editor', orders],
+  ['a card goes to another column and lane at once', 'editor', crosses],
   ['a viewer reads a board', 'viewer', reads],
 ] as const

@@ -193,6 +193,8 @@ export type WorkItemGroup = {
   readonly blank: boolean
   readonly title: string
   readonly count: number
+  // More items than this are too many for a column.
+  readonly limit?: number | undefined
 }
 
 export type WorkItemBoard = {
@@ -204,8 +206,8 @@ export type WorkItemBoard = {
   readonly selectionLimit?: { readonly count: number; readonly reason: string }
   readonly addsCard?: (
     id: string,
-    destination: string,
-    source: string,
+    destination: BoardList,
+    source: BoardList,
   ) => boolean
   readonly field: string
   readonly laneField?: string | undefined

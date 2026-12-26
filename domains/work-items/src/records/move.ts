@@ -125,6 +125,14 @@ export function cardChanges(
   return { changes, forms, archiveIds }
 }
 
+// One change for each item, also when it goes to another column and another lane.
+export function together(changes: readonly WorkItemChange[]) {
+  const all = new Map<string, WorkItemChange>()
+  for (const { id, patch } of changes)
+    all.set(id, { id, patch: { ...all.get(id)?.patch, ...patch } })
+  return [...all.values()]
+}
+
 // The project has one order. A visible gap needs just one neighboring record.
 export async function placementOf(
   { place, cardIds }: BoardMove,

@@ -1282,6 +1282,25 @@ try {
           ],
         },
       })
+    if (
+      url.pathname.endsWith('/records:group') &&
+      route.request().postDataJSON().groupBy.property === 'status'
+    )
+      return route.fulfill({
+        json: {
+          configRevision: 1,
+          total: 1,
+          unreadable: 0,
+          groups: [
+            {
+              key: 'open',
+              count: 1,
+              statusName: mark('brand'),
+              statusCategory: 'todo',
+            },
+          ],
+        },
+      })
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
@@ -1510,6 +1529,19 @@ try {
       await inspect('savedNew')
       await button('savedAs').click()
       await inspect('savedAsNew')
+      const board = page.getByRole('tab', {
+        name: mark('tabBoard'),
+        exact: true,
+      })
+      await board.click()
+      await button('boardSettings').click()
+      await page.getByRole('menuitem').waitFor()
+      await check('board settings')
+      await page.getByRole('menuitem').click()
+      await inspect('boardLimits')
+      await page
+        .getByRole('tab', { name: mark('tabTable'), exact: true })
+        .click()
       await button('viewGroup').click()
       await page
         .getByRole('option', { name: mark('project'), exact: true })
@@ -1517,9 +1549,7 @@ try {
       await check('group panel')
       await page.keyboard.press('Escape')
       await check('grouped table')
-      await page
-        .getByRole('tab', { name: mark('tabBoard'), exact: true })
-        .click()
+      await board.click()
       await page.getByRole('option').first().waitFor()
       await check('board')
       return

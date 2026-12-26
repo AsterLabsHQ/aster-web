@@ -63,7 +63,7 @@ export type BoardProps = (
         readonly order: 'manual' | 'sorted'
         readonly selectionLimit?: { count: number; reason: string } | undefined
         readonly addsCard?:
-          | ((id: string, destination: string, source: string) => boolean)
+          | ((id: string, destination: BoardList, source: BoardList) => boolean)
           | undefined
         readonly targets: (
           cardIds: readonly string[],

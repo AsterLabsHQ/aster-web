@@ -71,9 +71,12 @@ function useCard(context: BoardContext) {
       title: item.title,
       type: item.type,
       priority: urgency?.kind === 'options' ? urgency.options[0] : undefined,
-      // The column already tells the value of its own field.
+      // The column and the lane already tell the values of their fields.
       facts: schema.card.flatMap((id): BoardFact[] => {
-        const field = fields.find((one) => one.id === id && id !== board.field)
+        const field = fields.find(
+          (one) =>
+            one.id === id && id !== board.field && id !== board.laneField,
+        )
         const shown = field && content(item, field)
         return shown
           ? [

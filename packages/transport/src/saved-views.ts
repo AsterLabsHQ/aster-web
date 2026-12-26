@@ -18,7 +18,7 @@ import {
   recordFilter,
   type Filter,
 } from './record-criteria'
-import { recordGroupBy } from './record-query'
+import { boardLaneBy, recordGroupBy } from './record-query'
 
 const columns = z.array(id).check(z.maxLength(84), z.refine(distinct))
 const nodeFilter = z.strictObject({
@@ -59,6 +59,41 @@ const schedule = z.strictObject({
   colorBy: z.exactOptional(recordGroupBy),
 }) satisfies z.ZodMiniType<Schedule>
 
+// An empty one takes the lanes and the limits away.
+const board = z.strictObject({
+  swimlaneBy: z.exactOptional(boardLaneBy),
+  columnLimits: z.exactOptional(
+    z
+      .array(
+        z.strictObject({
+          statusId: id,
+          limit: z.int().check(z.gte(1), z.lte(2_147_483_647)),
+        }),
+      )
+      .check(
+        z.maxLength(1000),
+        z.refine((limits) => distinct(limits.map((one) => one.statusId))),
+      ),
+  ),
+}) satisfies z.ZodMiniType<Schemas['ProjectBoardViewSettings']>
+// Lanes and limits belong to the statuses of a workflow.
+function validBoard({
+  board,
+  mode,
+  groupBy,
+  groupFieldId,
+}: Pick<
+  Schemas['ProjectViewSettings'],
+  'board' | 'mode' | 'groupBy' | 'groupFieldId'
+>) {
+  return (
+    board === undefined ||
+    (mode === 'board' &&
+      groupFieldId === undefined &&
+      (groupBy === undefined || groupBy.property === 'status'))
+  )
+}
+
 type QuickFilter = Omit<Schemas['ViewQuickFilter'], 'filter'> & {
   filter: Filter
 }
@@ -85,6 +120,7 @@ const settings = {
   groupBy: z.exactOptional(recordGroupBy),
   columns: z.exactOptional(z.array(id)),
   schedule: z.exactOptional(schedule),
+  board: z.exactOptional(board),
   filter: z.exactOptional(recordFilter),
   formulaSort: z.exactOptional(formulaSort),
   quickFilters: z.exactOptional(quickFilters),
@@ -131,6 +167,7 @@ const view = z
             item.scope !== 'fixed')) &&
         (item.mode !== 'list' || (item.schedule?.levels?.length ?? 0) === 0) &&
         (item.mode !== 'board' || item.schedule === undefined) &&
+        validBoard(item) &&
         (item.formulaSort === undefined ||
           (item.fieldSorts?.length ?? 0) === 0) &&
         (item.groupBy === undefined || item.groupFieldId === undefined),
@@ -156,6 +193,7 @@ function validList(input: Fields<Schemas['SavedViewWritableFields']>) {
     (input.fieldSorts === undefined || input.formulaSort === undefined) &&
     (input.groupBy === undefined || input.groupFieldId === undefined) &&
     (input.mode !== 'board' || input.schedule === undefined) &&
+    validBoard(input) &&
     (input.schedule?.levels?.length ?? 0) === 0
   )
 }

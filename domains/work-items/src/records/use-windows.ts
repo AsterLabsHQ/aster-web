@@ -12,13 +12,16 @@ import type {
   RecordType,
 } from '../record/api'
 import type { WorkItem, WorkItemRows, WorkItemSchema } from '../types'
-import { columnsOf, groupLayout, type GroupRange } from './groups'
-import { groupBy, inGroup } from './question'
+import { columnsOf, groupLayout, lanesOf, type GroupRange } from './groups'
+import { groupBy, inGroup, laneBy } from './question'
 
 export const windowSize = 100
+// A cell shows ten cards at first, and twenty more each time.
+const cellSize = 30
 type Question = RecordQuestion & {
   readonly revision: string | undefined
   readonly field?: string | undefined
+  readonly lane?: string | undefined
 }
 
 type Ranges = {
@@ -31,12 +34,18 @@ function empty(key: string): Ranges {
   return { key, board: new Map(), table: { start: 0, end: 0 }, closed: [] }
 }
 
+function listKey({ columnId, laneId }: BoardList) {
+  return JSON.stringify([columnId, laneId])
+}
+
 type Source = {
   api: RecordListApi
   type: RecordType
   question: RecordQuestion
   revision: string | undefined
   field: string | undefined
+  // Another field that divides the columns.
+  lane: string | undefined
   board: boolean
   schema: WorkItemSchema
   members: readonly RecordMember[]
@@ -53,6 +62,7 @@ export function useRecordWindows({
   question,
   revision,
   field,
+  lane,
   board,
   schema,
   members,
@@ -63,8 +73,10 @@ export function useRecordWindows({
 }: Source) {
   const t = useMessages()
   const by = field === undefined ? undefined : groupBy(type, field)
+  const across = lane === undefined ? undefined : laneBy(type, lane)
   const name = ['records', question.projectId, type.id]
-  const base = { ...question, revision, field }
+  const base = { ...question, revision, field, ...(across && { lane }) }
+  const size = across ? cellSize : windowSize
   // A 403 or 404 must also mask an already displayed window.
   async function checkView<Value>(
     request: Promise<Value>,
@@ -86,7 +98,10 @@ export function useRecordWindows({
     staleTime: 0,
     read: (signal) =>
       by
-        ? checkView(api.group(question, by, signal), signal)
+        ? checkView(
+            api.group(question, { groupBy: by, swimlaneBy: across }, signal),
+            signal,
+          )
         : Promise.resolve(null),
     select: (value) => value,
   })
@@ -95,6 +110,10 @@ export function useRecordWindows({
     grouped && field !== undefined
       ? columnsOf(type, schema, field, members, grouped.groups, t)
       : []
+  const lanes =
+    grouped && across && lane !== undefined
+      ? lanesOf(type, schema, lane, members, grouped, t)
+      : undefined
   const key = JSON.stringify([base, board])
   const [ranges, setRanges] = useState(() => empty(key))
   if (ranges.key !== key) setRanges(empty(key))
@@ -104,30 +123,54 @@ export function useRecordWindows({
       .ranges(ranges.table.start, ranges.table.end)
       .map((one) => [one.id, one]),
   )
+  function section(
+    id: string,
+    total: number,
+    inside: RecordQuestion,
+    range: GroupRange = { start: 0, end: 0 },
+  ) {
+    const { start, end } = range
+    return { id, total, question: { ...base, ...inside }, start, end }
+  }
+  const lists = lanes
+    ? columns.flatMap((column) =>
+        lanes.flatMap(({ id: laneId, value, counts: cells }) => {
+          const count = cells.get(column.id) ?? 0
+          return count > 0
+            ? [{ list: { columnId: column.id, laneId }, column, value, count }]
+            : []
+        }),
+      )
+    : columns.map((column) => ({
+        list: { columnId: column.id },
+        column,
+        value: undefined,
+        count: column.count,
+      }))
   const sections =
     by &&
-    columns.map(({ id, count, value }) => {
-      const range = board ? ranges.board.get(id) : table.get(id)
-      return {
-        id,
-        total: count,
-        question: { ...inGroup(question, type, by, value), revision, field },
-        start: range?.start ?? 0,
-        end: range?.end ?? 0,
-      }
+    lists.map(({ list, column, value, count }) => {
+      const inside = inGroup(question, type, by, column.value)
+      const place = listKey(list)
+      return section(
+        place,
+        count,
+        across ? inGroup(inside, type, across, value) : inside,
+        board ? ranges.board.get(place) : table.get(column.id),
+      )
     })
   const list = useWindows<RecordRow, Question, RecordPart>({
     list: name,
     question: base,
     sections,
-    size: windowSize,
+    size,
     read: (of, offset, signal) =>
       checkView(
         api.query(
           of,
           {
             offset,
-            limit: windowSize,
+            limit: size,
             forBoard: by !== undefined && !readOnly,
           },
           signal,
@@ -140,33 +183,34 @@ export function useRecordWindows({
   const total = grouped
     ? grouped.total - grouped.unreadable
     : (list.latest?.total ?? 0)
-  function onCards({ columnId }: BoardList, start: number, end: number) {
+  function onCards(at: BoardList, start: number, end: number) {
+    const place = listKey(at)
     setRanges((current) => {
       if (current.key !== key) return current
-      const last = current.board.get(columnId)
+      const last = current.board.get(place)
       if (last?.start === start && last.end === end) return current
       if (!last && start === end) return current
       const next = new Map(current.board)
-      if (start === end) next.delete(columnId)
-      else next.set(columnId, { start, end })
+      if (start === end) next.delete(place)
+      else next.set(place, { start, end })
       return { ...current, board: next }
     })
   }
   function cardAt(id: string, preferred?: BoardList) {
     if (preferred) {
-      const index = list.locate(id, preferred.columnId)
-      if (index !== undefined) return { columnId: preferred.columnId, index }
+      const index = list.locate(id, listKey(preferred))
+      if (index !== undefined) return { ...preferred, index }
     }
-    for (const { id: columnId } of columns) {
-      const index = list.locate(id, columnId)
-      if (index !== undefined) return { columnId, index }
+    for (const { list: at } of lists) {
+      const index = list.locate(id, listKey(at))
+      if (index !== undefined) return { ...at, index }
     }
     return
   }
   function rowAt(id: string) {
     if (!grouped) return list.locate(id)
     for (const { group, index, collapsed } of layout.headings) {
-      const offset = list.locate(id, group.id)
+      const offset = list.locate(id, listKey({ columnId: group.id }))
       if (!collapsed && offset !== undefined) return index + offset + 1
     }
     return
@@ -175,7 +219,13 @@ export function useRecordWindows({
     if (!grouped) return list.range(start, end)
     const rows: RecordRow[] = []
     for (const part of layout.ranges(start, end))
-      rows.push(...(await list.range(part.start, part.end, part.id)))
+      rows.push(
+        ...(await list.range(
+          part.start,
+          part.end,
+          listKey({ columnId: part.id }),
+        )),
+      )
     return rows
   }
   const layoutRevision = grouped
@@ -209,7 +259,10 @@ export function useRecordWindows({
           }
         }
         const row = head
-          ? list.item(index - head.index - 1, head.group.id)
+          ? list.item(
+              index - head.index - 1,
+              listKey({ columnId: head.group.id }),
+            )
           : list.item(index)
         return (
           row && {
@@ -254,6 +307,11 @@ export function useRecordWindows({
     total,
     grouped,
     columns,
+    lanes,
+    // The cards of a list on the board, by their place in it.
+    card: (at: BoardList, index: number) => list.item(index, listKey(at)),
+    cards: (at: BoardList, start: number, end: number) =>
+      list.range(start, end, listKey(at)),
     onCards,
     cardAt,
     tableRows,

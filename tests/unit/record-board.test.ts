@@ -8,6 +8,7 @@ import type {
 import {
   columnsOf,
   groupLayout,
+  lanesOf,
   type Group,
 } from '../../domains/work-items/src/records/groups'
 import {
@@ -17,9 +18,15 @@ import {
   moveTargets,
   placementOf,
   replaceValue,
+  together,
   type Origin,
 } from '../../domains/work-items/src/records/move'
-import { groupBy, inGroup } from '../../domains/work-items/src/records/question'
+import {
+  groupBy,
+  inGroup,
+  laneBy,
+  laneFields,
+} from '../../domains/work-items/src/records/question'
 import type { Translate } from '../../domains/work-items/src/fields/kind'
 import type { WorkItemField } from '../../domains/work-items/src/types'
 import { sectionWindows } from '../../packages/platform/src/windows'
@@ -368,4 +375,83 @@ it('eight columns in sight ask for one window each, and hidden ones for none', (
   expect(asked.map(({ section, index }) => [section, index])).toEqual(
     [0, 1, 2, 4, 5, 6, 7].map((id) => [String(id), 0]),
   )
+})
+
+describe('lanes', () => {
+  const lanes = (id: string, swimlanes: readonly RecordGroup[]) =>
+    lanesOf(
+      type,
+      schema,
+      id,
+      people,
+      {
+        configRevision: 1,
+        total: 5,
+        unreadable: 0,
+        groups: [],
+        swimlanes,
+        cells: [
+          { statusId: 'open', laneKey: 'web', count: 2 },
+          { statusId: 'doing', laneKey: 'web', count: 1 },
+          { statusId: 'open', count: 2 },
+        ],
+      },
+      t,
+    )
+  it('hold the count of each column, and stay while they are empty', () => {
+    const shown = lanes('field/area', [{ key: 'web', count: 3 }, { count: 2 }])
+    expect(summary(shown)).toEqual([
+      ['web', 'Web', 3, true],
+      ['app', 'App', 0, true],
+      [undefined, 'itemsNoValue', 2, true],
+    ])
+    const [open, doing] = columns('status', [])
+    expect(
+      shown.map(({ counts }) => [
+        counts.get(open?.id ?? ''),
+        counts.get(doing?.id ?? ''),
+      ]),
+    ).toEqual([
+      [2, 1],
+      [undefined, undefined],
+      [2, undefined],
+    ])
+  })
+  it('leave out the people without work', () => {
+    expect(
+      summary(lanes('field/reviewers', [{ key: 'maya', count: 1 }])),
+    ).toEqual([['maya', 'Maya Patel', 1, true]])
+  })
+  it('need people or one flat choice', () => {
+    expect(laneBy(type, 'field/area')).toEqual({ fieldId: 'area' })
+    for (const id of ['status', 'type', 'field/labels', 'field/urgent', 'gone'])
+      expect(laneBy(type, id)).toBeUndefined()
+    const task = { ...type, isTask: true }
+    expect(laneFields(task, 'Assignee').map(({ name }) => name)).toEqual([
+      'Assignee',
+      'Area',
+    ])
+    const nested = {
+      ...type,
+      fields: type.fields.map((one) =>
+        one.id === 'area'
+          ? { ...one, options: [{ id: 'a', label: 'A', parentId: 'b' }] }
+          : one,
+      ),
+    }
+    expect(laneBy(nested, 'field/area')).toBeUndefined()
+  })
+  it('change with the column in one patch', () => {
+    const values = new Map([['field/area', undefined]])
+    expect(
+      together([
+        { id: 'a', patch: { status: 'doing' } },
+        { id: 'b', patch: { status: 'doing' } },
+        { id: 'a', patch: { values } },
+      ]),
+    ).toEqual([
+      { id: 'a', patch: { status: 'doing', values } },
+      { id: 'b', patch: { status: 'doing' } },
+    ])
+  })
 })

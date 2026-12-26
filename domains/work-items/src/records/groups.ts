@@ -1,6 +1,11 @@
 import type { Translate } from '../fields/kind'
 import { flagsOf } from '../fields/choices'
-import type { RecordGroup, RecordMember, RecordType } from '../record/api'
+import type {
+  RecordGroup,
+  RecordGroups,
+  RecordMember,
+  RecordType,
+} from '../record/api'
 import { statusHue } from '../record/hues'
 import type { WorkItemField, WorkItemGroup, WorkItemSchema } from '../types'
 
@@ -104,6 +109,33 @@ export function columnsOf(
       count: empty?.count ?? 0,
     })
   return result
+}
+
+export type Lane = Group & {
+  readonly counts: ReadonlyMap<string, number>
+}
+
+// A project can have hundreds of people, so only those with work get a lane.
+export function lanesOf(
+  type: RecordType,
+  schema: WorkItemSchema,
+  id: string,
+  members: readonly RecordMember[],
+  { swimlanes = [], cells = [] }: RecordGroups,
+  t: Translate,
+): Lane[] {
+  const counts = new Map<string, Map<string, number>>()
+  for (const { statusId, laneKey, count } of cells) {
+    const lane = groupId(laneKey)
+    const row = counts.get(lane) ?? new Map<string, number>()
+    counts.set(lane, row.set(groupId(statusId), count))
+  }
+  const field = schema.fields.find((one) => one.id === id)
+  return columnsOf(type, schema, id, members, swimlanes, t).flatMap((lane) =>
+    lane.count > 0 || field?.type.kind !== 'person'
+      ? [{ ...lane, counts: counts.get(lane.id) ?? new Map<string, number>() }]
+      : [],
+  )
 }
 
 export type GroupRange = { readonly start: number; readonly end: number }

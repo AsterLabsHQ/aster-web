@@ -12,6 +12,7 @@ import {
   groupBy,
   groupedField,
   intersection,
+  laneBy,
   toQuestion,
   withManualOrder,
 } from './question'
@@ -19,6 +20,7 @@ import { empty, readFilter, readSort } from './view-criteria'
 import type {
   NewView,
   SavedView,
+  ViewBoard,
   ViewEdit,
   ViewQuickFilter,
   ViewSchedule,
@@ -29,6 +31,9 @@ export type ViewState = {
   readonly query: ViewQuery
   readonly look: WorkItemView
   readonly display: WorkItemDisplay
+  // The field that divides the columns of a board, and how much fits into each.
+  readonly lane: string | undefined
+  readonly limits: NonNullable<ViewBoard['columnLimits']>
   readonly calendar: ViewSchedule['calendar']
   readonly quickFilters: readonly ViewQuickFilter[]
   readonly foreign: boolean
@@ -82,6 +87,11 @@ function storedGroup(type: RecordType, saved?: SavedView) {
       : undefined
   const id = shownField(type, saved?.groupBy ?? former)
   return id === undefined ? [] : [id]
+}
+
+function shownLane(type: RecordType, by: ViewBoard['swimlaneBy']) {
+  const id = by && groupedField(by)
+  return id !== undefined && laneBy(type, id) ? id : undefined
 }
 
 function settingOf(type: RecordType, id: string | undefined) {
@@ -142,6 +152,8 @@ export function openView(type: RecordType, saved?: SavedView): ViewState {
       scale: saved?.schedule?.zoom,
       color: shownField(type, saved?.schedule?.colorBy),
     },
+    lane: shownLane(type, saved?.board?.swimlaneBy),
+    limits: saved?.board?.columnLimits ?? [],
     calendar,
     quickFilters: saved?.quickFilters ?? [],
     foreign: filter === undefined,
@@ -152,6 +164,22 @@ export function openView(type: RecordType, saved?: SavedView): ViewState {
 function groupOf({ look, query: { group } }: ViewState) {
   const [field] = group
   return look === 'board' && field === 'status' ? undefined : field
+}
+
+// Lanes and limits belong to the columns of the workflow.
+export function hasStatusColumns(draft: ViewState) {
+  return draft.look === 'board' && groupOf(draft) === undefined
+}
+
+// What stands on the board now. Other columns have neither lanes nor limits.
+export function dividersOf(draft: ViewState) {
+  const { lane, limits } = hasStatusColumns(draft)
+    ? draft
+    : { lane: undefined, limits: [] }
+  return {
+    lane,
+    limits: new Map(limits.map((one) => [one.statusId, one.limit])),
+  }
 }
 
 // Compare the server meanings. Panel row IDs and equivalent decimal spellings don't count.
@@ -177,12 +205,18 @@ function changes(
   const zoom = zoomOf(draft.display)
   const scale = !board && zoom !== undefined && zoom !== initial.display.scale
   const color = !board && initial.display.color !== draft.display.color
+  const columns = hasStatusColumns(draft)
+  const lane = columns && initial.lane !== draft.lane
+  const limits =
+    columns && JSON.stringify(initial.limits) !== JSON.stringify(draft.limits)
   const layout =
     initial.look !== draft.look ||
     (!board &&
       JSON.stringify(initial.calendar) !== JSON.stringify(draft.calendar))
   return {
     group,
+    lane,
+    limits,
     scale,
     color,
     filter,
@@ -211,13 +245,16 @@ export function canCopyView(saved: SavedView, draft: ViewState) {
 }
 
 // Without a replacement the server keeps what an edit leaves out, and refuses another
-// grouping, a first schedule and the end of one.
+// grouping, other lanes or limits, a first schedule and the end of one.
 function replaces(type: RecordType, saved: SavedView, draft: ViewState) {
-  const { criteria, group, color } = changes(type, saved, draft)
+  const { criteria, group, lane, limits, color } = changes(type, saved, draft)
   const { schedule } = settings(type, saved, draft, '', saved.visibility)
   return (
     criteria ||
     group ||
+    lane ||
+    limits ||
+    (saved.board !== undefined && !hasStatusColumns(draft)) ||
     (schedule === undefined) !== (saved.schedule === undefined) ||
     (color && schedule?.colorBy === undefined)
   )
@@ -330,6 +367,29 @@ export function viewQuestion(
   }
 }
 
+// What nobody changed goes back as it came, also when this page cannot show it. An empty
+// board takes the lanes and the limits away.
+function boardOf(
+  type: RecordType,
+  saved: SavedView | undefined,
+  draft: ViewState,
+): { board?: ViewBoard } {
+  if (!hasStatusColumns(draft)) return {}
+  const { lane, limits } = changes(type, saved, draft)
+  const { swimlaneBy, columnLimits } = saved?.board ?? {}
+  const by = lane
+    ? draft.lane === undefined
+      ? undefined
+      : laneBy(type, draft.lane)
+    : swimlaneBy
+  const kept = limits ? draft.limits : columnLimits
+  const board = {
+    ...(by && { swimlaneBy: by }),
+    ...(kept && kept.length > 0 && { columnLimits: kept }),
+  }
+  return saved?.board || Object.keys(board).length > 0 ? { board } : {}
+}
+
 function settings(
   type: RecordType,
   saved: SavedView | undefined,
@@ -365,6 +425,7 @@ function settings(
           ...(color && { colorBy: color }),
         },
       }),
+    ...boardOf(type, saved, draft),
     ...(saved?.columns !== undefined && { columns: saved.columns }),
     ...(change.group || !saved
       ? groupBy && { groupBy }
@@ -420,8 +481,9 @@ function criteria(
 function clean(type: RecordType, fields: NewView): NewView {
   const present = (id: string) => type.fields.some((field) => field.id === id)
   const column = (id: string) => id.startsWith('__') || present(id)
-  const kept = (by: RecordGroupBy | undefined) =>
-    by && (!('fieldId' in by) || present(by.fieldId)) ? by : undefined
+  function kept<By extends RecordGroupBy>(by: By | undefined) {
+    return by && (!('fieldId' in by) || present(by.fieldId)) ? by : undefined
+  }
   function remaining(node: RecordFilter): RecordFilter[] {
     if ('operator' in node)
       return 'fieldId' in node && !present(node.fieldId) ? [] : [node]
@@ -438,11 +500,17 @@ function clean(type: RecordType, fields: NewView): NewView {
     quickFilters,
     columns,
     schedule,
+    board,
     ...rest
   } = fields
   const [left] = filter ? remaining(filter) : []
   const { colorBy, ...shown } = schedule ?? {}
   const group = kept(groupBy)
+  const lane = kept(board?.swimlaneBy)
+  const statuses = type.workflow?.statuses ?? []
+  const limits = board?.columnLimits?.filter(({ statusId }) =>
+    statuses.some(({ id }) => id === statusId),
+  )
   const color = kept(colorBy)
   const sorts = fieldSorts?.filter(
     (key) => !('fieldId' in key) || present(key.fieldId),
@@ -455,6 +523,12 @@ function clean(type: RecordType, fields: NewView): NewView {
         ...shown,
         ...(color && { colorBy: color }),
         ...(schedule.columns && { columns: schedule.columns.filter(column) }),
+      },
+    }),
+    ...(board && {
+      board: {
+        ...(lane && { swimlaneBy: lane }),
+        ...(limits && limits.length > 0 && { columnLimits: limits }),
       },
     }),
     ...(groupFieldId !== undefined &&

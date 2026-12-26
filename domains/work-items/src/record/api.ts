@@ -273,6 +273,16 @@ export type RecordGroupBy =
   | { readonly fieldId: string }
   | { readonly property: 'status' | 'type' | 'assignee' }
 
+// What divides the columns of a board into lanes.
+export type RecordLaneBy =
+  { readonly fieldId: string } | { readonly property: 'assignee' }
+
+type RecordGrouping = {
+  readonly groupBy: RecordGroupBy
+  // Only with columns by status.
+  readonly swimlaneBy?: RecordLaneBy | undefined
+}
+
 export type RecordGroup = {
   // Missing for items without a value. Boolean keys are the strings true and false.
   readonly key?: string
@@ -288,6 +298,13 @@ export type RecordGroups = {
   readonly total: number
   readonly unreadable: number
   readonly groups: readonly RecordGroup[]
+  readonly swimlanes?: readonly RecordGroup[]
+  // Where a lane meets a column. The ones without items are missing.
+  readonly cells?: readonly {
+    readonly statusId: string
+    readonly laneKey?: string
+    readonly count: number
+  }[]
 }
 
 export type RecordPlacement =
@@ -490,7 +507,7 @@ export type RecordRefusal =
 export type RecordListApi = {
   readonly group: (
     question: RecordQuestion,
-    groupBy: RecordGroupBy,
+    grouping: RecordGrouping,
     signal: CancellationSignal,
   ) => Promise<RecordGroups>
   // A part of a long answer, from the item at `offset`.
