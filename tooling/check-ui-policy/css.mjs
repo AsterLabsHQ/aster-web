@@ -615,6 +615,7 @@ const defaults = {
   'grid-flow-col': 'grid-auto-flow:column',
   'auto-cols-fr': 'grid-auto-columns:minmax(0,1fr)',
   'auto-rows-fr': 'grid-auto-rows:minmax(0,1fr)',
+  'auto-rows-max': 'grid-auto-rows:max-content',
   'col-span-full': 'grid-column:1 / -1',
   'whitespace-nowrap': 'white-space:nowrap',
   'border-x': 'border-inline-style:solid;border-inline-width:1px',
