@@ -1160,6 +1160,27 @@ try {
     await check('access to a type')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=actions')
+    const editActions = page.getByRole('button', {
+      name: mark('fieldEdit'),
+      exact: true,
+    })
+    await editActions.waitFor()
+    await check('actions of the types')
+    await editActions.click()
+    await page
+      .getByRole('combobox', { name: mark('actionUpdate'), exact: true })
+      .click()
+    await page
+      .getByRole('option', { name: mark('actionPeople'), exact: true })
+      .click()
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('composerSave'), exact: true })
+      .click()
+    await check('actions on a type')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=step-forms')
     await page
       .getByRole('button', { name: mark('stepFormNew'), exact: true })

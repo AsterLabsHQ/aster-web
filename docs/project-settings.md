@@ -119,7 +119,16 @@ Whoever can open a project sees its items, and whoever can change an item change
 - **User groups** in a limit stay as they are. The app shows that there are some, and cannot choose them yet.
 - **Fields that decide something**, such as when another one is required, have to be open to everybody. The dialogs offer no others.
 
-`type-list.tsx` lists the types for this section, for new items and for the item page. Each says only which part of a type it is about.
+`type-list.tsx` lists the types for this section, for actions, for new items and for the item page. Each says only which part of a type it is about.
+
+## Actions
+
+An administrator can say for each type who may make, change, batch-edit, move, archive, restore, delete, recover or export its items. A rule narrows or grants an action within the other rights of the project and of the item; project administrators are always allowed.
+
+- **Without a rule**, an action follows the usual rights of the project. Moving items to the recycle bin and recovering them from there are for project administrators only unless a rule grants them.
+- **Certain people** names project editors, whoever made the item, its assignees, or roles of the type. Making a new item offers only project editors, because the item does not exist yet.
+- **A role that is gone** stays in the rule as "Removed role" until somebody chooses again, so it never drops out unseen.
+- **User groups and applications** in a rule stay as they are, as do the rules for team work time and team workload. The dialog notes when groups or applications are present.
 
 ## Versions
 

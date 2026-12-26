@@ -48,6 +48,32 @@ const field: z.ZodMiniType<
   helpText: z.exactOptional(z.string().check(z.maxLength(500))),
   options: z.exactOptional(z.array(option).check(z.maxLength(100))),
 })
+const actionRule: z.ZodMiniType<Partial<Schemas['WorkItemActionRule']>> =
+  z.looseObject({
+    projectEditors: z.exactOptional(z.boolean()),
+    creator: z.exactOptional(z.boolean()),
+    assignees: z.exactOptional(z.boolean()),
+    applications: z.exactOptional(z.boolean()),
+    roleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
+    groupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
+  })
+type ActionPolicyKey = Exclude<
+  keyof Schemas['WorkItemActionPolicy'],
+  'teamWorkTime' | 'teamWorkload'
+>
+const actionPolicy: z.ZodMiniType<
+  Partial<Record<ActionPolicyKey, z.output<typeof actionRule>>>
+> = z.looseObject({
+  create: z.exactOptional(actionRule),
+  update: z.exactOptional(actionRule),
+  batchUpdate: z.exactOptional(actionRule),
+  transition: z.exactOptional(actionRule),
+  archive: z.exactOptional(actionRule),
+  restore: z.exactOptional(actionRule),
+  delete: z.exactOptional(actionRule),
+  recover: z.exactOptional(actionRule),
+  export: z.exactOptional(actionRule),
+})
 const itemType: z.ZodMiniType<
   Pick<
     Schemas['ProjectWorkItemType'],
@@ -59,6 +85,7 @@ const itemType: z.ZodMiniType<
         'isTask' | 'disabled' | 'visibility' | 'createFormId' | 'detailFormId'
       >
     > & {
+      actionPolicy?: z.output<typeof actionPolicy>
       fieldBindings: (Pick<Schemas['ProjectFieldBinding'], 'fieldId'> &
         Partial<
           Pick<
@@ -78,6 +105,7 @@ const itemType: z.ZodMiniType<
   isTask: z.exactOptional(z.boolean()),
   disabled: z.exactOptional(z.boolean()),
   visibility: z.exactOptional(z.enum(['project', 'participants'])),
+  actionPolicy: z.exactOptional(actionPolicy),
   fieldBindings: z
     .array(
       z.looseObject({

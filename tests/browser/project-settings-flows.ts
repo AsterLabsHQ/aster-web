@@ -673,6 +673,38 @@ async function access(page: Page) {
   ).toEqual([{ fieldId: 'size', writeRoleIds: ['owner'] }])
 }
 
+async function actions(page: Page) {
+  const state = await serveDefinition(page)
+  await open(page)
+  await section(page, 'Actions').click()
+  const line = row(page, 'Story', 'Actions')
+  await expect(line).toContainText('Usual rights')
+  await button(page, 'Edit “Story”').click()
+  const dialog = page.getByRole('dialog', { name: 'Actions on “Story”' })
+  await choose(page, 'Make new items', 'Only administrators')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, 'Edit items', 'Certain people')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Choose who may do this')
+  await dialog
+    .getByRole('group', { name: 'Allowed for “Edit items”' })
+    .getByRole('checkbox', { name: 'Whoever made the item' })
+    .click()
+  await pick(page, 'Roles for “Edit items”', 'Owner')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(line).toContainText('2 actions with their own rule')
+  await expect(line).toContainText('Changed')
+  expect(state.draft.types[0]).toMatchObject({
+    color: 'blue',
+    actionPolicy: {
+      create: {},
+      update: { creator: true, roleIds: ['owner'] },
+    },
+  })
+}
+
 async function relations(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
@@ -976,6 +1008,7 @@ export const projectSettingsFlows = [
   ['an administrator adds a role and removes another', 'admin', roles],
   ['an administrator says how items belong together', 'admin', relations],
   ['an administrator says who sees and changes what', 'admin', access],
+  ['an administrator says who may do what with items', 'admin', actions],
   ['an administrator says what a step asks for', 'admin', stepForms],
   ['an administrator chooses what a new item asks for', 'admin', newItems],
   ['an administrator orders the navigation of a project', 'admin', navigation],
