@@ -12,7 +12,7 @@ import {
   type ActionRow,
 } from '@aster/ui'
 import { FolderKanban } from '@aster/ui/icons'
-import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useSpaces } from '../data/places'
 import {
   recycledProjectsReading,
@@ -26,37 +26,9 @@ import {
 import { spaceIcon, type Places } from '../places'
 import { recycleRefusalText } from '../recycle-texts'
 import { useRecycled } from '../use-recycled'
+import { SectionBody } from './section-body'
 
 type Note = { readonly pending?: string; readonly error?: string }
-
-function SectionBody({
-  state,
-  failure,
-  onRetry,
-  children,
-}: {
-  // Says which of the two lists is missing.
-  readonly failure: string
-  readonly state: 'loading' | 'failed' | 'ready'
-  readonly onRetry?: (() => void) | undefined
-  readonly children: ReactNode
-}) {
-  const t = useMessages()
-  if (state === 'loading') return <PlaceSkeleton label={t('placesLoading')} />
-  if (state === 'failed')
-    return (
-      <EmptyState
-        level={2}
-        icon="CircleAlert"
-        title={failure}
-        description={t('invitationFailedDetail')}
-        action={
-          onRetry ? { label: t('drawerRetry'), onClick: onRetry } : undefined
-        }
-      />
-    )
-  return children
-}
 
 export function RecycleBinPage({
   places,

@@ -5,7 +5,7 @@ import { useFrame, type OpenedRecord } from './surroundings'
 
 // The work time that a person logged on an item.
 export function WorkTimePart({
-  item: { workspace, type, recordId },
+  item: { workspace, type, recordId, readOnly },
 }: {
   item: OpenedRecord
 }) {
@@ -16,7 +16,7 @@ export function WorkTimePart({
       api={workTime}
       place={{ projectId: workspace.project.id, recordId }}
       me={me}
-      readOnly={workspace.role === 'viewer'}
+      readOnly={readOnly}
       teamSummary={type.teamWorkTime ?? false}
     />
   )

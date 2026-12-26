@@ -3,6 +3,7 @@ import { useMessages } from '@aster/i18n/work-items'
 import { useState } from 'react'
 import { useViewFields } from '../fields/query'
 import { kindOf, useFieldReading, type FieldKind } from '../fields'
+import { lifecycle } from '../record/lifecycle'
 import type { WorkItem, WorkItemField } from '../types'
 import { currentStatus, type ViewContext } from '../view-props'
 import { useFieldCell } from './cell-content'
@@ -104,8 +105,21 @@ export function useColumns({
   const status = column('status', t('gridStatus'), 124, 'status', {
     cell: (row) => {
       const current = currentStatus(row, { schema, rules })
-      return current
-        ? cellOf({ kind: 'options', options: [current] })
+      const marks = [
+        row.frozen === true && {
+          icon: lifecycle.freeze.icon,
+          label: t('itemFrozen'),
+        },
+        row.terminated === true && {
+          icon: lifecycle.terminate.icon,
+          label: t('itemTerminated'),
+        },
+      ].filter((mark) => mark !== false)
+      return current || marks.length > 0
+        ? {
+            ...cellOf({ kind: 'options', options: current ? [current] : [] }),
+            marks,
+          }
         : { kind: 'empty' }
     },
     // One status alone is no choice.

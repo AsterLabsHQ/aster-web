@@ -90,6 +90,12 @@ type RecordPause = {
   readonly note?: string
 }
 
+export type TerminationReason = {
+  readonly id: string
+  readonly name: string
+  readonly disabled?: boolean
+}
+
 export type RecordSnapshot = {
   readonly id: string
   readonly displayCode?: string
@@ -100,6 +106,8 @@ export type RecordSnapshot = {
   readonly values: Readonly<Record<string, unknown>>
   readonly schedule?: RecordSchedule
   readonly sprintId?: string
+  // A successful step can archive the item in the same write.
+  readonly archivedAt?: string
   readonly freeze?: RecordPause
   readonly termination?: RecordPause & { readonly reasonId?: string }
   readonly assigneeIds: readonly string[]
@@ -253,6 +261,18 @@ type RecordTab = {
 
 export type RecordDetail = {
   readonly record: RecordSnapshot
+  readonly followed: boolean
+  readonly followerCount: number
+  readonly lifecycleActions: readonly (
+    | 'archive'
+    | 'unarchive'
+    | 'delete'
+    | 'changeType'
+    | 'terminate'
+    | 'resume'
+    | 'freeze'
+    | 'unfreeze'
+  )[]
   readonly fields: readonly RecordField[]
   readonly members: readonly RecordMember[]
   // This person decides who has which role.
@@ -260,6 +280,14 @@ export type RecordDetail = {
   // The tabs of the page, with their groups of fields.
   readonly layout?: readonly RecordTab[]
 }
+
+export type ArchivedRecord = {
+  readonly archived: true
+  readonly revision: string
+  readonly lifecycleActions: RecordDetail['lifecycleActions']
+}
+
+export type RecordRead = RecordDetail | ArchivedRecord | null
 
 // Another field asks for something once it has the value.
 type RequiredWhen = {
@@ -416,11 +444,11 @@ export type RecordsApi = {
     key: string,
     item: NewRecord,
   ) => Promise<RecordSnapshot | RecordRefusal>
-  // `null`: it does not exist, is in the archive, or this person cannot see it.
+  // `null`: it does not exist or this person cannot see it.
   readonly read: (
     place: RecordPlace,
     signal: CancellationSignal,
-  ) => Promise<RecordDetail | null>
+  ) => Promise<RecordRead>
   readonly change: (
     place: RecordPlace,
     revision: string,
@@ -449,3 +477,75 @@ export type RecordsApi = {
     message: ComposerMessage,
   ) => Promise<RecordComment | RecordRefusal>
 }
+
+export type LifecycleRefusal =
+  | 'stale'
+  | 'forbidden'
+  | 'gone'
+  | 'invalid'
+  | 'failed'
+  | 'children'
+  | 'successor'
+  | 'completed'
+  | 'archiveBlocked'
+  | 'unarchiveBlocked'
+  | 'deleteBlocked'
+  | 'restoreBlocked'
+  | 'terminationBlocked'
+  | 'frozen'
+  | 'terminated'
+  | 'archived'
+
+type Revision = { readonly revision: string }
+type Change<Input = Revision> = (
+  place: RecordPlace,
+  input: Input,
+) => Promise<RecordSnapshot | LifecycleRefusal>
+
+export type LifecycleApi = {
+  readonly archive: Change
+  readonly unarchive: Change
+  readonly freeze: Change<Revision & { readonly note?: string }>
+  readonly unfreeze: Change
+  readonly terminate: Change<
+    Revision & { readonly reasonId?: string; readonly note?: string }
+  >
+  readonly resume: Change
+  readonly delete: (
+    place: RecordPlace,
+    revision: string,
+  ) => Promise<undefined | LifecycleRefusal>
+  // Only visible, recoverable entries carry a revision for undo.
+  readonly tombstone: (
+    place: RecordPlace,
+    signal: CancellationSignal,
+  ) => Promise<Revision | null>
+  readonly recover: (
+    place: RecordPlace,
+    revision: string,
+  ) => Promise<Revision | LifecycleRefusal>
+  readonly follow: (
+    place: RecordPlace,
+    followed: boolean,
+  ) => Promise<undefined | LifecycleRefusal>
+  readonly followers: (
+    place: RecordPlace,
+    cursor: string | undefined,
+    signal: CancellationSignal,
+  ) => Promise<{
+    readonly items: readonly {
+      readonly memberId: string
+      readonly name: string
+      readonly followedAt: string
+    }[]
+    readonly nextCursor?: string
+  }>
+  readonly reasons: (
+    projectId: string,
+    typeId: string,
+    signal: CancellationSignal,
+  ) => Promise<readonly TerminationReason[]>
+  readonly copyLink: (href: string) => Promise<boolean>
+}
+
+export type ItemApi = RecordsApi & LifecycleApi

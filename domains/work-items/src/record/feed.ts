@@ -3,19 +3,13 @@ import { useMessages } from '@aster/i18n/work-items'
 import type { usePages } from '@aster/platform'
 import type { CalendarDate } from '@aster/ui'
 import type { WorkItemComment, WorkItemDetail, WorkItemPeople } from '../types'
-import type {
-  RecordComment,
-  RecordDetail,
-  RecordPlace,
-  RecordsApi,
-  RecordType,
-} from './api'
+import type { RecordComment, RecordDetail, RecordType } from './api'
 import { mergeByTime } from './history'
 import { useHistoryLines } from './history-lines'
-import {
+import type {
   useRecordComments,
   useRecordHistory,
-  type UnsentComment,
+  UnsentComment,
 } from './use-record'
 
 type Entry = NonNullable<WorkItemDetail['activity']>['entries'][number]
@@ -27,33 +21,29 @@ function readUpTo(more: Pages['more'], oldest: string | undefined) {
   return oldest === undefined ? Infinity : Date.parse(oldest)
 }
 
-// The comments and the history of an item, as the feed shows them.
-export function useRecordFeed({
-  api,
-  place,
-  detail,
-  type,
-  people,
-  today,
-  readOnly,
-}: {
-  readonly api: RecordsApi
-  readonly place: RecordPlace
+export type RecordFeed = {
+  readonly history: ReturnType<typeof useRecordHistory>
+  readonly comments: ReturnType<typeof useRecordComments>
   readonly detail: RecordDetail
   readonly type: RecordType
   readonly people: WorkItemPeople
   readonly today: CalendarDate
   readonly readOnly: boolean
-}) {
+}
+// Only an open comments or activity tab needs to interpret and merge events.
+export function useRecordFeed({
+  history,
+  comments,
+  detail,
+  type,
+  people,
+  today,
+  readOnly,
+}: RecordFeed) {
   const t = useMessages()
   const moment = useMomentTexts(today)
   const lineOf = useHistoryLines({ detail, type, people, today, moment })
-  const history = useRecordHistory(api, place)
-  const { pages, unsent, ...comments } = useRecordComments(
-    api,
-    place,
-    people.me,
-  )
+  const { pages, unsent } = comments
   function person(id: string) {
     return (
       people.find(id) ?? {
@@ -113,7 +103,7 @@ export function useRecordFeed({
     pages.answer.state === 'ready'
       ? pages.answer.value.flatMap(({ items }) => items)
       : []
-  const waiting = unsent.map(toUnsent)
+  const waiting = readOnly ? [] : unsent.map(toUnsent)
 
   const events =
     history.answer.state === 'ready'
@@ -168,41 +158,31 @@ export function useRecordFeed({
   const complete = lists.every(({ answer }) => answer.state === 'ready')
 
   return {
-    draft: comments.draft,
-    setDraft: comments.setDraft,
-    add: comments.add,
-    refreshHistory: history.refresh,
-    detail: {
-      comments: [...loaded.toReversed().map(toComment), ...waiting],
-      earlier:
-        pages.answer.state === 'ready'
-          ? before(pages.more, t('recordEarlier'))
-          : again([pages]),
-      emptyText: note(
-        [pages],
-        t('recordCommentsFailed'),
-        t('recordCommentsNone'),
-      ),
-      activity: {
-        // Half of it would look like all of it.
-        entries: complete
-          ? [
-              ...timeline.items,
-              ...waiting.map((comment) => ({
-                kind: 'comment' as const,
-                comment,
-              })),
-            ]
-          : [],
-        earlier: complete
-          ? before(
-              lists[timeline.behind ?? -1]?.more,
-              t('recordEarlierActivity'),
-            )
-          : again(lists),
-        emptyText: note(lists, t('recordActivityFailed'), t('activityEmpty')),
-      },
-      onCorrect: readOnly ? undefined : comments.correct,
+    comments: [...loaded.toReversed().map(toComment), ...waiting],
+    earlier:
+      pages.answer.state === 'ready'
+        ? before(pages.more, t('recordEarlier'))
+        : again([pages]),
+    emptyText: note(
+      [pages],
+      t('recordCommentsFailed'),
+      t('recordCommentsNone'),
+    ),
+    activity: {
+      // Half of it would look like all of it.
+      entries: complete
+        ? [
+            ...timeline.items,
+            ...waiting.map((comment) => ({
+              kind: 'comment' as const,
+              comment,
+            })),
+          ]
+        : [],
+      earlier: complete
+        ? before(lists[timeline.behind ?? -1]?.more, t('recordEarlierActivity'))
+        : again(lists),
+      emptyText: note(lists, t('recordActivityFailed'), t('activityEmpty')),
     },
   }
 }

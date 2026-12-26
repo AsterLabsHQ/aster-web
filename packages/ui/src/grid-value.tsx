@@ -1,6 +1,8 @@
 import type { OptionHue } from '@aster/tokens'
 import { cva } from 'class-variance-authority'
 import { Fragment, type ReactNode } from 'react'
+import { Glyph } from './glyph'
+import type { IconName } from '@aster/ui/icons'
 import { visibleChoices } from './picker-items'
 import { Tag } from './tag'
 
@@ -30,8 +32,11 @@ export function GridValue({
   return <span className={value({ tone })}>{children}</span>
 }
 
+export type GridMark = { readonly icon: IconName; readonly label: string }
+
 export function GridOptions({
   options,
+  marks = [],
   width,
   overflowText,
   overflowLabel,
@@ -41,20 +46,25 @@ export function GridOptions({
     hue: OptionHue
     variant?: 'subtle' | 'solid' | undefined
   }[]
+  marks?: readonly GridMark[] | undefined
   width: number | undefined
   overflowText: (hidden: number) => string
   overflowLabel: (hidden: number) => string
 }) {
   // Each tag gets up to 80 px. Allow for cell padding, the divider and gaps,
   // reserving 40 px for the localized count only when the tags would overflow.
+  // Each mark takes 18 px. The first tag always shows, if only a part of it.
   const visible =
     width === undefined
       ? options.length
-      : visibleChoices(
-          options.length,
-          width - 17,
-          (index) => (index === options.length - 1 ? 80 : 84),
-          () => 40,
+      : Math.max(
+          Math.min(1, options.length),
+          visibleChoices(
+            options.length,
+            width - 17 - marks.length * 18,
+            (index) => (index === options.length - 1 ? 80 : 84),
+            () => 40,
+          ),
         )
   const hidden = options.length - visible
   return (
@@ -85,6 +95,14 @@ export function GridOptions({
           <span className="sr-only">{overflowLabel(hidden)}</span>
         </>
       )}
+      {marks.map(({ icon, label }) => (
+        <Fragment key={label}>
+          <span className="inline-flex shrink-0 text-muted-foreground">
+            <Glyph name={icon} size="sm" />
+            <span className="sr-only">{label}</span>
+          </span>
+        </Fragment>
+      ))}
     </div>
   )
 }

@@ -294,6 +294,8 @@ try {
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
+  const archivedId = recordId.replace(/.$/, '3')
+  const archivedPath = '/open/v1/projects/test/records/' + archivedId
   const workflow = {
     initialStatusId: 'open',
     statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
@@ -879,6 +881,13 @@ try {
     },
     [recordPath + '/detail-form']: {
       typeId: 'story',
+      recordRevision: '1'.repeat(64),
+      context: 'detail',
+      configRevision: 1,
+      requiredRoleIds: [],
+      followed: true,
+      followerCount: 1,
+      lifecycleActions: ['freeze', 'terminate', 'archive', 'delete'],
       canAssignRoles: true,
       fields: ['reviewer', 'deputy'].map((id) => ({
         id,
@@ -903,6 +912,39 @@ try {
         ],
       },
     },
+    [archivedPath + '/detail-form']: {
+      typeId: 'story',
+      context: 'detail',
+      recordRevision: '2'.repeat(64),
+      configRevision: 1,
+      requiredRoleIds: [],
+      followed: false,
+      followerCount: 0,
+      lifecycleActions: ['unarchive'],
+      canAssignRoles: false,
+      fields: [],
+    },
+    [recordPath + '/followers']: {
+      items: [{ memberId: 'maya', name: mark('brand'), followedAt: moment }],
+    },
+    '/open/v1/projects/test/record-schema': {
+      configRevision: 1,
+      types: [
+        {
+          id: 'story',
+          key: 'story',
+          name: mark('modules'),
+          isTask: false,
+          visibility: 'project',
+          fields: [],
+          workflows: [],
+          terminationReasons: [{ id: 'duplicate', name: mark('modules') }],
+        },
+      ],
+      relations: [],
+    },
+    '/open/v1/projects/test/records/archived': { items: [] },
+    '/open/v1/projects/test/record-recycle-bin': { items: [] },
     [recordPath + '/comments']: { items: [] },
     [recordPath + '/history']: { items: [] },
     [recordPath + '/time-entries']: {
@@ -1033,6 +1075,11 @@ try {
       await waitForWork
       return route.fulfill(myWorkAnswer(url.searchParams))
     }
+    if (url.pathname === archivedPath)
+      return route.fulfill({
+        status: 404,
+        json: { code: 'record_not_found', message: 'Missing' },
+      })
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
@@ -1137,6 +1184,10 @@ try {
     '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
     '/member/s/$spaceId/settings': ['/s/demo/settings', 'settingsOf'],
     '/member/s/$spaceId/audit': ['/s/demo/audit', 'spaceAuditOf'],
+    '/member/s/$spaceId/p/$projectId/archive': [
+      '/s/demo/p/test/archive',
+      'projectArchive',
+    ],
     '/member/s/$spaceId/p/$projectId/members': [
       '/s/demo/p/test/members',
       'membersOf',
@@ -1256,6 +1307,13 @@ try {
         await page
           .locator('[data-composer-start]')
           .waitFor({ state: 'detached' })
+      } else if (keys.includes('projectArchive')) {
+        await page.getByText(mark('archiveEmpty'), { exact: true }).waitFor()
+        await check('project archive')
+        await page
+          .getByRole('tab', { name: mark('recycleBin'), exact: true })
+          .click()
+        await page.getByText(mark('archiveBinEmpty'), { exact: true }).waitFor()
       } else if (keys.includes('requirement')) {
         await page
           .getByRole('grid')
@@ -1278,7 +1336,36 @@ try {
         await page.getByRole('list').last().waitFor()
       await check(path)
     }
+    await visit('/s/demo/p/test/r/' + archivedId)
+    await page
+      .getByRole('button', { name: mark('itemUnarchive'), exact: true })
+      .waitFor()
+    await page
+      .getByRole('link', { name: mark('projectArchive'), exact: true })
+      .waitFor()
+    await check('archived item')
     await visit('/s/demo/p/test/r/' + recordId)
+    await page
+      .getByRole('button', { name: /itemFollowers_(one|other)/ })
+      .click()
+    await page.getByRole('dialog').getByRole('list').waitFor()
+    await check('item followers')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    for (const key of ['itemFreeze', 'itemTerminate', 'recycleMove']) {
+      await page
+        .getByRole('button', { name: mark('itemMore'), exact: true })
+        .click()
+      await page.getByRole('menuitem', { name: mark(key), exact: true }).click()
+      const dialog = page.getByRole(
+        key === 'recycleMove' ? 'alertdialog' : 'dialog',
+      )
+      await dialog.waitFor()
+      if (key === 'itemTerminate') await dialog.getByRole('combobox').waitFor()
+      await check(key)
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+    }
     await page
       .getByRole('tab', { name: mark('workTimeTab'), exact: true })
       .click()
@@ -1437,6 +1524,19 @@ try {
       .click()
     await page.getByRole('switch').click()
     await check('edit the form of a new item')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=termination-reasons')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page
+      .getByRole('button', { name: mark('typeReasonAdd'), exact: true })
+      .click()
+    await page
+      .getByRole('checkbox', { name: mark('typeReasonEnabled') })
+      .waitFor()
+    await check('edit reasons for termination')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=defaults')

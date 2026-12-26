@@ -17,7 +17,10 @@ import {
   Tag,
 } from '@aster/ui'
 import { Fragment, useState, type ReactNode } from 'react'
-import { Feed, useCorrections } from './comments'
+import { useCorrections } from './comments'
+import { feedView } from './feed-part'
+import { PartLoader } from './part-loader'
+import type { FeedDetail } from './feed-view'
 import { useDateTexts } from './dates'
 import { FieldSection, type FieldsPage } from './drawer-fields'
 import { arrange, type FieldGroup, type ItemLayout } from './layout'
@@ -27,18 +30,10 @@ import { useItemTexts, WorkItemTexts } from './texts'
 import { datesOf } from './values'
 import { useJoinValues } from './join-values'
 
-type ItemDetail = Pick<
-  WorkItemDetail,
-  | 'workflow'
-  | 'activity'
-  | 'comments'
-  | 'earlier'
-  | 'emptyText'
-  | 'mentions'
-  | 'onCorrect'
-> & {
-  readonly item: Omit<WorkItemDetail['item'], 'type'>
-}
+type ItemDetail = FeedDetail &
+  Pick<WorkItemDetail, 'workflow'> & {
+    readonly item: Omit<WorkItemDetail['item'], 'type'>
+  }
 
 function Workflow({
   item,
@@ -156,6 +151,7 @@ export type ItemTab = {
 // Everything about one item, in the drawer and on its own page.
 export function WorkItemContent({
   detail,
+  notices,
   page,
   kind,
   flow,
@@ -163,6 +159,7 @@ export function WorkItemContent({
   layout,
 }: {
   detail: ItemDetail
+  notices?: ReactNode
   page: FieldsPage
   // The type of the item, as the caller shows it.
   kind: ReactNode
@@ -174,6 +171,7 @@ export function WorkItemContent({
 }) {
   const t = useMessages()
   const [section, setSection] = useState<string | null>('details')
+  const activity = 'recordFeed' in detail || detail.activity !== undefined
   const { item } = detail
   const { people } = page.schema
   // For both tabs that show comments.
@@ -214,8 +212,13 @@ export function WorkItemContent({
   const status = page.schema.statuses.find(({ id }) => id === item.status)
   return (
     <ItemBody>
+      {notices}
       <Stack className="gap-2">
-        <Title item={item} page={page} />
+        <Title
+          key={Number(page.locked?.title === true)}
+          item={item}
+          page={page}
+        />
         <Inline className="items-center gap-2">
           {kind}
           {status && (
@@ -237,7 +240,7 @@ export function WorkItemContent({
               {name}
             </Tab>
           ))}
-          {detail.activity && <Tab value="activity">{t('tabActivity')}</Tab>}
+          {activity && <Tab value="activity">{t('tabActivity')}</Tab>}
           <Tab value="comments">{t('tabComments')}</Tab>
           {tabs.map(({ id, label }) => (
             <Tab key={id} value={id}>
@@ -264,25 +267,21 @@ export function WorkItemContent({
             <ItemPanel>{groups.map(groupOf)}</ItemPanel>
           </TabPanel>
         ))}
-        {detail.activity && (
+        {activity && (
           <TabPanel value="activity" focusable={false}>
             <ItemPanel>
-              <Feed
-                detail={detail}
-                corrections={corrections}
-                people={people}
-                part="all"
+              <PartLoader
+                part={feedView}
+                context={{ detail, corrections, people, activity: true }}
               />
             </ItemPanel>
           </TabPanel>
         )}
         <TabPanel value="comments" focusable={false}>
           <ItemPanel>
-            <Feed
-              detail={detail}
-              corrections={corrections}
-              people={people}
-              part="comments"
+            <PartLoader
+              part={feedView}
+              context={{ detail, corrections, people, activity: false }}
             />
           </ItemPanel>
         </TabPanel>

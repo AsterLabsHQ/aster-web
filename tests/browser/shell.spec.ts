@@ -14,6 +14,7 @@ import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
 import { projectSettingsFlows } from './project-settings-flows'
 import { recordFlows } from './record-flows'
+import { lifecycleFlows } from './lifecycle-flows'
 import { recycleFlows } from './recycle-flows'
 import { searchFlows } from './search-flows'
 import { settingsFlows } from './settings-flows'
@@ -267,6 +268,7 @@ test('a place that is not there says so', async ({ page }) => {
 
 for (const [name, role, run] of [
   ...recordFlows,
+  ...lifecycleFlows,
   ...timeFlows,
   ...peopleFlows,
   ...createFlows,

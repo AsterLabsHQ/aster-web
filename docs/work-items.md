@@ -64,7 +64,7 @@ The package also exports the hooks that turn the message catalog into the labels
 | `tags`                               | `ids`, the words themselves | Tags, read only                  | None                                 |
 
 - **`required`** takes the way to empty a field from its editor. **`readOnly`** takes the editor itself: the server computes the value, or this person may not change it.
-- **A formatted text** has a section of its own below the fields, over the whole width and with the name of the field as its title. Its headings belong to the outline of the page. [The editor](editor.md#text-of-a-field) opens in its place. The new text shows at once, and a refused one stays there with the reason and "Discard", "Edit" and "Try again". The text of an open editor stays when the person looks at another tab. When somebody else has changed the same text since it was opened, saving says so first, and only "Try again" replaces it. An open editor stays when the person loses the right to change the text, so nothing written is lost. The server refuses it then.
+- **A formatted text** has a section of its own below the fields, over the whole width and with the name of the field as its title. Its headings belong to the outline of the page. [The editor](editor.md#text-of-a-field) opens in its place. The new text shows at once, and a refused one stays there with the reason and "Discard", "Edit" and "Try again". The text of an open editor stays when the person looks at another tab. When somebody else has changed the same text since it was opened, saving says so first, and only "Try again" replaces it. When the field becomes read-only, the page keeps the draft and shows the saved text until editing is allowed again.
 - **Tags** are any words. The editor adds what somebody types, and takes a tag away. The server allows 50 tags of up to 64 signs. Upper and lower case are not the same.
 - **`roles`** names the fields that the page uses for more than showing them. `owner` stands on a card, on a bar and in the workflow, and allows "Assign to me". `schedule`, a `dateRange`, gives the bars and the due date. `estimate` stands beside a bar, and `priority` in the corner of a card. A type can do without each of them. Without a schedule the page offers no Gantt chart.
 - **`card`** lists the other fields that a card shows.
@@ -118,7 +118,21 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **Comments** stand in the order of time. The newest page loads first, and a button brings the earlier ones. A comment that is on its way, or that the server refused, stands at the end of the list. A refused one offers "Try again" and "Discard". Another try has the key of the first one, so the comment is never there twice.
 - **Activity** puts what happened among the comments, in the order of time. An event names the field with its old and new value. Of a formatted text it gives only the name. A field that is gone from the type, or a value that the page cannot show, leaves only the name or "changed the item". Both lists come in pages, and the feed reaches back only as far as both were read, so nothing is missing between two entries. An event with values of its own, such as the end of a node, opens to show them.
 - **A viewer of the project** sees no editors and no composer.
-- **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
+- **An item that is missing or hidden** leads to "Work item not available". When the active item is missing but the member can read its detail form, the page or drawer shows "This item is in the archive" with a link to the project archive. Restore appears only when the form grants `unarchive`. It uses the form revision and opens the restored item in place. No archive pages are searched.
+
+## Actions on the whole item
+
+The drawer and the page share `RecordActions`. Follow changes the star and count immediately. The server leaves the item revision alone. A refusal restores the last count and explains why. Press the count to page through followers. On a narrow drawer the star keeps its accessible name while its label is hidden.
+
+The registry in `record/lifecycle.ts` orders the More menu, binds each command to its request and names the action that ends each state. Everyone can copy the link to the item page. The other commands come from the latest detail form's `lifecycleActions`. Changing type is outside this menu.
+
+- **Freeze** takes an optional note. **Terminate** also asks for a reason if the published type has any enabled reasons. The reason stays on an old item after it is disabled. Termination leaves the item out of completed work. Resume returns it to its previous step.
+- **Archive** closes the drawer or returns to the project and refreshes the underlying list. A workflow step that archives the item does the same. Undo uses the revision returned by the write. A stale revision asks for a fresh decision.
+- **Move to recycle bin** needs confirmation and leaves the item in the same way. Deletion returns no revision. The app asks for the newest 100 entries of the permission-filtered project bin once. Only a matching entry supplies the revision for Undo. [The project archive and recycle bin](app-shell.md#project-archive-and-recycle-bin) also offer restoration.
+
+The header and the body queue writes together. Each command checks the current grant and uses the revision left by the preceding save. The item and its history are read again after a change. A conflict ends that sequence, shows the new state and leaves the next decision to the person. The activity feed describes archiving, unarchiving, deletion, recovery, termination, resumption, freezing and unfreezing. Its renderer and the action dialogs load when opened.
+
+Frozen and terminated items have read-only fields, formatted text, workflow, links and work time. Each state has a bar above the title with its time, available details and the permitted action to end it. Editors can still comment and members with read access can still follow. In the project list a small sign beside the status says frozen or terminated. The status itself always shows. My work relies on the server to remove finished and terminated items.
 
 ## The list of a project
 
@@ -223,10 +237,11 @@ Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPag
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
 - The calendar of the page of one item knows no holidays.
 - Bars in the schedule of the people cannot be dragged, and there is no sum of hours for a day or a week.
-- Undo does not cover the drawer, moved bars, moved cards or bulk changes.
+- The table's undo history does not cover the drawer, moved bars, moved cards or bulk changes. Undo for archive and deletion belongs to the result toast.
 
 ## Stories and tests
 
+- **Lifecycle browser flows** cover following, refused changes, follower pages, freezing, termination and resumption, archive and Undo, stale Undo, reopening archived links in place, denied restoration on a project row, deletion with and without recovery rights, and recovery from the project bin.
 - **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt`, `Board` and `Calendar` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
 - **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, the query in the words of the server, the form for a new item, and the lanes of the people.
 - **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They make new items: the fields of two types, a refusal of each kind, and a form that changed meanwhile. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off. The project list opens at its end, filters and sorts, opens a drawer, saves a cell, handles a lost permission, changes several items together and preserves task dates when hours change.

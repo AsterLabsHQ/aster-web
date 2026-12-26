@@ -23,6 +23,7 @@ import type {
 } from './api'
 import { hueOf, statusHue } from './hues'
 import { assignmentsAfter, roleField, roleValues } from './roles'
+import { itemAccess } from './lifecycle'
 
 export type RecordItem = Omit<WorkItem, 'type'>
 
@@ -345,8 +346,9 @@ export function describeRecord(
   type: RecordType,
   names: TaskFieldNames,
   // This person may not change anything in the project.
-  readOnly: boolean,
+  viewer: boolean,
 ) {
+  const readOnly = !itemAccess(record, viewer).edit
   const values = new Map<string, WorkItemValue>()
   const shown = type.isTask ? taskFields(names, readOnly) : []
   if (type.isTask)
@@ -486,11 +488,10 @@ export function describeRow(row: RecordRow, type: RecordType): RecordItem {
     key: row.displayCode ?? '',
     title: row.title,
     status: row.status,
+    ...(row.freeze !== undefined && { frozen: true }),
+    ...(row.termination !== undefined && { terminated: true }),
     values,
-    readOnly:
-      !row.actions.update ||
-      row.freeze !== undefined ||
-      row.termination !== undefined,
+    readOnly: !row.actions.update || !itemAccess(row, false).edit,
   }
 }
 

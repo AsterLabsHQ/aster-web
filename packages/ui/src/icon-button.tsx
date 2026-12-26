@@ -38,6 +38,7 @@ const iconButton = cva(
         xs: 'size-control-xs',
         sm: 'size-control-sm',
         md: 'size-control-md',
+        caption: 'h-control-sm gap-1 px-2.5 text-body font-medium',
       },
       pressed: {
         true: 'border-2 border-selected-foreground bg-selected text-selected-foreground group-hover:bg-selected-hover',
@@ -45,6 +46,12 @@ const iconButton = cva(
       },
     },
     compoundVariants: [
+      {
+        variant: 'ghost',
+        size: 'caption',
+        pressed: false,
+        class: 'border-2 border-transparent',
+      },
       {
         variant: 'ghost',
         pressed: false,
@@ -161,6 +168,7 @@ export function DrawerCloseIcon({ label }: { label: string }) {
 
 export function IconButtonControl({
   action,
+  showLabel = false,
   tabIndex,
   onFocus,
   onBlur,
@@ -175,6 +183,7 @@ export function IconButtonControl({
   onBlur?: () => void
   onKeyDown?: (event: KeyboardEvent) => void
   action: IconButtonProps
+  showLabel?: boolean
   attach?: Ref<HTMLButtonElement>
   description?: string | undefined
   invalid?: boolean
@@ -192,7 +201,12 @@ export function IconButtonControl({
     tooltip = true,
   } = action
   const pressed = pressedProp === true
-  const glyph = (
+  const glyph = showLabel ? (
+    <span className={iconButton({ variant, size: 'caption', pressed, muted })}>
+      <Glyph name={icon} size={size} />
+      <span data-counted-label="">{label}</span>
+    </span>
+  ) : (
     <IconFace
       icon={icon}
       size={size}

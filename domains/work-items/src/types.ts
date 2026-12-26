@@ -69,6 +69,8 @@ export type WorkItem = {
   readonly type: WorkItemType
   readonly title: string
   readonly status: string
+  readonly frozen?: boolean
+  readonly terminated?: boolean
   readonly values: ReadonlyMap<string, WorkItemValue>
   // This person may not change it.
   readonly readOnly?: boolean | undefined

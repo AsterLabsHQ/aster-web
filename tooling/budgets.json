@@ -12,7 +12,7 @@
           "en": "../../packages/i18n/src/en-items.ts",
           "zh-CN": "../../packages/i18n/src/zh-CN-items.ts"
         },
-        "jsKiB": 9
+        "jsKiB": 11
       },
       "settings": {
         "languages": {
@@ -22,7 +22,7 @@
         "jsKiB": 9
       }
     },
-    "jsKiB": 273,
+    "jsKiB": 275,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -80,9 +80,23 @@
         ]
       }
     },
+    "../../domains/work-items/src/record/dialogs.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 19,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog", "@base-ui/react/select"]
+      }
+    },
+    "../../domains/work-items/src/feed-view.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 13,
+      "owners": ["domains/work-items"],
+      "entries": {}
+    },
     "src/links.tsx": {
       "parent": "src/record.tsx",
-      "jsKiB": 20,
+      "jsKiB": 21,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
@@ -97,7 +111,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 90,
+      "jsKiB": 93,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -142,7 +156,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 94,
+      "jsKiB": 95,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -227,6 +241,12 @@
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
       }
     },
+    "../../domains/project-settings/src/termination-reasons/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 7,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
     "../../domains/project-settings/src/roles/section.tsx": {
       "parent": "src/project-settings.tsx",
       "jsKiB": 4,
@@ -273,6 +293,11 @@
       "entries": {
         "packages/ui": ["@base-ui/react/combobox"]
       }
+    },
+    "src/archive.tsx": {
+      "jsKiB": 31,
+      "owners": ["domains/spaces"],
+      "entries": {}
     },
     "src/recycle-bin.tsx": {
       "jsKiB": 30,
@@ -355,7 +380,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 132,
+      "jsKiB": 135,
       "owners": [
         "domains/work-items",
         "packages/view-query",

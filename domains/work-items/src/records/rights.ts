@@ -1,15 +1,12 @@
 import type { RecordRow } from '../record/api'
 import { fieldPrefix, task } from '../record/definition'
+import { itemAccess } from '../record/lifecycle'
 import type { WorkItemChange } from '../types'
-
-function active(row: RecordRow) {
-  return row.freeze === undefined && row.termination === undefined
-}
 
 // A transition can be allowed independently of an ordinary edit.
 export function canMove(row: RecordRow, to: string, batch: boolean) {
   return (
-    active(row) &&
+    itemAccess(row, false).edit &&
     row.actions.transition &&
     (!batch || (row.batchAllowed && row.actions.batchUpdate)) &&
     row.targets.some(
@@ -23,7 +20,7 @@ export function canMove(row: RecordRow, to: string, batch: boolean) {
 }
 
 export function writable(row: RecordRow, field: string) {
-  if (!active(row) || !row.actions.update) return false
+  if (!itemAccess(row, false).edit || !row.actions.update) return false
   if (
     field === 'title' ||
     field === task.owner ||

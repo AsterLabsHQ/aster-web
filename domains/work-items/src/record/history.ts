@@ -8,6 +8,7 @@ import type {
   RecordType,
 } from './api'
 import { fieldReader, scheduleValues, statusOptions } from './definition'
+import { lifecycle } from './lifecycle'
 import { idsValue, textValue } from '../values'
 
 // One line of the history: a value that changed, or something that happened.
@@ -26,10 +27,35 @@ export type RecordStep =
 
 const happened = new Map<string, { text: Message; icon: IconName }>([
   ['work_item.created', { text: 'historyCreated', icon: 'Plus' }],
-  ['work_item.archived', { text: 'historyArchived', icon: 'Box' }],
-  ['work_item.restored', { text: 'historyRestored', icon: 'RefreshCw' }],
-  ['work_item.deleted', { text: 'historyDeleted', icon: 'Minus' }],
-  ['work_item.recovered', { text: 'historyRecovered', icon: 'RefreshCw' }],
+  [
+    'work_item.archived',
+    { text: 'historyArchived', icon: lifecycle.archive.icon },
+  ],
+  [
+    'work_item.restored',
+    { text: 'historyRestored', icon: lifecycle.unarchive.icon },
+  ],
+  [
+    'work_item.deleted',
+    { text: 'historyDeleted', icon: lifecycle.delete.icon },
+  ],
+  [
+    'work_item.recovered',
+    { text: 'historyRecovered', icon: lifecycle.recover.icon },
+  ],
+  ['work_item.frozen', { text: 'historyFrozen', icon: lifecycle.freeze.icon }],
+  [
+    'work_item.unfrozen',
+    { text: 'historyUnfrozen', icon: lifecycle.unfreeze.icon },
+  ],
+  [
+    'work_item.terminated',
+    { text: 'historyTerminated', icon: lifecycle.terminate.icon },
+  ],
+  [
+    'work_item.resumed',
+    { text: 'historyResumed', icon: lifecycle.resume.icon },
+  ],
   ['work_item.linked', { text: 'historyLinked', icon: 'Link' }],
   ['work_item.cross_space_linked', { text: 'historyLinked', icon: 'Link' }],
   ['work_item.unlinked', { text: 'historyUnlinked', icon: 'Link' }],

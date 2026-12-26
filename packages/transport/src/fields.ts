@@ -93,10 +93,24 @@ export const schedule = z.strictObject({
 export const changedTitle = z.string().check(z.minLength(1), z.maxLength(200))
 export const owners = z.array(id).check(z.maxLength(50))
 
+// The detail form grants only this subset of row capabilities.
+export const lifecycleGrants = [
+  'archive',
+  'unarchive',
+  'delete',
+  'changeType',
+  'terminate',
+  'resume',
+  'freeze',
+  'unfreeze',
+] as const
+export const lifecycleNote = z.exactOptional(
+  z.string().check(z.maxLength(1000)),
+)
 const stopped = {
   at: moment,
   memberId: z.exactOptional(id),
-  note: z.exactOptional(z.string().check(z.maxLength(1000))),
+  note: lifecycleNote,
 }
 export const recordFields = {
   id: recordId,

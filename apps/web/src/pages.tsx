@@ -89,6 +89,9 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
     under: '/s/$spaceId/settings',
   },
   '/s/$spaceId/p/$projectId': { Page: ProjectRoute, first: true },
+  '/s/$spaceId/p/$projectId/archive': {
+    Page: later(async () => (await import('./archive')).ArchiveRoute),
+  },
   '/s/$spaceId/p/$projectId/members': {
     Page: Members,
   },

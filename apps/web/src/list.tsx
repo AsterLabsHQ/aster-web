@@ -13,7 +13,7 @@ import type { PlaceAt } from './addresses'
 import { NewItemPart } from './new-item'
 import { part } from './part'
 import { openRecordList } from './server/record-list'
-import { openRecords } from './server/records'
+import { openEdits } from './server/records'
 import { useFrame, type Project } from './surroundings'
 
 const address = '/s/$spaceId/p/$projectId/m/$moduleId'
@@ -109,7 +109,7 @@ function ModuleItems({
   const { projectId, moduleId } = place
   const { places, api, me } = useFrame()
   const [records] = useState(() => ({
-    ...openRecords(api.server),
+    ...openEdits(api.server),
     ...openRecordList(api.server),
   }))
   const [opened, onOpen] = useOpened()

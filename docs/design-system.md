@@ -338,6 +338,10 @@ Use the [app shell](app-shell.md) around the page. Keep the frame mounted. Only 
 
 ## 10. Patterns
 
+### Empty states
+
+`EmptyState` pairs an explanation with one optional action. Supply a pending label to keep focus on that button while the request runs. A separate navigation link can lead to a related page, even when the action is unavailable. The link keeps a real address for opening in another tab.
+
 ### Toolbar and views
 
 - Ghost text buttons with an `sm` icon: 筛选, 排序, 分组, 查找, then the view switcher (表格 ▾).
@@ -413,6 +417,18 @@ Use a single `h-control-xl` row of small controls. Filter chips use `muted` and 
   Use Switch for an immediate change and Checkbox for a choice saved with a form. RadioGroup presents two to five choices. Cards share a row only when each gets at least `radio-card` of space.
 
 Input, Select and SearchSelect share a border, label and error. When a SearchSelect takes several values, each one shows its own edge: a tag for an option with a hue, an avatar for a person, and a `muted` chip for any other name. Use sm in toolbars and md in inline fields. Textarea grows from three to twelve lines by default. For multiline fields, use `fit="content"` to show every line. A search popup keeps the borderless search row above the list and Clear below it. The caret and the highlighted row show the focus there. Empty states center a muted circular icon, a heading and an optional action.
+
+### Counted toggle
+
+`CountedToggle` pairs two APG buttons. The first toggles membership with Space, Enter or a click. Its icon and label share a target. The selected fill and border show `pressed`. In a drawer narrower than the field-list breakpoint and on a page below `md`, the icon keeps its accessible name and tooltip while the visible label gives way.
+
+For following an item, the visible and accessible labels change together from “Follow” to “Following”. This departs from the APG recommendation for a stable toggle label so that the spoken name matches the words people see and use for voice commands. The control keeps focus and exposes `aria-pressed` in both states.
+
+The next tab stop shows the localized `count` and uses `countLabel` as its full name. It opens the list independently through `onCount`. Pass `countRef` to return focus when the list closes. While a change is pending, `disabled` blocks only `onToggle`.
+
+### Notice bar
+
+`NoticeBar` names a state with a region label, an icon and a short heading. Long notes wrap inside the bar. The optional `detail` can include a block of content with its own retry button. Put actions that change the state in `children`.
 
 ### Toasts
 

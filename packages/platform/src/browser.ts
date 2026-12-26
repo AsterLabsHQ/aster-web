@@ -106,3 +106,8 @@ export async function copyText(text: string): Promise<boolean> {
     return false
   }
 }
+
+// The router supplies a root-relative address without transient drawer state.
+export function copyLink(href: string) {
+  return copyText(location.origin + href)
+}

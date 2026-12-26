@@ -3,6 +3,10 @@ export interface components {
   schemas: {
     /** Format: uuid */
     AgentRunId: string
+    ArchivedRecordPage: {
+      items: components['schemas']['WorkItemSnapshot'][]
+      nextCursor?: string
+    }
     AutomationAction: {
       /** @description Enabled channel from the project's space for a channel message or metric digest. */
       channelId?: components['schemas']['NotificationChannelId']
@@ -2370,6 +2374,11 @@ export interface components {
       /** @description Creates independent work items when the source record is created. Binding IDs are unique per configured activity. */
       generate?: components['schemas']['ProjectPlanDeliverableGeneration'][]
     }
+    ProjectRecordSchema: {
+      configRevision: components['schemas']['Revision']
+      relations: components['schemas']['Relation'][]
+      types: components['schemas']['RecordSchemaType'][]
+    }
     ProjectRecycleBinEntry: {
       /** Format: date-time */
       deletedAt?: string
@@ -3062,6 +3071,16 @@ export interface components {
       roleIds?: components['schemas']['Id'][]
       to: components['schemas']['Id']
     }
+    RecordFollower: {
+      /** Format: date-time */
+      followedAt: string
+      memberId: components['schemas']['Id']
+      name: string
+    }
+    RecordFollowerPage: {
+      items: components['schemas']['RecordFollower'][]
+      nextCursor?: string
+    }
     RecordForm: {
       businessLine?: components['schemas']['RecordBusinessLineCreateForm']
       canAssignRoles: boolean
@@ -3178,6 +3197,10 @@ export interface components {
     RecordHistoryReviewOpinion: {
       comment?: string
       conclusionId: components['schemas']['Id']
+    }
+    RecordLifecycleInput: {
+      note?: string
+      revision: components['schemas']['WorkItemRevision']
     }
     RecordLinkItem: {
       /** @enum {string} */
@@ -3635,6 +3658,26 @@ export interface components {
     }
     /** @enum {string} */
     RecordQuerySort: 'created_desc' | 'created_asc' | 'title_asc' | 'title_desc'
+    RecordRecycleBinEntry: {
+      /** Format: date-time */
+      archivedAt?: string
+      /** Format: date-time */
+      deletedAt: string
+      deletedByMemberId?: components['schemas']['Id']
+      displayCode?: string
+      id: components['schemas']['WorkItemId']
+      /** @description A tombstone revision in the recycle-bin list, or a live work item revision in the restore response. */
+      revision: components['schemas']['WorkItemRevision']
+      title: string
+      typeId: components['schemas']['Id']
+    }
+    RecordRecycleBinPage: {
+      items: components['schemas']['RecordRecycleBinEntry'][]
+      nextCursor?: string
+    }
+    RecordRecycleBinRestoreInput: {
+      revision: components['schemas']['WorkItemRevision']
+    }
     /**
      * @description One logical column condition or one nonempty group, up to four levels and 32 nodes. A condition
      *     can only match a readable mapped value. The is_empty operator also matches a readable but
@@ -3684,6 +3727,56 @@ export interface components {
     }
     /** @description Project member IDs keyed by an applicable workflow role ID. */
     RecordRoleAssignments: Record<string, components['schemas']['Id'][]>
+    RecordSchemaField: {
+      children?: components['schemas']['CompoundFieldChildren']
+      compoundLayout?: components['schemas']['CompoundFieldLayout']
+      formula?: components['schemas']['FieldFormula']
+      helpLinks?: components['schemas']['FieldHelpLinks']
+      /** @description Plain-text guidance from the published readable field definition. */
+      helpText?: string
+      id: components['schemas']['Id']
+      key: components['schemas']['Id']
+      kind: components['schemas']['FieldKind']
+      name: string
+      /** @description For number fields and formulas with a number result. */
+      numberFormat?: components['schemas']['NumberFormat']
+      options?: components['schemas']['FieldOption'][]
+      required: boolean
+    }
+    RecordSchemaType: {
+      defaultWorkflowId?: components['schemas']['Id']
+      /**
+       * @description The current project revision blocks new work items of this type when true. Retained metadata describes existing records.
+       * @default false
+       */
+      disabled: boolean
+      fields: components['schemas']['RecordSchemaField'][]
+      id: components['schemas']['Id']
+      isTask: boolean
+      key: components['schemas']['Id']
+      name: string
+      /** @description Current published binding when both configured fields are visible in this schema. */
+      overallSchedule?: components['schemas']['WorkItemOverallSchedule']
+      /** @description Public, non-formula fields available for saved panorama filters. */
+      publicFilterFieldIds?: components['schemas']['Id'][]
+      /** @description Present when work items of this type are sprints. The type uses status workflows only. A sprint is planned, active or completed by the category of its status. */
+      sprint?: components['schemas']['SprintSettings']
+      /** @description Reasons to choose from when a work item of this type is terminated. A reason is required while one of them is enabled. IDs are unique. */
+      terminationReasons?: components['schemas']['TerminationReason'][]
+      /** @enum {unknown} */
+      visibility: 'project' | 'participants'
+      workflows: components['schemas']['RecordSchemaWorkflow'][]
+      workflowSelectionRules?: components['schemas']['WorkflowSelectionRules']
+      /** @description The readable type's current published policy. Actual time registration is member-only and still requires record or node permissions. */
+      workTimeTracking?: components['schemas']['WorkTimeTrackingMode']
+    }
+    RecordSchemaWorkflow: {
+      /** @description Workflow ID for space-managed types. The implicit workflow has no ID. */
+      id?: components['schemas']['Id']
+      initialStatusId: components['schemas']['Id']
+      name?: string
+      statuses: components['schemas']['WorkflowStatus'][]
+    }
     /** @description A stable status ID in the record's workflow. */
     RecordStatus: components['schemas']['Id']
     RecordTermination: {
@@ -3694,6 +3787,12 @@ export interface components {
       note?: string
       /** @description A termination reason of the type at that time. */
       reasonId?: components['schemas']['Id']
+    }
+    RecordTerminationInput: {
+      note?: string
+      /** @description Required when the type has enabled termination reasons, otherwise not allowed. */
+      reasonId?: components['schemas']['Id']
+      revision: components['schemas']['WorkItemRevision']
     }
     RecordTransitionForm: {
       fields: components['schemas']['Field'][]
@@ -4711,6 +4810,8 @@ export interface components {
     }
   }
   parameters: {
+    /** @description Opaque nextCursor returned by the previous page for the same caller and scope. */
+    FollowerPageCursor: string
     /** @description Scope notifications to one kind. */
     NotificationKindFilter:
       | 'space_access_review'
@@ -4742,7 +4843,15 @@ export interface components {
     SpaceId: components['schemas']['Id']
     TenantMemberId: components['schemas']['Id']
   }
-  requestBodies: never
+  requestBodies: {
+    ScopedWorkItemRevision: {
+      content: {
+        'application/json': {
+          revision: components['schemas']['WorkItemRevision']
+        }
+      }
+    }
+  }
   headers: {
     /** @description Server-issued identifier for request correlation. */
     RequestId: string
@@ -5889,6 +5998,103 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listRecordRecycleBin: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor returned by the previous page of this query. */
+        cursor?: components['parameters']['RecordPageCursor']
+        limit?: components['parameters']['RecordPageLimit']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of deleted work item metadata. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordRecycleBinPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  restoreRecordFromRecycleBin: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordRecycleBinRestoreInput']
+      }
+    }
+    responses: {
+      /** @description Previous deletion metadata with the current live work item revision. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordRecycleBinEntry']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getProjectRecordSchema: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Readable type, field, workflow status, and relation metadata from one published project configuration revision. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProjectRecordSchema']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   getCreateRecordForm: {
     parameters: {
       query?: never
@@ -6017,6 +6223,33 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  deleteRecord: {
+    parameters: {
+      query: {
+        revision: components['schemas']['WorkItemRevision']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['schemas']['WorkItemId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The work item was moved to the project recycle bin. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   updateRecord: {
     parameters: {
       query?: never
@@ -6043,6 +6276,160 @@ export interface operations {
           'application/json': components['schemas']['WorkItemSnapshot']
         }
       }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  archiveRecord: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: components['requestBodies']['ScopedWorkItemRevision']
+    responses: {
+      200: components['responses']['WorkItemResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  freezeRecord: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordLifecycleInput']
+      }
+    }
+    responses: {
+      200: components['responses']['WorkItemResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  restoreRecord: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: components['requestBodies']['ScopedWorkItemRevision']
+    responses: {
+      200: components['responses']['WorkItemResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  resumeRecord: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordLifecycleInput']
+      }
+    }
+    responses: {
+      200: components['responses']['WorkItemResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  terminateRecord: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordTerminationInput']
+      }
+    }
+    responses: {
+      200: components['responses']['WorkItemResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  unfreezeRecord: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordLifecycleInput']
+      }
+    }
+    responses: {
+      200: components['responses']['WorkItemResult']
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
@@ -6166,6 +6553,88 @@ export interface operations {
     requestBody?: never
     responses: {
       200: components['responses']['RecordFormResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listRecordFollowers: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor returned by the previous page for the same caller and scope. */
+        cursor?: components['parameters']['FollowerPageCursor']
+        limit?: components['parameters']['RecordPageLimit']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of work item followers. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordFollowerPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  followWorkItem: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Specify me for the current member. A project administrator may specify another project member's ID. */
+        memberId: components['schemas']['Id']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The member follows the work item. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  unfollowWorkItem: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Specify me for the current member. A project administrator may specify another project member's ID. */
+        memberId: components['schemas']['Id']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The member no longer follows the work item. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
@@ -6446,6 +6915,34 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listArchivedRecords: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor returned by the previous page of this query. */
+        cursor?: components['parameters']['RecordPageCursor']
+        limit?: components['parameters']['RecordPageLimit']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of archived work items */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ArchivedRecordPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
       404: components['responses']['Error']
       default: components['responses']['Error']
     }
