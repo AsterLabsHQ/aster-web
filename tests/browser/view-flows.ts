@@ -303,7 +303,7 @@ async function layout(page: Page) {
   await expect(selected(page, 'Table')).toBeVisible()
 }
 async function looks(page: Page) {
-  const { edits } = await serveViews(page)
+  const { state, edits } = await serveViews(page)
   await page.goto(project + '/v/tasks')
   await expect(selected(page, 'Gantt')).toBeVisible({ timeout: 20_000 })
   const scale = page.getByRole('slider', { name: 'Time scale' })
@@ -324,7 +324,7 @@ async function looks(page: Page) {
   await expect(button(page, 'Color: Status')).toBeVisible()
   // A group is part of what the view asks the server for.
   await page.getByRole('tab', { name: 'Table' }).click()
-  await groupBy(page, 'Owner')
+  await groupBy(page, 'Assignee')
   await confirmSave(page)
   await expect(dirty(page)).toBeHidden()
   expect(edits[1]).toMatchObject({
@@ -333,7 +333,10 @@ async function looks(page: Page) {
     schedule: { layout: 'table', zoom: 'week' },
   })
   await page.reload()
-  await expect(button(page, /^Group/)).toContainText('Owner')
+  await expect(button(page, 'Group 1 level')).toBeVisible()
+  await expect
+    .poll(() => state.groupings.at(-1)?.groupBy)
+    .toEqual({ property: 'assignee' })
 }
 
 export const viewFlows = [

@@ -34,7 +34,7 @@ export default function CalendarView({ context }: { context: DaysContext }) {
         id,
         title,
         type,
-        color: itemColor(item, context, color),
+        color: itemColor(item, context, color)?.value,
         editable: schedule.editable(item),
         pending: schedule.pending(item),
       },

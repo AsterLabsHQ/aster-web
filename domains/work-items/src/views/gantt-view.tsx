@@ -66,7 +66,7 @@ function useBar(context: ViewContext) {
     const painted = itemColor(item, context, display.color)
     const field = painted?.field && {
       name: painted.field.name,
-      value: painted.label,
+      value: painted.value?.label ?? t('gridBlank'),
     }
     const summary = t('timelineLinkSummary', {
       value: schema.kind,
@@ -99,7 +99,7 @@ function useBar(context: ViewContext) {
             summary: t('chartColorValue', field),
           })
         : summary,
-      color: painted && { hue: painted.hue, field },
+      color: painted && { hue: painted.value?.hue, field },
       detail,
     }
     return node ? { ...bar, node } : bar

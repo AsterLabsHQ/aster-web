@@ -227,10 +227,10 @@ export type TimelineBar = {
   readonly type?: WorkItemType | undefined
   readonly typeLabel: string
   readonly typeHue: OptionHue
-  // Fills the bar. Its card names the field that the color stands for.
+  // Fills the bar. Its card names the field that the color stands for, also when it is empty.
   readonly color?:
     | {
-        readonly hue: OptionHue
+        readonly hue: OptionHue | undefined
         readonly field?:
           { readonly name: string; readonly value: string } | undefined
       }
