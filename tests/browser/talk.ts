@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import type { SavedFile, SavedFiles } from './files'
-import { member } from './session'
+import { member, noContent } from './session'
 
 type Reaction = {
   key: string
@@ -161,7 +161,7 @@ export async function serveTalk(
         files: [],
       })
     } else state.comments = state.comments.filter((one) => one !== found)
-    await route.fulfill({ status: 204 })
+    await noContent(route)
   }
   await page.route(base + '/comments/*', async (route) => {
     if (route.request().method() === 'DELETE') {
