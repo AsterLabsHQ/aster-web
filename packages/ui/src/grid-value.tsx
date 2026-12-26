@@ -96,14 +96,12 @@ export function GridOptions({
         </>
       )}
       {marks.map(({ icon, label }) => (
-        <span
-          key={label}
-          title={label}
-          className="inline-flex shrink-0 text-muted-foreground"
-        >
-          <Glyph name={icon} size="sm" />
-          <span className="sr-only">{label}</span>
-        </span>
+        <Fragment key={label}>
+          <span className="inline-flex shrink-0 text-muted-foreground">
+            <Glyph name={icon} size="sm" />
+            <span className="sr-only">{label}</span>
+          </span>
+        </Fragment>
       ))}
     </div>
   )

@@ -60,7 +60,7 @@ async function scrolls(page: Page) {
   ] as const) {
     const status = await cell(page, story(number), 'Status')
     await expect(status.getByText('Open', { exact: true })).toBeVisible()
-    await expect(status.getByTitle(sign)).toBeVisible()
+    await expect(status.getByText(sign, { exact: true })).toBeAttached()
   }
   // The far end comes without what lies between.
   await table(page).focus()
