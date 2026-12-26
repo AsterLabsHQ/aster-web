@@ -324,13 +324,13 @@ async function adds(page: Page) {
   expect(state.groupings.at(-1)?.groupBy).toEqual({ fieldId: 'urgent' })
   const dialog = page.getByRole('dialog', { name: 'New Story' })
   const urgent = dialog.getByRole('combobox', { name: /^Urgent/ })
-  await button(board(page), 'Add an item to Yes').click()
+  await button(board(page), 'New item in Yes').click()
   await expect(urgent).toHaveText('Yes', { timeout: 20_000 })
   await dialog.getByRole('textbox', { name: 'Title' }).fill('Ask the bank')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   // The text stays for the next try, and the value is the one of the new column.
-  await button(board(page), 'Add an item to No').click()
+  await button(board(page), 'New item in No').click()
   await expect(urgent).toHaveText('No')
   await expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveValue(
     'Ask the bank',
