@@ -241,7 +241,11 @@ async function services(page: Page) {
   await page.route(provider, async (route) => {
     expect(route.request().isNavigationRequest()).toBe(true)
     linked = true
-    await route.fulfill({ status: 303, headers: { location: callback } })
+    // Playwright cannot answer with a redirect in WebKit.
+    await route.fulfill({
+      contentType: 'text/html',
+      body: `<meta http-equiv="refresh" content="0;url=${callback}">`,
+    })
   })
   const connect = page.getByRole('button', {
     name: 'Connect Orbit',
