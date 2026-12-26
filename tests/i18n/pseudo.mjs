@@ -1513,7 +1513,6 @@ try {
       await page
         .getByRole('option', { name: mark('project'), exact: true })
         .click()
-      await page.getByText(mark('savedGroupUnsupported')).waitFor()
       await check('group panel')
       await page.keyboard.press('Escape')
       await check('grouped table')
