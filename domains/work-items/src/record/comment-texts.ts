@@ -58,6 +58,7 @@ export function useCommentTexts({
       updatedAt,
       deleted,
       reactions,
+      files,
       replyCount = 0,
       parentCommentId,
     }: RecordComment): WorkItemComment => ({
@@ -69,6 +70,7 @@ export function useCommentTexts({
       time: moment(new Date(createdAt)),
       parent: parentCommentId,
       replies: replyCount,
+      files,
       reactions: reactionKeys.map((key) => {
         const found = withWishes(reactions, wishesOf(id), me).find(
           (one) => one.key === key,
@@ -95,6 +97,7 @@ export function useCommentTexts({
         id: key,
         author: person(me),
         text: message.text,
+        files: message.files,
         edited: false,
         time: { text, full: text },
         delivery:
@@ -107,7 +110,7 @@ export function useCommentTexts({
                   {
                     label: t('recordCommentDiscard'),
                     onSelect: () => {
-                      discard(key)
+                      discard(one)
                     },
                   },
                   {

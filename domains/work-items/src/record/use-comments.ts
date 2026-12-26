@@ -7,6 +7,9 @@ import {
   type CancellationSignal,
 } from '@aster/platform'
 import { useState } from 'react'
+import type { FilesApi, RecordFile } from '../files/api'
+import { readyFiles, useFileDesk } from '../files/use-desk'
+import { useFileWords } from '../files/words'
 import { useRefusalToast } from '../use-saves'
 import type {
   ReactionKey,
@@ -23,9 +26,12 @@ import {
 import { useRefusals } from './use-record'
 import { useThreads } from './use-threads'
 
+// Where the files of a new comment wait. Those of a reply wait at its thread.
+export const draftPlace = 'draft'
+
 export type UnsentComment = {
   readonly key: string
-  readonly message: ComposerMessage
+  readonly message: ComposerMessage & { readonly files: readonly RecordFile[] }
   // The comment that it answers.
   readonly parent?: string | undefined
   // Why the server does not have it. Without a reason it is on its way.
@@ -55,18 +61,21 @@ function commentPages(
 
 // Everything that people say about one item. Replies load when somebody opens a thread.
 export function useRecordComments(
-  api: RecordsApi,
+  api: RecordsApi & { readonly files: FilesApi },
   place: RecordPlace,
   me: string,
 ) {
   const t = useMessages()
   const refusalText = useRefusals()
   const answer = useRefusalToast(t('recordCommentNotSent'))
+  const answerDownload = useRefusalToast(t('fileNotOpened'))
+  const words = useFileWords()
   const answerReaction = useRefusalToast(t('recordReactionNotSaved'))
   const [draft, setDraft] = useState('')
   const [unsent, setUnsent] = useState<readonly UnsentComment[]>([])
   const [pressed, setPressed] = useState<readonly Pressed[]>([])
   const threads = useThreads()
+  const desk = useFileDesk(api.files, place.projectId)
   const enqueue = useQueue()
   const enqueueReaction = useQueue()
   const keptPages = useKeptPages()
@@ -95,12 +104,13 @@ export function useRecordComments(
       current.map((one) => (one.key === key ? { ...one, ...change } : one)),
     )
   }
-  function discard(key: string) {
+  function forget(key: string) {
     setUnsent((current) => current.filter((one) => one.key !== key))
   }
   // The server refuses a mention of the author.
-  function others({ text, mentions }: ComposerMessage) {
-    return { text, mentions: mentions.filter((id) => id !== me) }
+  function others<Message extends ComposerMessage>(message: Message) {
+    const mentions = message.mentions.filter((id) => id !== me)
+    return { ...message, mentions }
   }
   async function post({ key, message, parent }: UnsentComment) {
     const result = await api.addComment(place, key, others(message), parent)
@@ -132,7 +142,7 @@ export function useRecordComments(
       )
       pages.change((page) => withReplies(page, parent, 1))
     }
-    discard(key)
+    forget(key)
     void pages.refresh()
     return
   }
@@ -197,8 +207,22 @@ export function useRecordComments(
     draft,
     setDraft,
     unsent,
-    discard,
-    add: (message: ComposerMessage, parent?: string) => {
+    desk,
+    download: (id: string) => {
+      void answerDownload(
+        api.files
+          .download(place, id)
+          .then((refusal) => refusal && words.refusal(refusal)),
+      )
+    },
+    discard: ({ key, message }: UnsentComment) => {
+      forget(key)
+      for (const { id } of message.files) desk.discard(id)
+    },
+    add: (text: ComposerMessage, parent?: string) => {
+      const from = parent ?? draftPlace
+      const message = { ...text, files: readyFiles(desk.of(from)) }
+      desk.take(from)
       const one = { key: api.newKey(), message, parent }
       setUnsent((current) => [...current, one])
       if (parent !== undefined) threads.end(parent)

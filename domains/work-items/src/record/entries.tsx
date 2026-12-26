@@ -64,6 +64,7 @@ export function RecordEntries({
     onReact: readOnly ? undefined : react,
     onAnswer: undefined,
     onDelete: removerOf,
+    onOpenFile: comments.download,
   }
   return (
     <>

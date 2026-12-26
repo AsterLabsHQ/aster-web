@@ -54,7 +54,7 @@ export function withoutComment(
       if (one.id !== id) return one
       if ((one.replyCount ?? 0) === 0) return []
       const { authorMemberId: _, ...rest } = one
-      return { ...rest, body: '', deleted: true, reactions: [] }
+      return { ...rest, body: '', deleted: true, reactions: [], files: [] }
     }),
   }
 }

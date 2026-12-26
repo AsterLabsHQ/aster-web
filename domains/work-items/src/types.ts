@@ -18,6 +18,7 @@ import type { PersonChoice, ViewField, ViewQuery } from '@aster/view-query'
 import type { ComponentProps, ReactNode } from 'react'
 import type { ViewSchedule } from './records/view-types'
 import type { RecordPlacement } from './record/api'
+import type { RecordFile } from './files/api'
 
 export type WorkItemType = ComponentProps<typeof TypeIcon>['type']
 
@@ -232,6 +233,7 @@ export type WorkItemComment = {
   // The comment that it answers.
   readonly parent?: string | undefined
   readonly replies?: number
+  readonly files?: readonly RecordFile[]
   // All that a person can choose. Nobody chose one with a count of 0.
   readonly reactions?: readonly (Omit<CommentReaction, 'count'> & {
     readonly count: number

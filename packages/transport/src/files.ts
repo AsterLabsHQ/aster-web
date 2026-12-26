@@ -230,7 +230,7 @@ export function connectFiles(token: Token) {
       const { value } = await request('getWorkItemAttachmentDownload', {
         params: { projectId, recordId, attachmentId },
       })
-      return downloadable.parse(value).download.url
+      return { url: downloadable.parse(value).download.url }
     },
     listAttachments: async (
       { projectId, recordId }: RecordParams,

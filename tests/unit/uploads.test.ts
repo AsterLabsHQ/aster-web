@@ -64,15 +64,25 @@ function storage(changes: Partial<Upload> = {}) {
   }
 }
 const wait = vi.fn(() => Promise.resolve())
+const onOpen = vi.fn()
 function options(onProgress = vi.fn()) {
   const { signal } = new AbortController()
-  return { projectId: params.projectId, key: 'k1', signal, wait, onProgress }
+  return {
+    projectId: params.projectId,
+    key: 'k1',
+    signal,
+    wait,
+    onOpen,
+    onProgress,
+  }
 }
 
 test('a file goes out in parts and is ready after the check', async () => {
   const { files, parts } = storage()
   const onProgress = vi.fn()
-  await expect(sendFile(files, file, options(onProgress))).resolves.toBe('u1')
+  await expect(sendFile(files, file, options(onProgress))).resolves.toEqual({
+    id: 'u1',
+  })
   expect([...parts.values()]).toEqual(['abcd', 'efgh', 'ij'])
   expect(files.completeUpload).toHaveBeenCalledWith(
     params,
@@ -150,7 +160,7 @@ function desk() {
     states: (place: string) => uploads.of(place).map(({ state }) => state),
   }
 }
-const files = ['a', 'b', 'c'].map((name) => ({ name, size: 10 }))
+const files = ['a', 'b', 'c'].map((name) => ({ name, size: 10, type: '' }))
 
 test('two files go out at a time, in their order', async () => {
   const { uploads, sent, states } = desk()

@@ -9,6 +9,7 @@ import {
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
+import { useComposerFiles } from '../files/comment-files'
 import { WorkItemContent, type ItemTab } from '../content'
 import { useSaves } from '../use-saves'
 import { RecordBars } from './actions'
@@ -27,7 +28,7 @@ import {
 } from './use-lifecycle'
 import { applyPatch, describeRecord } from './definition'
 import { peopleOf, toMention } from './members'
-import { useRecordComments } from './use-comments'
+import { draftPlace, useRecordComments } from './use-comments'
 import {
   useRecordChanges,
   useRecordHistory,
@@ -78,6 +79,7 @@ export function RecordContent({
   const readOnly = role === 'viewer'
   const access = itemAccess(detail.record, readOnly)
   const comments = useRecordComments(api, place, me)
+  const files = useComposerFiles(comments.desk, draftPlace)
   const history = useRecordHistory(api, place)
   function refreshHistory() {
     void history.refresh()
@@ -120,6 +122,7 @@ export function RecordContent({
           // Nobody calls themselves.
           mentions={mentions.filter(({ id }) => id !== me)}
           people={people}
+          files={files}
           text={comments.draft}
           onTextChange={comments.setDraft}
           onSend={(message) => {

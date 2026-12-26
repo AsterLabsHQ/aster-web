@@ -12,7 +12,10 @@ type Options = {
   // The same key goes on with the upload that it started before.
   readonly key: string
   readonly signal: Cancellation
-  readonly wait: (ms: number, signal: Cancellation) => Promise<void>
+  // Whoever stops it later can tell the server.
+  readonly onOpen: (id: string) => void
+  // Fails as soon as somebody stops it.
+  readonly wait: (ms: number) => Promise<void>
   // All bytes are out as soon as `sent` is the size of the file. The checks follow.
   readonly onProgress: (sent: number) => void
 }
@@ -32,10 +35,11 @@ export async function sendFile(
     'openUpload' | 'readUpload' | 'sendParts' | 'completeUpload'
   >,
   file: Bytes,
-  { projectId, key, signal, wait, onProgress }: Options,
+  { projectId, key, signal, wait, onOpen, onProgress }: Options,
 ) {
   const first = await files.openUpload(projectId, key, file, signal)
   const params = { projectId, uploadId: first.id }
+  onOpen(first.id)
 
   async function settled(states: readonly Upload['state'][]) {
     for (let turn = 0; ; turn += 1) {
@@ -43,7 +47,7 @@ export async function sendFile(
       if (states.includes(upload.state)) return upload
       if (upload.state === 'discarding' || upload.state === 'discarded')
         throw new UploadRefused()
-      await wait(pauses[Math.min(turn, pauses.length - 1)] ?? 0, signal)
+      await wait(pauses[Math.min(turn, pauses.length - 1)] ?? 0)
     }
   }
   async function send({ partBytes, parts = [], missingParts = [] }: Upload) {
@@ -83,10 +87,10 @@ export async function sendFile(
       // The server has a reason, and the storage only a bad moment.
       if (signal.aborted || error instanceof HttpError || failures >= attempts)
         throw error
-      await wait(failures * 1000, signal)
+      await wait(failures * 1000)
     }
   }
   onProgress(file.size)
   await settled(['verified', 'committed'])
-  return first.id
+  return { id: first.id }
 }

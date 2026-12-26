@@ -25,8 +25,6 @@ export type FileItem = {
   readonly progress?: number | undefined
   // The detail says what went wrong.
   readonly failed?: boolean | undefined
-  // Brings the file to the person. Without it, the name is only a text.
-  readonly onOpen?: (() => void) | undefined
   readonly actions: readonly FileAction[]
 }
 
@@ -44,12 +42,19 @@ const detailText = cva('truncate text-caption', {
   },
 })
 
-function FileFace({
-  file: { name, icon, detail, failed = false, onOpen },
-}: {
+type FileProps = {
   readonly file: FileItem
-}) {
+  readonly onOpen: ((id: string) => void) | undefined
+}
+
+function FileFace({
+  file: { id, name, icon, detail, failed = false },
+  onOpen,
+}: FileProps) {
   const { room, clipped, probe } = useClippedText(name)
+  function open() {
+    onOpen?.(id)
+  }
   const face = (
     <>
       <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground">
@@ -67,39 +72,31 @@ function FileFace({
       </span>
     </>
   )
-  const tip = clipped && <TooltipPortal content={name} />
   if (!onOpen)
     return (
-      <Tooltip.Root disabled={!clipped}>
-        <Tooltip.Trigger
-          render={
-            <div className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2">
-              {face}
-            </div>
-          }
-        />
-        {tip}
-      </Tooltip.Root>
+      <div className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2">
+        {face}
+      </div>
     )
   return (
     <Tooltip.Root disabled={!clipped}>
       <Tooltip.Trigger
         type="button"
-        onClick={onOpen}
+        onClick={open}
         className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm pl-2 text-left hover:bg-accent focus-visible:-outline-offset-2 motion-safe:transition-colors motion-safe:duration-fast"
       >
         {face}
       </Tooltip.Trigger>
-      {tip}
+      {clipped && <TooltipPortal content={name} />}
     </Tooltip.Root>
   )
 }
 
-function FileCard({ file }: { readonly file: FileItem }) {
+function FileCard({ file, onOpen }: FileProps) {
   const { name, progress, failed = false, actions } = file
   return (
     <div className={card({ failed })}>
-      <FileFace file={file} />
+      <FileFace file={file} onOpen={onOpen} />
       {actions.length > 0 && (
         <div className="flex shrink-0 pl-1">
           {actions.map(({ icon: glyph, label, onSelect }) => (
@@ -133,9 +130,12 @@ function FileCard({ file }: { readonly file: FileItem }) {
 export function FileList({
   label,
   files,
+  onOpen,
 }: {
   readonly label: string
   readonly files: readonly FileItem[]
+  // Brings a file to the person. Without it, its name is only a text.
+  readonly onOpen?: ((id: string) => void) | undefined
 }) {
   if (files.length === 0) return null
   return (
@@ -143,7 +143,7 @@ export function FileList({
       {files.map((file) => (
         <Fragment key={file.id}>
           <li className="w-60 max-w-full min-w-0">
-            <FileCard file={file} />
+            <FileCard file={file} onOpen={onOpen} />
           </li>
         </Fragment>
       ))}

@@ -122,6 +122,15 @@ const closedProps = new Map([
     { 'ConfirmDialog.tone': ['destructive'] },
   ],
   ['packages/ui/src/ordered-list.tsx', { 'IconButton.icon': ['X'] }],
+  [
+    'packages/ui/src/file-input.tsx',
+    {
+      'IconButton.icon': ['Paperclip'],
+      'Button.variant': ['ghost'],
+      'Button.size': ['sm'],
+      'Button.icon': ['Paperclip'],
+    },
+  ],
   ['packages/ui/src/calendar-bar.tsx', { 'TypeIcon.size': ['sm'] }],
   [
     'packages/ui/src/calendar-day.tsx',

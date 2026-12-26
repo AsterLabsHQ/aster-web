@@ -1,4 +1,5 @@
 import type { ComposerMessage } from '@aster/editor'
+import type { FilesApi, RecordFile } from '../files/api'
 import type { CancellationSignal } from '@aster/platform'
 
 export type RecordPlace = {
@@ -418,6 +419,7 @@ export type RecordComment = {
   // It is gone, and only its replies are left.
   readonly deleted?: true
   readonly reactions: readonly RecordReaction[]
+  readonly files: readonly RecordFile[]
 }
 export type ReactionKey =
   | 'thumbs_up'
@@ -565,7 +567,7 @@ export type RecordsApi = {
   readonly addComment: (
     place: RecordPlace,
     key: string,
-    message: ComposerMessage,
+    message: ComposerMessage & { readonly files: readonly RecordFile[] },
     parent: string | undefined,
   ) => Promise<RecordComment | RecordRefusal>
   readonly correctComment: (
@@ -656,4 +658,4 @@ export type LifecycleApi = {
   readonly copyLink: (href: string) => Promise<boolean>
 }
 
-export type ItemApi = RecordsApi & LifecycleApi
+export type ItemApi = RecordsApi & LifecycleApi & { readonly files: FilesApi }

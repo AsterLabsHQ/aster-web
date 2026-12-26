@@ -2,7 +2,12 @@ import { useSyncExternalStore } from 'react'
 import { ResourceOwner, type CancellationSignal } from './resource-owner'
 
 // A file that a person chose. Only the calls to the server read its bytes.
-export type LocalFile = { readonly name: string; readonly size: number }
+export type LocalFile = {
+  readonly name: string
+  readonly size: number
+  // The media type that the browser reads from the name.
+  readonly type: string
+}
 
 export type UploadApi<Reason> = {
   readonly newKey: () => string
@@ -130,7 +135,14 @@ export function createUploads<Reason>(api: UploadApi<Reason>) {
       )
       drop(found)
     },
-    // The server has them now, so they are no longer on their way.
+    // The person gave up what they belong to.
+    clear: (place: string) => {
+      const all = of(place)
+      put(place, none)
+      all.forEach(drop)
+    },
+    discard: api.discard,
+    // What they belong to is on its way with them.
     take: (place: string) => {
       put(place, none)
     },

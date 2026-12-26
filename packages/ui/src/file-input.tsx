@@ -4,7 +4,11 @@ import { bringsFiles, droppedFiles, takeFiles } from './file-transfer'
 import { IconButton } from './icon-button'
 
 // What the caller learns about a file. Only the calls to the server read its bytes.
-export type ChosenFile = { readonly name: string; readonly size: number }
+export type ChosenFile = {
+  readonly name: string
+  readonly size: number
+  readonly type: string
+}
 type Choose = (files: readonly ChosenFile[]) => void
 
 // Opens the file chooser of the system.

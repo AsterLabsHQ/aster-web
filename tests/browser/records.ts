@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import { member } from './session'
+import { serveFiles } from './files'
 import { serveTalk, type SavedComment } from './talk'
 
 export const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
@@ -324,9 +325,15 @@ export async function serveRecord(page: Page) {
         : { items: history, nextCursor: 'older' },
     }),
   )
-  await serveTalk(page, base, state, { first: comment, oldest, refused })
+  const files = await serveFiles(page)
+  await page.route(base + '/attachments/*', (route) => {
+    const id = route.request().url().split('/').at(-1) ?? ''
+    return route.fulfill({ json: files.downloadOf(id) })
+  })
+  await serveTalk(page, base, state, { first: comment, oldest, refused, files })
   return {
     state,
+    files,
     // The next changes wait until the answer comes.
     holdChanges: () => {
       const release: (() => void)[] = []

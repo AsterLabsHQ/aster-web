@@ -87,6 +87,8 @@ export type ActivityComment = {
   readonly edited?: string | undefined
   readonly body: ReactNode
   readonly menu?: ReactNode
+  // `FileList`, when files go with the text.
+  readonly files?: ReactNode
   // `ReactionList`, once somebody chose one.
   readonly reactions?: ReactNode
   // `CommentThread`, once somebody answers.
@@ -307,7 +309,17 @@ function groupIcon(changes: readonly ActivityChange[]): IconName {
 
 // Who said what and when, in the frame of a comment or below another one.
 export function CommentContent({
-  entry: { actor, time, edited, body, menu, reactions, thread, delivery },
+  entry: {
+    actor,
+    time,
+    edited,
+    body,
+    menu,
+    files,
+    reactions,
+    thread,
+    delivery,
+  },
   authorId,
   hints,
   inset,
@@ -376,6 +388,9 @@ export function CommentContent({
         >
           {body}
         </div>
+      )}
+      {files != null && files !== false && (
+        <div className={inset ? 'px-3 pb-3' : 'pb-1'}>{files}</div>
       )}
       {delivery?.state === 'failed' && (
         <div className={inset ? 'px-3 pb-2' : 'pb-1'}>

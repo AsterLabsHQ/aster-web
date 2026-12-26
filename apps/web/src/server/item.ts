@@ -1,0 +1,114 @@
+import { copyLink } from '@aster/platform/browser'
+import { connectLifecycle, connectRecords } from '@aster/transport/records'
+import type { ItemApi } from '@aster/work-items'
+import { openFiles } from './files'
+import { orNull, settle, type Server } from './guard'
+import { lifecycleRefusal, openEdits, recordRefusal } from './records'
+
+export function openItem(server: Server): ItemApi {
+  const { token, guard } = server
+  const edits = openEdits(server)
+  const api = connectRecords(token)
+  const commands = connectLifecycle(token)
+  const settled = settle(guard, recordRefusal)
+  const run = settle(guard, lifecycleRefusal)
+  return {
+    ...edits,
+    read: (place, signal) =>
+      orNull(
+        guard(
+          Promise.all([
+            orNull(api.readRecord(place, signal)),
+            api.readRecordForm(place, signal),
+          ]).then(async ([record, form]) => {
+            // A member can see an archived form even though only active
+            // items have a record at this address.
+            if (record === null)
+              return {
+                archived: true as const,
+                revision: form.recordRevision,
+                lifecycleActions: form.lifecycleActions,
+              }
+            const members = await edits.members(place.projectId, signal)
+            const {
+              fields,
+              canAssignRoles,
+              detailLayout,
+              followed,
+              followerCount,
+              lifecycleActions,
+            } = form
+            return {
+              record,
+              followed,
+              followerCount,
+              lifecycleActions,
+              fields,
+              canAssignRoles,
+              members,
+              ...(detailLayout && { layout: detailLayout.tabs }),
+            }
+          }),
+        ),
+      ),
+    copyLink,
+    files: openFiles(server),
+    archive: (place, input) => run(commands.archiveRecord(place, input)),
+    unarchive: (place, input) => run(commands.restoreRecord(place, input)),
+    freeze: (place, input) => run(commands.freezeRecord(place, input)),
+    unfreeze: (place, input) => run(commands.unfreezeRecord(place, input)),
+    terminate: (place, input) => run(commands.terminateRecord(place, input)),
+    resume: (place, input) => run(commands.resumeRecord(place, input)),
+    delete: (place, revision) => run(commands.deleteRecord(place, revision)),
+    tombstone: async ({ projectId, recordId }, signal) => {
+      const page = await guard(
+        commands.listRecordRecycleBin(projectId, undefined, signal, 100),
+      )
+      return page.items.find(({ id }) => id === recordId) ?? null
+    },
+    recover: (place, revision) =>
+      run(commands.restoreRecordFromRecycleBin(place, { revision })),
+    follow: (place, followed) =>
+      run(
+        followed
+          ? commands.followWorkItem(place)
+          : commands.unfollowWorkItem(place),
+      ),
+    followers: (place, cursor, signal) =>
+      guard(commands.listRecordFollowers(place, cursor, signal)),
+    reasons: async (projectId, typeId, signal) => {
+      const { types } = await guard(
+        commands.getProjectRecordSchema(projectId, signal),
+      )
+      const type = types.find(({ id }) => id === typeId)
+      if (!type) throw new Error('RECORD_TYPE_MISSING')
+      return type.terminationReasons ?? []
+    },
+    listHistory: (place, cursor, signal) =>
+      guard(api.listHistory(place, cursor, signal)),
+    listComments: (place, parent, cursor, signal) =>
+      guard(api.listComments(place, parent, cursor, signal)),
+    addComment: (place, key, { text, mentions, files }, parent) =>
+      settled(
+        api.addComment(place, key, {
+          body: text,
+          mentionMemberIds: [...mentions],
+          ...(parent !== undefined && { parentCommentId: parent }),
+          ...(files.length > 0 && { fileIds: files.map(({ id }) => id) }),
+        }),
+      ),
+    correctComment: (place, { id, revision }, { text, mentions }) =>
+      settled(
+        api.correctComment(
+          { ...place, commentId: id },
+          { body: text, mentionMemberIds: [...mentions], revision },
+        ),
+      ),
+    deleteComment: (place, { id, revision }) =>
+      settled(api.deleteComment({ ...place, commentId: id }, revision)),
+    react: (place, commentId, key, on) => {
+      const target = { ...place, commentId, key }
+      return settled(on ? api.addReaction(target) : api.removeReaction(target))
+    },
+  }
+}

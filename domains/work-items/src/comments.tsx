@@ -1,4 +1,8 @@
-import { CommentComposer, type ComposerMessage } from '@aster/editor'
+import {
+  CommentComposer,
+  type ComposerFiles,
+  type ComposerMessage,
+} from '@aster/editor'
 import { useMessages } from '@aster/i18n/work-items'
 import { AgentAvatar, Avatar, type Delivery } from '@aster/ui'
 import type { PersonChoice } from '@aster/view-query'
@@ -29,6 +33,7 @@ export function CommentForm({
   onCancel,
   focusRequest,
   answers = false,
+  files,
 }: Pick<WorkItemDetail, 'mentions'> & {
   people: WorkItemPeople
   text: string
@@ -40,6 +45,7 @@ export function CommentForm({
   focusRequest?: object | undefined
   // A reply to another comment.
   answers?: boolean
+  files?: ComposerFiles | undefined
 }) {
   const labels = useComposerLabels(onCancel !== undefined, answers)
   const me = people.find(people.me)
@@ -54,6 +60,7 @@ export function CommentForm({
       focusRequest={focusRequest}
       candidates={mentions}
       avatar={me && <PersonAvatar person={me} />}
+      files={files}
       labels={labels}
     />
   )

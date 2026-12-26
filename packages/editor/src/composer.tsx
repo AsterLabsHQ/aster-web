@@ -45,7 +45,7 @@ export function Composer({
 }: {
   readonly composer: ComposerSettings
 }) {
-  const { text, labels, avatar, candidates, onCancel, rules } = composer
+  const { text, labels, avatar, candidates, files, onCancel, rules } = composer
   const [state, setState] = useState(begin)
   const asked = composer.focusRequest
   // Until the editor is there, a person can press the frame or leave it. That counts
@@ -101,6 +101,7 @@ export function Composer({
     <ComposerLayout
       avatar={onCancel ? undefined : avatar}
       reveal={reveal}
+      attached={files?.list}
       status={failed ? labels.failed : busy ? labels.loading : undefined}
       note={
         failed && (
@@ -124,7 +125,12 @@ export function Composer({
         busy={busy}
         action={
           onCancel || rules ? undefined : (
-            <IconButton icon="ArrowUp" label={labels.send} disabled />
+            <>
+              {files && (
+                <IconButton icon="Paperclip" label={files.attach} disabled />
+              )}
+              <IconButton icon="ArrowUp" label={labels.send} disabled />
+            </>
           )
         }
         onStart={failed ? retry : start}

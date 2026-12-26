@@ -14,6 +14,8 @@ const shell = [
   'a reaction shows at once and goes back when refused',
   'a deleted comment stays while it has replies',
   'a viewer only reads comments',
+  'a comment waits for its files and shows them',
+  'files can be dropped, sent again and removed',
   'the activity shows changes and comments in order',
   'a longer text and tags change in place',
   'a text of somebody else is not replaced unseen',

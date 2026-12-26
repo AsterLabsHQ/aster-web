@@ -131,6 +131,14 @@ export type Variables = {
   workTimeHoursMinutes: { hours: number; minutes: number }
   workTimeHours: { hours: number }
   workTimeMinutes: { minutes: number }
+  fileSending: { sent: string; size: string }
+  fileRetry: { name: string }
+  fileRemove: { name: string }
+  fileBytes: { count: number }
+  fileKilobytes: { size: number }
+  fileMegabytes: { size: number }
+  fileGigabytes: { size: number }
+  fileMost: { count: number }
   workTimeActionsOf: { date: string; duration: string }
 }
 
