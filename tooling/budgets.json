@@ -76,7 +76,7 @@
         "packages/node-flow"
       ],
       "entries": {
-        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/progress"],
+        "packages/ui": ["@base-ui/react/combobox"],
         "packages/markdown": [
           "mdast-util-from-markdown",
           "mdast-util-gfm",
@@ -100,10 +100,7 @@
       "jsKiB": 21,
       "owners": ["domains/work-items"],
       "entries": {
-        "packages/ui": [
-          "@base-ui/react/alert-dialog",
-          "@base-ui/react/progress"
-        ]
+        "packages/ui": ["@base-ui/react/alert-dialog"]
       }
     },
     "src/links.tsx": {
@@ -129,8 +126,7 @@
         "packages/ui": [
           "@base-ui/react/checkbox",
           "@base-ui/react/combobox",
-          "@base-ui/react/select",
-          "@base-ui/react/progress"
+          "@base-ui/react/select"
         ]
       }
     },
@@ -138,9 +134,7 @@
       "parent": "src/create.tsx",
       "jsKiB": 8,
       "owners": ["domains/work-items"],
-      "entries": {
-        "packages/ui": ["@base-ui/react/progress"]
-      }
+      "entries": {}
     },
     "../../domains/work-items/src/views/formatted-text.tsx": {
       "parent": "src/create.tsx",
@@ -154,8 +148,7 @@
           "micromark-extension-cjk-friendly",
           "micromark-extension-cjk-friendly-gfm-strikethrough",
           "micromark-extension-gfm"
-        ],
-        "packages/ui": ["@base-ui/react/progress"]
+        ]
       }
     },
     "src/create-place.tsx": {
@@ -376,7 +369,7 @@
         "packages/node-flow"
       ],
       "entries": {
-        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/progress"],
+        "packages/ui": ["@base-ui/react/combobox"],
         "packages/markdown": [
           "mdast-util-from-markdown",
           "mdast-util-gfm",
@@ -409,8 +402,7 @@
         "packages/ui": [
           "@base-ui/react/combobox",
           "@base-ui/react/select",
-          "@base-ui/react/toolbar",
-          "@base-ui/react/progress"
+          "@base-ui/react/toolbar"
         ]
       }
     },
@@ -431,10 +423,7 @@
       "jsKiB": 14,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
-        "packages/ui": [
-          "@base-ui/react/alert-dialog",
-          "@base-ui/react/progress"
-        ]
+        "packages/ui": ["@base-ui/react/alert-dialog"]
       }
     },
     "../../domains/work-items/src/views/table-view.tsx": {
@@ -499,8 +488,7 @@
           "@tiptap/react",
           "@tiptap/starter-kit"
         ],
-        "packages/markdown": ["mdast-util-to-markdown"],
-        "packages/ui": ["@base-ui/react/progress"]
+        "packages/markdown": ["mdast-util-to-markdown"]
       }
     },
     "src/work-time.tsx": {

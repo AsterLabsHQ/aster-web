@@ -122,6 +122,7 @@ const closedProps = new Map([
     { 'ConfirmDialog.tone': ['destructive'] },
   ],
   ['packages/ui/src/ordered-list.tsx', { 'IconButton.icon': ['X'] }],
+  ['packages/ui/src/file-list.tsx', { 'ProgressBar.size': ['xs'] }],
   [
     'packages/ui/src/file-input.tsx',
     {
