@@ -101,6 +101,13 @@ Each type can give new items a different starting value for the same field. The 
 - **Removing an option** in Fields leaves any default that uses it in the draft. The publish preview names the type and field that need attention. Open Default values and change or clear the value. The dialog also flags any other value that no longer fits its field before saving.
 - **Saving** changes only the defaults the person edited. Other defaults and the rules for each field, including whether it is required, come from the latest draft.
 
+## Termination reasons
+
+Under **Termination reasons**, edit a type to choose the reasons people see when they [terminate a work item](work-items.md). If at least one reason is enabled, they must choose one. With none enabled, the dialog only asks for an optional note.
+
+- Add up to 30 reasons, including disabled ones. Give each a name of 1 to 120 characters. Enter adds another row. Use the grip or its menu to put the choices in order.
+- Clear **Enabled** to stop offering a reason while keeping it on earlier items. Renaming or moving a reason keeps its ID. The editor saves only the reasons on the chosen type in the current draft.
+
 ## Step forms
 
 An item can ask for something on its way: why it is closed, or which version it ships with. A step form says for one type which fields come up, and at which steps: a move from one status to another, or the end of a node. [Work items](work-items.md) shows it to the person who takes the step.
@@ -135,7 +142,7 @@ Whoever can open a project sees its items, and whoever can change an item change
 - **User groups** in a limit stay as they are. The app shows that there are some, and cannot choose them yet.
 - **Fields that decide something**, such as when another one is required, have to be open to everybody. The dialogs offer no others.
 
-`type-list.tsx` lists the types for this section, for actions, for new items, for default values and for the item page. Each says only which part of a type it is about.
+`type-list.tsx` lists the types for this section, actions, termination reasons, new items, default values and the item page. Each says only which part of a type it is about.
 
 ## Actions
 

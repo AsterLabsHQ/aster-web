@@ -299,6 +299,16 @@
   [data-drawer-header] {
     height: var(--shell-header);
   }
+  @container drawer (width < theme(--container-field-list)) {
+    [data-counted-label] {
+      display: none;
+    }
+  }
+  @media (width < theme(--breakpoint-md)) {
+    [data-page-header] [data-counted-label] {
+      display: none;
+    }
+  }
   [data-pane-head],
   [data-drawer-footer] {
     border-color: transparent;

@@ -2,17 +2,19 @@ import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer, type Answer } from '@aster/platform'
 import { ItemBody, ItemPage, ItemSkeleton, PageHeader } from '@aster/ui'
 import { useLayoutEffect, type ReactNode } from 'react'
-import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
+import { RecordActions } from './actions'
+import type { ItemApi, RecordDetail, RecordPlace, RecordType } from './api'
 import {
   RecordContent,
   RecordFailed,
   RecordGone,
   type RecordContext,
 } from './record-content'
-import { recordReading } from './use-record'
+import { recordReading, useRecordQueue } from './use-record'
 
 export type RecordPageProps = {
-  readonly api: RecordsApi
+  readonly api: ItemApi
+  readonly href: string
   readonly place: RecordPlace
   readonly types: readonly RecordType[]
   // This person may not change anything in the project.
@@ -29,6 +31,7 @@ export type RecordPageProps = {
 
 function RecordFrame({
   heading,
+  actions,
   title,
   mark,
   footer,
@@ -36,6 +39,7 @@ function RecordFrame({
   page: { sidebarButton, onTitle },
 }: {
   heading: string
+  actions: ReactNode
   title: string
   mark: ReactNode
   footer: ReactNode
@@ -47,7 +51,12 @@ function RecordFrame({
   }, [onTitle, title])
   return (
     <>
-      <PageHeader title={heading} mark={mark} sidebarButton={sidebarButton} />
+      <PageHeader
+        title={heading}
+        mark={mark}
+        sidebarButton={sidebarButton}
+        actions={actions}
+      />
       <ItemPage footer={footer}>{children}</ItemPage>
     </>
   )
@@ -56,6 +65,7 @@ function RecordFrame({
 // One work item with the whole page, at an address of its own.
 export function RecordPage(props: RecordPageProps) {
   const { api, place, types, sidebarButton, onTitle, onLeave } = props
+  const queue = useRecordQueue(api, place)
   const t = useMessages()
   const answer: Answer<RecordDetail | null> = useAnswer({
     ...recordReading(api, place),
@@ -79,6 +89,7 @@ export function RecordPage(props: RecordPageProps) {
         key={detail.record.id}
         detail={detail}
         type={type}
+        queue={queue}
         context={props}
       >
         {({ heading, title: name, content, footer }) => (
@@ -88,6 +99,14 @@ export function RecordPage(props: RecordPageProps) {
             mark={props.mark?.(type.id)}
             footer={footer}
             page={props}
+            actions={
+              <RecordActions
+                item={{ api, place, queue }}
+                detail={detail}
+                href={props.href}
+                onDeleted={onLeave}
+              />
+            }
           >
             {content}
           </RecordFrame>

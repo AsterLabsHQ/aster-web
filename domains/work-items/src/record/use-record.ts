@@ -12,15 +12,22 @@ import type {
   RecordType,
 } from './api'
 import { toRecordChange } from './definition'
+import { itemAccess } from './lifecycle'
 import { createRow } from './row'
+
+export function recordKey(place: RecordPlace) {
+  return {
+    kind: 'detail',
+    name: ['record', place.projectId, place.recordId],
+  } as const
+}
 
 export function recordReading(
   api: RecordsApi,
   place: RecordPlace,
 ): Reading<RecordDetail | null> {
   return {
-    kind: 'detail',
-    name: ['record', place.projectId, place.recordId],
+    ...recordKey(place),
     staleTime: 0,
     read: (signal) => api.read(place, signal),
   }
@@ -48,28 +55,54 @@ export function useRefusals() {
 
 type Patch = WorkItemChange['patch']
 
+export type RecordQueue = ReturnType<typeof useRecordQueue>
+
+// The header and the body share the same sequence, even in the drawer,
+// whose frame stays mounted while the person opens another item.
+export function useRecordQueue(api: RecordsApi, place: RecordPlace) {
+  const kept = useKept(recordReading(api, place))
+  const enqueue = useQueue()
+  const { projectId, recordId } = place
+  const [current, setCurrent] = useState(() => ({
+    projectId,
+    recordId,
+    row: createRow(),
+  }))
+  if (current.projectId !== projectId || current.recordId !== recordId)
+    setCurrent({ projectId, recordId, row: createRow() })
+  const { row } = current
+  function submit<Value>(send: (detail: RecordDetail) => Promise<Value>) {
+    row.join(kept.get()?.record.revision)
+    return enqueue<Value | 'gone' | 'stale'>(async () => {
+      const detail = kept.get()
+      if (!detail) return 'gone'
+      if (row.read() !== detail.record.revision) return 'stale'
+      return send(detail)
+    }).finally(() => {
+      row.leave()
+    })
+  }
+  return { kept, row, submit, enqueue }
+}
+
 // Saves one change after the other, because each needs the revision of the one before.
 export function useRecordChanges(
   api: RecordsApi,
   place: RecordPlace,
   type: RecordType,
+  { kept, row, submit }: RecordQueue,
   // The history has something new.
   onHistory: () => void,
 ) {
   const t = useMessages()
   const refusalText = useRefusals()
-  const kept = useKept(recordReading(api, place))
-  const enqueue = useQueue()
-  const [row] = useState(createRow)
   const [waiting, setWaiting] = useState<readonly { patch: Patch }[]>([])
-  async function send(patch: Patch) {
-    const detail = kept.get()
-    if (!detail) return t('placeGone')
+  async function send(detail: RecordDetail, patch: Patch) {
+    if (!itemAccess(detail.record, false).edit) return t('recordStale')
     const change = toRecordChange(detail, type, patch)
     if (change === 'moved') return t('stepMoved')
     if (!change) return t('itemsBothDates')
     const { revision } = detail.record
-    if (row.read() !== revision) return refusalText('stale')
     const result = await api.change(place, revision, change)
     if (typeof result === 'string') {
       if (result === 'stale' || result === 'gone') {
@@ -89,11 +122,13 @@ export function useRecordChanges(
   function onChange(patch: Patch) {
     const step = { patch }
     setWaiting((current) => [...current, step])
-    row.join(kept.get()?.record.revision)
-    return enqueue(() => send(patch)).finally(() => {
-      row.leave()
-      setWaiting((current) => current.filter((one) => one !== step))
-    })
+    return submit(async (detail) => ({ refusal: await send(detail, patch) }))
+      .then((result) =>
+        typeof result === 'string' ? refusalText(result) : result.refusal,
+      )
+      .finally(() => {
+        setWaiting((current) => current.filter((one) => one !== step))
+      })
   }
   // The changes of one save, up to the first refusal.
   async function save(changes: readonly WorkItemChange[]) {

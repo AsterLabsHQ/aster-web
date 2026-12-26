@@ -164,7 +164,7 @@ function StatusField({
   // The item can change while the form is open. The person then sees its present values,
   // and a step from another status is no longer the same step.
   const now = step && statuses.find(({ id }) => id === step.status.id)?.form
-  const moved = now?.from !== step?.form.from
+  const moved = page.locked?.status === true || now?.from !== step?.form.from
   function present({ fields: asked, values }: WorkItemStepForm) {
     return new Map(
       asked.flatMap(({ id }) => {

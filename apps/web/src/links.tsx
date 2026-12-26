@@ -7,7 +7,8 @@ import { useFrame, type OpenedRecord } from './surroundings'
 // The items that belong to one item, in its project.
 export function LinksPart({
   item: {
-    workspace: { project, role, types, modules, relations },
+    workspace: { project, types, modules, relations },
+    readOnly,
     type,
     recordId,
   },
@@ -23,7 +24,7 @@ export function LinksPart({
       typeId={type.id}
       types={types}
       relations={relations}
-      readOnly={role === 'viewer'}
+      readOnly={readOnly}
       mark={(id) => (
         <EntryIcon icon={modules.find((one) => one.typeId === id)?.icon} />
       )}

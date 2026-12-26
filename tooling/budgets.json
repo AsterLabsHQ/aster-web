@@ -80,6 +80,20 @@
         ]
       }
     },
+    "../../domains/work-items/src/record/dialogs.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 19,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog", "@base-ui/react/select"]
+      }
+    },
+    "../../domains/work-items/src/feed-view.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 13,
+      "owners": ["domains/work-items"],
+      "entries": {}
+    },
     "src/links.tsx": {
       "parent": "src/record.tsx",
       "jsKiB": 20,
@@ -227,6 +241,12 @@
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
       }
     },
+    "../../domains/project-settings/src/termination-reasons/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 5,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
     "../../domains/project-settings/src/roles/section.tsx": {
       "parent": "src/project-settings.tsx",
       "jsKiB": 4,
@@ -273,6 +293,11 @@
       "entries": {
         "packages/ui": ["@base-ui/react/combobox"]
       }
+    },
+    "src/archive.tsx": {
+      "jsKiB": 34,
+      "owners": ["domains/spaces"],
+      "entries": {}
     },
     "src/recycle-bin.tsx": {
       "jsKiB": 30,

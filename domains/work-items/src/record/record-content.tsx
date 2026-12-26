@@ -10,14 +10,20 @@ import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
 import { WorkItemContent, type ItemTab } from '../content'
 import { useSaves } from '../use-saves'
-import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
+import { RecordBars } from './actions'
+import type { ItemApi, RecordDetail, RecordPlace, RecordType } from './api'
+import { itemAccess } from './lifecycle'
 import { applyPatch, describeRecord } from './definition'
-import { useRecordFeed } from './feed'
 import { peopleOf, toMention } from './members'
-import { useRecordChanges } from './use-record'
+import {
+  useRecordChanges,
+  useRecordHistory,
+  useRecordComments,
+  type RecordQueue,
+} from './use-record'
 
 export type RecordContext = {
-  readonly api: RecordsApi
+  readonly api: ItemApi
   readonly place: RecordPlace
   // This person may not change anything in the project.
   readonly readOnly: boolean
@@ -27,19 +33,28 @@ export type RecordContext = {
   readonly onChanged?: (() => void) | undefined
   // What loads only for an item with nodes.
   readonly flowOf?:
-    ((detail: RecordDetail, type: RecordType) => ReactNode) | undefined
-  readonly tabsOf?: ((typeId: string) => readonly ItemTab[]) | undefined
+    | ((detail: RecordDetail, type: RecordType, readOnly: boolean) => ReactNode)
+    | undefined
+  readonly tabsOf?:
+    | ((
+        typeId: string,
+        readOnly: boolean,
+        archived: boolean,
+      ) => readonly ItemTab[])
+    | undefined
 }
 
 // What a page and a drawer show of one item. Give it the item as its key.
 export function RecordContent({
   detail,
   type,
+  queue,
   context: { api, place, readOnly, me, onChanged, flowOf, tabsOf },
   children,
 }: {
   detail: RecordDetail
   type: RecordType
+  queue: RecordQueue
   context: RecordContext
   children: (parts: {
     readonly heading: string
@@ -52,20 +67,14 @@ export function RecordContent({
   const locale = useLocale()
   const [today] = useState(currentDay)
   const people = peopleOf(detail.members, me)
-  const feed = useRecordFeed({
-    api,
-    place,
-    detail,
-    type,
-    people,
-    today,
-    readOnly,
-  })
+  const access = itemAccess(detail.record, readOnly)
+  const comments = useRecordComments(api, place, me)
+  const history = useRecordHistory(api, place)
   function refreshHistory() {
-    void feed.refreshHistory()
+    void history.refresh()
     onChanged?.()
   }
-  const changes = useRecordChanges(api, place, type, refreshHistory)
+  const changes = useRecordChanges(api, place, type, queue, refreshHistory)
   const saves = useSaves(changes.save)
   const described = describeRecord(
     detail,
@@ -87,28 +96,51 @@ export function RecordContent({
   return children({
     heading,
     title,
-    footer: !readOnly && (
+    footer: access.comments && (
       <DrawerFooterBar>
         <CommentForm
           // Nobody calls themselves.
           mentions={mentions.filter(({ id }) => id !== me)}
           people={people}
-          text={feed.draft}
-          onTextChange={feed.setDraft}
-          onSend={feed.add}
+          text={comments.draft}
+          onTextChange={comments.setDraft}
+          onSend={comments.add}
         />
       </DrawerFooterBar>
     ),
     content: (
       <WorkItemContent
+        notices={
+          <RecordBars
+            item={{ api, place, queue, onChanged }}
+            detail={detail}
+            today={today}
+          />
+        }
         kind={type.name}
-        flow={detail.record.hasNodeFlow === true && flowOf?.(detail, type)}
-        tabs={tabsOf?.(type.id)}
+        flow={
+          detail.record.hasNodeFlow === true &&
+          flowOf?.(detail, type, !access.edit)
+        }
+        tabs={tabsOf?.(
+          type.id,
+          !access.edit,
+          detail.record.archivedAt !== undefined,
+        )}
         layout={described.layout}
         detail={{
           item,
           mentions,
-          ...feed.detail,
+          recordFeed: {
+            detail,
+            type,
+            people,
+            today,
+            comments,
+            history,
+            readOnly: !access.comments,
+          },
+          onCorrect: access.comments ? comments.correct : undefined,
         }}
         page={{
           locale,

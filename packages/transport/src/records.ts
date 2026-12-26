@@ -3,20 +3,17 @@ import {
   changedTitle,
   changedValues,
   conflicts,
+  distinct,
   field,
   fieldValue,
+  lifecycleGrants,
   owners,
-  recordFields,
   recordRevision,
   schedule,
-  transition,
-  workflow,
   type FormField,
-  type Workflow,
 } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
-  displayKind,
   id,
   read,
   recordId,
@@ -25,63 +22,23 @@ import {
   type Registry,
   type Schemas,
 } from './operations'
+import {
+  historyEntry,
+  record,
+  recordPath,
+  requestedRecord,
+  roleAssignments,
+  roleDefinitions,
+  type RecordParams,
+  type Roles,
+} from './record-snapshot'
+
+export { connectLifecycle } from './record-lifecycle'
 
 const formField: z.ZodMiniType<FormField & { readOnly: boolean }> = z.extend(
   field,
   { readOnly: z.boolean() },
 )
-const roleDefinitions = z.exactOptional(
-  z.array(
-    z.object({
-      id,
-      name: z.string().check(z.minLength(1)),
-      multiple: z.exactOptional(z.boolean()),
-    }),
-  ),
-)
-type Roles = {
-  roleDefinitions?: (Pick<Schemas['ProjectRoleDefinition'], 'id' | 'name'> &
-    Partial<Pick<Schemas['ProjectRoleDefinition'], 'multiple'>>)[]
-}
-const roleAssignments = z.exactOptional(
-  z
-    .record(id, owners)
-    .check(z.refine((roles) => Object.keys(roles).length <= 80)),
-)
-const record: z.ZodMiniType<
-  Pick<
-    Schemas['WorkItemSnapshot'],
-    | keyof typeof recordFields
-    | 'title'
-    | 'roleAssignments'
-    | 'hasNodeFlow'
-    | 'hasNewWorkflowVersion'
-  > &
-    Roles & {
-      workflow?: Workflow
-      flowTransitions?: (Schemas['WorkflowTransition'] & {
-        form?: { name: string; fields: FormField[] }
-      })[]
-    }
-> = z.object({
-  ...recordFields,
-  title: changedTitle,
-  roleDefinitions,
-  roleAssignments,
-  hasNodeFlow: z.exactOptional(z.boolean()),
-  hasNewWorkflowVersion: z.boolean(),
-  workflow: z.exactOptional(workflow),
-  flowTransitions: z.exactOptional(
-    z.array(
-      z.object({
-        ...transition,
-        form: z.exactOptional(
-          z.object({ name: z.string(), fields: z.array(field) }),
-        ),
-      }),
-    ),
-  ),
-})
 const detailTab: z.ZodMiniType<
   Pick<Schemas['RecordDetailLayout']['tabs'][number], 'id' | 'name' | 'groups'>
 > = z.object({
@@ -89,12 +46,20 @@ const detailTab: z.ZodMiniType<
   name: z.string(),
   groups: z.array(z.object({ id, name: z.string(), fieldIds: z.array(id) })),
 })
+const lifecycleActions: z.ZodMiniType<
+  NonNullable<Schemas['RecordForm']['lifecycleActions']>
+> = z.array(z.enum(lifecycleGrants)).check(z.refine(distinct))
 const recordForm = z.object({
   typeId: id,
   fields: z.array(formField),
   canAssignRoles: z.boolean(),
+  // Always supplied on detail forms for member sessions.
+  followed: z.boolean(),
+  followerCount: z.int().check(z.nonnegative()),
+  lifecycleActions,
   detailLayout: z.exactOptional(z.object({ tabs: z.array(detailTab) })),
 })
+
 type RoleMode = Schemas['RoleAppearancePolicies'][string]['mode']
 // The form of an item that does not exist yet.
 const requiredWhen = z.exactOptional(
@@ -170,30 +135,7 @@ const commentPage = z.object({
   nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
 })
 const historyPage = z.object({
-  items: z.array(
-    z.object({
-      id,
-      type: z.string().check(z.minLength(1)),
-      occurredAt: z.iso.datetime({ offset: true }),
-      actor: z.object({
-        id: z.string(),
-        name: z.string(),
-        kind: z.exactOptional(displayKind),
-      }),
-      data: z.record(z.string(), z.unknown()),
-      changes: z.exactOptional(
-        z.array(
-          z.object({
-            field: z.string().check(z.minLength(1)),
-            fieldId: z.exactOptional(id),
-            // The opinion of a review is an object of its own.
-            before: z.unknown(),
-            after: z.unknown(),
-          }),
-        ),
-      ),
-    }),
-  ),
+  items: z.array(historyEntry),
   nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
 })
 const recordChange: z.ZodMiniType<
@@ -256,14 +198,6 @@ const newComment: z.ZodMiniType<Body<'createRecordComment'>> =
   z.strictObject(commentText)
 const correctedComment: z.ZodMiniType<Body<'updateRecordComment'>> =
   z.strictObject({ ...commentText, revision: z.int().check(z.positive()) })
-const recordPath = '/open/v1/projects/{projectId}/records/{recordId}'
-type RecordParams = { projectId: string; recordId: string }
-
-function requestedRecord({ recordId }: RecordParams, value: unknown) {
-  const item = record.parse(value)
-  if (item.id !== recordId) throw new Error('RECORD_ID')
-  return item
-}
 
 const registry: Registry = [
   ['getRecord', read(recordPath)],

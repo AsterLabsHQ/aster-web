@@ -100,6 +100,9 @@ const roles = {
 export const recordForm = {
   typeId: 'story',
   context: 'detail',
+  followed: false,
+  followerCount: 0,
+  lifecycleActions: [],
   configRevision: 1,
   requiredRoleIds: [],
   canAssignRoles: false,

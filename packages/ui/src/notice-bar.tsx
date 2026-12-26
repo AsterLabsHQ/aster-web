@@ -15,7 +15,7 @@ export function NoticeBar({
   readonly label: string
   readonly icon: IconName
   readonly text: string
-  readonly detail?: string | undefined
+  readonly detail?: ReactNode
   readonly error?: ReactNode
   // The buttons.
   readonly children: ReactNode
@@ -28,10 +28,10 @@ export function NoticeBar({
       <span className="shrink-0 text-muted-foreground">
         <Glyph name={icon} />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 wrap-anywhere">
         <p className="font-medium">{text}</p>
-        {detail !== undefined && (
-          <p className="text-caption text-muted-foreground">{detail}</p>
+        {detail != null && detail !== false && (
+          <div className="text-caption text-muted-foreground">{detail}</div>
         )}
         {error}
       </div>

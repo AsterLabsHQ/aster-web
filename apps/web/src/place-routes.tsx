@@ -1,7 +1,14 @@
 import type { PlaceAt } from './addresses'
 import { useMessages } from '@aster/i18n/web'
 import { ProjectPage, SpacePage, SpacesPage } from '@aster/spaces'
-import { Button, IconButton, Menu, MenuItem, type MenuProps } from '@aster/ui'
+import {
+  Button,
+  IconButton,
+  Menu,
+  MenuItem,
+  MenuSeparator,
+  type MenuProps,
+} from '@aster/ui'
 import { useState } from 'react'
 import { NewItem } from './new-item'
 import { NewProject, NewSpace } from './new-place'
@@ -71,7 +78,7 @@ function ProjectMore({
     current: null,
   })
   const [state, setState] = useState<{ open: boolean }>()
-  if (role !== 'admin') return null
+  const archive = places.links.projectArchive(project.spaceId, project.id)
   return (
     <>
       <Menu
@@ -84,16 +91,24 @@ function ProjectMore({
           label: t('recycleMore'),
         }}
       >
-        <MenuItem
-          tone="destructive"
-          onSelect={() => {
-            setState({ open: true })
-          }}
-        >
-          {t('recycleMove')}
+        <MenuItem icon="Box" onSelect={archive.onFollow}>
+          {t('projectArchive')}
         </MenuItem>
+        {role === 'admin' && (
+          <>
+            <MenuSeparator />
+            <MenuItem
+              tone="destructive"
+              onSelect={() => {
+                setState({ open: true })
+              }}
+            >
+              {t('recycleMove')}
+            </MenuItem>
+          </>
+        )}
       </Menu>
-      {state && (
+      {role === 'admin' && state && (
         <RecycleProject waiting={null}>
           {(RecycleProjectDialog) => (
             <RecycleProjectDialog

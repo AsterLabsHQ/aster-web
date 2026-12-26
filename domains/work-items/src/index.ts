@@ -11,6 +11,8 @@ export type { OpenedWork } from './record/opened'
 export { NewItemDialog, type NewItemProps } from './create/dialog'
 export type { WorkloadApi } from './people/api'
 export type {
+  ItemApi,
+  LifecycleRefusal,
   RecordComment,
   RecordDetail,
   RecordQuestion,

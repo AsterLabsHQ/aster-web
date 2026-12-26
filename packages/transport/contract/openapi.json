@@ -2702,6 +2702,37 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records/{recordId}/followers": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "get": {
+        "operationId": "listRecordFollowers",
+        "tags": ["Records"],
+        "summary": "List followers of a visible work item",
+        "description": "The work item must be visible to the caller. Results include active project members with current read access. Use a cursor from the same caller and work item.",
+        "parameters": [
+          { "$ref": "#/components/parameters/RecordPageLimit" },
+          { "$ref": "#/components/parameters/FollowerPageCursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of work item followers.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordFollowerPage" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records/{recordId}/comments": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -2901,6 +2932,39 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/record-schema": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "getProjectRecordSchema",
+        "tags": ["Records"],
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read"] }
+        ],
+        "summary": "Discover current work item definition metadata in the project",
+        "description": "Requires project membership or an application project grant and work_items:read.\nNon-admin callers see types and fields readable at project scope, including access from applicable member permission groups.\nUse the returned type and field keys and choice labels when building a cross-project work item query.\nConsult the create or detail form to determine which values can be submitted in a particular operation.\n",
+        "responses": {
+          "200": {
+            "description": "Readable type, field, workflow status, and relation metadata from one published project configuration revision.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProjectRecordSchema" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/record-types/{typeId}/create-form": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -3082,6 +3146,32 @@
           "415": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
+      },
+      "delete": {
+        "operationId": "deleteRecord",
+        "tags": ["Records"],
+        "summary": "Move a work item to the project recycle bin",
+        "description": "Deleting a work item requires its current scoped revision and the delete rule of its type or, without one, direct administration of this project.\nDeleted work items are hidden from ordinary work item operations, including archived lists.\nA revision mismatch returns stale_revision (409). Blocking task, planning, generated-record or cross-space dependencies return record_delete_blocked (409).\nAn inaccessible or missing work item returns record_not_found (404). An editor who can see the work item but lacks its delete permission receives record_action_forbidden (403). Viewers receive project_admin_required (403).\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/WorkItemRevision" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The work item was moved to the project recycle bin."
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
       }
     },
     "/open/v1/projects/{projectId}/records/{recordId}/detail-form": {
@@ -3109,6 +3199,357 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records/archived": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordPageLimit" },
+        { "$ref": "#/components/parameters/RecordPageCursor" }
+      ],
+      "get": {
+        "operationId": "listArchivedRecords",
+        "tags": ["Records"],
+        "summary": "List archived work items from an accessible project",
+        "description": "Includes work items archived directly and through a configured status transition. Items are returned in descending archive time and ID order.",
+        "responses": {
+          "200": {
+            "description": "A page of archived work items",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ArchivedRecordPage" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-recycle-bin": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordPageLimit" },
+        { "$ref": "#/components/parameters/RecordPageCursor" }
+      ],
+      "get": {
+        "operationId": "listRecordRecycleBin",
+        "tags": ["Records"],
+        "summary": "List deleted work items in the project recycle bin",
+        "description": "A current project administrator can read all deletion metadata in the project. A project editor can list entries filtered by current work item visibility and each work item's recover permission before pagination. No eligible entries returns an empty page.\nEntries are ordered by descending deletion time and ID. Use a cursor from the same project and caller. Viewers receive project_admin_required (403).\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "A page of deleted work item metadata.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordRecycleBinPage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-recycle-bin/{recordId}:restore": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "restoreRecordFromRecycleBin",
+        "tags": ["Records"],
+        "summary": "Restore a deleted work item from the project recycle bin",
+        "description": "Use the tombstone revision from the recycle bin. A project editor needs current visibility for the deleted work item and an explicit recover rule on its current type.\nRestoration retains the work item's ID and prior archive state. A revision mismatch returns stale_revision (409).\nA deleted parent or predecessor blocks restoration with record_restore_blocked (409). Restoring an active item also checks its current lifecycle constraints.\nA missing or inaccessible recycle bin entry returns record_not_found (404), including an entry without a matching recover grant when an editor has access to the project recycle bin. Viewers receive project_admin_required (403).\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordRecycleBinRestoreInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Previous deletion metadata with the current live work item revision.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordRecycleBinEntry"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:terminate": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "terminateRecord",
+        "tags": ["Records"],
+        "summary": "Terminate a work item",
+        "description": "Ends an item that will not be completed. It keeps its status and place in the workflow, leaves the open work and the timers of automation rules, and does not count as completed. The confirmations of its active nodes are withdrawn. It needs the rights to archive the item. 409 record_already_completed means that the status is a done status, and 409 record_has_active_children that a child is still open; callers who are not administrators get record_termination_blocked instead, because the child can be hidden from them. Until the item is resumed, changes return 409 record_terminated; comments, followers, archiving and deleting stay possible. With the current revision, an item that is already in the wanted state is returned unchanged.",
+        "success": {
+          "description": "The terminated item.",
+          "headers": {
+            "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTerminationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/WorkItemResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:resume": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "resumeRecord",
+        "tags": ["Records"],
+        "summary": "Resume a terminated work item",
+        "description": "Opens the item again at the same status and node attempts. It needs the rights to restore an archived item. With the current revision, an item that is already in the wanted state is returned unchanged.",
+        "success": {
+          "description": "The item, open again.",
+          "headers": {
+            "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordLifecycleInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/WorkItemResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:freeze": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "freezeRecord",
+        "tags": ["Records"],
+        "summary": "Freeze a work item",
+        "description": "Pauses an item. Until it is unfrozen, changes return 409 record_frozen, and automation rules leave it out. It needs the rights to update the item and edit the project. An item can be frozen and terminated at the same time. With the current revision, an item that is already in the wanted state is returned unchanged.",
+        "success": {
+          "description": "The frozen item.",
+          "headers": {
+            "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordLifecycleInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/WorkItemResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:unfreeze": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "unfreezeRecord",
+        "tags": ["Records"],
+        "summary": "Unfreeze a work item",
+        "description": "Allows changes again. It needs the rights to update the item and edit the project. With the current revision, an item that is already in the wanted state is returned unchanged.",
+        "success": {
+          "description": "The item, open for changes.",
+          "headers": {
+            "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordLifecycleInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/WorkItemResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records:query-history": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "queryRecordHistory",
+        "tags": ["Records"],
+        "summary": "Read the change history of several work items",
+        "description": "The entries of listRecordHistory for up to 50 items or for the whole project, newest first, with the same rules for hidden fields, links and comments. A page looks through a limited number of changes, so continue with nextCursor until it is absent. When using a member session cookie, send its CSRF header.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordHistoryQueryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A page of changes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordHistoryQueryPage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:archive": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "archiveRecord",
+        "tags": ["Records"],
+        "summary": "Archive a work item using its current scoped revision",
+        "description": "A changing archive requires project write access and the archive rule of the current type or, without one, direct administration of this project. A dependency returns record_archive_blocked (409) to a caller who is not an administrator. An active child prevents\narchiving its parent, and an active successor prevents archiving an incomplete\npredecessor. With the current scoped revision, an already archived item returns its\ncurrent state without another revision or event.\n",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/ScopedWorkItemRevision"
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/WorkItemResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:restore": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "restoreRecord",
+        "tags": ["Records"],
+        "summary": "Restore an archived work item using its current scoped revision",
+        "description": "Project write access and the current type's restore permission are required. A dependency returns record_unarchive_blocked (409) to a caller who is not an administrator. Restore an archived parent before\nrestoring its child. Restoration retains the work item's ID, current status and pinned workflow. A later\ntransition into an automatic archive status applies its usual rules.\nWith the current scoped revision, an already active item returns its current state.\n",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/ScopedWorkItemRevision"
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/WorkItemResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records/{recordId}/history": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -3132,6 +3573,49 @@
           },
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/followers/{memberId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" },
+        {
+          "name": "memberId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true,
+          "description": "Specify me for the current member. A project administrator may specify another project member's ID."
+        }
+      ],
+      "put": {
+        "operationId": "followWorkItem",
+        "tags": ["Records"],
+        "summary": "Follow a work item",
+        "description": "The follower must be an active project member who can read the work item.\nRepeating the request preserves the original follow time. This operation\ntakes no body or query parameters.\n",
+        "responses": {
+          "204": { "description": "The member follows the work item." },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "unfollowWorkItem",
+        "tags": ["Records"],
+        "summary": "Unfollow a work item",
+        "description": "The operation is idempotent and takes no body or query parameters.",
+        "responses": {
+          "204": {
+            "description": "The member no longer follows the work item."
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
@@ -12525,6 +13009,29 @@
           }
         }
       },
+      "RecordFollowerPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordFollower" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "RecordFollower": {
+        "type": "object",
+        "required": ["memberId", "name", "followedAt"],
+        "properties": {
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "followedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
       "RecordCommentPage": {
         "type": "object",
         "required": ["items"],
@@ -12931,6 +13438,138 @@
             "items": { "$ref": "#/components/schemas/Relation" }
           }
         }
+      },
+      "ProjectRecordSchema": {
+        "type": "object",
+        "required": ["configRevision", "types", "relations"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "types": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordSchemaType" },
+            "maxItems": 80
+          },
+          "relations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Relation" },
+            "maxItems": 150
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordSchemaType": {
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "name",
+          "isTask",
+          "visibility",
+          "fields",
+          "workflows"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "key": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "isTask": { "type": "boolean" },
+          "disabled": {
+            "type": "boolean",
+            "description": "The current project revision blocks new work items of this type when true. Retained metadata describes existing records.",
+            "default": false
+          },
+          "workTimeTracking": {
+            "$ref": "#/components/schemas/WorkTimeTrackingMode",
+            "description": "The readable type's current published policy. Actual time registration is member-only and still requires record or node permissions."
+          },
+          "overallSchedule": {
+            "$ref": "#/components/schemas/WorkItemOverallSchedule",
+            "description": "Current published binding when both configured fields are visible in this schema."
+          },
+          "visibility": { "enum": ["project", "participants"] },
+          "fields": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordSchemaField" },
+            "maxItems": 80
+          },
+          "publicFilterFieldIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Public, non-formula fields available for saved panorama filters.",
+            "uniqueItems": true
+          },
+          "workflows": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordSchemaWorkflow" }
+          },
+          "defaultWorkflowId": { "$ref": "#/components/schemas/Id" },
+          "workflowSelectionRules": {
+            "$ref": "#/components/schemas/WorkflowSelectionRules"
+          },
+          "terminationReasons": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TerminationReason" },
+            "description": "Reasons to choose from when a work item of this type is terminated. A reason is required while one of them is enabled. IDs are unique.",
+            "maxItems": 30
+          },
+          "sprint": {
+            "$ref": "#/components/schemas/SprintSettings",
+            "description": "Present when work items of this type are sprints. The type uses status workflows only. A sprint is planned, active or completed by the category of its status."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordSchemaField": {
+        "type": "object",
+        "required": ["id", "key", "name", "kind", "required"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "key": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "helpText": {
+            "type": "string",
+            "description": "Plain-text guidance from the published readable field definition.",
+            "maxLength": 500
+          },
+          "helpLinks": { "$ref": "#/components/schemas/FieldHelpLinks" },
+          "kind": { "$ref": "#/components/schemas/FieldKind" },
+          "required": { "type": "boolean" },
+          "options": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/FieldOption" }
+          },
+          "children": { "$ref": "#/components/schemas/CompoundFieldChildren" },
+          "compoundLayout": {
+            "$ref": "#/components/schemas/CompoundFieldLayout"
+          },
+          "formula": { "$ref": "#/components/schemas/FieldFormula" },
+          "numberFormat": {
+            "$ref": "#/components/schemas/NumberFormat",
+            "description": "For number fields and formulas with a number result."
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          { "$ref": "#/components/schemas/CompoundFieldMetadataRule" },
+          { "$ref": "#/components/schemas/FormulaFieldMetadataRule" }
+        ]
+      },
+      "RecordSchemaWorkflow": {
+        "type": "object",
+        "required": ["initialStatusId", "statuses"],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Workflow ID for space-managed types. The implicit workflow has no ID."
+          },
+          "name": { "type": "string" },
+          "initialStatusId": { "$ref": "#/components/schemas/Id" },
+          "statuses": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkflowStatus" }
+          }
+        },
+        "additionalProperties": false
       },
       "RecordForm": {
         "type": "object",
@@ -14047,16 +14686,163 @@
           }
         ]
       },
-      "RecordHistoryPage": {
+      "ArchivedRecordPage": {
         "type": "object",
         "required": ["items"],
         "properties": {
           "items": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/RecordHistoryEntry" }
+            "items": {
+              "allOf": [
+                { "$ref": "#/components/schemas/WorkItemSnapshot" },
+                { "required": ["archivedAt"] }
+              ]
+            }
           },
           "nextCursor": { "type": "string", "maxLength": 512 }
         }
+      },
+      "RecordRecycleBinPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordRecycleBinEntry" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        }
+      },
+      "RecordRecycleBinEntry": {
+        "type": "object",
+        "required": ["id", "typeId", "title", "revision", "deletedAt"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "title": { "type": "string" },
+          "displayCode": { "type": "string" },
+          "revision": {
+            "allOf": [{ "$ref": "#/components/schemas/WorkItemRevision" }],
+            "description": "A tombstone revision in the recycle-bin list, or a live work item revision in the restore response."
+          },
+          "deletedAt": { "type": "string", "format": "date-time" },
+          "deletedByMemberId": { "$ref": "#/components/schemas/Id" },
+          "archivedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "RecordRecycleBinRestoreInput": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+        },
+        "additionalProperties": false
+      },
+      "RecordTerminationInput": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
+          "reasonId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Required when the type has enabled termination reasons, otherwise not allowed."
+          },
+          "note": { "type": "string", "maxLength": 1000 }
+        },
+        "additionalProperties": false
+      },
+      "RecordLifecycleInput": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" },
+          "note": { "type": "string", "maxLength": 1000 }
+        },
+        "additionalProperties": false
+      },
+      "RecordHistoryQueryInput": {
+        "type": "object",
+        "properties": {
+          "recordIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "Omit for all work items of the project that the caller can read. An item that the caller cannot read is left out without a hint.",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true
+          },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Only changes that these members made.",
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Only these event types, as in RecordHistoryEntry.type.",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true
+          },
+          "from": {
+            "type": "string",
+            "description": "Earliest time, inclusive.",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "description": "Latest time, inclusive. At most 366 days after from.",
+            "format": "date-time"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "description": "nextCursor of the previous page of the same query.",
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordHistoryQueryPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordHistoryQueryEntry" },
+            "description": "Newest first. A page can have fewer entries than the limit, or none, although more follow.",
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Present while older entries may exist.",
+            "maxLength": 512
+          }
+        }
+      },
+      "RecordHistoryQueryEntry": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RecordHistoryEntry" },
+          {
+            "type": "object",
+            "required": ["recordId"],
+            "properties": {
+              "recordId": {
+                "$ref": "#/components/schemas/WorkItemId",
+                "description": "The work item that this entry belongs to. A link between two of the items gives one entry for each."
+              }
+            }
+          }
+        ]
       },
       "RecordHistoryEntry": {
         "type": "object",
@@ -14157,6 +14943,17 @@
           "comment": { "type": "string", "minLength": 1, "maxLength": 1000 }
         },
         "additionalProperties": false
+      },
+      "RecordHistoryPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordHistoryEntry" }
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        }
       },
       "RecordLinkPage": {
         "type": "object",
@@ -14767,11 +15564,34 @@
         },
         "description": "Scope notifications to one kind."
       },
+      "FollowerPageCursor": {
+        "name": "cursor",
+        "in": "query",
+        "schema": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "description": "Opaque nextCursor returned by the previous page for the same caller and scope."
+      },
       "RecordPageCursor": {
         "name": "cursor",
         "in": "query",
         "schema": { "type": "string", "maxLength": 512 },
         "description": "Opaque nextCursor returned by the previous page of this query."
+      }
+    },
+    "requestBodies": {
+      "ScopedWorkItemRevision": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["revision"],
+              "properties": {
+                "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+              },
+              "additionalProperties": false
+            }
+          }
+        }
       }
     }
   }

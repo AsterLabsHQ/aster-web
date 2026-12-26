@@ -10,17 +10,19 @@ import {
   type DetailDrawerProps,
 } from '@aster/ui'
 import { useState } from 'react'
-import type { RecordDetail, RecordPlace, RecordsApi, RecordType } from './api'
+import { RecordActions } from './actions'
+import type { ItemApi, RecordDetail, RecordPlace, RecordType } from './api'
 import {
   RecordContent,
   RecordFailed,
   RecordGone,
   type RecordContext,
 } from './record-content'
-import { recordReading } from './use-record'
+import { recordReading, useRecordQueue } from './use-record'
 
 export type RecordProject = {
   readonly name: string
+  readonly href: string
   // This person may not change anything in it.
   readonly readOnly: boolean
   readonly types: readonly RecordType[]
@@ -30,7 +32,7 @@ export type RecordProject = {
 
 export type RecordDrawerProps = {
   readonly open: boolean
-  readonly api: RecordsApi
+  readonly api: ItemApi
   // The member who is signed in.
   readonly me: string
   // Stays while the drawer slides out.
@@ -61,6 +63,7 @@ export function RecordDrawer({
   returnFocus,
 }: RecordDrawerProps) {
   const t = useMessages()
+  const queue = useRecordQueue(api, place)
   const [width, setWidth] = useState<number>()
   const [retried, setRetried] = useState<{
     readonly after: object | undefined
@@ -121,12 +124,23 @@ export function RecordDrawer({
         />
       }
       actions={
-        <IconButton
-          icon="Maximize2"
-          label={t('drawerOpenPage')}
-          disabled={!onOpenPage}
-          onClick={onOpenPage}
-        />
+        <>
+          {found && detail && type && (
+            <RecordActions
+              key={place.recordId}
+              item={{ api, place, queue, onChanged }}
+              detail={detail}
+              href={found.href}
+              onDeleted={onClose}
+            />
+          )}
+          <IconButton
+            icon="Maximize2"
+            label={t('drawerOpenPage')}
+            disabled={!onOpenPage}
+            onClick={onOpenPage}
+          />
+        </>
       }
     >
       {found && detail && type ? (
@@ -134,6 +148,7 @@ export function RecordDrawer({
           key={place.recordId}
           detail={detail}
           type={type}
+          queue={queue}
           context={{
             api,
             place,

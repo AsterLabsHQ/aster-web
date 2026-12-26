@@ -72,6 +72,12 @@ export type ActionName =
 
 export type ActionPolicy = Partial<Record<ActionName, ActionRule>>
 
+export type TerminationReason = {
+  readonly id: string
+  readonly name: string
+  readonly disabled?: boolean
+}
+
 export type ItemType = {
   readonly id: string
   // The public API calls the type by it. It never changes.
@@ -87,6 +93,7 @@ export type ItemType = {
   readonly visibility?: 'project' | 'participants'
   // Who may do what with its items.
   readonly actionPolicy?: ActionPolicy
+  readonly terminationReasons?: readonly TerminationReason[]
   readonly fieldBindings: readonly FieldBinding[]
   // What a new item asks for. Without it, for every field.
   readonly createFormId?: string

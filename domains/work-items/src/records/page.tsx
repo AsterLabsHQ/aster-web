@@ -27,7 +27,7 @@ import { canFilter, sortKey, toQuestion } from './question'
 import { useRecordList } from './use-list'
 
 export type RecordListPageProps = {
-  readonly api: RecordsApi & RecordListApi
+  readonly api: Pick<RecordsApi, 'members' | 'change'> & RecordListApi
   readonly projectId: string
   readonly type: RecordType
   // The version of the project's types that `type` belongs to.

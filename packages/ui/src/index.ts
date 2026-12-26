@@ -202,6 +202,7 @@ export { GridPicker, GridPickerAnchor } from './grid-picker'
 export {
   Brand,
   Button,
+  CountedToggle,
   ErrorMessage,
   Input,
   Scope,

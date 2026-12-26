@@ -104,8 +104,29 @@ export function useColumns({
   const status = column('status', t('gridStatus'), 124, 'status', {
     cell: (row) => {
       const current = currentStatus(row, { schema, rules })
-      return current
-        ? cellOf({ kind: 'options', options: [current] })
+      const options = [
+        ...(row.frozen === true
+          ? [
+              {
+                id: 'state/frozen',
+                label: t('itemFrozen'),
+                hue: 'blue' as const,
+              },
+            ]
+          : []),
+        ...(row.terminated === true
+          ? [
+              {
+                id: 'state/terminated',
+                label: t('itemTerminated'),
+                hue: 'gray' as const,
+              },
+            ]
+          : []),
+        ...(current ? [current] : []),
+      ]
+      return options.length > 0
+        ? cellOf({ kind: 'options', options })
         : { kind: 'empty' }
     },
     // One status alone is no choice.

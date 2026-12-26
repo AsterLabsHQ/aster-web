@@ -37,6 +37,11 @@ export function WorkDrawer({ opened }: { opened: OpenedWork }) {
               state: 'ready',
               value: answer.value && {
                 name: answer.value.project.name,
+                href: places.links.record(
+                  answer.value.project.spaceId,
+                  place.projectId,
+                  place.recordId,
+                ).href,
                 readOnly: answer.value.role === 'viewer',
                 types: answer.value.types,
                 ...partsOf(answer.value),

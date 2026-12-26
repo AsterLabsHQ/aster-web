@@ -11,7 +11,7 @@ import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
 import { connectPlaces } from '@aster/transport/places'
 import { connectRecordList } from '@aster/transport/record-list'
-import { connectRecords } from '@aster/transport/records'
+import { connectLifecycle, connectRecords } from '@aster/transport/records'
 import { connectRecycleBin } from '@aster/transport/recycle-bin'
 import { connectSearch } from '@aster/transport/search'
 import { connectSession } from '@aster/transport/session'
@@ -43,6 +43,11 @@ import { dueDates, workItems } from '../browser/my-work'
 import { createForms } from '../browser/creates'
 import { recentAnswer, searchAnswer } from '../browser/search'
 import { messages as someMessages, otherMessages } from '../browser/inbox'
+import {
+  exerciseLifecycle,
+  lifecycleAnswers,
+  lifecycleRequest,
+} from './lifecycle-requests'
 
 type Schema = {
   $ref?: string
@@ -50,21 +55,25 @@ type Schema = {
   properties?: Record<string, Schema>
   allOf?: Schema[]
 }
+type RequestBody = { content: { 'application/json': { schema: Schema } } }
 type Described = {
   operationId: string
   security?: unknown[]
   parameters?: { name: string; in: string }[]
-  requestBody?: { content: { 'application/json': { schema: Schema } } }
+  requestBody?: RequestBody | { $ref: string }
   responses: Record<string, { content?: unknown }>
 }
 const {
   paths,
-  components: { schemas },
+  components: { schemas, requestBodies },
 } = JSON.parse(
   readFileSync('packages/transport/contract/openapi.json', 'utf8'),
 ) as {
   paths: Record<string, Record<string, Described>>
-  components: { schemas: Record<string, Schema> }
+  components: {
+    schemas: Record<string, Schema>
+    requestBodies: Record<string, RequestBody>
+  }
 }
 const operations = new Map(
   Object.entries(paths).flatMap(([path, item]) =>
@@ -351,6 +360,7 @@ const definitionPreview = {
   previewHash: 'hash',
 }
 const answers = new Map<string, unknown>([
+  ...lifecycleAnswers,
   ['getMemberSession', session],
   ['inspectPasswordSetup', invitation],
   ['listTenantMembers', { items: [tenantMemberRaw] }],
@@ -524,7 +534,10 @@ function serve() {
           .replace('{recordId}', recordId)
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
-          .replace('{memberId}', 'maya')
+          .replace(
+            '{memberId}',
+            item.path.endsWith('/followers/{memberId}') ? 'me' : 'maya',
+          )
           .replace('{definitionRevision}', '3')
           .replace('{commentId}', 'c1')
           .replace('{entryId}', workTimeEntryId)
@@ -538,7 +551,12 @@ function serve() {
     if (!found) throw Error('Not in the contract: ' + path)
     const [id, { operation }] = found
     const headers = new Headers(init.headers)
-    const schema = operation.requestBody?.content['application/json'].schema
+    const request = operation.requestBody
+    const definition =
+      request && '$ref' in request
+        ? requestBodies[request.$ref.replace('#/components/requestBodies/', '')]
+        : request
+    const schema = definition?.content['application/json'].schema
     const body =
       typeof init.body === 'string'
         ? (JSON.parse(init.body) as Record<string, unknown>)
@@ -610,7 +628,7 @@ function serve() {
                             ['sort', 'dueDate'],
                             ['includeCompleted', 'false'],
                           ]
-                        : [],
+                        : lifecycleRequest(id, init, body),
     )
     seen.push(id)
     const answer =
@@ -650,6 +668,7 @@ function createApi() {
     ...connectPlaces(token),
     ...connectRecordList(token),
     ...connectRecords(token),
+    ...connectLifecycle(token),
     ...connectRecycleBin(token),
     ...connectSearch(token),
     ...connectSettings(token),
@@ -812,6 +831,7 @@ it('sends every listed operation as the contract describes it', async () => {
     relations,
   })
   const place = { projectId: 'apollo', recordId }
+  await exerciseLifecycle(api, signal)
   expect(await api.listLinks(place, 'a+b', signal)).toEqual({
     items: [linkedItem],
     nextCursor: 'more',
