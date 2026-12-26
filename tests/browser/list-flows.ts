@@ -44,6 +44,7 @@ async function scrolls(page: Page) {
   )
   expect(state.questions[0]).toEqual({
     typeIds: ['story'],
+    fieldSorts: [{ property: 'manual', direction: 'asc' }],
     offset: 0,
     limit: 100,
     includeTotal: true,

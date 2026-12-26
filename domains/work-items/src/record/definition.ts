@@ -300,7 +300,7 @@ function formTo(
 }
 
 // Without a field that the page can show there is nothing to ask for.
-function stepForm(
+export function stepForm(
   status: string,
   record: RecordSnapshot,
   type: RecordType,

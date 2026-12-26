@@ -1,4 +1,5 @@
 import { compareDates, isValidDate, type CalendarDate } from '@aster/ui'
+import { cellKey } from './cell-errors'
 import type {
   DisplayRow,
   GridCellCommit,
@@ -247,17 +248,24 @@ export function write<Row>(
 ) {
   const cells: GridCellCommit[] = []
   const skipped: GridSkippedCell[] = []
-  const seen = new Set<number>()
+  const seen = new Map<string, Proposal['value']>()
+  const conflicts = new Set<string>()
   for (const { rowIndex, columnIndex, value, session } of proposals) {
     if (columnIndex < 1 || rowIndex < 0) continue
     const column = snapshot.columns.at(columnIndex - 1)
     const display = snapshot.getRow(rowIndex)
     if (!column || display?.kind !== 'item') continue
-    const index = rowIndex * snapshot.columns.length + columnIndex
-    if (seen.has(index)) continue
-    seen.add(index)
     const rowId = display.id
     const columnId = column.id
+    // A multi-value group can show the very same cell twice in a paste.
+    const key = cellKey(rowId, columnId)
+    if (seen.has(key)) {
+      const earlier = seen.get(key)
+      if (earlier !== value && (earlier === undefined || value === undefined || !sameValue(earlier, value)))
+        conflicts.add(key)
+      continue
+    }
+    seen.set(key, value)
     if (session && (session.rowId !== rowId || session.columnId !== columnId))
       continue
     const edit = editableColumn(snapshot, display.row, column)
@@ -289,5 +297,13 @@ export function write<Row>(
     }
     cells.push({ rowId, columnId, ...checked.change })
   }
-  return { cells, skipped }
+  if (conflicts.size === 0) return { cells, skipped }
+  return {
+    cells: cells.filter(({ rowId, columnId }) => {
+      if (!conflicts.has(cellKey(rowId, columnId))) return true
+      skipped.push({ rowId, columnId, reason: 'invalid' })
+      return false
+    }),
+    skipped,
+  }
 }

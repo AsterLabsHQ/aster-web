@@ -64,6 +64,7 @@ function startSession<Row>(
       rowIndex,
       columnIndex,
       rowId: cell.rowId,
+      groupId: cell.groupId,
       columnId: cell.column.id,
       header: cell.column.header,
       origin,

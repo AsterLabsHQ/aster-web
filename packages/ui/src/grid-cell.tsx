@@ -98,6 +98,8 @@ function resolveBodyLayout(
 export function GridCell({
   ref,
   children,
+  grip,
+  line,
   id,
   headerLabel,
   rowHeader = false,
@@ -121,6 +123,8 @@ export function GridCell({
   onRelease,
 }: Part<ComponentRef<'td'>> & {
   id: string
+  grip?: ReactNode
+  line?: 'before' | 'after' | undefined
   headerLabel?: string | undefined
   rowHeader?: boolean | undefined
   colIndex: number
@@ -212,6 +216,16 @@ export function GridCell({
     </span>
   )
   const cellClass = bodyCell({ surface, layout, outline })
+  const marker = line !== undefined && (
+    <span
+      aria-hidden="true"
+      className={
+        line === 'before'
+          ? 'pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-ring'
+          : 'pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-ring'
+      }
+    />
+  )
   if (rowHeader)
     return (
       <th
@@ -236,6 +250,7 @@ export function GridCell({
       >
         {children}
         {handle}
+        {marker}
       </th>
     )
   return (
@@ -260,8 +275,16 @@ export function GridCell({
       onPointerDown={activate}
       onPointerUp={release}
     >
-      {children}
+      {grip}
+      {grip === undefined ? (
+        children
+      ) : (
+        <span className="relative inline-flex min-w-6 flex-1 items-center justify-center">
+          {children}
+        </span>
+      )}
       {handle}
+      {marker}
     </td>
   )
 }

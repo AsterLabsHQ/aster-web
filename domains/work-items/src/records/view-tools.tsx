@@ -19,6 +19,7 @@ import { useViewWrites, type ViewCommand } from './use-views'
 import {
   canCopyView,
   canEditQuickFilters,
+  canSaveGrouping,
   canSaveView,
   changedView,
   editView,
@@ -115,13 +116,14 @@ export function useViewTools(
   const dirty = base !== undefined && changedView(type, base, draft)
   const conflict = failure === 'stale' || base?.revision !== current?.revision
   const fixed = base?.scope === 'fixed'
+  const canStoreGroup = canSaveGrouping(type, draft)
   const canSave =
     current !== undefined &&
     base !== undefined &&
     current.canEdit &&
     !conflict &&
     canSaveView(type, base, draft)
-  const canCopy = base !== undefined && canCopyView(base, draft)
+  const canCopy = canStoreGroup && base !== undefined && canCopyView(base, draft)
   const showMenu =
     current !== undefined &&
     !fixed &&
@@ -357,7 +359,7 @@ export function useViewTools(
             }}
           />
         )}
-        {!base && (
+        {!base && canStoreGroup && (
           <Button
             size="sm"
             variant="ghost"
@@ -372,6 +374,23 @@ export function useViewTools(
     ),
     notice: (
       <>
+        {!canStoreGroup && (
+          <NoticeBar
+            label={t('savedViews')}
+            text={t('savedGroupUnsupported')}
+            icon="CircleAlert"
+          >
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                change({ ...draft, query: { ...draft.query, group: [] } })
+              }}
+            >
+              {t('panelRemoveItem')}
+            </Button>
+          </NoticeBar>
+        )}
         {missing && (
           <NoticeBar
             label={t('savedQuick')}

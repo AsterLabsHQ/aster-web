@@ -22,7 +22,7 @@ export function boardGesture({
   board: BoardProps
   node: HTMLDivElement | null
   focus: (target: Active, reveal: boolean) => void
-  begin: (card: BoardCard, menu: boolean) => void
+  begin: (card: BoardCard, menu: boolean, columnId: string | undefined) => void
   send: (action: Action, move: BoardMove) => void
   cancel: () => void
   refresh: () => void
@@ -31,7 +31,7 @@ export function boardGesture({
   function start() {
     const press = store.press()
     if (!press || !node) return
-    begin(press.card, false)
+    begin(press.card, false, press.columnId)
     if (store.action()) store.capture(node, press.pointer)
     else cancel()
   }
@@ -40,16 +40,17 @@ export function boardGesture({
     cancel,
     refresh,
     touching: () => store.press()?.touch === true,
-    context(card) {
-      if (!store.press()) begin(card, true)
+    context(card, columnId) {
+      if (!store.press()) begin(card, true, columnId)
     },
-    down(event, card, offset) {
+    down(event, card, offset, columnId) {
       if (!node || store.press() || store.action()) return
-      const track = store.position(card.id, board)
+      const track = store.position(card.id, board, columnId)
       if (!track) return
       store.arm(
         {
           card,
+          columnId,
           offset,
           pointer: event.pointerId,
           touch: event.pointerType === 'touch',
@@ -109,7 +110,10 @@ export function boardGesture({
         ) < (press.touch ? slop.touch : slop.pointer)
       ) {
         const id = press.card.id
-        const at = board.locateCard(id)
+        const at = board.locateCard(
+          id,
+          press.columnId === undefined ? undefined : { columnId: press.columnId },
+        )
         if (!at || board.getCard(listOf(at), at.index)?.id !== id) return
         focus({ ...at, id }, true)
         board.onOpen(id)

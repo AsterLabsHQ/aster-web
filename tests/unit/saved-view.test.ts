@@ -7,10 +7,12 @@ import { task } from '../../domains/work-items/src/record/definition'
 import { forDays } from '../../domains/work-items/src/records/question'
 import {
   canCopyView,
+  canSaveGrouping,
   canEditQuickFilters,
   canSaveView,
   changedView,
   editView,
+  isSorted,
   newView,
   openView,
   quickFilter,
@@ -329,11 +331,17 @@ test('saved criteria execute once by ID, but edits replace them and intersect se
     filter: undefined,
   })
   const clear = { ...read, query: { ...read.query, sort: [] } }
-  expect(ask(clear)).toMatchObject({
+  expect(ask(clear)).toEqual({
+    projectId: 'apollo',
+    typeId: type.id,
     viewId: saved.id,
-    sort: 'created_desc',
-    sorts: [],
+    quickFilterIds: ['mine', 'urgent'],
+    search: '',
+    filter: undefined,
+    sorts: [{ property: 'manual', direction: 'asc' }],
   })
+  expect(isSorted(type, saved, read)).toBe(true)
+  expect(isSorted(type, saved, clear)).toBe(false)
   const draft = {
     ...read,
     query: {
@@ -467,7 +475,7 @@ test('protected settings cannot leak through a copy or be overwritten by a colla
     typeId: type.id,
     search: '',
     filter: titleFilter,
-    sorts: [],
+    sorts: [{ property: 'manual', direction: 'asc' }],
   })
   expect(newView(type, saved, removed, 'Copy', 'private')).toEqual({
     mode: 'list',
@@ -476,7 +484,7 @@ test('protected settings cannot leak through a copy or be overwritten by a colla
     visibility: 'private',
     filter: titleFilter,
     columns: ['weight'],
-    fieldSorts: [{ property: 'created_at', direction: 'desc' }],
+    fieldSorts: [{ property: 'manual', direction: 'asc' }],
   })
 })
 
@@ -559,6 +567,7 @@ test('saving a stale view cleans missing fields while preserving other settings 
     replaceCriteria: true,
     descending: false,
     filter: { all: [open] },
+    fieldSorts: [{ property: 'manual', direction: 'asc' }],
     groupFieldId: 'priority',
     columns: ['__title', 'priority'],
     schedule: { layout: 'gantt', showTasks: true, columns: ['weight'] },
@@ -587,4 +596,64 @@ test('calendar windows use the custom date field or intersection of custom endpo
       ],
     },
   })
+})
+
+test('a board saves its select field and project order without list schedule settings', () => {
+  const first = openView(type)
+  const draft: ViewState = {
+    ...first,
+    look:'board',
+    query:{...first.query,group:['field/priority']},
+  }
+  const saved = savedDraft(draft)
+  expect(saved).toMatchObject({
+    mode:'board', groupFieldId:'priority',
+    fieldSorts:[{property:'manual',direction:'asc'}],
+  })
+  expect(saved).not.toHaveProperty('schedule')
+  expect(openView(type,saved)).toEqual(draft)
+  expect(isSorted(type,saved,draft)).toBe(false)
+  expect(changedView(type,saved,draft)).toBe(false)
+  expect(viewQuestion('apollo',type,saved,draft,[])).toMatchObject({
+    viewId:saved.id, sorts:[],
+  })
+  const status = {...draft,query:{...draft.query,group:['status']}}
+  expect(changedView(type,saved,status)).toBe(true)
+  expect(editView(type,saved,status,'Workflow')).toStrictEqual({
+    mode:'board',name:'Workflow',visibility:'private',typeId:type.id,revision:saved.revision,
+  })
+  const sorted:ViewState = {
+    ...draft,query:{...draft.query,sort:[{fieldId:'title',direction:'ascending'}]},
+  }
+  expect(editView(type,saved,sorted,'Sorted')).toMatchObject({
+    groupFieldId:'priority',fieldSorts:[{property:'title',direction:'asc'}],
+    replaceCriteria:true,
+  })
+  expect(isSorted(type,saved,sorted)).toBe(true)
+})
+
+test('unsupported saved groupings cannot drop their field or masquerade as status', () => {
+  const first = openView(type)
+  for (const [look,field] of [
+    ['board','type'],['board','field/flag'],['board','field/color'],
+    ['board','field/team'],['board','field/topics'],['table','field/priority'],
+  ] as const) {
+    const draft = {...first,look,query:{...first.query,group:[field]}}
+    expect(canSaveGrouping(type,draft)).toBe(false)
+    expect(newView(type,undefined,draft,'Test','shared')).toBeUndefined()
+  }
+})
+
+test('unrepresented orders stay on the server and do not allow manual ranking', () => {
+  for(const order of [
+    {fieldSorts:[{property:'created_at',direction:'asc'}]},
+    {fieldSorts:[{property:'manual',direction:'desc'}]},
+    {formulaSort:{fieldId:'score',direction:'desc'}},
+  ] satisfies Partial<SavedView>[]) {
+    const saved = {...base,...order}
+    const draft = openView(type,saved)
+    expect(draft.query.sort).toEqual([])
+    expect(isSorted(type,saved,draft)).toBe(true)
+    expect(viewQuestion('apollo',type,saved,draft,[])).toMatchObject({viewId:saved.id,sorts:[]})
+  }
 })

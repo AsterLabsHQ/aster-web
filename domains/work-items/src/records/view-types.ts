@@ -61,7 +61,7 @@ export type SavedView = ViewFields & {
 }
 
 export type NewView = ViewFields & {
-  readonly mode: 'list'
+  readonly mode: 'list' | 'board'
   readonly typeId: string
   readonly descending?: boolean
 }

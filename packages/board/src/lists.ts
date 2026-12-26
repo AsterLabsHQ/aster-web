@@ -15,6 +15,10 @@ export function sameList(a: BoardList | undefined, b: BoardList) {
   return a?.columnId === b.columnId && a.laneId === b.laneId
 }
 
+export function itemCount(board: BoardProps) {
+  return board.itemCount ?? board.columns.reduce((sum, c) => sum + c.count, 0)
+}
+
 export function listCount(board: BoardProps, { columnId, laneId }: BoardList) {
   const column = board.columns.find((c) => c.id === columnId)
   if (!column) return

@@ -9,7 +9,8 @@ import {
 } from '@aster/ui'
 import { isSelected, type WindowItem } from '@aster/grid'
 import type { BoardMove, BoardProps, BoardCard, BoardList } from './types'
-import { listKey } from './lists'
+import { listKey, sameList } from './lists'
+import { orderedOrigins, selectedOrigins } from './origins'
 type Point = { x: number; y: number }
 export type Box = Point & { width: number; height: number }
 export type Hit = { box: Box; place: BoardMove['place']; to: BoardList }
@@ -27,9 +28,14 @@ export type Action = {
   members: ReadonlySet<string>
   original: BoardProps
   menu: boolean
+  count: number
+  denied: string | undefined
+  from: ReadonlyMap<string, BoardList>
+  direction?: number | undefined
 }
 
 type Press = {
+  columnId: string | undefined
   pointer: number
   start: Point
   offset: Point
@@ -126,6 +132,7 @@ export function dragStore() {
     publish()
   }
   return {
+    ...selectedOrigins(),
     tracks,
     columns,
     lanes,
@@ -151,8 +158,8 @@ export function dragStore() {
     refresh: () => {
       refresh?.()
     },
-    position(id: string, board: BoardProps) {
-      const at = board.locateCard(id)
+    position(id: string, board: BoardProps, columnId?: string) {
+      const at = board.locateCard(id, columnId === undefined ? undefined : {columnId})
       const track = at && tracks.get(listKey(at))
       const row = track?.items().find((item) => item.index === at?.index)
       if (!track || !row) return
@@ -199,17 +206,27 @@ export function dragStore() {
       function fail() {
         if (!job.signal.aborted) cancel()
       }
+      function receive(result: Targets) {
+        if (job.signal.aborted) return
+        targets = result
+        update(result)
+        refresh?.()
+      }
       function resolve(ready: Action) {
         if (job.signal.aborted) return
-        action = ready
-        show(ready)
+        const { ids, from } = orderedOrigins(ready.original, ready.ids, ready.from)
+        action = { ...ready, ids, from }
+        show(action)
         refresh?.()
-        void loadTargets(ready.ids, job.signal).then((result) => {
-          if (job.signal.aborted) return
-          targets = result
-          update(result)
-          refresh?.()
-        }, fail)
+        if (ready.denied !== undefined) {
+          const blocked = {reason: ready.denied}
+          receive({
+            columns: new Map(ready.original.columns.map(({id}) => [id, blocked])),
+            rankReason: blocked.reason,
+          })
+          return
+        }
+        void loadTargets(ids, job.signal, from).then(receive, fail)
       }
       if (next.ids.length) resolve(next)
       else {
@@ -226,8 +243,11 @@ export function dragStore() {
             const source = sources.at(i)
             if (source)
               ids.forEach((id, index) => {
-                if (isSelected(selection, id))
-                  positions.set(id, { ...source.list, index })
+                const preferred = next.from.get(id)
+                if (
+                  isSelected(selection, id) &&
+                  (!preferred || sameList(preferred, source.list))
+                ) positions.set(id, { ...source.list, index })
               })
           })
           const ids =
@@ -244,8 +264,8 @@ export function dragStore() {
             members: selection.mode === 'some' ? selection.ids : new Set(ids),
             original: {
               ...next.original,
-              locateCard: (id) =>
-                positions.get(id) ?? next.original.locateCard(id),
+              locateCard: (id, list) =>
+                positions.get(id) ?? next.original.locateCard(id, list),
             },
           })
         }, fail)

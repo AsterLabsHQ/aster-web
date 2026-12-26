@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { useEffectEvent, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import {
   BoardPicture,
   BoardIndicator,
@@ -9,7 +9,6 @@ import {
 } from '@aster/ui'
 import {
   isSelected,
-  selectedCount,
   setGridHeight,
   setSpacerWidth,
   type WindowAxis,
@@ -44,7 +43,7 @@ function Overlay({ store, action }: { store: Store; action: Action }) {
   const preview = useSyncExternalStore(store.subscribe, store.read)
   if (!preview) return null
   const { hit, point, hint } = preview
-  const { original, card, ids } = action
+  const { original, card, count } = action
   function ref(box: Box) {
     return (node: HTMLDivElement | null) => {
       if (!node) return
@@ -58,13 +57,7 @@ function Overlay({ store, action }: { store: Store; action: Action }) {
       <BoardPicture
         ref={ref(point)}
         card={card}
-        count={
-          ids.length ||
-          selectedCount(
-            original.selection,
-            original.columns.reduce((n, c) => n + c.count, 0),
-          )
-        }
+        count={count}
         selected={isSelected(original.selection, card.id)}
         unassignedLabel={original.labels.unassigned}
         hint={hint}
@@ -131,7 +124,7 @@ export function useDrag(
   focus: (target: Active, reveal: boolean) => void,
   submit: (value: Submission) => void,
 ) {
-  const { moving, columns, selection } = board
+  const { moving, columns } = board
   const [active, setActive] = useState<Action>()
   const [targets, setTargets] = useState<Targets>()
   const {
@@ -147,10 +140,7 @@ export function useDrag(
     gap,
   } = layout
   function originOf(action: Action) {
-    return commonOrigin(
-      action.ids,
-      (id) => board.locateCard(id) ?? action.original.locateCard(id),
-    )
+    return commonOrigin(action.ids, (id) => action.from.get(id))
   }
   const own: Partial<BoardList> = active ? originOf(active) : {}
   function sample(dx: number, dy: number) {
@@ -276,6 +266,7 @@ export function useDrag(
       hit &&
       sameOrder(board, {
         cardIds: action.ids,
+        from: action.from,
         to: hit.to,
         place: hit.place,
       })
@@ -315,7 +306,9 @@ export function useDrag(
     sample(0, 0)
   }
   const anchor =
-    active?.menu === true ? board.locateCard(active.card.id) : undefined
+    active?.menu === true
+      ? board.locateCard(active.card.id, active.from.get(active.card.id))
+      : undefined
   const invalid =
     active !== undefined &&
     (!moving ||
@@ -326,7 +319,7 @@ export function useDrag(
             !board.lanes.some((l) => l.id === anchor.laneId && !l.collapsed)) ||
           board.getCard(listOf(anchor), anchor.index)?.id !==
             active.card.id)) ||
-      (active.ids.length > 0 && !dragValid(board, active.ids, active.original)))
+      (active.ids.length > 0 && !dragValid(board, active.ids, active.original, active.from)))
   if (invalid) {
     setActive(undefined)
     setTargets(undefined)
@@ -356,27 +349,24 @@ export function useDrag(
     [store],
   )
 
-  function select(card: BoardCard, show: boolean) {
-    const at = board.locateCard(card.id)
+  function select(card: BoardCard, show: boolean, source?: BoardList) {
+    const at = board.locateCard(card.id, source)
     if (at) focus({ ...at, id: card.id }, show)
   }
-  function begin(card: BoardCard, menu: boolean) {
+  function begin(
+    card: BoardCard,
+    menu: boolean,
+    columnId: string | undefined,
+    direction?: number,
+  ) {
     if (!moving || board.pending?.has(card.id) === true || store.action())
       return
-    const selected = isSelected(selection, card.id)
     const original = store.press()?.original ?? board
-    const members =
-      selected && selection.mode === 'some' ? selection.ids : new Set([card.id])
-    const ids =
-      selected &&
-      (selection.mode === 'all' ||
-        [...members].some((id) => !original.locateCard(id)))
-        ? []
-        : [...members]
-    if (ids.length && !dragValid(board, ids, original)) return
-    select(card, menu)
+    const picked = store.selectionFor(original, card.id, columnId)
+    if (picked.ids.length && !dragValid(board, picked.ids, original, picked.from)) return
+    select(card, menu, picked.from.get(card.id))
     store.begin(
-      { card, ids, members, original, menu },
+      { card, original, menu, direction, ...picked },
       setActive,
       setTargets,
       cancel,
@@ -384,10 +374,12 @@ export function useDrag(
     const point = store.point()
     if (point) edge.move(point.x, point.y)
   }
-  function send(action: Action, move: BoardMove) {
+  function send(action: Action, request: BoardMove) {
+    const move = { ...request, from: action.from }
     if (
+      action.denied !== undefined ||
       !move.cardIds.length ||
-      !dragValid(board, move.cardIds, action.original)
+      !dragValid(board, move.cardIds, action.original, action.from)
     )
       return
     const destination = columns.find((c) => c.id === move.to.columnId)
@@ -399,27 +391,30 @@ export function useDrag(
       ...waitingMove(board, move, action.original),
     })
   }
-  function step(card: BoardCard, direction: number) {
-    const move = stepMove(board, card.id, direction)
-    if (move)
-      send(
-        {
-          card,
-          original: board,
-          menu: true,
-          ids: move.cardIds,
-          members: new Set(move.cardIds),
-        },
-        move,
-      )
+  function step(action: Action, direction: number) {
+    if (targets === undefined || targets.rankReason !== undefined) return
+    return stepMove(board, action.card.id, direction, {
+      cardIds: action.ids, from: action.from,
+    })
   }
+  function perform(action: Action, direction: number) {
+    const move = step(action, direction)
+    cancel()
+    if (move) send(action, move)
+  }
+  const moveByKey = useEffectEvent(perform)
+  useLayoutEffect(() => {
+    if (active?.direction !== undefined && targets && targets.rankReason === undefined)
+      moveByKey(active, active.direction)
+  }, [active, targets])
   function reason(id: string) {
     if (active?.menu === true && !active.ids.length) return board.labels.loading
     return targetReason(targets, { columnId: id }, own)
   }
   const manual = moving?.order === 'manual'
   const menu: BoardMoveMenu | undefined =
-    active?.menu === true && moving
+    active?.menu === true && moving &&
+    (active.direction === undefined || targets?.rankReason !== undefined)
       ? {
           label: moving.labels.moveTo,
           current: own.columnId,
@@ -429,7 +424,7 @@ export function useDrag(
           down: manual ? moving.labels.down : undefined,
           close() {
             cancel()
-            select(active.card, true)
+            select(active.card, true, active.from.get(active.card.id))
           },
           choose(id) {
             if (!active.ids.length || reason(id) !== undefined) return
@@ -441,15 +436,10 @@ export function useDrag(
             })
           },
           step(direction) {
-            if (!active.ids.length) return
-            cancel()
-            step(active.card, direction)
+            perform(active, direction)
           },
           canStep(direction) {
-            return (
-              active.ids.length > 0 &&
-              !!stepMove(board, active.card.id, direction)
-            )
+            return active.ids.length > 0 && step(active, direction) !== undefined
           },
         }
       : undefined
@@ -461,22 +451,24 @@ export function useDrag(
       ) : undefined,
     menu,
     menuId: active?.menu === true ? active.card.id : undefined,
+    menuColumn: anchor?.columnId,
     dragging: active && !active.menu ? active.members : undefined,
+    sources: active?.from,
     forbiddenLane: (laneId: string) =>
       !!active &&
       !active.menu &&
       targetReason(targets, { laneId }, own) !== undefined,
     forbidden: (id: string) =>
       !!active && !active.menu && reason(id) !== undefined,
-    key(key: string, alt: boolean, card: BoardCard | undefined) {
-      if (store.press()) {
+    key(key: string, alt: boolean, card: BoardCard | undefined, columnId?: string) {
+      if (store.press() || store.action()) {
         if (key === 'Escape') cancel()
         return true
       }
       if (!moving || !card) return false
       if (alt && (key === 'ArrowUp' || key === 'ArrowDown')) {
-        if (manual) step(card, key === 'ArrowUp' ? -1 : 1)
-      } else if (!alt && key.toLowerCase() === 'm') begin(card, true)
+        if (manual) begin(card, true, columnId, key === 'ArrowUp' ? -1 : 1)
+      } else if (!alt && key.toLowerCase() === 'm') begin(card, true, columnId)
       else return false
       return true
     },

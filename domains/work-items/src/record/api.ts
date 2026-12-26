@@ -156,12 +156,16 @@ export type RecordRow = Pick<
   }
   readonly writableFieldIds: readonly string[]
   readonly batchAllowed: boolean
+  // Node commands own the status. The target read reports this even without a direct step.
+  readonly hasNodeFlow?: boolean
   readonly targets: readonly {
     readonly status: string
     readonly allowed: boolean
     readonly hasForm?: boolean
     readonly requiresForm?: boolean
     readonly willArchive?: boolean
+    readonly code?: string
+    readonly message?: string
   }[]
   // The workflow of its type is another one by now. It keeps its own.
   readonly hasNewWorkflowVersion?: boolean
@@ -244,9 +248,34 @@ export type RecordQuestion = {
   // `''`: every item.
   readonly search: string
   readonly filter: RecordFilter | undefined
-  // Up to three. Without one the newest item comes first.
+  // Up to three. An attached view can supply its own order.
   readonly sorts: RecordSort[]
 }
+
+export type RecordGroupBy =
+  | { readonly fieldId: string }
+  | { readonly property: 'status' | 'type' | 'assignee' }
+
+export type RecordGroup = {
+  // Missing for items without a value. Boolean keys are the strings true and false.
+  readonly key?: string
+  readonly count: number
+  readonly statusName?: string
+  readonly statusCategory?: RecordRow['statusCategory']
+  readonly statusColor?: string
+}
+
+export type RecordGroups = {
+  readonly configRevision: number
+  readonly viewRevision?: string
+  readonly total: number
+  readonly unreadable: number
+  readonly groups: readonly RecordGroup[]
+}
+
+export type RecordPlacement =
+  | { readonly beforeId: string; readonly afterId?: never }
+  | { readonly afterId: string; readonly beforeId?: never }
 
 export type RecordPart = {
   readonly items: readonly RecordRow[]
@@ -260,7 +289,7 @@ export type RecordPart = {
 export type RecordEdit = {
   readonly recordId: string
   readonly revision: string
-  readonly change: Omit<RecordChange, 'transitionValues' | 'roleAssignments'>
+  readonly change: Omit<RecordChange, 'roleAssignments'>
 }
 
 export type RecordMember = {
@@ -425,10 +454,19 @@ export type RecordRefusal =
 
 // What the list of a project asks for besides.
 export type RecordListApi = {
+  readonly group: (
+    question: RecordQuestion,
+    groupBy: RecordGroupBy,
+    signal: CancellationSignal,
+  ) => Promise<RecordGroups>
   // A part of a long answer, from the item at `offset`.
   readonly query: (
     question: RecordQuestion,
-    window: { readonly offset: number; readonly limit: number },
+    window: {
+      readonly offset: number
+      readonly limit: number
+      readonly forBoard?: boolean
+    },
     signal: CancellationSignal,
   ) => Promise<RecordPart>
   // Where the item stands in the answer, from 0. `null`: it does not belong to it.
@@ -437,18 +475,31 @@ export type RecordListApi = {
     recordId: string,
     signal: CancellationSignal,
   ) => Promise<number | null>
+  readonly rank: (
+    projectId: string,
+    ids: readonly string[],
+    placement: RecordPlacement,
+  ) => Promise<RecordRefusal | 'placement' | undefined>
   // Changes all of them or none. The answer has the new revisions.
   readonly changeAll: (
     projectId: string,
     configRevision: number,
     edits: readonly RecordEdit[],
+    placement?: RecordPlacement,
+    archiveIds?: readonly string[],
   ) => Promise<
     | readonly { readonly id: string; readonly revision: string }[]
     | RecordRefusal
+    | 'placement'
   >
 }
 
 export type RecordsApi = {
+  // A step needs the item's pinned form, which is absent from list rows.
+  readonly readStep: (
+    place: RecordPlace,
+    signal: CancellationSignal,
+  ) => Promise<RecordSnapshot | null>
   readonly members: (
     projectId: string,
     signal: CancellationSignal,

@@ -9,6 +9,7 @@ export type RangeSource<Row> = Pick<
 
 export type Corner = {
   readonly rowId: string
+  readonly groupId?: string | undefined
   readonly columnId: string
   readonly resultKey: string | undefined
 }
@@ -25,16 +26,17 @@ export function resolveRowById<Row>(
   },
   rowId: string,
   hintIndex: number,
+  groupId?: string,
 ): { readonly rowIndex: number; readonly row: Row } | undefined {
   if (hintIndex >= 0 && hintIndex < snapshot.rowCount) {
     const direct = snapshot.getRow(hintIndex)
-    if (direct?.kind === 'item' && direct.id === rowId)
+    if (direct?.kind === 'item' && direct.id === rowId && direct.groupId === groupId)
       return { rowIndex: hintIndex, row: direct.row }
   }
   for (const index of snapshot.loadedRowIndices) {
     if (index === hintIndex || index < 0 || index >= snapshot.rowCount) continue
     const candidate = snapshot.getRow(index)
-    if (candidate?.kind === 'item' && candidate.id === rowId)
+    if (candidate?.kind === 'item' && candidate.id === rowId && candidate.groupId === groupId)
       return { rowIndex: index, row: candidate.row }
   }
   return undefined
@@ -56,6 +58,7 @@ export function resolveCursor<Row>(
     { ...source, loadedRowIndices },
     identity.rowId,
     cursor.row,
+    identity.groupId,
   )
   if (match) return { row: match.rowIndex, column, identity }
 }
@@ -77,7 +80,7 @@ export function corner<Row>(
   const display = source.getRow(row)
   const field = source.columns.at(column - 1)
   if (display?.kind !== 'item' || !field) return
-  return { rowId: display.id, columnId: field.id, resultKey: source.resultKey }
+  return { rowId: display.id, groupId: display.groupId, columnId: field.id, resultKey: source.resultKey }
 }
 
 function rectangle(
@@ -108,7 +111,7 @@ function* loadedItems<Row>(
     if (row < 0 || row >= source.rowCount) return
     const display = source.getRow(row)
     if (!display) return
-    if (display.kind === 'item') yield { row, id: display.id, rows: ++rows }
+    if (display.kind === 'item') yield { row, id: display.id, groupId: display.groupId, rows: ++rows }
   }
 }
 
@@ -123,11 +126,11 @@ export function resolveRange<Row>(
   const column =
     source.columns.findIndex((field) => field.id === far.columnId) + 1
   if (column === 0) return
-  if (start.rowId === far.rowId)
+  if (start.rowId === far.rowId && start.groupId === far.groupId)
     return rectangle(anchor, { row: anchor.row, column }, 1)
   for (const step of [1, -1]) {
     for (const item of loadedItems(source, anchor.row, step)) {
-      if (item.id === far.rowId)
+      if (item.id === far.rowId && item.groupId === far.groupId)
         return rectangle(anchor, { row: item.row, column }, item.rows)
     }
   }

@@ -9,7 +9,7 @@ import { boardList, listKey, listOf, listCount, sameList } from './lists'
 
 export function commonOrigin(
   ids: readonly string[],
-  locate: BoardProps['locateCard'],
+  locate: (id: string) => BoardList | undefined,
 ): Partial<BoardList> {
   const first = ids.at(0)
   const at = first === undefined ? undefined : locate(first)
@@ -34,6 +34,11 @@ export function targetReason(
   own: Partial<BoardList>,
 ) {
   if (!targets) return
+  if (
+    columnId !== undefined &&
+    columnId === own.columnId &&
+    (laneId === undefined || laneId === own.laneId)
+  ) return targets.rankReason
   if (columnId !== undefined && columnId !== own.columnId) {
     const column = targets.columns.get(columnId)
     if (column !== undefined && column !== 'allowed') return column.reason
@@ -109,40 +114,45 @@ export function stepMove(
   board: Projection,
   id: string,
   direction: number,
+  selection?: Pick<BoardMove, 'cardIds' | 'from'>,
 ): BoardMove | undefined {
-  const origin = board.locateCard(id)
-  if (
-    !origin ||
-    board.moving?.order !== 'manual' ||
-    board.pending?.has(id) === true
-  )
-    return
-  const { index } = origin
+  const origin = board.locateCard(id, selection?.from?.get(id))
+  if (!origin || board.moving?.order !== 'manual') return
   const to = listOf(origin)
   const count = listCount(board, to)
-  if (
-    count === undefined ||
-    index + direction < 0 ||
-    index + direction >= count
-  )
-    return
+  if (count === undefined) return
+  const ids = selection?.cardIds ?? [id]
+  let first = origin.index
+  let last = first
+  for (const member of ids) {
+    if (board.pending?.has(member) === true) return
+    const at = board.locateCard(member, selection?.from?.get(member))
+    if (!at || !sameList(at, to)) return
+    first = Math.min(first, at.index)
+    last = Math.max(last, at.index)
+  }
+  if (direction < 0 ? first === 0 : last >= count - 1) return
   const place = placeAt(
-    index + (direction < 0 ? -1 : 2),
+    direction < 0 ? first - 1 : last + 2,
     count,
     (i) => board.getCard(to, i)?.id,
-    new Set([id]),
+    new Set(ids),
     'step',
   )
-  if (place) return { cardIds: [id], to, place }
+  if (place) return { cardIds: ids, to, place }
 }
 
 function knownPosition(
   board: BoardProps,
   original: Pick<BoardProps, 'locateCard'>,
   id: string,
+  preferred?: BoardList,
 ) {
-  const position = board.locateCard(id) ?? original.locateCard(id)
-  if (!position) return
+  const at = board.locateCard(id, preferred)
+  const position = at && (!preferred || sameList(at, preferred))
+    ? at
+    : original.locateCard(id, preferred)
+  if (!position || (preferred && !sameList(position, preferred))) return
   const { index } = position
   const count = listCount(board, position)
   if (count === undefined || index < 0 || index >= count) return
@@ -153,6 +163,7 @@ export function dragValid(
   board: Projection,
   ids: readonly string[],
   original: BoardProps,
+  from?: ReadonlyMap<string, BoardList>,
 ) {
   const moving = board.moving
   return (
@@ -161,7 +172,7 @@ export function dragValid(
     ids.every(
       (id) =>
         board.pending?.has(id) !== true &&
-        knownPosition(board, original, id) !== undefined,
+        knownPosition(board, original, id, from?.get(id)) !== undefined,
     )
   )
 }
@@ -169,10 +180,11 @@ export function dragValid(
 export function moveCards(
   board: BoardProps,
   ids: readonly string[],
+  from?: ReadonlyMap<string, BoardList>,
 ): ReadonlyMap<string, BoardCard> {
   const cards = new Map<string, BoardCard>()
   for (const id of ids) {
-    const at = board.locateCard(id)
+    const at = board.locateCard(id, from?.get(id))
     const card = at && board.getCard(listOf(at), at.index)
     if (card?.id === id) cards.set(id, card)
   }
@@ -246,13 +258,15 @@ export function projectBoard(
   original: Pick<BoardProps, 'locateCard'> = board,
 ): Projection {
   const { cardIds, to: destination, place } = move
-  const locate = (id: string) => knownPosition(board, original, id)
+  function locate(id: string, preferred?: BoardList) {
+    return knownPosition(board, original, id, preferred)
+  }
   const removed = new Map<string, number[]>()
   const insertions = new Map<string, Insertion>()
   const inserted = new Map<string, Position>()
   const origins = new Map<string, Position>()
   for (const id of cardIds) {
-    const origin = locate(id)
+    const origin = locate(id, move.from?.get(id))
     if (!origin) return board
     origins.set(id, origin)
     const key = listKey(origin)
@@ -263,6 +277,12 @@ export function projectBoard(
       destination.columnId,
       destination.laneId ?? origin.laneId,
     )
+    // A multi-valued field can already contain its destination, or keep
+    // other values after this one was cleared.
+    if (
+      origin.columnId !== list.columnId &&
+      board.moving?.addsCard?.(id, list.columnId, origin.columnId) === false
+    ) continue
     const target = listKey(list)
     let group = insertions.get(target)
     if (!group) {
@@ -282,10 +302,10 @@ export function projectBoard(
     )
   }
   let boundary: number | undefined
-  if (place.kind === 'between') {
+  if (place.kind === 'between' && insertions.size > 0) {
     if (!insertions.has(listKey(destination))) return board
-    const before = place.before === undefined ? undefined : locate(place.before)
-    const after = place.after === undefined ? undefined : locate(place.after)
+    const before = place.before === undefined ? undefined : locate(place.before, destination)
+    const after = place.after === undefined ? undefined : locate(place.after, destination)
     if (before && sameList(before, destination)) boundary = before.index
     else if (after && sameList(after, destination)) boundary = after.index + 1
     else return board
@@ -334,11 +354,13 @@ export function projectBoard(
       const range = sourceRange(list, from, to)
       return board.sourceRange?.(list, range.first, range.last) ?? range
     },
-    locateCard(id) {
+    locateCard(id, preferred) {
+      const origin = origins.get(id)
       const moved = inserted.get(id)
-      if (moved) return moved
-      const at = board.locateCard(id)
-      if (!at) return
+      const other = preferred && origin && !sameList(origin, preferred)
+      if (moved && (!other || !preferred || sameList(moved, preferred))) return moved
+      const at = board.locateCard(id, other ? preferred : (origin ? destination : preferred))
+      if (!at || sameList(origin, at)) return moved
       const key = listKey(at)
       const group = insertions.get(key)
       const index = at.index - lowerBound(removed.get(key) ?? [], at.index)
@@ -391,7 +413,8 @@ export function waitingMove(
   const { place, cardIds } = move
   function keep(id?: string) {
     if (id === undefined) return
-    const at = board.locateCard(id) ?? original.locateCard(id)
+    const list = move.from?.get(id) ?? move.to
+    const at = board.locateCard(id, list) ?? original.locateCard(id, list)
     if (at) positions.set(id, board.sourcePosition?.(at) ?? at)
   }
   let outer: BoardMove['place'] | undefined
@@ -401,7 +424,7 @@ export function waitingMove(
     keep(place.after)
     const pending = board.pending
     const neighbor = place.before ?? place.after
-    const edge = neighbor === undefined ? undefined : board.locateCard(neighbor)
+    const edge = neighbor === undefined ? undefined : board.locateCard(neighbor, move.to)
     const count = listCount(board, move.to)
     if (
       edge &&
@@ -429,8 +452,8 @@ export function waitingMove(
     positions,
     outer,
     cards: new Map([
-      ...moveCards(original, cardIds),
-      ...moveCards(board, cardIds),
+      ...moveCards(original, cardIds, move.from),
+      ...moveCards(board, cardIds, move.from),
     ]),
   }
 }
@@ -449,13 +472,16 @@ export function projectMoves(
   const saved = { locateCard: (id: string) => positions.get(id) }
   let board: Projection = {
     ...source,
-    locateCard: (id) =>
-      source.locateCard(id) ?? knownPosition(source, saved, id),
+    locateCard: (id, preferred) => {
+      const current = source.locateCard(id, preferred)
+      if (current && (!preferred || sameList(current, preferred))) return current
+      return knownPosition(source, saved, id, preferred) ?? current
+    },
   }
   for (const { move, cards, outer } of queue) {
     const { place, to } = move
     const lost = (id?: string) =>
-      id === undefined || !sameList(board.locateCard(id), to)
+      id === undefined || !sameList(board.locateCard(id, to), to)
     const useOuter =
       outer !== undefined &&
       place.kind === 'between' &&
@@ -472,14 +498,15 @@ export function projectMoves(
 
 export function sameOrder(
   board: BoardProps,
-  { cardIds, to, place }: BoardMove,
+  { cardIds, to, place, from }: BoardMove,
 ) {
   const first = cardIds.at(0)
   if (first === undefined) return false
-  const at = board.locateCard(first)
+  const at = board.locateCard(first, from?.get(first))
   if (!at || !sameList(at, to)) return false
+  if (from && cardIds.some((id) => !sameList(from.get(id), to))) return false
   if (place.kind === 'sorted')
-    return cardIds.every((id) => sameList(board.locateCard(id), to))
+    return cardIds.every((id) => sameList(board.locateCard(id, from?.get(id)), to))
   if (!cardIds.every((id, i) => board.getCard(to, at.index + i)?.id === id))
     return false
   const end = at.index + cardIds.length

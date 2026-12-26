@@ -43,7 +43,7 @@ function viewReading(
 }
 
 const available = (view: SavedView) =>
-  view.mode === 'list' && view.canQuery && view.typeId !== undefined
+  (view.mode === 'list' || view.mode === 'board') && view.canQuery && view.typeId !== undefined
 
 // Read the addressed view independently. Its permissions or even its type may have changed.
 export function useSavedViews(

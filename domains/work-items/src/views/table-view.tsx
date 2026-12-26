@@ -1,5 +1,8 @@
 import { Grid } from '@aster/grid'
+import { useMessages } from '@aster/i18n/work-items'
 import { useDateLabels } from '../dates'
+import { useReorderLabels } from '../reorder-labels'
+import type { WorkItem } from '../types'
 import type { ViewProps } from '../view-props'
 import { useColumns } from './columns'
 import { useEditing } from './editing'
@@ -8,6 +11,10 @@ import { useCount } from './use-count'
 
 export default function TableView({ context }: ViewProps) {
   const { rows, opened, focusRef, locale, today, calendar } = context
+  const t = useMessages()
+  const labels = useReorderLabels()
+  const sorted = rows.sorted ?? context.query.sort.length > 0
+  const order = { labels, name: (item: WorkItem) => item.title }
   const columns = useColumns(context)
   const shared = useGridProps(context)
   const editing = useEditing(context)
@@ -23,6 +30,13 @@ export default function TableView({ context }: ViewProps) {
       itemCount={shared.itemCount}
       getRow={shared.getRow}
       rowIds={shared.rowIds}
+      ordering={
+        rows.onRank
+          ? sorted
+            ? { ...order, sorted: t('itemsSortedOrder') }
+            : { ...order, onMove: rows.onRank }
+          : undefined
+      }
       resultKey={rows.key}
       layoutRevision={rows.revision}
       onRangeChange={rows.onRangeChange}

@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useState } from 'react'
+import { useCallback, useId, useLayoutEffect, useState, type MouseEvent } from 'react'
 import {
   useObservedRef,
   useRect,
@@ -87,7 +87,7 @@ function Cards({
       { items: view.items, cards, count, source: getCard },
       offsets.getSnapshot(),
       height,
-      board.locateCard,
+      (cardId) => board.locateCard(cardId, boardList(id)),
       restorePosition,
     )
   }, [
@@ -250,8 +250,8 @@ export function Column(
     props.onFocus(column, false)
     board.onColumnToggle(id)
   }
-  function add() {
-    board.onAdd?.(boardList(id))
+  function add(event: MouseEvent<HTMLElement>) {
+    board.onAdd?.(boardList(id), { current: event.currentTarget })
   }
   function position(node: HTMLDivElement | null) {
     if (node) setSpacerWidth(node, x)

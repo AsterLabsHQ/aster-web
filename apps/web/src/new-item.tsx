@@ -40,6 +40,7 @@ export function NewItemPart({
           me={item.me}
           open={item.open}
           day={item.day}
+          preset={item.preset}
           calendarFields={item.calendarFields}
           returnFocus={item.returnFocus}
           onClose={item.onClose}

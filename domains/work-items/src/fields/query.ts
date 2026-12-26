@@ -53,7 +53,29 @@ export function useViewFields({
     ),
   ]
   if (!abilities) return all
-  return all.flatMap((field) => {
+  const grouping: ViewField[] = [
+    {
+      id: 'type',
+      icon: 'Layers',
+      label: t('timelineCardType'),
+      type: {kind: 'text'},
+      groupable: true,
+      sortable: false,
+      filterable: false,
+    },
+    ...fields.flatMap((field): ViewField[] =>
+      field.type.kind === 'tags' ? [{
+        id: field.id,
+        label: field.name,
+        icon: fieldIcon(field, roles),
+        type: {kind: 'text'},
+        groupable: true,
+        sortable: false,
+        filterable: false,
+      }] : [],
+    ),
+  ]
+  return [...all, ...grouping].flatMap((field) => {
     const can = abilities(field.id)
     const shown = {
       ...field,

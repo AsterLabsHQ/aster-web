@@ -264,3 +264,22 @@ it('passes only valid default view ids through the module projection', async () 
   })
   await expect(places.readWorkspace(project, signal)).rejects.toThrow()
 })
+
+it('writes boards with a group and manual order, never with list schedule settings',async()=>{
+  const {schedule, ...rest}=draft
+  const board = {
+    ...rest,mode:'board',groupFieldId:'area',
+    fieldSorts:[{property:'manual',direction:'asc'}],
+  } satisfies NewView
+  const {schedule:_, ...shown}=view
+  const saved={...shown,...board}
+  answer(saved,201)
+  expect(await api.createSavedView(project,board)).toEqual(saved)
+  answer(saved)
+  expect(await api.updateSavedView(project,saved.id,{...board,revision})).toEqual(saved)
+  const send=vi.fn()
+  vi.stubGlobal('fetch',send)
+  expect(await api.createSavedView(project,{...board,schedule})).toBe('invalid')
+  expect(await api.createSavedView(project,{...board,groupFieldId:'bad/id'})).toBe('invalid')
+  expect(send).not.toHaveBeenCalled()
+})

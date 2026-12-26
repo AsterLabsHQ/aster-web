@@ -232,6 +232,7 @@ export {
   GridEditAffordance,
 } from './grid-marks'
 export { GridCheckbox, GridToggle, GridIndent } from './grid-controls'
+export { GridGrip } from './grid-grip'
 export { useHandleFocus, useListFocus } from './grid-focus'
 export { GridValue } from './grid-value'
 export {

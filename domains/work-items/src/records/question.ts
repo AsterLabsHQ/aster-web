@@ -13,8 +13,10 @@ import { mostText } from '../people/api'
 import type {
   RecordCondition,
   RecordFilter,
+  RecordGroupBy,
   RecordQuestion,
   RecordSelector,
+  RecordSort,
   RecordSortKey,
   RecordType,
 } from '../record/api'
@@ -36,6 +38,57 @@ const unordered: Kinds = new Set([
   'compound',
 ])
 const flipped = { ascending: 'asc', descending: 'desc' } as const
+
+// Every new field kind needs a decision here, including kinds without an editor.
+function groupable(kind: Field['kind']): boolean {
+  switch (kind) {
+    case 'select':
+    case 'multi_select':
+    case 'member':
+    case 'multi_member':
+    case 'boolean':
+    case 'tags':
+      return true
+    case 'text':
+    case 'rich_text':
+    case 'number':
+    case 'percentage':
+    case 'date':
+    case 'date_range':
+    case 'url':
+    case 'attachment':
+    case 'compound':
+    case 'formula':
+      return false
+  }
+}
+
+export function groupBy(type: RecordType, id: string): RecordGroupBy | undefined {
+  if (id === 'status' || id === 'type') return { property: id }
+  if (id === task.owner && type.isTask) return { property: 'assignee' }
+  const field = type.fields.find((one) => id === fieldPrefix + one.id)
+  return field && groupable(field.kind) ? { fieldId: field.id } : undefined
+}
+
+// One bucket narrows the original question, including a saved view and its quick filters.
+export function inGroup(
+  question: RecordQuestion,
+  type: RecordType,
+  by: RecordGroupBy,
+  value: string | undefined,
+): RecordQuestion {
+  const field = 'fieldId' in by ? type.fields.find((one) => one.id === by.fieldId) : undefined
+  if (field?.kind === 'boolean' && value !== undefined && value !== 'true' && value !== 'false')
+    throw Error('RECORDS_BOOLEAN_KEY')
+  const test: Test = value === undefined
+    ? { operator: 'is_empty' }
+    : field?.kind === 'boolean'
+      ? { operator: 'eq', value: value === 'true' }
+      : field?.kind === 'tags'
+        ? { operator: 'contains', value }
+        : { operator: 'any_of', value: [value] }
+  return { ...question, filter: intersection([question.filter, { ...by, ...test }]) }
+}
 
 // What the server can put the items in order by.
 export function sortKey(
@@ -336,12 +389,23 @@ export function criteriaOf(
   }
 }
 
+// Both a new view and a query with the last sort removed follow the shared project order.
+export function withManualOrder(sorts: RecordSort[]): RecordSort[] {
+  return sorts.length > 0 ? sorts : [{ property: 'manual', direction: 'asc' }]
+}
+
 export function toQuestion(
   projectId: string,
   type: RecordType,
   query: Pick<ViewQuery, 'text' | 'filter' | 'sort'>,
 ): RecordQuestion {
-  return { projectId, typeId: type.id, ...criteriaOf(type, query) }
+  const criteria = criteriaOf(type, query)
+  return {
+    projectId,
+    typeId: type.id,
+    ...criteria,
+    sorts: withManualOrder(criteria.sorts),
+  }
 }
 
 export type CalendarRange = {

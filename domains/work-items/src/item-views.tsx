@@ -85,6 +85,7 @@ export function ItemViews({
             labels={labels}
             dates={{ ...dates, today, calendar }}
             maxConditions={20}
+            singleGroup={source.rules !== undefined}
             busy={source.busy}
             trailing={
               <>

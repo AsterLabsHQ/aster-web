@@ -11,6 +11,7 @@ import {
   GridToggle,
   GridValue,
   Skeleton,
+  StatusDot,
 } from '@aster/ui'
 import {
   Fragment,
@@ -103,6 +104,8 @@ type Cells<Row> = Pick<
   states: ReadonlyMap<string, CellState> | undefined
   editor: ReactNode
   editorInvalid: boolean
+  grip?: ReactNode
+  line?: 'before' | 'after' | undefined
   actions: () => RowActions
 }
 
@@ -343,6 +346,7 @@ export function renderCells<Row>(
           onToggle={toggle}
           onGuardPointerDown={guardTogglePointerDown}
         />
+        {group.hue !== undefined && <StatusDot hue={group.hue} />}
         <GridValue>{group.label}</GridValue>
         <GridCount
           count={group.count}
@@ -446,6 +450,7 @@ export function renderCells<Row>(
         key={c.id}
         ref={geometry(track.width, embedded ? undefined : offset)}
         id={id(row, column)}
+        line={props.line}
         headerLabel={row < 0 ? c.header : undefined}
         rowHeader={display !== undefined && c.rowHeader}
         sort={row < 0 ? c.sort : undefined}
@@ -504,6 +509,8 @@ export function renderCells<Row>(
       <GridCell
         ref={geometry(selectionWidth, embedded ? undefined : 0)}
         id={id(row, 0)}
+        grip={props.grip}
+        line={props.line}
         headerLabel={header?.selectAllLabel}
         colIndex={1}
         pinned

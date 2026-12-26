@@ -126,6 +126,7 @@ const view = z
             item.formulaSort === undefined &&
             item.scope !== 'fixed')) &&
         (item.mode !== 'list' || (item.schedule?.levels?.length ?? 0) === 0) &&
+        (item.mode !== 'board' || item.schedule === undefined) &&
         (item.formulaSort === undefined ||
           (item.fieldSorts?.length ?? 0) === 0),
     ),
@@ -136,11 +137,11 @@ const views = z.object({
     .check(z.refine((items) => distinct(items.map((item) => item.id)))),
 })
 
-// Only typed lists can be written here. Access and fixed membership are separate operations.
+// Only typed lists and boards can be written here. Access and fixed membership are separate operations.
 const writable = {
   ...settings,
   typeId: id,
-  mode: z.literal('list'),
+  mode: z.enum(['list', 'board']),
   descending: z.exactOptional(z.boolean()),
   fieldSorts: z.exactOptional(fieldSorts),
 }
@@ -148,6 +149,7 @@ type Fields<Value> = Omit<Value, 'schedule'> & { schedule?: Schedule }
 function validList(input: Fields<Schemas['SavedViewWritableFields']>) {
   return (
     (input.fieldSorts === undefined || input.formulaSort === undefined) &&
+    (input.mode !== 'board' || input.schedule === undefined) &&
     (input.schedule?.levels?.length ?? 0) === 0
   )
 }

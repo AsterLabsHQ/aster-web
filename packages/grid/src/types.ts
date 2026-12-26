@@ -10,6 +10,7 @@ import type {
   CalendarDate,
   WorkCalendar,
   DateRangeLabels,
+  ReorderLabels,
 } from '@aster/ui'
 import type { OptionHue } from '@aster/tokens'
 import type { WindowAxis, WindowOffsets, WindowSnapshot } from './window'
@@ -230,6 +231,8 @@ export type DisplayRow<Row> =
   | ({
       kind: 'item'
       id: string
+      // Several groups can show the same item. Selection and edits still use its id.
+      groupId?: string | undefined
       row: Row
       expanded: boolean
     } & (
@@ -246,6 +249,7 @@ export type DisplayRow<Row> =
       id: string
       depth?: number
       label: string
+      hue?: OptionHue | undefined
       count: number
       countLabel: string
       collapsed: boolean
@@ -372,10 +376,25 @@ type GridStandaloneEditingProps<Row> =
       readonly layoutRevision: string | number
     })
 
+type GridOrder<Row> = {
+  readonly labels: ReorderLabels
+  readonly name: (row: Row) => string
+} & (
+  | { readonly sorted: string; readonly onMove?: never }
+  | {
+      readonly sorted?: never
+      readonly onMove: (
+        selection: GridSelection,
+        placement: { readonly beforeId: string } | { readonly afterId: string },
+      ) => Promise<void>
+    }
+)
+
 export type GridProps<Row> =
   | (Omit<GridCommonProps<Row>, 'columns'> &
       GridStandaloneEditingProps<Row> & {
         embedded?: undefined
+        readonly ordering?: GridOrder<Row> | undefined
         fill?: boolean
         onRangeChange: (start: number, end: number) => void
       })
@@ -384,6 +403,7 @@ export type GridProps<Row> =
         readonly resultKey: string
         readonly layoutRevision: string | number
         embedded: GridEmbeddedConfig
+        readonly ordering?: never
         fill?: never
         onRangeChange?: never
       })

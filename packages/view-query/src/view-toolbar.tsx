@@ -54,6 +54,7 @@ export type ViewToolbarProps = {
   readonly labels: ViewQueryLabels
   readonly dates: ViewDates
   readonly maxConditions: number
+  readonly singleGroup?: boolean | undefined
   readonly busy?: boolean | undefined
   readonly trailing?: ReactNode
 }
@@ -147,6 +148,7 @@ export function ViewToolbar({
   onQueryChange,
   dates,
   maxConditions,
+  singleGroup,
   busy,
   labels,
   trailing,
@@ -289,6 +291,7 @@ export function ViewToolbar({
           <OrderPanel
             key={session.generation}
             mode={mode}
+            singleGroup={singleGroup}
             fields={fields}
             labels={labels}
             query={current}

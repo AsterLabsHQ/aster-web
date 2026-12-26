@@ -60,7 +60,13 @@ export function GridCount({
 }) {
   return (
     <>
-      <CountBadge count={count} format={format} />
+      {count === 0 ? (
+        <span aria-hidden="true" className="text-caption text-muted-foreground tabular-nums">
+          {format(count, false)}
+        </span>
+      ) : (
+        <CountBadge count={count} format={format} max={count} />
+      )}
       <span className="sr-only">{label}</span>
     </>
   )

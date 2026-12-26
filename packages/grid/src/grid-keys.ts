@@ -29,6 +29,7 @@ export function onGridKey<Row>(
     snapshot,
     cursor: { anchor, range, reveal, bindAnchor, move },
     onWriteKey,
+    onOrderKey,
     dispatch,
     onResize,
   }: {
@@ -49,6 +50,7 @@ export function onGridKey<Row>(
     readonly cursor: CellCursor<Row>
     // Copy, cut, fill, undo and the like. True when the key was one of them.
     readonly onWriteKey: (event: KeyboardEvent<HTMLElement>) => boolean
+    readonly onOrderKey: (action: 'menu' | 'cancel' | -1 | 1) => boolean
     readonly dispatch: (event: EditEvent) => void
     readonly onResize: () => void
   },
@@ -70,6 +72,19 @@ export function onGridKey<Row>(
     isImeKeyEvent(event, isNativeComposing(event))
   )
     return
+  if (event.key === 'Escape') onOrderKey('cancel')
+  if (
+    !event.ctrlKey && !event.metaKey &&
+    ((event.altKey && !event.shiftKey &&
+      (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
+      onOrderKey(event.key === 'ArrowUp' ? -1 : 1)) ||
+      (!event.altKey &&
+        (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) &&
+        onOrderKey('menu')))
+  ) {
+    event.preventDefault()
+    return
+  }
   if (
     (event.ctrlKey || event.metaKey) &&
     !event.altKey &&
