@@ -1,3 +1,12 @@
+import {
+  gridOf,
+  rounded,
+  ticksTo,
+  type ChartKey,
+  type Drawn,
+  type PlotSize,
+} from './chart-shapes'
+
 export type TrendLine = {
   readonly id: string
   readonly name: string
@@ -13,8 +22,14 @@ export type TrendGuide = {
   readonly until: number
 }
 
-const steps = [1, 2, 5]
-// The marks of the axis: whole numbers from nothing to at least the largest value.
+export const trendKeys = (
+  lines: readonly TrendLine[],
+  guide: TrendGuide | undefined,
+): readonly ChartKey[] => [
+  ...lines,
+  ...(guide ? [{ name: guide.name, tone: 'guide' as const }] : []),
+]
+
 export function ticksFor(
   lines: readonly TrendLine[],
   guide: TrendGuide | undefined,
@@ -22,29 +37,10 @@ export function ticksFor(
   const known = lines.flatMap(({ values }) =>
     values.filter((value) => value !== undefined),
   )
-  const largest = Math.max(1, guide?.from ?? 0, ...known)
-  const parts = 4
-  let power = 1
-  for (;;) {
-    for (const step of steps) {
-      const size = step * power
-      if (size * parts >= largest)
-        return Array.from(
-          { length: Math.max(1, Math.ceil(largest / size)) + 1 },
-          (_, index) => index * size,
-        )
-    }
-    power *= 10
-  }
+  return ticksTo(Math.max(1, guide?.from ?? 0, ...known))
 }
 
-const rounded = (value: number) => Math.round(value * 10) / 10
-
-function trendScale(
-  { width, height }: { readonly width: number; readonly height: number },
-  count: number,
-  top: number,
-) {
+function trendScale({ width, height }: PlotSize, count: number, top: number) {
   // Each point stands in the middle of its column.
   const x = (index: number) => rounded(((index + 0.5) * width) / count)
   const y = (value: number) => rounded(height - (value * height) / top)
@@ -64,9 +60,6 @@ function trendScale(
       )
       .join('')
   return {
-    // One line for each mark of the axis.
-    grid: (ticks: readonly number[]) =>
-      ticks.map((tick) => `M0 ${String(y(tick))}H${String(width)}`).join(''),
     // A day on its own is a dot: its line has round ends.
     line: (values: TrendLine['values']) =>
       runs(values)
@@ -99,22 +92,17 @@ function trendScale(
   }
 }
 
-export type DrawnTrend = {
-  readonly d: string
-  readonly tone: TrendLine['tone'] | 'guide' | 'grid' | 'end' | 'area'
-}
-// Everything to draw, the lines that stand out last. Without a size there is no place yet.
+// Everything to draw, the lines that stand out last.
 export function drawTrend(
-  size: { readonly width: number; readonly height: number },
+  size: PlotSize,
   count: number,
   ticks: readonly number[],
   lines: readonly TrendLine[],
   guide: TrendGuide | undefined,
-): readonly DrawnTrend[] {
-  if (size.width === 0 || size.height === 0) return []
+): readonly Drawn[] {
   const scale = trendScale(size, count, ticks.at(-1) ?? 1)
   return [
-    { d: scale.grid(ticks), tone: 'grid' },
+    gridOf(size, ticks),
     ...(guide ? [{ d: scale.guide(guide), tone: 'guide' as const }] : []),
     ...lines.flatMap(({ tone, values }) => {
       const line = { d: scale.line(values), tone }

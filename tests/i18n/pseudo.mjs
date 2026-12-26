@@ -419,6 +419,53 @@ try {
     statusCategory: 'done',
     statusName: mark('mineFinished'),
   }
+  function myTimeAnswer(params) {
+    const workDate = params.get('startDate')
+    const empty = timeState === 'empty'
+    const minutes = empty ? 0 : 600
+    return {
+      json: {
+        startDate: workDate,
+        endDate: workDate,
+        calendarRevision: 1,
+        standardDailyMinutes: 480,
+        totalActualMinutes: minutes,
+        totalStandardMinutes: 480,
+        totalAvailableMinutes: 240,
+        availableSaturationPercent: '250',
+        entryCount: 1,
+        days: [
+          {
+            workDate,
+            working: true,
+            actualMinutes: minutes,
+            standardMinutes: 480,
+            availableMinutes: 240,
+            entryCount: 1,
+          },
+        ],
+        items: empty
+          ? []
+          : [
+              {
+                id: recordId,
+                projectId: 'test',
+                projectName: mark('project'),
+                recordId,
+                recordTitle: mark('title'),
+                nodeId: 'review',
+                memberId: 'maya',
+                workDate,
+                minutes,
+                revision: 1,
+                createdAt: workDate + 'T09:00:00Z',
+                updatedAt: workDate + 'T09:00:00Z',
+              },
+            ],
+      },
+    }
+  }
+  let timeState = 'ready'
   let workState = 'ready'
   let waitForWork
   function myWorkAnswer(params) {
@@ -1275,6 +1322,8 @@ try {
           expiresAt: moment,
         },
       })
+    if (url.pathname === '/open/v1/my-work/time-entries')
+      return route.fulfill(myTimeAnswer(url.searchParams))
     if (url.pathname === '/open/v1/my-work') {
       await waitForWork
       return route.fulfill(myWorkAnswer(url.searchParams))
@@ -1408,6 +1457,7 @@ try {
     '/member/settings': ['/settings', 'personalSettings'],
     '/member/inbox': ['/inbox', 'inbox'],
     '/member/my-work': ['/my-work', 'shellWork'],
+    '/member/my-work/time': ['/my-work/time', 'myTimeTitle'],
     '/member/members': ['/members', 'directory'],
     '/member/recycle-bin': ['/recycle-bin', 'recycleBin'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
@@ -1506,6 +1556,21 @@ try {
     await main.getByRole('heading', { name: mark('mineNoneInState') }).waitFor()
     await check('no work in a state')
     workState = 'ready'
+  }
+  async function myTimeStates() {
+    const main = page.getByRole('main')
+    const button = (key) =>
+      main.getByRole('button', { name: mark(key), exact: true })
+    await main.getByRole('link').waitFor()
+    await check('my work time')
+    await button('sprintAsTable').click()
+    await main.getByRole('table').waitFor()
+    await check('my work time as a table')
+    timeState = 'empty'
+    await button('chartNext').click()
+    await main.getByRole('heading', { name: mark('myTimeEmpty') }).waitFor()
+    await check('no work time')
+    timeState = 'ready'
   }
   async function sprintStates() {
     const main = page.getByRole('main')
@@ -1664,6 +1729,8 @@ try {
         await sprintStates()
       } else if (keys.includes('shellWork')) {
         await myWorkStates()
+      } else if (keys.includes('myTimeTitle')) {
+        await myTimeStates()
       } else if (path.endsWith('/test/settings')) {
         await page.getByRole('button', { name: mark('fieldEdit') }).waitFor()
       } else if (keys.includes('settingsOf')) {

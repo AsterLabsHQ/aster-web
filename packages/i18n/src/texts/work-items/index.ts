@@ -122,6 +122,10 @@ export type Variables = {
   minePastDue: { date: string }
   mineDueToday: { date: string }
   mineStateCount: { state: string; count: number }
+  myTimeStandard: { duration: string }
+  myTimePercent: { value: number }
+  myTimeDayHint: { date: string; logged: string; available: string }
+  myTimeTooLong: { count: number }
   timelineNoDates: { title: string }
   timelineBarName: { title: string; start: string; end: string }
   timelineClusterTitle: { count: number }

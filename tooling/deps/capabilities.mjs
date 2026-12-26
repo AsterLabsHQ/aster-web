@@ -1100,7 +1100,7 @@ const linkTags = new Set(['defs', 'marker', 'polygon', 'circle'])
 const pathComponents = new Map([
   ['packages/ui/src/timeline-links.tsx', 'DependencyPath'],
   ['packages/ui/src/node-flow-parts.tsx', 'DependencyPath'],
-  ['packages/ui/src/trend-chart.tsx', 'TrendPath'],
+  ['packages/ui/src/chart-frame.tsx', 'ChartPath'],
 ])
 export function isDrawnPath(file, value, { direct, parent }) {
   const name = pathComponents.get(file)

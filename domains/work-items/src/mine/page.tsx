@@ -1,6 +1,7 @@
 import { currentDay, useLocale } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/work-items'
 import {
+  Button,
   EmptyState,
   GroupedLinkList,
   ListFilterChips,
@@ -32,6 +33,8 @@ type MyWorkPageProps = {
     projectId: string,
     recordId: string,
   ) => NavTarget
+  // What the member logged.
+  readonly time: NavTarget
   readonly renderItem: (opened: OpenedWork) => ReactNode
 }
 
@@ -41,6 +44,7 @@ export function MyWorkPage({
   api,
   onTitle,
   linkTo,
+  time,
   renderItem,
 }: MyWorkPageProps) {
   const t = useMessages()
@@ -86,13 +90,18 @@ export function MyWorkPage({
           </TabList>
         }
         actions={
-          <Switch
-            checked={includeCompleted}
-            label={t('mineShowFinished')}
-            onCheckedChange={(checked) => {
-              ask({ includeCompleted: checked })
-            }}
-          />
+          <>
+            <Switch
+              checked={includeCompleted}
+              label={t('mineShowFinished')}
+              onCheckedChange={(checked) => {
+                ask({ includeCompleted: checked })
+              }}
+            />
+            <Button variant="ghost" onClick={time.onFollow}>
+              {t('myTimeTitle')}
+            </Button>
+          </>
         }
       />
       <ListFilterChips

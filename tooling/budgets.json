@@ -12,7 +12,7 @@
           "en": "../../packages/i18n/src/en-items.ts",
           "zh-CN": "../../packages/i18n/src/zh-CN-items.ts"
         },
-        "jsKiB": 12
+        "jsKiB": 13
       },
       "settings": {
         "languages": {
@@ -29,7 +29,7 @@
         "jsKiB": 6
       }
     },
-    "jsKiB": 277,
+    "jsKiB": 278,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -345,6 +345,13 @@
         "packages/ui": ["@base-ui/react/tabs"]
       }
     },
+    "src/my-time.tsx": {
+      "jsKiB": 45,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/popover"]
+      }
+    },
     "src/my-work.tsx": {
       "jsKiB": 29,
       "owners": ["domains/work-items"],
@@ -439,7 +446,7 @@
     },
     "../../domains/work-items/src/views/gantt-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 161,
+      "jsKiB": 162,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],

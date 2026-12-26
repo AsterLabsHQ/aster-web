@@ -10,7 +10,8 @@ import { TooltipPortal } from './tooltip'
 
 export type GroupedLinkRow = {
   readonly id: string
-  readonly to: NavTarget
+  // Without it the row leads nowhere and is no link.
+  readonly to?: NavTarget | undefined
   readonly mark: ReactNode
   readonly code?: string | undefined
   readonly title: string
@@ -133,7 +134,7 @@ function LinkContent({
   )
 }
 
-// APG Link. Every row is a single native link, including its mark and tag.
+// APG Link. A row with an address is a single native link, including its mark and tag.
 export function GroupedLinkList({
   groups,
   opened,
@@ -152,16 +153,22 @@ export function GroupedLinkList({
         >
           {rows.map((row) => (
             <ListRow key={row.id}>
-              <HintLink
-                item={row.to}
-                summary={{
-                  handle,
-                  text: row.hint,
-                  focusRef: opened === row.id ? focusRef : undefined,
-                }}
-              >
-                <LinkContent row={row} />
-              </HintLink>
+              {row.to ? (
+                <HintLink
+                  item={row.to}
+                  summary={{
+                    handle,
+                    text: row.hint,
+                    focusRef: opened === row.id ? focusRef : undefined,
+                  }}
+                >
+                  <LinkContent row={row} />
+                </HintLink>
+              ) : (
+                <div className="flex min-w-0 flex-1 items-start gap-2 px-4 py-2">
+                  <LinkContent row={row} />
+                </div>
+              )}
             </ListRow>
           ))}
         </NoticeGroup>

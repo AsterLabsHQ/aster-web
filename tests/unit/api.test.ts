@@ -4,6 +4,7 @@ import { connectDirectory } from '@aster/transport/directory'
 import { connectFiles } from '@aster/transport/files'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectLinks } from '@aster/transport/links'
+import { connectMyTime } from '@aster/transport/my-time'
 import { connectMyWork } from '@aster/transport/my-work'
 import { connectNodes } from '@aster/transport/nodes'
 import { connectConfiguration } from '@aster/transport/configuration'
@@ -45,6 +46,7 @@ import {
   recordId,
 } from '../browser/records'
 import { people, workloadPages } from '../browser/workload'
+import { timeEntries, timeOverview } from '../browser/my-time'
 import { dueDates, summaryOf, workItems } from '../browser/my-work'
 import { createForms } from '../browser/creates'
 import { recentAnswer, searchAnswer } from '../browser/search'
@@ -507,6 +509,10 @@ const answers = new Map<string, unknown>([
   ['listSpaceMemberCandidates', { items: [candidate] }],
   ['setSpaceMember', people[0]],
   ['querySpaceWorkloadTimeline', workloadPages[0]],
+  [
+    'listMyWorkTime',
+    { ...timeOverview('2026-12-21', '2026-12-22'), items: timeEntries },
+  ],
   ['listMyWork', { items: workItems, dueDates, summary: summaryOf(workItems) }],
   [
     'getProjectWorkspace',
@@ -762,15 +768,21 @@ function serve() {
                           ? [['revision', '1']]
                           : id === 'listRecordHistory'
                             ? [['cursor', 'a+b']]
-                            : id === 'listMyWork'
+                            : id === 'listMyWorkTime'
                               ? [
+                                  ['startDate', '2026-12-21'],
+                                  ['endDate', '2026-12-22'],
                                   ['limit', '50'],
-                                  ['sort', 'dueDate'],
-                                  ['includeCompleted', 'false'],
-                                  ['handlingStates', 'frozen'],
                                 ]
-                              : (sprintQueries.get(id) ??
-                                lifecycleRequest(id, init, body)),
+                              : id === 'listMyWork'
+                                ? [
+                                    ['limit', '50'],
+                                    ['sort', 'dueDate'],
+                                    ['includeCompleted', 'false'],
+                                    ['handlingStates', 'frozen'],
+                                  ]
+                                : (sprintQueries.get(id) ??
+                                  lifecycleRequest(id, init, body)),
     )
     seen.push(id)
     const answer =
@@ -802,6 +814,7 @@ function createApi() {
     ...connectInbox(token),
     ...connectLinks(token),
     ...connectMyWork(token),
+    ...connectMyTime(token),
     ...connectNodes(token),
     ...connectConfiguration(token),
     ...connectDefinition(token),
@@ -987,6 +1000,15 @@ it('sends every listed operation as the contract describes it', async () => {
     nextCursor: 'second',
   })
   await callSprints(api.token, signal)
+  const time = await api.listMyWorkTime(
+    { startDate: '2026-12-21', endDate: '2026-12-22' },
+    signal,
+  )
+  expect(time).toMatchObject({
+    totalActualMinutes: 810,
+    totalAvailableMinutes: 960,
+  })
+  expect(time.items).toHaveLength(timeEntries.length)
   const mine = await api.listMyWork(
     { sort: 'dueDate', includeCompleted: false, handlingStates: ['frozen'] },
     signal,

@@ -1101,6 +1101,54 @@
         }
       }
     },
+    "/open/v1/my-work/time-entries": {
+      "get": {
+        "operationId": "listMyWorkTime",
+        "tags": ["Records"],
+        "summary": "Read the current member's work-time overview across accessible projects",
+        "description": "Member-only. Includes the caller's non-voided entries for work items they can currently read, including readable archived work items. The start and end dates are inclusive. Dates must be ordered and span at most 366 calendar days, or the request returns HTTP 400 with invalid_my_work_time_range.\nEach page includes the full range's totals and one rollup per date in ascending order, evaluated using the current calendar revision. Entries are paginated by date and entry ID in descending order.\nNonworking dates have zero standard minutes and their recorded minutes still count. Saturation is actual minutes multiplied by 100 and divided by standard minutes. Saturation is omitted when standard minutes are zero.\nWhen enabled, dailyWorkTimeLimitMinutes is returned from the same calendar revision. The displayed totals reflect current access. Registration and correction checks count the member's non-voided minutes across all projects for that work date.\n",
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/WorkTimeDate" },
+            "required": true
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/WorkTimeDate" },
+            "required": true
+          },
+          { "$ref": "#/components/parameters/RecordPageLimit" },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "description": "Opaque nextCursor from the same member and date range."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete range totals and daily rollups with one page of work-time entries.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MyWorkTimeOverview" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records/{recordId}/time-entries": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -6960,22 +7008,145 @@
         },
         "additionalProperties": false
       },
-      "WorkTimeEntryPage": {
+      "MyWorkTimeOverview": {
         "type": "object",
-        "required": ["items"],
+        "required": [
+          "startDate",
+          "endDate",
+          "calendarRevision",
+          "standardDailyMinutes",
+          "totalActualMinutes",
+          "totalStandardMinutes",
+          "entryCount",
+          "days",
+          "items"
+        ],
         "properties": {
+          "startDate": { "$ref": "#/components/schemas/WorkTimeDate" },
+          "endDate": { "$ref": "#/components/schemas/WorkTimeDate" },
+          "calendarRevision": {
+            "$ref": "#/components/schemas/WorkCalendarRevision"
+          },
+          "standardDailyMinutes": {
+            "$ref": "#/components/schemas/StandardDailyMinutes"
+          },
+          "dailyWorkTimeLimitMinutes": {
+            "$ref": "#/components/schemas/DailyWorkTimeLimitMinutes"
+          },
+          "totalActualMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalStandardMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "entryCount": { "type": "integer", "format": "int64", "minimum": 0 },
+          "saturationPercent": {
+            "$ref": "#/components/schemas/WorkTimeSaturationPercent"
+          },
+          "days": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MyWorkTimeDay" },
+            "minItems": 1,
+            "maxItems": 366
+          },
           "items": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/WorkTimeEntry" },
+            "items": { "$ref": "#/components/schemas/MyWorkTimeEntry" },
             "maxItems": 100
           },
-          "nextCursor": { "type": "string", "maxLength": 512 }
+          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "totalAvailableMinutes": {
+            "type": "integer",
+            "description": "Sum of availableMinutes of all days.",
+            "format": "int64",
+            "minimum": 0
+          },
+          "availableSaturationPercent": {
+            "type": "string",
+            "description": "Actual minutes against totalAvailableMinutes, in the format of saturationPercent. Omitted when no time is available.",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          }
         },
         "additionalProperties": false
       },
-      "WorkTimeEntry": {
+      "WorkCalendarRevision": {
+        "type": "integer",
+        "format": "int64",
+        "minimum": 0,
+        "description": "Revision zero denotes the built-in Monday through Friday calendar."
+      },
+      "StandardDailyMinutes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1440,
+        "description": "Standard minutes per working day. The fallback for an unconfigured tenant or older revision is 480 minutes."
+      },
+      "DailyWorkTimeLimitMinutes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1440,
+        "description": "Configured limit for total minutes per member and work date across all tenant projects. Omitted when uncapped."
+      },
+      "WorkTimeSaturationPercent": {
+        "type": "string",
+        "pattern": "^[0-9]+(\\.[0-9]+)?$",
+        "description": "Actual minutes multiplied by 100 and divided by standard minutes. Finite decimals remain exact. Nonterminating decimals are rounded to 12 fractional digits. Omitted when standard minutes are zero."
+      },
+      "MyWorkTimeDay": {
+        "type": "object",
+        "required": [
+          "workDate",
+          "working",
+          "actualMinutes",
+          "standardMinutes",
+          "entryCount"
+        ],
+        "properties": {
+          "workDate": { "$ref": "#/components/schemas/WorkTimeDate" },
+          "working": { "type": "boolean" },
+          "actualMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "standardMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "entryCount": { "type": "integer", "format": "int64", "minimum": 0 },
+          "saturationPercent": {
+            "$ref": "#/components/schemas/WorkTimeSaturationPercent"
+          },
+          "availableMinutes": {
+            "type": "integer",
+            "description": "Working time of this member on the day, after personal daily time and absences. The standard applies to a member without personal working time.",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "availableSaturationPercent": {
+            "type": "string",
+            "description": "Actual minutes against availableMinutes, in the format of saturationPercent. Omitted when no time is available.",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MyWorkTimeEntry": {
         "$ref": "#/components/schemas/WorkTimeEntryFields",
-        "unevaluatedProperties": false
+        "required": ["projectName", "recordTitle"],
+        "properties": {
+          "projectName": { "type": "string" },
+          "recordTitle": { "type": "string" }
+        },
+        "unevaluatedProperties": false,
+        "not": { "required": ["voidedAt"] }
       },
       "WorkTimeEntryFields": {
         "type": "object",
@@ -7031,6 +7202,23 @@
         "format": "uuid",
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
         "description": "Nonzero UUID in canonical lowercase form."
+      },
+      "WorkTimeEntryPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkTimeEntry" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "WorkTimeEntry": {
+        "$ref": "#/components/schemas/WorkTimeEntryFields",
+        "unevaluatedProperties": false
       },
       "CreateWorkTimeEntryInput": {
         "type": "object",
@@ -17251,12 +17439,6 @@
         "type": "string",
         "enum": ["forward", "backward"],
         "description": "Forward computes from an inclusive start and backward computes from an inclusive finish. Dependent tasks use the next eligible workday at the dependency boundary."
-      },
-      "WorkCalendarRevision": {
-        "type": "integer",
-        "format": "int64",
-        "minimum": 0,
-        "description": "Revision zero denotes the built-in Monday through Friday calendar."
       },
       "TaskTemplateItemAssignments": {
         "type": "object",

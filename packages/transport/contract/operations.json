@@ -71,6 +71,7 @@
   "removeSpaceMember",
   "querySpaceWorkloadTimeline",
   "listMyWork",
+  "listMyWorkTime",
   "listSavedViews",
   "createSavedView",
   "getSavedView",

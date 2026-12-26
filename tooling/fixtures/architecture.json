@@ -152,10 +152,10 @@
       "export function WindowPart(part,other){return [other].map(part=>^<div role={part.role} data-board-list='' onFocus={part.onFocus}/>)}"
     ]
   },
-  "packages/ui/src/trend-chart.tsx": {
-    "ARCH-NETWORK function TrendPath({line}){return <path d={line.d}/>}": [
+  "packages/ui/src/chart-frame.tsx": {
+    "ARCH-NETWORK function ChartPath({line}){return <path d={line.d}/>}": [
       "function DependencyPath({line}){return ^<path d={line.d}/>}",
-      "function TrendPath({line}){return ^<path strokeDasharray='4 3'/>}"
+      "function ChartPath({line}){return ^<path strokeDasharray='4 3'/>}"
     ]
   },
   "packages/ui/src/node-flow-parts.tsx": {
@@ -294,6 +294,7 @@
       "^import {A} from \"./my-work\"",
       "^import {A} from \"@aster/work-items/mine\""
     ],
+    "ARCH-LOADER import(\"./my-time\")": "^import(\"./rail\")",
     "ARCH-LOADER import(\"./schedule\")": "^import(\"./work\")",
     "ARCH-LOADER import(\"./sprints\")": "^import(\"./sprint\")",
     "ARCH-LOADER import(\"./record\")": "^import(\"./entry\")",
@@ -726,6 +727,9 @@
   "apps/web/src/my-work.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
     "ARCH-HEAVY import {A} from \"@aster/work-items/mine\"": "^import {A} from \"./work\""
+  },
+  "apps/web/src/my-time.tsx": {
+    "ARCH-LOADER import(\"./work\")": "^import(\"./record\")"
   },
   "apps/web/src/sprints.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./sprint\")"
