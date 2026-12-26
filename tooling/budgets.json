@@ -131,7 +131,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 94,
+      "jsKiB": 90,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -218,7 +218,7 @@
     },
     "../../domains/project-settings/src/nodes/panel.tsx": {
       "parent": "../../domains/project-settings/src/workflows/section.tsx",
-      "jsKiB": 23,
+      "jsKiB": 28,
       "owners": ["domains/project-settings", "packages/node-flow"],
       "entries": {
         "packages/ui": [

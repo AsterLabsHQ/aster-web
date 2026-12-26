@@ -372,5 +372,9 @@
   "accessWriteAll": "能修改工作项的人",
   "accessGroups": "指定的用户组",
   "accessRoleGone": "已删除的角色",
-  "accessNobody": "请选择谁可以查看或修改，或从上面的列表中去掉该字段"
+  "accessNobody": "请选择谁可以查看或修改，或从上面的列表中去掉该字段",
+  "groupItems": "工作项",
+  "groupSteps": "流程",
+  "groupPages": "页面",
+  "groupProject": "项目"
 }

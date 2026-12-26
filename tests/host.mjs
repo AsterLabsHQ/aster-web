@@ -169,6 +169,13 @@ for (const bad of [
   ),
 ])
   pair(sidebar, revealCurrent.replace('^', ''), bad)
+const sections = 'packages/ui/src/page-sections.tsx'
+inputs.set(sections, "import {followLink} from './nav-target'\n")
+pair(
+  sections,
+  revealCurrent.replace('SidebarItem', 'SectionLink').replace('^', ''),
+  revealCurrent,
+)
 const header = 'packages/ui/src/page-header.tsx'
 const revealTab =
   "function PageHeader(other:{target:Element}){function revealTab(event:{target:Element,currentTarget:Element}){^event.target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})}return <div data-header-tabs='' onFocus={revealTab}/>}"

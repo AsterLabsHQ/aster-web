@@ -81,6 +81,7 @@ export function formHandler(file, tag, name) {
 const formTags = new Map([
   ['packages/ui/src/breadcrumb.tsx', ['ol', 'li']],
   ['packages/ui/src/place-list.tsx', ['ul', 'li']],
+  ['packages/ui/src/page-sections.tsx', ['ul', 'li']],
   ['packages/ui/src/notice-list.tsx', ['ul', 'li']],
   ['packages/ui/src/member-list.tsx', ['ul', 'li']],
   ['packages/ui/src/action-list.tsx', ['ul', 'li']],
@@ -211,6 +212,7 @@ function shellLink(file, opening, bindings) {
     file !== 'packages/ui/src/action-list.tsx' &&
     file !== 'packages/ui/src/app-rail.tsx' &&
     file !== 'packages/ui/src/place-list.tsx' &&
+    file !== 'packages/ui/src/page-sections.tsx' &&
     file !== 'packages/ui/src/notice-list.tsx' &&
     file !== 'packages/ui/src/search-dialog.tsx' &&
     file !== 'packages/ui/src/sidebar.tsx'
