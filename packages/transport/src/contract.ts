@@ -8,6 +8,8 @@ export interface components {
       nextCursor?: string
     }
     AutomationAction: {
+      /** @description Required only for set_assignees. Changes the triggering work item's assignees, leaving its roles and node assignments alone. */
+      assignees?: components['schemas']['AutomationAssignees']
       /** @description Enabled channel from the project's space for a channel message or metric digest. */
       channelId?: components['schemas']['NotificationChannelId']
       /** @description Ordered charts included by a metric digest. Each chart ID occurs at most once. Member delivery reads each chart as the current recipient. Channel delivery requires the rule revision's author to retain access to each chart source and the installation to retain its source project grants. A channel renders only project-public work items and fields. An unavailable section omits its chart identity and values. */
@@ -25,6 +27,7 @@ export interface components {
         | 'send_channel_message'
         | 'send_metric_digest'
         | 'set_dates'
+        | 'set_assignees'
       /** @description Active project members receiving a metric digest. Mutually exclusive with channelId. */
       memberIds?: components['schemas']['Id'][]
       /** @description Channel messages mask fields with read restrictions as "***" and include a work item link. */
@@ -41,6 +44,27 @@ export interface components {
       values?: Record<string, components['schemas']['NullableFieldValue']>
       /** @description Named status workflow for transition_status. Omit for types using the project or built-in default status workflow without a named binding. */
       workflowId?: components['schemas']['Id']
+    }
+    AutomationAssignees: {
+      /**
+       * @description Select named project members, the item's creator or the current members of one role on the item.
+       * @enum {unknown}
+       */
+      kind: 'members' | 'creator' | 'role'
+      /** @description For members only. Choose entries with kind human and disabled false from listProjectMembers. */
+      memberIds?: components['schemas']['Id'][]
+      /**
+       * @description Replace the current assignees or add to them without duplicates.
+       * @enum {unknown}
+       */
+      mode: 'replace' | 'add'
+      /**
+       * @description Skip this step if the item has any assignees when the step starts.
+       * @default false
+       */
+      onlyIfUnassigned: boolean
+      /** @description Role of the triggering work item type, for role only. */
+      roleId?: components['schemas']['Id']
     }
     AutomationCollectionConditionsRequired: unknown
     AutomationCollectionDateWindowFilter: {
@@ -289,6 +313,22 @@ export interface components {
       typeId?: components['schemas']['Id']
       /** @description Optional workflow selector for work_item.node_activated, work_item.node_completed or a status dwell trigger. Required for node-date and node-dwell triggers and identifies a node workflow bound to the trigger work item type. */
       workflowId?: components['schemas']['Id']
+    }
+    BoardColumnLimit: {
+      /** @description Warn when the visible item count exceeds this value. A warning never blocks a transition. */
+      limit: number
+      /** @description Workflow status ID used as the column key by groupRecords. */
+      statusId: components['schemas']['Id']
+    }
+    /** @description Group a board by assignee or by one field. Items without a value have their own lane. */
+    BoardSwimlaneBy: {
+      /** @description A single-select field with flat options on one effective work item type. Formula fields are excluded. */
+      fieldId?: components['schemas']['Id']
+      /**
+       * @description An item with several assignees appears in each assignee's lane.
+       * @enum {string}
+       */
+      property?: 'assignee'
     }
     BusinessDefinitionConfiguration: {
       /** @description Reusable mappings for detail related views, published with and resolved from this definition revision. IDs and keys are unique within the catalog. */
@@ -2016,6 +2056,13 @@ export interface components {
       /** @description Local counterpart work item type. */
       typeId?: components['schemas']['Id']
     }
+    /** @description Settings for mode board with workflow status columns. A board with groupFieldId cannot use these settings. */
+    ProjectBoardViewSettings: {
+      /** @description At most one limit per status ID, including empty columns. Omit a status for no limit. Removal from the published workflow keeps the saved limit. A workflow still used by an active item can supply the status. Unresolved settings can make the view stale. */
+      columnLimits?: components['schemas']['BoardColumnLimit'][]
+      /** @description Omit for a board without lanes. A field lane requires typeId on the view. */
+      swimlaneBy?: components['schemas']['BoardSwimlaneBy']
+    }
     /** @description Portable work item creation policy. Omission preserves the existing optional business line assignment behavior. */
     ProjectBusinessLineForm: {
       /**
@@ -2376,9 +2423,13 @@ export interface components {
       detailLayout?: components['schemas']['ProjectDetailLayout']
       fields: {
         fieldId: components['schemas']['Id']
+        /** @description On creation and detail forms, prevent changes when this condition matches. Evaluate field conditions against the values after the proposed edits, including creation defaults. Like requiredWhen, both rules reference another publicly readable Boolean or single-select field bound to this type. The visibleWhen and readOnlyWhen conditions of a form must not form a cycle. */
+        readOnlyWhen?: components['schemas']['ProjectFormCondition']
         /** @default false */
         required: boolean
         requiredWhen?: components['schemas']['ProjectFormCondition']
+        /** @description On creation and detail forms, show the field only when this condition matches. A hidden field is never required, even if required by the type. Stored values remain available to authorized readers and reappear when shown. Form visibility does not change access rights. */
+        visibleWhen?: components['schemas']['ProjectFormCondition']
       }[]
       id: components['schemas']['Id']
       key: components['schemas']['Id']
@@ -3234,6 +3285,14 @@ export interface components {
       /** @description Custom fields that the caller may change on this item, in the order of its type. Empty when update is not listed. */
       writableFieldIds: components['schemas']['Id'][]
     }
+    RecordColumnLimit: {
+      /** @description Distinct visible items in the column, counting each item once across all lanes. */
+      count: number
+      limit: number
+      /** @description True only when count exceeds limit. Transitions remain available. */
+      overLimit: boolean
+      statusId: components['schemas']['Id']
+    }
     RecordComment: {
       authorMemberId?: components['schemas']['Id']
       /** @description Markdown source. Only a deleted root has an empty body. */
@@ -3412,7 +3471,7 @@ export interface components {
       termination?: components['schemas']['RecordTermination']
       title: string
       typeId: components['schemas']['Id']
-      /** @description Custom field values visible to the current caller. Restricted keys are omitted. */
+      /** @description Custom field values visible to the current caller. Restricted keys are omitted. Form visibleWhen rules do not change access rights, so stored values of form-hidden fields are still returned. */
       values: components['schemas']['Values']
       /** @description The workflow pinned to this record at creation or most recent workflow migration. */
       workflow?: components['schemas']['Workflow']
@@ -3455,7 +3514,11 @@ export interface components {
         /** @description A readable default for a creation form field. */
         defaultValue?: components['schemas']['FieldValue']
         readOnly: boolean
+        /** @description Lock the field on a match. A true readOnly always takes precedence. Start with conditionValues and reevaluate conditions after applying all proposed changes together. Changing a hidden or locked field returns form_field_hidden or form_field_read_only respectively. Resubmitting an unchanged value is allowed subject to field permissions. */
+        readOnlyWhen?: components['schemas']['ProjectFormCondition']
         requiredWhen?: components['schemas']['ProjectFormCondition']
+        /** @description Show the field only on a match. While hidden, ignore required and requiredWhen. This is a form rule. The value stays stored, remains readable with the usual permissions and reappears when the field is visible again. */
+        visibleWhen?: components['schemas']['ProjectFormCondition']
       })[]
       /** @description Whether the requesting member follows this item. Present for members in detail forms. */
       followed?: boolean
@@ -3540,6 +3603,13 @@ export interface components {
       /** @enum {string} */
       property?: 'status' | 'type' | 'assignee'
     }
+    /** @description Read a cell with queryRecords using the same query, statusIds containing only this status and an offset starting at 0. For assignees, use assigneeId or unassigned=true. To retain an existing assigneeId, add a filter on property assignee with operator any_of and the lane ID in a one-element array. For a field, filter on fieldId with operator eq and the option ID as value, or is_empty without a value. Combine extra conditions with existing filters using all. */
+    RecordGroupCell: {
+      count: number
+      /** @description Member or option ID. Absent for the lane without a value. */
+      laneKey?: components['schemas']['Id']
+      statusId: components['schemas']['Id']
+    }
     RecordGroupInput: {
       groupBy: components['schemas']['RecordGroupBy']
       /** @description Return only the first groups. hasMore tells whether there are others. */
@@ -3548,13 +3618,25 @@ export interface components {
       query?: components['schemas']['RecordSetQuery']
       /** @description Return only the tags that contain this text, ignoring case. Only for a tags field. The total still counts every matching item. */
       search?: string
+      /** @description Use with groupBy.property set to status. Pass the view's board.swimlaneBy or choose a lane dimension for this query. Omit for one-dimensional grouping even when the view has lanes. */
+      swimlaneBy?: components['schemas']['BoardSwimlaneBy']
     }
+    /**
+     * @description With swimlaneBy, groups are status columns. Each column and each lane counts distinct items across the whole query. Items with unreadable lane values count towards total, their column and unreadable. They have no lane or cell.
+     *     Without a limit, the server returns too_many_record_groups if columns, lanes or nonempty cells exceed 1000. With limit N, the response includes the first N columns, the first N lanes and up to N nonempty cells at their intersections. hasMore signals any truncation. Counts and warnings always use the full matching set.
+     */
     RecordGroupResult: {
+      /** @description Nonempty intersections in column order, then lane order. When hasMore is absent, omitted cells count as zero. */
+      cells?: components['schemas']['RecordGroupCell'][]
+      /** @description When grouping by status with query.viewId, every visible limit on that board, including empty columns, regardless of limit or swimlaneBy. Counts use the caller's visible items after the saved criteria, selected quickFilterIds and query filters. Members can see different counts and warnings. */
+      columnLimits?: components['schemas']['RecordColumnLimit'][]
       configRevision: components['schemas']['Revision']
       /** @description Groups that have items, in the order of the statuses, types or options, or by member name. Tags are ordered by their number of items, the most used first. The group without a value comes last. */
       groups: components['schemas']['RecordGroup'][]
       /** @description True when the limit left out groups. Omitted otherwise. */
       hasMore?: boolean
+      /** @description Nonempty lanes in member name or field option order. The lane without a value has no key and comes last. */
+      swimlanes?: components['schemas']['RecordGroup'][]
       /** @description The number of matching items. An item with several assignees or options counts once here and once in each of its groups. */
       total: number
       /** @description Matching items whose value of the field the caller cannot read. They are in no group. */
@@ -4400,6 +4482,8 @@ export interface components {
       /** @description Access mode for a shared view. The access endpoint returns the roster to project administrators. */
       accessMode?: components['schemas']['ViewAccessMode']
       assigneeId?: components['schemas']['Id']
+      /** @description A lane based on an unreadable field is omitted. For an all-types board, non-administrators only see limits for statuses in their visible workflows. Pass board.swimlaneBy to groupRecords to request the lanes and query.viewId to get the column warnings. */
+      board?: components['schemas']['ProjectBoardViewSettings']
       businessLineFilter?: components['schemas']['BusinessLineFilter']
       /** @description The caller can delete the view subject to existing module bindings. */
       canDelete: boolean
@@ -4443,6 +4527,8 @@ export interface components {
     }
     SavedViewWritableFields: {
       assigneeId?: components['schemas']['Id']
+      /** @description Omission on update preserves the saved settings, even with replaceCriteria. Supply the complete object to replace them or {} to clear them. Changing a shared board requires a direct project administrator. Set replaceCriteria to true for an administrator-only audience or when editing your own private board as a non-administrator. */
+      board?: components['schemas']['ProjectBoardViewSettings']
       /** @description Local line IDs must belong to this project's space. Shared views with local IDs are excluded when capturing a reusable project template. */
       businessLineFilter?: components['schemas']['BusinessLineFilter']
       /** @description Ordered custom field IDs and built-in column keys. Omission uses defaults. An empty array shows title only. */

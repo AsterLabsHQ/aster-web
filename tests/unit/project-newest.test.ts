@@ -19,7 +19,7 @@ import {
 } from '../../domains/project-settings/src/fields/form'
 import {
   askedOf,
-  brokenConditions,
+  askedProblem,
   fieldOf as askedField,
   firstAsked,
 } from '../../domains/project-settings/src/forms/asked'
@@ -215,8 +215,11 @@ it('asks always for a field that every item of the type needs', () => {
   const row = { fieldId: 'reason', requiredWhen: when }
   expect(askedOf(row, strict)).toEqual(always)
   const old = { id: 'reason', need: 'condition', condition: when } as const
-  expect(brokenConditions([reason, urgent], strict, [old])).toEqual([])
-  expect(brokenConditions([reason, urgent], story, [old])).toEqual([old])
+  expect(askedProblem([reason, urgent], strict, [old])).toBeUndefined()
+  expect(askedProblem([reason, urgent], story, [old])).toEqual({
+    kind: 'need',
+    asked: old,
+  })
   const form = { id: 'f', fields: [row] } as unknown as Form
   expect(askedField(old, form, strict)).toEqual({
     fieldId: 'reason',

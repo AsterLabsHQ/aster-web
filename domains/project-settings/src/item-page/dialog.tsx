@@ -6,6 +6,7 @@ import { editOf } from '../edit-of'
 import { EditDialog } from '../edit-dialog'
 import { fieldsOf } from '../bindings'
 import { itemPageSlot, putForm } from '../forms/edit'
+import { askedProblemText } from '../forms/words'
 import { longestName } from '../limits'
 import type { SectionProps } from '../section-props'
 import type { TypeDialog } from '../type-list'
@@ -58,8 +59,10 @@ export function ItemPageDialog({
         return line.kind === 'tab'
           ? t('pageMostTabs', { most: mostTabs })
           : t('pageMostGroups', { most: mostGroups })
-      case 'condition':
-        return t('conditionBroken', { name: nameOf(line) })
+      case 'need':
+      case 'rule':
+      case 'circle':
+        return askedProblemText(t, kind, nameOf(line))
     }
   }
   const commit = () =>

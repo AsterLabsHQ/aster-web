@@ -8,12 +8,12 @@ import {
   toRecordChange,
   type TaskFieldNames,
 } from '../record/definition'
+import { rulesOn } from '../record/conditions'
 import { roleField } from '../record/roles'
 import type { WorkItemField, WorkItemValue } from '../types'
 import { datesValue, textOf, type FieldValues } from '../values'
 
 type FormField = RecordCreateForm['fields'][number]
-type Conditional = Pick<FormField, 'requiredWhen'>
 
 // No ID of a field of the server can meet it, because those have a prefix.
 const title = 'title'
@@ -98,18 +98,13 @@ export function describeCreateForm(
   const { crossSpaceFields = [], businessLine: line } = form
   const kept = new Map(Object.entries(form.conditionValues ?? {}))
   const roles = rolesOf(form)
-  function isMet({ requiredWhen }: Conditional, current: FieldValues) {
-    if (!requiredWhen) return false
-    const { fieldId, equals } = requiredWhen
-    // A condition can also name a field that nobody can change here.
-    const actual = known.some(({ field }) => field.id === fieldId)
-      ? conditionValue(current.get(fieldPrefix + fieldId))
-      : kept.get(fieldId)
-    return actual === equals
-  }
-  function isRequired(field: FormField, current: FieldValues) {
-    return field.required === true || isMet(field, current)
-  }
+  const rulesIn = (current: FieldValues) =>
+    rulesOn((fieldId) =>
+      // A condition can also name a field that nobody can change here.
+      known.some(({ field }) => field.id === fieldId)
+        ? conditionValue(current.get(fieldPrefix + fieldId))
+        : kept.get(fieldId),
+    )
   return {
     suggested,
     // The calendar supplies an edit. The project's suggestion stays the comparison value.
@@ -125,34 +120,47 @@ export function describeCreateForm(
         return { id, value: datesValue({ start: day, end: day }) }
       return
     },
-    // One field can be required because of what another one holds.
-    fieldsFor: (current: FieldValues): readonly WorkItemField[] => [
-      ...known.map(({ field, shown }) => ({
-        ...shown,
-        required: isRequired(field, current),
-      })),
-      ...(type.isTask ? taskFields(names, false) : []),
-      ...roles.open.map((role) =>
-        roleField(role, {
-          readOnly: false,
-          required: roles.needed.includes(role.id),
-        }),
-      ),
-    ],
+    // One field can be required, hidden or closed because of what another one holds.
+    fieldsFor: (current: FieldValues): readonly WorkItemField[] => {
+      const rules = rulesIn(current)
+      return [
+        ...known
+          .filter(({ field }) => !rules.hidden(field))
+          .map(({ field, shown }) => ({
+            ...shown,
+            required: rules.needed(field),
+            readOnly: rules.locked(field),
+          })),
+        ...(type.isTask ? taskFields(names, false) : []),
+        ...roles.open.map((role) =>
+          roleField(role, {
+            readOnly: false,
+            required: roles.needed.includes(role.id),
+          }),
+        ),
+      ]
+    },
     // What the project asks for and nobody can enter here.
-    missingFor: (current: FieldValues): readonly string[] => [
-      ...closed
-        .filter((field) => isRequired(field, current))
-        .map(({ name }) => name),
-      ...crossSpaceFields
-        .filter(({ required }) => required)
-        .map(({ name }) => name),
-    ],
+    missingFor: (current: FieldValues): readonly string[] => {
+      const rules = rulesIn(current)
+      const shut = known.filter(
+        ({ field, shown }) => rules.locked(field) && !current.has(shown.id),
+      )
+      return [
+        ...[...closed, ...shut.map(({ field }) => field)]
+          .filter((field) => rules.needed(field) && !rules.hidden(field))
+          .map(({ name }) => name),
+        ...crossSpaceFields
+          .filter(({ required }) => required)
+          .map(({ name }) => name),
+      ]
+    },
     lacksRole: roles.lacking,
     lacksBusinessLine: (current: FieldValues) =>
       line !== undefined &&
       line.defaultBusinessLineId === undefined &&
-      (line.createMode === 'required' || isMet(line, current)),
+      (line.createMode === 'required' ||
+        rulesIn(current).met(line.requiredWhen)),
   }
 }
 

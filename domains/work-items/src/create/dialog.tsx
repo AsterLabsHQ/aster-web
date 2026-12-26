@@ -90,6 +90,8 @@ function useRefusals() {
         return t('createForbidden')
       case 'incomplete':
         return t('createIncomplete')
+      case 'closed':
+        return t('recordClosed')
       case 'invalid':
         return t('recordInvalid')
       case 'gone':

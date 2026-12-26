@@ -86,6 +86,7 @@ Without a form of its own, a new item shows every field of its type. An administ
 - **The form** starts with the fields that a new item shows now. People take fields out, put them in order, and say when each one is required: never, always, or when another field has a certain value.
 - **A field that the type requires** stays in the new item form and is required in every form that includes it. The server computes formulas, so a new item never asks for them.
 - **A condition** names a yes or no, or an option, of a field that is in the same form and that everybody can see. When that field or its value goes, the dialog asks to choose again.
+- **When a field shows.** The menu beside a field has two more conditions, here and for [the page of an item](#item-page): show it only if, and make it read-only if. A computed field can only hide. `askedProblem` in `forms/asked.ts` finds what the server would refuse, such as fields that show each other in a circle, and names the field before anything is sent.
 - **Roles** in the form need somebody before the item exists. See [work items](work-items.md).
 - **Switching the form off** removes it. `forms/edit.ts` puts the form into the newest draft, and leaves out what the type lost in the meantime.
 

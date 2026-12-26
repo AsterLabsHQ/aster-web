@@ -11,11 +11,16 @@ import { isComputed } from '../fields/kinds'
 
 export type Need = 'optional' | 'always' | 'condition'
 
+// What another field can do to one besides asking for it: show it, or close it.
+export const allRules = ['visibleWhen', 'readOnlyWhen'] as const
+export type Rule = (typeof allRules)[number]
+
 // A field of a form. Its `id` is that of the field.
 export type Asked = {
   readonly id: string
   readonly need: Need
   readonly condition?: Condition
+  readonly rules?: ReadonlyMap<Rule, Condition>
 }
 
 const bindingOf = ({ fieldBindings }: ItemType, fieldId: string) =>
@@ -106,24 +111,31 @@ export function deciders(
 }
 
 export function askedOf(
-  { fieldId, required, requiredWhen }: FormField,
+  { fieldId, required, requiredWhen, visibleWhen, readOnlyWhen }: FormField,
   type: ItemType,
 ): Asked {
+  const rules = new Map<Rule, Condition>([
+    ...(visibleWhen ? [['visibleWhen', visibleWhen] as const] : []),
+    ...(readOnlyWhen ? [['readOnlyWhen', readOnlyWhen] as const] : []),
+  ])
+  const id = { id: fieldId, ...(rules.size > 0 && { rules }) }
   if (required === true || isNeeded(type, fieldId))
-    return { id: fieldId, need: 'always' }
+    return { ...id, need: 'always' }
   return requiredWhen
-    ? { id: fieldId, need: 'condition', condition: requiredWhen }
-    : { id: fieldId, need: 'optional' }
+    ? { ...id, need: 'condition', condition: requiredWhen }
+    : { ...id, need: 'optional' }
 }
 
 export function fieldOf(
-  { id, need, condition }: Asked,
+  { id, need, condition, rules }: Asked,
   before: Form | undefined,
   type: ItemType,
 ): FormField {
   const {
     required: _required,
     requiredWhen: _when,
+    visibleWhen: _shown,
+    readOnlyWhen: _closed,
     ...rest
   } = before?.fields.find(({ fieldId }) => fieldId === id) ?? { fieldId: id }
   const always = need === 'always' || isNeeded(type, id)
@@ -134,19 +146,50 @@ export function fieldOf(
     ...(!always &&
       need === 'condition' &&
       condition && { requiredWhen: condition }),
+    ...(rules && Object.fromEntries(rules)),
   }
 }
 
-// Fields whose condition nobody can meet any more, because the other field is gone.
-export function brokenConditions(
+export type AskedProblem = {
+  // `need`, `rule`: nobody can meet the condition any more, because the other field is gone.
+  // `circle`: fields that show or close each other in turn.
+  readonly kind: 'need' | 'rule' | 'circle'
+  readonly asked: Asked
+}
+
+// Whether somebody comes back to the field by asking which ones decide about it.
+function isInCircle(asked: readonly Asked[], start: string) {
+  const next = [start]
+  const seen = new Set<string>()
+  for (const id of next)
+    for (const { fieldId } of asked
+      .find((one) => one.id === id)
+      ?.rules?.values() ?? []) {
+      if (fieldId === start) return true
+      if (!seen.has(fieldId)) next.push(fieldId)
+      seen.add(fieldId)
+    }
+  return false
+}
+
+// The first thing about the conditions of a form that the server would refuse.
+export function askedProblem(
   fields: readonly Field[],
   type: ItemType,
   asked: readonly Asked[],
-): readonly Asked[] {
-  return asked.filter(
-    ({ id, need, condition }) =>
+): AskedProblem | undefined {
+  for (const one of asked) {
+    const { id, need, condition, rules = new Map<Rule, Condition>() } = one
+    const others = deciders(fields, type, asked, id)
+    if (
       need === 'condition' &&
       !isNeeded(type, id) &&
-      !conditionHolds(condition, deciders(fields, type, asked, id)),
-  )
+      !conditionHolds(condition, others)
+    )
+      return { kind: 'need', asked: one }
+    if ([...rules.values()].some((rule) => !conditionHolds(rule, others)))
+      return { kind: 'rule', asked: one }
+    if (isInCircle(asked, id)) return { kind: 'circle', asked: one }
+  }
+  return
 }

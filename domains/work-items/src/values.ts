@@ -1,5 +1,5 @@
 import { compareDates, type CalendarDate } from '@aster/ui'
-import type { FileChange, WorkItemValue } from './types'
+import type { FileChange, WorkItemField, WorkItemValue } from './types'
 
 // What the server keeps of a formatted text.
 export const maxTextBytes = 32_768
@@ -101,5 +101,28 @@ export function withEdit(
 }
 
 // The values with the edits of a person over them.
-export const editedValues = (before: FieldValues, edits: FieldValues) =>
+// One field can hide or close another one. What a person wrote there does not count, which
+// can bring a third one back. Rules never go round in circles, so each round settles one
+// more field at least.
+export function settleEdits(
+  before: FieldValues,
+  edits: FieldValues,
+  fieldsFor: (values: FieldValues) => readonly WorkItemField[],
+) {
+  let values: FieldValues = editedValues(before, edits)
+  let fields = fieldsFor(values)
+  for (let round = 0; round < edits.size; round += 1) {
+    const open = new Set(
+      fields.filter(({ readOnly }) => readOnly !== true).map(({ id }) => id),
+    )
+    values = editedValues(
+      before,
+      new Map([...edits].filter(([id]) => open.has(id))),
+    )
+    fields = fieldsFor(values)
+  }
+  return { values, fields }
+}
+
+const editedValues = (before: FieldValues, edits: FieldValues) =>
   new Map([...before, ...edits])

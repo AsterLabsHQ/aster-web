@@ -3,8 +3,9 @@ import { Select } from '@aster/ui'
 import { useState } from 'react'
 import type { Definition, Form } from '../api'
 import { editOf } from '../edit-of'
-import { askable, brokenConditions } from '../forms/asked'
+import { askable, askedProblem } from '../forms/asked'
 import { AskedFields } from '../forms/asked-fields'
+import { askedProblemText } from '../forms/words'
 import { PartChoice } from '../part-choice'
 import { PartDialog } from '../part-dialog'
 import type { PartDialogProps } from '../part-list'
@@ -36,7 +37,7 @@ export function StepFormDialog({
   const asked = values.asked.filter((one) =>
     fields.some((field) => field.id === one.id),
   )
-  const [broken] = type ? brokenConditions(fields, type, asked) : []
+  const broken = type ? askedProblem(fields, type, asked) : undefined
   const steps = type ? freeSteps(definition, typeId, form?.id) : []
   const commit = () =>
     editOf(form, stepFormsOf, (now, before) =>
@@ -51,9 +52,12 @@ export function StepFormDialog({
       invalid={!type || asked.length === 0}
       problem={
         broken &&
-        t('conditionBroken', {
-          name: fields.find(({ id }) => id === broken.id)?.name ?? broken.id,
-        })
+        askedProblemText(
+          t,
+          broken.kind,
+          fields.find(({ id }) => id === broken.asked.id)?.name ??
+            broken.asked.id,
+        )
       }
       commit={commit}
       save={save}

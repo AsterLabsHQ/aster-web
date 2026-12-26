@@ -216,7 +216,7 @@ it('says what the server would refuse', () => {
     need: 'condition',
     condition: { fieldId: 'gone', equals: true },
   })
-  expect(problem([broken])).toEqual({ kind: 'condition', line: broken })
+  expect(problem([broken])).toEqual({ kind: 'need', line: broken })
   expect(
     problemOf(definition, story, { own: false, lines: [group] }),
   ).toBeUndefined()

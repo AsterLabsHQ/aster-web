@@ -451,6 +451,7 @@
   "itemsConflict": "This field changed while you were editing.",
   "recordStale": "Somebody else changed this item in the meantime. Check it and try again.",
   "recordForbidden": "You don’t have permission to change this",
+  "recordClosed": "Another field keeps this one from being changed",
   "recordIncomplete": "This change needs more details than can be entered here",
   "recordNotLoaded": "Couldn’t load this work item",
   "recordGone": "Work item not available",

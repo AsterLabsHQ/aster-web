@@ -2,7 +2,7 @@ import { useMessages } from '@aster/i18n/work-items'
 import { useState } from 'react'
 import { changedValues, kindOf } from './fields'
 import type { WorkItemField, WorkItemValue } from './types'
-import { editedValues, withEdit, type FieldValues } from './values'
+import { settleEdits, withEdit, type FieldValues } from './values'
 
 const emptyValues: FieldValues = new Map()
 
@@ -19,8 +19,8 @@ export function useFieldForm(
   const [tried, setTried] = useState(false)
   // The first field that is wrong. The dialog itself starts at the first field.
   const [focus, setFocus] = useState<{ id: string }>()
-  const values = editedValues(before, edits)
-  const fields = fieldsFor(values)
+  const { values, fields } = settleEdits(before, edits, fieldsFor)
+  const writable = fields.filter(({ readOnly }) => readOnly !== true)
   function check(field: WorkItemField) {
     const { problem, tidy } = kindOf(field.type)
     const written = values.get(field.id)
@@ -43,11 +43,11 @@ export function useFieldForm(
     // Whether the form can go. If not, the focus moves to the first field that is wrong.
     accept: (takesFocus = true) => {
       setTried(true)
-      const wrong = fields.find((field) => check(field) !== undefined)
+      const wrong = writable.find((field) => check(field) !== undefined)
       setFocus(takesFocus && wrong ? { id: wrong.id } : undefined)
       return !wrong
     },
-    changed: () => changedValues(fields, before, edits),
+    changed: () => changedValues(writable, before, edits),
     restart,
     // Starts the next one with the fields that it shares with this one, at the field `first`.
     next: (shares: (field: WorkItemField) => boolean, first: string) => {

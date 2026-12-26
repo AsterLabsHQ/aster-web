@@ -975,6 +975,12 @@ async function newItems(page: Page) {
   await expect(
     dialog.getByRole('combobox', { name: 'The value that makes “Goal”' }),
   ).toHaveText('Yes')
+  await button(dialog, 'When “Goal” shows or can be changed').click()
+  await page
+    .getByRole('menuitemcheckbox', { name: 'Make read-only if…' })
+    .click()
+  await page.keyboard.press('Escape')
+  await choose(page, 'The value that makes “Goal” read-only', 'No')
   await choose(page, 'Roles that need somebody', 'Owner')
   await page.keyboard.press('Escape')
   await button(dialog, 'Save').click()
@@ -985,7 +991,11 @@ async function newItems(page: Page) {
   expect(state.draft.forms.at(-1)).toMatchObject({
     context: 'create',
     fields: [
-      { fieldId: 'goal', requiredWhen: { fieldId: 'urgent', equals: true } },
+      {
+        fieldId: 'goal',
+        requiredWhen: { fieldId: 'urgent', equals: true },
+        readOnlyWhen: { fieldId: 'urgent', equals: false },
+      },
       { fieldId: 'urgent' },
     ],
     requiredRoleIds: ['owner'],

@@ -234,7 +234,7 @@ export type FormTab = {
   readonly groups: readonly FormGroup[]
   readonly relatedViews?: readonly object[]
 }
-// Another field asks for this one when it has the value: a yes or no, or an option.
+// Another field decides about this one when it has the value: a yes or no, or an option.
 export type Condition = {
   readonly fieldId: string
   readonly equals: boolean | string
@@ -243,6 +243,9 @@ export type FormField = {
   readonly fieldId: string
   readonly required?: boolean
   readonly requiredWhen?: Condition
+  // Only in the forms of a new item and of its page.
+  readonly visibleWhen?: Condition
+  readonly readOnlyWhen?: Condition
 }
 export type FormContext = 'create' | 'detail' | 'transition'
 export type Form = {

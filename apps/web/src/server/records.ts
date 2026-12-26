@@ -20,6 +20,9 @@ const incomplete = new Set([
 export function itemRefusal(code: string): RecordRefusal | undefined {
   if (incomplete.has(code)) return 'incomplete'
   switch (code) {
+    case 'form_field_hidden':
+    case 'form_field_read_only':
+      return 'closed'
     case 'record_archived':
     case 'record_not_found':
     case 'not_found':

@@ -39,3 +39,28 @@ export function FormGroup({
     </fieldset>
   )
 }
+
+// A field of a form that nobody can change in it.
+export function FormValue({
+  label,
+  emptyText,
+  children,
+}: {
+  readonly label: string
+  readonly emptyText: string
+  // `undefined` or `false`: there is no value.
+  readonly children: ReactNode
+}) {
+  const empty = children === undefined || children === false
+  return (
+    <FormGroup label={label}>
+      <div className="flex min-h-control-md min-w-0 items-center rounded-sm bg-sunken px-3 py-1 text-body wrap-anywhere text-card-foreground">
+        {empty ? (
+          <span className="text-placeholder">{emptyText}</span>
+        ) : (
+          children
+        )}
+      </div>
+    </FormGroup>
+  )
+}

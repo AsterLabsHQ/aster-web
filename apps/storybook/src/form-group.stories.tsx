@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/stories'
-import { FormGroup, Input } from '@aster/ui'
+import { FormGroup, FormValue, Input } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect } from 'storybook/test'
@@ -35,6 +35,26 @@ function Names() {
   )
 }
 
+function Values() {
+  const t = useMessages()
+  return (
+    <>
+      <FormValue
+        label={t('optionNumber', { number: 1 })}
+        emptyText={t('gridBlank')}
+      >
+        {t('fieldOptions')}
+      </FormValue>
+      <FormValue
+        label={t('optionNumber', { number: 2 })}
+        emptyText={t('gridBlank')}
+      >
+        {undefined}
+      </FormValue>
+    </>
+  )
+}
+
 function Example(settings: FormArgs) {
   return (
     <FormExample settings={settings}>
@@ -65,5 +85,22 @@ export const Default: StoryObj<typeof meta> = {
     await expect(second).toHaveFocus()
     await userEvent.type(second, 'B')
     await expect(canvas.queryByRole('alert')).toBeNull()
+  },
+}
+
+export const ReadOnly: StoryObj<typeof meta> = {
+  render: (args) => (
+    <FormExample settings={args}>
+      <Values />
+    </FormExample>
+  ),
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('group', { name: 'Option 1' }),
+    ).toHaveTextContent('Options')
+    await expect(
+      canvas.getByRole('group', { name: 'Option 2' }),
+    ).toHaveTextContent('None')
+    await expect(canvas.queryByRole('textbox')).toBeNull()
   },
 }

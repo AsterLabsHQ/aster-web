@@ -78,6 +78,7 @@ export function PageLines({
       renderItem={({ item, name, focusRequest, onChange: change, onEnter }) =>
         item.kind === 'field' ? (
           <AskedRow
+            hasRules
             controls={{
               item: item.asked,
               name,

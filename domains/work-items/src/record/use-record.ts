@@ -42,6 +42,8 @@ export function useRefusals() {
         return t('recordForbidden')
       case 'incomplete':
         return t('recordIncomplete')
+      case 'closed':
+        return t('recordClosed')
       case 'invalid':
         return t('recordInvalid')
       case 'gone':
