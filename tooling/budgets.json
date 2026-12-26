@@ -22,7 +22,7 @@
         "jsKiB": 9
       }
     },
-    "jsKiB": 274,
+    "jsKiB": 275,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -96,7 +96,7 @@
     },
     "src/links.tsx": {
       "parent": "src/record.tsx",
-      "jsKiB": 20,
+      "jsKiB": 21,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
@@ -111,7 +111,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 91,
+      "jsKiB": 93,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -243,7 +243,7 @@
     },
     "../../domains/project-settings/src/termination-reasons/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 5,
+      "jsKiB": 7,
       "owners": ["domains/project-settings"],
       "entries": {}
     },
@@ -295,7 +295,7 @@
       }
     },
     "src/archive.tsx": {
-      "jsKiB": 30,
+      "jsKiB": 31,
       "owners": ["domains/spaces"],
       "entries": {}
     },

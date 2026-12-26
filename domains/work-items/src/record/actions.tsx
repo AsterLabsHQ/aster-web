@@ -170,10 +170,16 @@ export function RecordBars({
       date: date(state.at),
     }
   }
-  function bar(end: Command, text: string, note?: string, reason?: ReactNode) {
+  function bar(
+    begin: Command,
+    end: Command,
+    text: string,
+    note?: string,
+    reason?: ReactNode,
+  ) {
     return (
       <NoticeBar
-        icon={end.icon}
+        icon={begin.icon}
         label={text}
         text={text}
         detail={
@@ -204,11 +210,15 @@ export function RecordBars({
   function notice(end: Command) {
     switch (end.ends) {
       case 'freeze':
-        return freeze && bar(end, t('itemFrozenBy', by(freeze)), freeze.note)
+        return (
+          freeze &&
+          bar(lifecycle.freeze, end, t('itemFrozenBy', by(freeze)), freeze.note)
+        )
       case 'termination':
         return (
           termination &&
           bar(
+            lifecycle.terminate,
             end,
             t('itemTerminatedBy', by(termination)),
             termination.note,

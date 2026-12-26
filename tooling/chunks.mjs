@@ -74,7 +74,11 @@ async function productionFiles(entries) {
           if (id.includes('node_modules/'))
             files.add(normalizePath(relative('apps/web', id)))
   }
-  assert(files.size, 'CHUNK_CONFIG exports')
+  // A part that brings no library of its own names none.
+  assert(
+    files.size || Object.keys(entries).length === 0,
+    'CHUNK_CONFIG exports',
+  )
   return files
 }
 const allowed = await productionFiles(shell.entries)

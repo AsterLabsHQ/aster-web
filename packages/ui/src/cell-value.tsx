@@ -2,7 +2,7 @@ import type { OptionHue } from '@aster/tokens'
 import { AgentAvatar, Avatar } from './avatar'
 import { AvatarGroup } from './avatar-group'
 import { StatusDot } from './badge'
-import { GridValue, GridOptions } from './grid-value'
+import { GridValue, GridOptions, type GridMark } from './grid-value'
 
 export type GridPerson = {
   readonly memberId: string
@@ -20,6 +20,8 @@ export type CellContent =
         hue: OptionHue
         variant?: 'subtle' | 'solid' | undefined
       }[]
+      // What else holds for the value, as small signs that never give way to it.
+      marks?: readonly GridMark[] | undefined
       overflowText: (hidden: number) => string
       overflowLabel: (hidden: number) => string
     }
@@ -46,7 +48,9 @@ export type CellContent =
 export function cellLabel(cell: CellContent, empty: string) {
   switch (cell.kind) {
     case 'options':
-      return cell.options.map((o) => o.label).join(' ')
+      return [...cell.options, ...(cell.marks ?? [])]
+        .map((o) => o.label)
+        .join(' ')
     case 'people':
       return cell.label
     case 'person':
@@ -129,6 +133,7 @@ export function CellValue({ cell, width, emptyText, pending = false }: Props) {
       return (
         <GridOptions
           options={cell.options}
+          marks={cell.marks}
           width={width}
           overflowText={cell.overflowText}
           overflowLabel={cell.overflowLabel}

@@ -200,10 +200,10 @@ export { moveDay, parseDateRange } from './calendar-grid'
 export { RangeControl, type RangeControlProps } from './range-control'
 export { StepSlider, type StepSliderProps } from './step-slider'
 export { GridPicker, GridPickerAnchor } from './grid-picker'
+export { CountedToggle } from './counted-toggle'
 export {
   Brand,
   Button,
-  CountedToggle,
   ErrorMessage,
   Input,
   Scope,
