@@ -28,7 +28,7 @@ export type NoticeProps = {
 // Messages to a person, in groups below each other.
 export function NoticeList({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-240 flex-col items-stretch gap-6 p-4">
+    <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col items-stretch gap-6 p-4">
       {children}
     </div>
   )
