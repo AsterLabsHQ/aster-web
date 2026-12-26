@@ -12,6 +12,11 @@ const base = {
   mergeCount: 1,
 }
 const link = { projectId: 'apollo', workItemId: recordId }
+const workItem = {
+  title: 'Export the plan as a spreadsheet',
+  displayCode: 'STORY-42',
+}
+const node = { nodeId: 'review', nodeName: 'Final review', nodeAttempt: 1 }
 type Message = Record<string, unknown> & {
   id: string
   mergeCount: number
@@ -27,7 +32,8 @@ export const messages: readonly Message[] = [
     eventType: 'work_item.comment_mentioned',
     triggerActor: liam,
     content: {
-      title: 'Liam Chen mentioned you in “Export the plan as a spreadsheet”',
+      title: '有人在评论中提到了你',
+      workItem,
       paragraphs: ['Can you check the columns before Friday?'],
       link: { ...link, commentId: id(90) },
     },
@@ -42,7 +48,14 @@ export const messages: readonly Message[] = [
     triggerActor: { kind: 'application', name: 'Release robot' },
     mergeCount: 3,
     content: {
-      title: 'The status of “Plan the launch” changed',
+      title: '工作项状态有变化',
+      workItem: { title: 'Plan the launch' },
+      statusChange: {
+        previousStatus: 'todo',
+        previousStatusName: 'Open',
+        status: 'active',
+        statusName: 'In progress',
+      },
       fields: [
         { label: 'From', value: 'Open' },
         { label: 'To', value: 'In progress' },
@@ -68,10 +81,9 @@ export const messages: readonly Message[] = [
     ...base,
     id: id(4),
     kind: 'agent_completed',
-    eventType: 'agent_run.completed',
     runId: id(92),
     activitySeq: 4,
-    content: { title: '智能体执行完成' },
+    content: { title: '智能体执行完成', workItem },
     createdAt: '2026-12-22T08:00:00Z',
     latestAt: '2026-12-22T08:00:00Z',
     readAt: '2026-12-22T08:30:00Z',
@@ -83,7 +95,8 @@ export const messages: readonly Message[] = [
     eventType: 'work_item.deleted',
     triggerActor: maya,
     content: {
-      title: '“An old idea” was deleted',
+      title: '工作项已删除',
+      workItem: { title: 'An old idea' },
       link: { ...link, recycleBin: true },
     },
     createdAt: '2026-12-04T08:00:00Z',
@@ -99,7 +112,16 @@ export const messages: readonly Message[] = [
     status: 'partially_succeeded',
     actionable: false,
     mergeCount: 1,
-    content: { title: 'The import of plan.csv ended' },
+    content: {
+      title: '导入部分成功',
+      importResult: {
+        fileName: 'plan.csv',
+        totalRows: 10,
+        createdRows: 7,
+        failedRows: 2,
+        skippedRows: 1,
+      },
+    },
     createdAt: '2025-11-02T08:00:00Z',
     latestAt: '2025-11-02T08:00:00Z',
     readAt: '2025-11-02T09:00:00Z',
@@ -112,7 +134,6 @@ const when = { mergeCount: 1, createdAt: moment, latestAt: moment }
 const agent = {
   ...base,
   ...when,
-  actionable: true,
   runId: id(95),
   activitySeq: 1,
 }
@@ -153,7 +174,6 @@ export const otherMessages: readonly (readonly [string, Message])[] = [
       ...agent,
       id: id(14),
       kind: 'agent_question',
-      eventType: 'agent_run.waiting_approval',
       content: { title: '智能体有问题' },
     },
   ],
@@ -163,27 +183,102 @@ export const otherMessages: readonly (readonly [string, Message])[] = [
       ...agent,
       id: id(15),
       kind: 'agent_failed',
-      eventType: 'agent_run.failed',
       content: { title: '智能体执行失败' },
     },
   ],
   [
     'Your sign-off no longer counts',
-    { ...base, ...when, id: id(16), kind: 'node_consent_revoked' },
+    {
+      ...when,
+      id: id(16),
+      kind: 'node_consent_revoked',
+      actionable: false,
+      content: { title: '会签确认已失效' },
+    },
   ],
-  ...(
-    [
-      ['automation_work_item', 'A rule moved “Plan the launch”'],
-      ['metric_digest', 'The numbers of this week'],
-      ['review_issue', 'A note on “Plan the launch”'],
-    ] as const
-  ).map(
-    ([kind, title], index) =>
-      [
-        title,
-        { ...base, ...when, id: id(17 + index), kind, content: { title } },
-      ] as const,
-  ),
+  [
+    'A rule moved “Plan the launch”',
+    {
+      ...base,
+      ...when,
+      id: id(17),
+      kind: 'automation_work_item',
+      content: { title: 'A rule moved “Plan the launch”' },
+    },
+  ],
+  [
+    'The numbers of this week',
+    {
+      ...when,
+      id: id(18),
+      projectId: 'apollo',
+      actionable: false,
+      kind: 'metric_digest',
+      content: { title: 'The numbers of this week', digestUrl: '/digest' },
+    },
+  ],
+  [
+    'A review issue was raised on “STORY-42 Export the plan as a spreadsheet”',
+    {
+      ...base,
+      ...when,
+      id: id(19),
+      kind: 'review_issue',
+      eventType: 'work_item.review_issue_raised',
+      content: { title: '新的评审问题', workItem, link },
+    },
+  ],
+  [
+    'You were assigned to “STORY-42 Export the plan as a spreadsheet”',
+    {
+      ...base,
+      ...when,
+      id: id(20),
+      kind: 'work_item_assigned',
+      eventType: 'work_item.created',
+      content: { title: '新的工作项', workItem, link },
+    },
+  ],
+  [
+    'You were assigned the “Final review” step in “STORY-42 Export the plan as a spreadsheet”',
+    {
+      ...base,
+      ...when,
+      id: id(21),
+      kind: 'work_item_node_assigned',
+      eventType: 'work_item.node_activated',
+      content: { title: '新的节点', workItem, node },
+    },
+  ],
+  [
+    '“STORY-42 Export the plan as a spreadsheet” is due on Dec 24, 2026',
+    {
+      ...base,
+      ...when,
+      id: id(22),
+      kind: 'work_item_due',
+      content: {
+        title: '即将到期',
+        workItem,
+        due: { phase: 'due_soon', dueDate: '2026-12-24' },
+      },
+    },
+  ],
+  [
+    '“Final review” in “STORY-42 Export the plan as a spreadsheet” is overdue. It was due on Dec 22, 2026',
+    {
+      ...base,
+      ...when,
+      id: id(23),
+      kind: 'work_item_due',
+      content: {
+        title: '已逾期',
+        workItem,
+        node,
+        due: { phase: 'overdue', dueDate: '2026-12-22' },
+      },
+    },
+  ],
 ]
 export const mention = (index: number): Message => ({
   ...base,
@@ -191,7 +286,11 @@ export const mention = (index: number): Message => ({
   kind: 'comment_mention',
   eventType: 'work_item.comment_mentioned',
   triggerActor: liam,
-  content: { title: 'Message ' + String(index), link },
+  content: {
+    title: '有人在评论中提到了你',
+    workItem: { title: 'Message ' + String(index) },
+    link: { ...link, commentId: id(1000 + index) },
+  },
   createdAt: '2026-12-01T08:00:00Z',
   latestAt: '2026-12-01T08:00:00Z',
 })

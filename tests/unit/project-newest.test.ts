@@ -135,6 +135,26 @@ it('keeps the form that a step got while the workflow was open', () => {
   ])
 })
 
+it('keeps the latest settings of each option by id through a rename and reorder', () => {
+  const parent = { id: 'team', label: 'Team', color: 'teal' }
+  const child = { id: 'web', label: 'Web', color: 'purple', parentId: 'team' }
+  const field = { ...reason, kind: 'select', options: [parent, child] } as const
+  const values = fieldValues(definition, field, newId)
+  const updated = { ...child, disabled: true, color: 'pink', extra: 'kept' }
+  const now = { ...field, options: [parent, updated] }
+  const added = { id: 'mobile', label: 'Mobile' }
+  const next = fieldOf(
+    { ...values, options: [added, { ...child, label: ' App ' }, parent] },
+    now,
+    newId,
+  )
+  expect(next.options).toStrictEqual([
+    added,
+    { ...updated, label: 'App' },
+    parent,
+  ])
+})
+
 it('takes no step that another form got meanwhile', () => {
   const later = putStepValues(withForm, undefined, entered, () => 'later')
   expect(later?.forms.map(({ id }) => id)).toEqual(['new', 'later'])

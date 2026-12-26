@@ -24,7 +24,19 @@ async function createSpace(page: Page) {
   await button(page, 'New space').click()
   await expect(name).toBeFocused()
   await expect(dialog).not.toContainText('Enter a name')
+  const error = dialog.getByRole('alert')
+  state.refuse = { status: 400, code: 'invalid_name' }
+  await name.fill('First name')
+  await name.press('Enter')
+  await expect(error).toHaveText('This entry isn’t valid')
+
+  // The server made the space, but the first reply never reached the page.
+  state.loseSpaceReply = true
   await name.fill('  Operations  ')
+  await name.press('Enter')
+  await expect(error).toHaveText('Something went wrong. Try again in a moment.')
+  await expect(name).toHaveValue('  Operations  ')
+  await name.fill('Operations')
   await button(dialog, 'Create').click()
 
   await expect(dialog).toHaveCount(0)
@@ -32,7 +44,15 @@ async function createSpace(page: Page) {
   expect(new URL(page.url()).pathname).toBe('/s/ops-4')
   // Reading goes on with the new page.
   await expect(page.getByRole('main')).toBeFocused()
-  expect(state.spaces).toEqual([{ name: 'Operations', key: undefined }])
+  const [rejected, first, retry] = state.spaces
+  expect(state.spaces.map(({ name }) => name)).toEqual([
+    'First name',
+    'Operations',
+    'Operations',
+  ])
+  expect(first?.key).toBeTruthy()
+  expect(first?.key).not.toBe(rejected?.key)
+  expect(retry?.key).toBe(first?.key)
 
   const sidebar = page.getByRole('navigation', { name: 'Space navigation' })
   await sidebar.getByRole('button', { name: /Operations/ }).click()

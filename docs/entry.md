@@ -8,7 +8,7 @@ These are the pages in front of the product. `@aster/identity` exports them, and
 - **`InvitationPage`** shows who invites whom and takes a new password. The account is read-only, so a password manager saves it with the password.
 
 ```ts
-type SignInFailure = 'rejected' | 'notMember' | 'limited' | 'failed'
+type SignInFailure = 'rejected' | 'noOrganization' | 'limited' | 'failed'
 type InvitationFailure = 'gone' | 'limited' | 'failed'
 
 type SignInPageProps = {
@@ -27,8 +27,8 @@ type InvitationPageProps = {
 ## Answers
 
 - **`undefined`** means success. The form stays busy until the caller leaves the page, so nobody sends it twice.
-- **`rejected`:** the account or the password is wrong. The page never says which one.
-- **`notMember`:** the credentials are right, but the account has no active place in this organization.
+- **`rejected`** covers the wrong password, an unknown or locked account and an account without an active membership. They all get the same message.
+- **`noOrganization`** means the sign-in address belongs to no organization.
 - **`gone`:** the invitation was used, replaced or has expired. The page changes to that state, also after the person sent the password.
 - **`limited`:** too many attempts.
 - **`failed`:** no usable answer. A promise that rejects counts as `failed`.
@@ -47,13 +47,13 @@ The pages keep their state while they are mounted. Give `InvitationPage` a new `
 
 What the server refuses becomes a reason in `apps/web/src/server/access.ts`:
 
-| Answer                          | Sign-in     | Invitation |
-| ------------------------------- | ----------- | ---------- |
-| 401                             | `rejected`  | `failed`   |
-| 403 `member_identity_not_bound` | `notMember` | `failed`   |
-| 404                             | `failed`    | `gone`     |
-| 429                             | `limited`   | `limited`  |
-| anything else, or no answer     | `failed`    | `failed`   |
+| Answer                          | Sign-in          | Invitation |
+| ------------------------------- | ---------------- | ---------- |
+| 401 `invalid_login_credentials` | `rejected`       | `failed`   |
+| 401 `unauthenticated`           | `noOrganization` | `failed`   |
+| 404                             | `failed`         | `gone`     |
+| 429                             | `limited`        | `limited`  |
+| anything else, or no answer     | `failed`         | `failed`   |
 
 ## Rules
 
@@ -69,11 +69,11 @@ What the server refuses becomes a reason in `apps/web/src/server/access.ts`:
 
 ```ts
 type PasswordChange = { currentPassword: string; newPassword: string }
-type PasswordRefusal =
-  'rejected' | 'limited' | 'none' | 'signInAgain' | 'failed'
+type PasswordRefusal = 'rejected' | 'limited' | 'none' | 'failed'
 
 type ChangePasswordDialogProps = {
   open: boolean
+  login?: string
   returnFocus?: FormDialogProps['returnFocus']
   onClose(): void
   onChanged(): void
@@ -81,20 +81,19 @@ type ChangePasswordDialogProps = {
 }
 ```
 
-- **Fields:** current password (`autocomplete="current-password"`) and new password (`autocomplete="new-password"`). There is no repeat field because each field has a show/hide button.
+- **Password managers** receive the session's login in a hidden field with `autocomplete="username"` when the account has one. Only the current password (`autocomplete="current-password"`) and new password (`autocomplete="new-password"`) go in the request.
+- **An active session and the current password** prove the change. On success the server replaces the member session. The app reads the new session and CSRF token before closing the dialog. An older session check cannot overwrite the new token.
 - **Validation:** checks that the current password is not empty and the new password (`passwordFault`), and rejects a new password equal to the current one.
 - **Submission and cleanup:** the dialog cannot be closed while sending, and secret fields become read-only and hidden. A refusal keeps both fields; `rejected` shows on the current password field and moves focus there, while other refusals explain what to do next in the dialog alert. Closing or succeeding clears both passwords from state immediately, returns focus to the account trigger, and the app announces with a toast that other devices were signed out. If the lazy part fails to load, the app shows a toast with a reload action and keeps the current page.
 
-| Answer                               | Reason        |
-| ------------------------------------ | ------------- |
-| 403 `invalid_current_password`       | `rejected`    |
-| 429 `login_temporarily_locked`       | `limited`     |
-| 409 `password_login_not_configured`  | `none`        |
-| 403 `account_password_required`      | `none`        |
-| 403 `recent_authentication_required` | `signInAgain` |
-| anything else, or no answer          | `failed`      |
+| Answer                          | Reason     |
+| ------------------------------- | ---------- |
+| 403 `invalid_current_password`  | `rejected` |
+| 429 `login_temporarily_locked`  | `limited`  |
+| 403 `account_password_required` | `none`     |
+| anything else, or no answer     | `failed`   |
 
-A 401 checks the session again through the shared guard, so an ended session leaves the frame for the sign-in page.
+Personal accounts change their password in the account center. A 401 checks the session again through the shared guard, so an ended session leaves the frame for the sign-in page.
 
 ## Parts in `@aster/ui`
 

@@ -354,7 +354,21 @@ try {
       groups: [
         {
           category: 'work_items',
-          items: [],
+          items: [
+            {
+              id: recordId,
+              kind: 'work_item',
+              projectId: 'test',
+              spaceId: 'demo',
+              apiPath: recordPath,
+              displayCode: mark('modules'),
+              title: mark('title'),
+              createdAt: moment,
+              updatedAt: moment,
+              matchedScopes: ['title'],
+              snippet: { text: mark('title'), highlights: [] },
+            },
+          ],
           nextCursor: 'next',
         },
         {
@@ -390,22 +404,67 @@ try {
           ...notice,
           id: '01981f3e-0000-7d3a-9c41-000000000003',
           kind: 'agent_completed',
-          eventType: 'agent_run.completed',
           projectId: 'test',
           recordId,
           runId: '01981f3e-0000-7d3a-9c41-000000000004',
           activitySeq: 1,
-          content: { title: mark('title') },
+          content: { title: mark('title'), workItem: { title: mark('title') } },
+          readAt: moment,
+        },
+        {
+          ...notice,
+          id: '01981f3e-0000-7d3a-9c41-000000000005',
+          kind: 'work_item_due',
+          projectId: 'test',
+          recordId,
+          content: {
+            title: mark('title'),
+            workItem: { title: mark('title'), displayCode: mark('brand') },
+            node: {
+              nodeId: 'review',
+              nodeName: mark('project'),
+              nodeAttempt: 1,
+            },
+            due: { phase: 'overdue', dueDate: '2020-03-04' },
+          },
+          readAt: moment,
+        },
+        {
+          ...notice,
+          id: '01981f3e-0000-7d3a-9c41-000000000006',
+          kind: 'record_import_completed',
+          projectId: 'test',
+          eventType: 'work_item.import_completed',
+          importId: '01981f3e-0000-7d3a-9c41-000000000007',
+          status: 'partially_succeeded',
+          content: {
+            title: mark('title'),
+            importResult: {
+              fileName: mark('title'),
+              totalRows: 6,
+              createdRows: 3,
+              failedRows: 2,
+              skippedRows: 1,
+            },
+          },
           readAt: moment,
         },
       ],
       unreadCount: 0,
     },
     '/open/v1/spaces/demo/members': {
-      items: [{ id: 'maya', name: mark('brand'), role: 'admin' }],
+      items: [
+        {
+          id: 'maya',
+          name: mark('brand'),
+          role: 'admin',
+          kind: 'human',
+          disabled: false,
+        },
+      ],
     },
     '/open/v1/spaces/demo/member-candidates': {
-      items: [{ id: 'noor', name: mark('project') }],
+      items: [{ id: 'noor', name: mark('project'), kind: 'agent' }],
     },
     '/open/v1/spaces/demo/settings': {
       spaceId: 'demo',
@@ -490,14 +549,16 @@ try {
         recordId,
         recordTitle: mark('modules'),
         recordTypeId: 'story',
+        recordTypeName: mark('modules'),
         parentRecordId: recordId,
         kind: 'work_item',
         name: mark('modules'),
         status: 'open',
+        statusCategory: 'todo',
         scheduleStatus: segments.length > 0 ? 'scheduled' : 'unscheduled',
         segments,
       })),
-      days: [{ date: today, working: true }],
+      days: [{ date: today, working: true, availableMinutes: 480 }],
     },
     '/open/v1/projects/test/workspace': {
       project,
@@ -521,7 +582,22 @@ try {
       })),
     },
     '/open/v1/projects/test/members': {
-      items: [{ id: 'maya', name: mark('brand'), role: 'editor' }],
+      items: [
+        {
+          id: 'maya',
+          name: mark('brand'),
+          role: 'editor',
+          kind: 'human',
+          disabled: false,
+        },
+        {
+          id: 'bot',
+          name: mark('project'),
+          role: 'viewer',
+          kind: 'agent',
+          disabled: true,
+        },
+      ],
     },
     '/open/v1/projects/test/definition-releases': {
       items: [
@@ -761,6 +837,11 @@ try {
     if (url.origin !== origin) return route.abort()
     if (url.pathname === '/runtime-config.json')
       return route.fulfill({ json: { locale, deployment: 'private' } })
+    if (url.pathname === '/open/v1/me/password')
+      return route.fulfill({
+        status: 403,
+        json: { code: 'account_password_required', message: '' },
+      })
     if (url.pathname === '/open/v1/auth/session')
       return route.fulfill({
         status: session,
@@ -770,11 +851,13 @@ try {
                 tenantId: 'north',
                 memberId: 'maya',
                 name: mark('brand'),
+                login: 'maya.patel',
                 tenantAdmin: true,
                 expiresAt: '2027-01-01T00:00:00Z',
+                renewableUntil: '2027-01-07T00:00:00Z',
                 csrfToken: 'token',
               }
-            : { code: 'refused', message: 'refused' },
+            : { code: 'unauthenticated', message: '' },
       })
     if (
       url.pathname === '/open/v1/tenant/members' &&
@@ -1030,6 +1113,15 @@ try {
     const passwordDialog = page.getByRole('dialog')
     await passwordDialog.waitFor()
     await check('change password dialog')
+    const current = passwordDialog.getByLabel(mark('passwordChangeCurrent'))
+    const next = passwordDialog.getByLabel(mark('passwordNew'))
+    await current.fill(mark('passwordChangeCurrent'))
+    await next.fill(mark('passwordNew'))
+    await next.press('Enter')
+    await passwordDialog.getByText(mark('passwordChangeNone')).waitFor()
+    await current.fill('')
+    await next.fill('')
+    await check('personal password')
     await page.keyboard.press('Escape')
     await passwordDialog.waitFor({ state: 'hidden' })
     await page
@@ -1318,6 +1410,7 @@ try {
     await check('empty search')
     await page.getByRole('combobox').fill(mark('title'))
     await page.getByText(mark('searchPartial'), { exact: true }).waitFor()
+    await page.getByText(mark('timelineLinkSummary'), { exact: true }).waitFor()
     await check('search')
     await visit('/s/other')
     await page.getByText(mark('placeGone'), { exact: true }).waitFor()
@@ -1339,6 +1432,15 @@ try {
       // The title follows the page a moment later.
       await page.waitForFunction((name) => document.title === name, mark(title))
       await check(title)
+      if (title === 'signInTitle') {
+        const password = page.getByLabel(mark('signInPassword'))
+        await page.getByLabel(mark('signInLogin')).fill(mark('signInLogin'))
+        await password.fill(mark('signInPassword'))
+        await password.press('Enter')
+        await page.getByText(mark('signInNoOrganization')).waitFor()
+        await password.fill('')
+        await check('sign-in address')
+      }
     }
     session = 200
   }

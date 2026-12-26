@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { member, noContent } from './session'
+import { member, noContent, sessionPath } from './session'
 
 // WebKit can need longer for the first page of a new browser on a busy machine.
 const firstPage = { timeout: 20_000 }
@@ -43,6 +43,10 @@ async function changes(page: Page) {
 
   await page.goto('/', { waitUntil: 'commit' })
   await openDialog(page)
+  const account = dialog(page).locator('form input[name=username]')
+  await expect(account).toHaveValue(member.login)
+  await expect(account).toHaveAttribute('autocomplete', 'username')
+  await expect(account).toBeHidden()
   await expect(currentField(page)).toHaveAttribute(
     'autocomplete',
     'current-password',
@@ -91,6 +95,11 @@ async function changes(page: Page) {
   await currentField(page).fill('')
   await expect(currentField(page)).toHaveAttribute('aria-invalid', 'false')
   await currentField(page).fill('correct horse')
+  await page.route(sessionPath, (route) =>
+    route.fulfill({
+      json: { ...member, login: undefined, csrfToken: 'replacement' },
+    }),
+  )
   await submit(page).click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(avatar(page)).toBeFocused()
@@ -102,6 +111,7 @@ async function changes(page: Page) {
   ])
 
   await openDialog(page)
+  await expect(account).toHaveCount(0)
   await expect(currentField(page)).toHaveValue('')
   await expect(nextField(page)).toHaveValue('')
   await page.keyboard.press('Escape')

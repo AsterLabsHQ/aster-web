@@ -25,6 +25,24 @@ import {
   stepsOf,
 } from '../../domains/work-items/src/record/history'
 import { history, members, record, recordForm } from '../browser/records'
+import {
+  peopleOf,
+  toMention,
+} from '../../domains/work-items/src/record/members'
+
+it('distinguishes agents in work item pickers, names and mentions', async () => {
+  const person = { id: 'maya', name: 'Maya', kind: 'human' } as const
+  const agent = { id: 'review', name: 'Reviewer', kind: 'agent' } as const
+  const people = peopleOf([person, agent], person.id)
+  expect(people.find(person.id)?.agent).toBe(false)
+  expect(
+    await people.search('review', new AbortController().signal),
+  ).toMatchObject([{ id: agent.id, agent: true }])
+  expect([person, agent].map(toMention).map(({ kind }) => kind)).toEqual([
+    'member',
+    'agent',
+  ])
+})
 
 const names = { owner: 'Assignee', schedule: 'Schedule', estimate: 'Estimate' }
 const story: RecordType = { id: 'story', name: 'Story', isTask: false }
@@ -92,6 +110,14 @@ it('shows the fields of the form with their values', () => {
   ])
   expect(fields.find(({ name }) => name === 'Score')?.readOnly).toBe(true)
   expect(fields.find(({ name }) => name === 'Reviewers')?.required).toBe(true)
+  expect(fields.find(({ name }) => name === 'Area')?.type).toEqual({
+    kind: 'options',
+    multiple: false,
+    options: [
+      { id: 'web', label: 'Web', hue: 'purple' },
+      { id: 'app', label: 'App', hue: 'teal' },
+    ],
+  })
   expect(item).toMatchObject({ key: 'STORY-42', status: 'open' })
   expect(Object.fromEntries(item.values)).toEqual({
     'field/area': { kind: 'ids', ids: ['web'] },
@@ -115,6 +141,33 @@ it('shows the fields of the form with their values', () => {
     ['In progress', 'blue'],
   ])
   expect(readOnly).toEqual({ title: false, status: false })
+})
+
+it('uses available tag colors and keeps the usual hints for other colors', () => {
+  const options = [
+    { id: 'a', label: 'A', color: 'yellow' },
+    { id: 'b', label: 'B', color: 'pink' },
+    { id: 'c', label: 'C', color: 'mint' },
+  ]
+  const form = withField({ kind: 'multi_select', options }, ['b', 'c'])
+  const workflow = {
+    statuses: [
+      { id: 'open', name: 'Open', category: 'todo', color: 'red' },
+      { id: 'closed', name: 'Closed', category: 'done', color: 'brown' },
+    ],
+    transitions: [{ from: 'open', to: 'closed' }],
+  } as const
+  const { fields, statuses, item } = describeRecord(
+    { ...form, record: { ...form.record, workflow } },
+    story,
+    names,
+    false,
+  )
+  expect(fields.at(0)?.type).toMatchObject({
+    options: [{ hue: 'yellow' }, { hue: 'gray' }, { hue: 'gray' }],
+  })
+  expect(item.values.get('field/f')).toEqual({ kind: 'ids', ids: ['b', 'c'] })
+  expect(statuses.map(({ hue }) => hue)).toEqual(['red', 'green'])
 })
 
 it('takes every editor from a person who may only read', () => {
@@ -470,6 +523,20 @@ it('shows the people of each role and sends all of them', () => {
   expect(stepsOf(event, roles, story)).toEqual([
     { name: { field: 'Tester' }, icon: 'User' },
   ])
+})
+
+it('keeps all untouched entries when replacing role assignments', () => {
+  const record = {
+    ...detail.record,
+    roleDefinitions: [{ id: 'lead', name: 'Lead' }],
+    roleAssignments: { lead: ['maya'], tester: ['liam'], owner: [] },
+  }
+  expect(
+    toRecordChange({ ...detail, record }, story, one('role/lead', undefined)),
+  ).toEqual({ roleAssignments: { tester: ['liam'], owner: [] } })
+  expect(
+    toRecordChange({ ...detail, record }, story, one('role/tester', undefined)),
+  ).toEqual({})
 })
 
 it('shows a change before the server answers', () => {

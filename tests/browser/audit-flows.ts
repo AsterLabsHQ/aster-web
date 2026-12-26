@@ -11,7 +11,7 @@ type AuditEntry = {
     memberId?: string
     name?: string
   }
-  resource?: { type: string; id: string }
+  resource?: { type: string; id: string; name?: string }
   details?: Record<string, unknown>
 }
 
@@ -135,7 +135,7 @@ async function readAndExpandAudit(page: Page) {
       type: 'space.membership_updated',
       occurredAt: daysAgo(0, 14, 30),
       actor: { kind: 'member', memberId: 'maya', name: 'Maya Patel' },
-      resource: { type: 'space_member', id: 'liam' },
+      resource: { type: 'space_member', id: 'liam', name: 'Liam Lee' },
       details: {
         memberId: 'liam',
         action: 'role_changed',
@@ -221,7 +221,7 @@ async function readAndExpandAudit(page: Page) {
   // Expand membership detail: first attempt fails, retry succeeds.
   const toggle = details(todayList)
   await expect(toggle).toHaveAccessibleName(
-    /^Details of Updated space membership · Liam Chen, /,
+    /^Details of Updated space membership · Liam Lee, /,
   )
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await toggle.click()
@@ -229,7 +229,9 @@ async function readAndExpandAudit(page: Page) {
   await expect(todayList).toContainText('Couldn’t load details')
 
   await button(todayList, 'Try again').click()
-  await expect(todayList).toContainText('Liam Chen')
+  await expect(
+    todayList.getByRole('definition').filter({ hasText: 'Liam Lee' }),
+  ).toBeVisible()
   await expect(todayList).toContainText('Member → Administrator')
 
   await toggle.click()

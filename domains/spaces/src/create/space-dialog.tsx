@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/spaces'
-import { useKept, useOnScreen } from '@aster/platform'
+import { useKept, useOnScreen, useSendKey } from '@aster/platform'
 import { FormDialog, type FormDialogProps } from '@aster/ui'
 import { useState } from 'react'
 import {
@@ -29,6 +29,7 @@ export function NewSpaceDialog({
   const isOnScreen = useOnScreen()
   const [text, setText] = useState('')
   const name = useName(text)
+  const { keyFor } = useSendKey(api.newKey)
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<PlaceRefusal>()
   function refusalText(reason: PlaceRefusal) {
@@ -45,7 +46,7 @@ export function NewSpaceDialog({
   async function create() {
     setPending(true)
     setRefusal(undefined)
-    const result = await api.createSpace(name.name)
+    const result = await api.createSpace(keyFor(name.name), name.name)
     if (typeof result === 'string') {
       setRefusal(result)
       setPending(false)

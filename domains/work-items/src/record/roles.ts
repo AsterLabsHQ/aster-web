@@ -40,12 +40,12 @@ export function assignmentsAfter(
 ): Record<string, string[]> | undefined {
   if (!roles.some((role) => values.has(roleId(role)))) return
   const people = new Map(Object.entries(before))
-  return Object.fromEntries(
-    roles.flatMap((role) => {
-      const ids = values.has(roleId(role))
-        ? idsOf({ values }, roleId(role))
-        : (people.get(role.id) ?? [])
-      return ids.length > 0 ? [[role.id, [...ids]]] : []
-    }),
-  )
+  for (const role of roles) {
+    const field = roleId(role)
+    if (!values.has(field)) continue
+    const ids = idsOf({ values }, field)
+    if (ids.length === 0) people.delete(role.id)
+    else people.set(role.id, ids)
+  }
+  return Object.fromEntries([...people].map(([id, ids]) => [id, [...ids]]))
 }

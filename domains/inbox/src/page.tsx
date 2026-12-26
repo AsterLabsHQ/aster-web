@@ -1,3 +1,4 @@
+import { useLocale, useMomentTexts } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/inbox'
 import {
   Button,
@@ -21,7 +22,7 @@ import { useLayoutEffect, useState, type ReactNode } from 'react'
 import type { InboxApi, Notification } from './api'
 import { byDay, type Day } from './days'
 import { NoticeMark } from './mark'
-import { useNoticeTexts, type Names } from './texts'
+import { noticeTexts, type Names } from './texts'
 import { isUnread, useInbox } from './use-inbox'
 
 type FocusRef = ReturnType<typeof useListFocus>['attach']
@@ -180,7 +181,7 @@ function Messages({
   onOpen: (one: Notification, place: Place) => void
 }) {
   const t = useMessages()
-  const textsOf = useNoticeTexts(names, today)
+  const textsOf = noticeTexts(t, names, useLocale(), useMomentTexts(today))
   function dayName(name: Day['name']) {
     switch (name) {
       case 'today':
@@ -246,7 +247,7 @@ function Messages({
 function Message({
   one,
   unread,
-  texts: { title, details, origin, moment },
+  texts: { icon, title, details, origin, moment },
   day,
   linkTo,
   focusRef,
@@ -255,7 +256,7 @@ function Message({
 }: Pick<InboxPageProps, 'linkTo'> & {
   one: Notification
   unread: boolean
-  texts: ReturnType<ReturnType<typeof useNoticeTexts>>
+  texts: ReturnType<ReturnType<typeof noticeTexts>>
   day: Day['name']
   focusRef: FocusRef | undefined
   onOpen: (one: Notification, place: Place) => void
@@ -273,7 +274,7 @@ function Message({
     <Notice
       to={page && { href: page.href, onFollow: follow }}
       focusRef={focusRef}
-      mark={<NoticeMark one={one} />}
+      mark={<NoticeMark one={one} icon={icon} />}
       title={title}
       details={details}
       origin={origin}

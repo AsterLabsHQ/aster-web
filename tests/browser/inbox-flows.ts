@@ -42,8 +42,12 @@ async function reads(page: Page) {
   await expect(days(page)).toHaveText(['Today', 'Yesterday', 'Earlier'])
   await expect(rows(page)).toHaveCount(messages.length)
   const first = row(page, mentioned)
+  await expect(first).toContainText('STORY-42 Export the plan as a spreadsheet')
   await expect(first).toContainText('Can you check the columns before Friday?')
   await expect(first).toContainText('Liam Chen · Apollo')
+  await expect(row(page, 'Plan the launch')).toContainText(
+    '“Plan the launch” moved from Open to In progress',
+  )
   await expect(row(page, 'Plan the launch')).toContainText(
     'From: Open · To: In progress',
   )
@@ -54,7 +58,12 @@ async function reads(page: Page) {
   await expect(row(page, 'Noor Haddad asks for access to Studio')).toHaveCount(
     1,
   )
-  await expect(row(page, 'An agent finished its work')).toHaveCount(1)
+  await expect(row(page, 'An agent finished its work')).toContainText(
+    'STORY-42 Export the plan as a spreadsheet',
+  )
+  await expect(
+    row(page, 'Some rows could not be imported · plan.csv'),
+  ).toContainText('10 rows · 7 created · 2 failed · 1 skipped')
   // Nothing is left to open.
   await expect(row(page, 'An old idea').getByRole('link')).toHaveCount(0)
 
@@ -128,7 +137,15 @@ async function overlaps(page: Page) {
   // Something new happens before the person marks the older version.
   state.messages = state.messages.map((one) =>
     one.id === messages[1]?.id
-      ? { ...one, mergeCount: 4, content: { title: 'Plan the launch again' } }
+      ? {
+          ...one,
+          mergeCount: 4,
+          eventType: 'work_item.resumed',
+          content: {
+            title: '已恢复执行',
+            workItem: { title: 'Plan the launch again' },
+          },
+        }
       : one,
   )
   // One after the other, without waiting for the server.
@@ -179,8 +196,19 @@ async function words(page: Page) {
     otherMessages.map(([, one]) => one),
   )
   await expect(rows(page)).toHaveCount(otherMessages.length)
-  for (const [title] of otherMessages)
+  for (const [title, message] of otherMessages) {
     await expect(row(page, title)).toHaveCount(1)
+    const link = row(page, title).getByRole('link')
+    if (message.recordId === undefined) await expect(link).toHaveCount(0)
+    else await expect(link).toHaveAttribute('href', recordPath)
+  }
+  const overdue = row(page, 'is overdue').getByRole('link')
+  await overdue.click()
+  await expect(page.getByRole('dialog')).toContainText(
+    'Export the plan as a spreadsheet',
+  )
+  await page.keyboard.press('Escape')
+  await expect(overdue).toBeFocused()
 }
 
 async function grows(page: Page) {

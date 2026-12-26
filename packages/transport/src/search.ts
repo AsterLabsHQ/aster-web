@@ -1,6 +1,7 @@
 import * as z from 'zod/mini'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
+  displayKind,
   empty,
   id,
   read,
@@ -14,12 +15,13 @@ import {
 type FoundItem = Schemas['SearchItemFields']
 const found = z.object({
   id,
-  kind: z.enum(['work_item', 'view', 'chart', 'dashboard', 'project']),
+  kind: displayKind,
   projectId: z.exactOptional(id),
   spaceId: id,
   title: z.string(),
+  displayCode: z.exactOptional(z.string()),
   statusCategory: z.exactOptional(z.string()),
-  matchedScopes: z.array(z.enum(['title', 'description', 'comment'])),
+  matchedScopes: z.array(displayKind),
   // The ranges count code points of the text, the end excluded.
   snippet: z.object({
     text: z.string(),
@@ -34,19 +36,18 @@ const found = z.object({
   Pick<
     FoundItem,
     | 'id'
-    | 'kind'
     | 'projectId'
     | 'spaceId'
     | 'title'
+    | 'displayCode'
     | 'statusCategory'
-    | 'matchedScopes'
     | 'snippet'
-  >
+  > & { kind: string; matchedScopes: string[] }
 >
 const searchResult = z.object({
   groups: z.array(
     z.object({
-      category: z.enum(['work_items', 'views', 'charts', 'projects']),
+      category: displayKind,
       items: z.array(found),
       nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
     }),

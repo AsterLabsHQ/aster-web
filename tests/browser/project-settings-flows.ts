@@ -103,6 +103,24 @@ async function publish(page: Page) {
   await expect(
     page.getByRole('dialog').getByRole('combobox', { name: 'Kind' }),
   ).toBeDisabled()
+  const edit = page.getByRole('dialog', { name: 'Edit “Risk”' })
+  await edit.getByRole('textbox', { name: 'Name of “Low”' }).fill('Priority')
+  // Another administrator changed the options while this dialog was open.
+  const [low, high] = state.draft.fields.at(-1)?.options ?? []
+  if (!low || !high) throw new Error('Missing choices')
+  Object.assign(low, { color: 'pink' })
+  Object.assign(high, { color: 'red', parentId: low.id, disabled: true })
+  state.revision += 1
+  await button(edit, 'Save').click()
+  await expect(edit.getByRole('alert')).toContainText(
+    'Somebody else changed the configuration',
+  )
+  await button(edit, 'Save').click()
+  await expect(edit).toHaveCount(0)
+  expect(state.draft.fields.at(-1)?.options).toEqual([
+    { ...low, label: 'Priority' },
+    high,
+  ])
 }
 
 async function recover(page: Page) {
@@ -358,6 +376,11 @@ async function workflows(page: Page) {
   await expect(line).toContainText('Changed')
   await expect(line).toContainText('3 statuses')
   expect(state.draft.workflows[0]).toMatchObject({
+    statuses: [
+      { id: 'open', color: 'brown' },
+      { name: 'Review' },
+      { id: 'closed' },
+    ],
     transitions: [
       { from: 'open', to: 'closed', roleIds: ['owner'], formId: 'closing' },
       { from: 'closed', to: 'open', roleIds: ['owner'] },
@@ -1054,7 +1077,7 @@ async function versions(page: Page) {
   const state = await serveDefinition(page)
   const publishedAt = '2026-11-02T09:30:00Z'
   state.releases = [
-    ...state.releases,
+    { ...state.releases[0], revision: 3, workflowUpgradeState: 'paused' },
     {
       revision: 2,
       publishedAt,
@@ -1072,11 +1095,16 @@ async function versions(page: Page) {
   const line = row(page, 'Version 2', 'Versions')
   await expect(line).toContainText('from version 1')
   await expect(line).toContainText('Risk')
+  await expect(line).toContainText('calendar · reordered')
   await expect(line).toContainText('9 items moved to their new workflow')
   await expect(line).toContainText('2 items kept their workflow')
   expect(state.compared).toEqual([{ fromRevision: 1, toRevision: 2 }])
   await button(page, 'Changes in version 1').click()
   await expect(page.getByText('This is the first version')).toBeVisible()
+  await button(page, 'Changes in version 3').click()
+  const current = row(page, 'Version 3', 'Versions')
+  await expect(current).toContainText('paused')
+  await expect(current).toContainText('9 items moved to their new workflow')
 
   await button(page, 'More for version 2').click()
   await page.getByRole('menuitem', { name: 'Use as draft' }).click()

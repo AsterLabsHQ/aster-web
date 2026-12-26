@@ -82,7 +82,10 @@ export function fieldOf(
     ...(help !== '' && { helpText: help }),
     ...(kindOf(kind).options === true && {
       options: options
-        .map(({ id: option, label }) => ({ id: option, label: label.trim() }))
+        .map((option) => ({
+          ...(before?.options?.find(({ id }) => id === option.id) ?? option),
+          label: option.label.trim(),
+        }))
         .filter(({ label }) => label !== ''),
     }),
   }

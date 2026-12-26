@@ -11,6 +11,7 @@ export type Principal = {
   readonly tenantId: string
   readonly memberId: string
   readonly name: string
+  readonly login?: string
   readonly tenantAdmin: boolean
 }
 

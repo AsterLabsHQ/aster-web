@@ -86,6 +86,7 @@ export function useHistoryLines({
     // An application or a rule of the project did it.
     if (kind === 'application' || kind === 'system')
       return { kind: 'automation', name } as const
+    if (people.find(id)?.agent === true) return { kind: 'agent', name } as const
     return { kind: 'member', memberId: id, name } as const
   }
   // `undefined`: nothing that a reader of the feed needs.

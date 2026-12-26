@@ -9,11 +9,11 @@ export type PasswordChange = {
   readonly newPassword: string
 }
 
-// `none`: password changes are not managed here. `signInAgain`: fresh sign-in required.
-export type PasswordRefusal =
-  'rejected' | 'limited' | 'none' | 'signInAgain' | 'failed'
+// Personal accounts change their password in the account center.
+export type PasswordRefusal = 'rejected' | 'limited' | 'none' | 'failed'
 
 export type ChangePasswordDialogProps = {
+  readonly login?: string | undefined
   readonly onClose: () => void
   readonly onChanged: () => void
   readonly onSubmit: (
@@ -23,6 +23,7 @@ export type ChangePasswordDialogProps = {
 
 export function ChangePasswordDialog({
   open,
+  login,
   onClose,
   onClosed,
   onChanged,
@@ -61,8 +62,6 @@ export function ChangePasswordDialog({
         return t('signInLimited')
       case 'none':
         return t('passwordChangeNone')
-      case 'signInAgain':
-        return t('passwordChangeSignInAgain')
       case 'failed':
         return t('passwordChangeFailed')
     }
@@ -109,6 +108,17 @@ export function ChangePasswordDialog({
         void send()
       }}
     >
+      {/* Password managers only take the login from a text field. */}
+      {login !== undefined && (
+        <input
+          type="text"
+          name="username"
+          autoComplete="username"
+          value={login}
+          readOnly
+          hidden
+        />
+      )}
       <CredentialField
         kind="password"
         label={t('passwordChangeCurrent')}

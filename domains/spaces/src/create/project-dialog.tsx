@@ -1,5 +1,11 @@
 import { useMessages } from '@aster/i18n/spaces'
-import { useAnswer, useKept, useOnScreen, useRefresh } from '@aster/platform'
+import {
+  useAnswer,
+  useKept,
+  useOnScreen,
+  useRefresh,
+  useSendKey,
+} from '@aster/platform'
 import {
   Checkbox,
   EmptyState,
@@ -59,8 +65,7 @@ export function NewProjectDialog({
   const [includeSampleData, setIncludeSampleData] = useState(false)
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<PlaceRefusal>()
-  // The same payload keeps its key, so retrying never creates two projects.
-  const [sent, setSent] = useState<{ item: string; key: string }>()
+  const { keyFor } = useSendKey(api.newKey)
   const selected =
     templates === undefined
       ? undefined
@@ -97,12 +102,9 @@ export function NewProjectDialog({
           includeSampleData && { includeSampleData: true }),
       }),
     }
-    const content = JSON.stringify(payload)
-    const key = sent?.item === content ? sent.key : api.newKey()
-    setSent({ item: content, key })
     setPending(true)
     setRefusal(undefined)
-    const result = await api.createProject(key, payload)
+    const result = await api.createProject(keyFor(payload), payload)
     if (typeof result === 'string') {
       setRefusal(result)
       // The form offered something that is not there any more.

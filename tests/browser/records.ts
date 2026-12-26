@@ -6,8 +6,20 @@ export const recordPath = '/s/design/p/apollo/r/' + recordId
 const revision = (count: number) => count.toString(16).padStart(64, '0')
 
 export const members = [
-  { id: member.memberId, name: member.name, role: 'editor' },
-  { id: 'liam', name: 'Liam Chen', role: 'editor' },
+  {
+    id: member.memberId,
+    name: member.name,
+    role: 'editor',
+    kind: 'human',
+    disabled: false,
+  },
+  {
+    id: 'liam',
+    name: 'Liam Chen',
+    role: 'editor',
+    kind: 'human',
+    disabled: false,
+  },
 ]
 export const record = {
   id: recordId,
@@ -94,8 +106,8 @@ export const recordForm = {
   fields: [
     field('area', 'Area', 'select', {
       options: [
-        { id: 'web', label: 'Web' },
-        { id: 'app', label: 'App' },
+        { id: 'web', label: 'Web', color: 'purple' },
+        { id: 'app', label: 'App', color: 'teal', disabled: false },
       ],
     }),
     field('due', 'Due', 'date'),

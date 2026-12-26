@@ -17,10 +17,11 @@ Without a text the dialog shows the eight work items that the member opened last
 - The search begins 300 ms after the last letter, and not while an input method composes. It takes ten work items and ten projects, also what is done. Further ones are not loaded: a line says that there are more, because a longer text finds the right one sooner than a longer list.
 - **The results from before stay** until the new ones are here. Enter does nothing meanwhile, so nobody opens a hit of an earlier text. One result is always highlighted, at first the first one, so everyone sees what Enter opens.
 - Following a hit closes the dialog and moves the focus to the page, also when that page is open already.
-- **A hit** is a link with a real address, for another tab too. It shows the title with what matched, the project, and a mark for what is done. If the text was found in the description or a comment, a line below shows the place.
-- **What matched in the title.** The server compares and returns its own spelling of a text, in which a letter can be longer or shorter. `match.ts` moves the places to the title as a person wrote it. If they cannot be told, the title shows without a mark.
+- **A hit** links to the item or project. Work items show their code, when present, before the project name, including in recent items. The title keeps its space when this detail is shortened. A check marks completed items. A match in a description or comment appears below the title.
+- **Item codes** use the title scope. The server ranks exact code matches before prefixes. A code hit can have a title excerpt without any highlighted letters.
+- **Title highlights** count Unicode code points in the original spelling of the excerpt. The app maps these ranges back to the full title, accounting for the excerpt's single spaces. It leaves the title unmarked if the excerpt cannot be located.
 - A screen reader hears how many results there are.
-- The server compares one or two letters only with the start of a title. If they find nothing, the dialog says so.
+- One or two characters only match the start of a title or code. The dialog explains this when there are no results.
 - After a failure the dialog offers to try again.
 
 ## Verification

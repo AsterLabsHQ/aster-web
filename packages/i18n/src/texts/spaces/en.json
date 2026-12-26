@@ -47,6 +47,7 @@
   "memberLastAdmin": "There must be at least one administrator.",
   "memberAssigned": "Work items are still assigned here. Reassign them first.",
   "memberStays": "Still a member through a department.",
+  "memberDisabled": "Access disabled",
   "settingsGeneral": "General",
   "settingsAdminOnly": "Only space administrators can change settings",
   "settingsAdminOnlyDetail": "Ask an administrator of this space to change them.",

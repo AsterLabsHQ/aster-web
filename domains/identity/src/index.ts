@@ -88,9 +88,14 @@ export class Session {
     return this.#resolve('verify', epoch)
   }
 
-  renew() {
+  renew(reason?: 'passwordChanged') {
     if (this.#snapshot.state !== 'authenticated')
       return Promise.reject(new Error('SESSION_MASKED'))
+    // An earlier read can only tell us about the old cookie.
+    if (reason === 'passwordChanged') {
+      this.#pending?.dispose()
+      this.#renewal = undefined
+    }
     this.#renewal ??= this.#resolve('renew', this.#snapshot.epoch)
     return this.#renewal
   }
@@ -103,7 +108,7 @@ export class Session {
     try {
       principal = await this.#adapter[method](controller.signal)
     } catch {
-      if (this.#snapshot.epoch === epoch) this.lock()
+      if (this.#pending === controller) this.lock()
       return
     } finally {
       if (this.#pending === controller) {
@@ -111,7 +116,7 @@ export class Session {
         this.#renewal = undefined
       }
     }
-    if (this.#snapshot.epoch !== epoch) return
+    if (controller.signal.aborted || this.#snapshot.epoch !== epoch) return
     if (!principal) {
       this.logout()
       return
@@ -122,8 +127,11 @@ export class Session {
         current.principal.tenantId === principal.tenantId &&
         current.principal.memberId === principal.memberId &&
         current.principal.tenantAdmin === principal.tenantAdmin
-      )
+      ) {
+        if (current.principal.login !== principal.login)
+          this.#publish({ ...current, principal })
         return
+      }
       epoch = this.#mask('unknown')
       if (this.#snapshot.epoch !== epoch) return
     }

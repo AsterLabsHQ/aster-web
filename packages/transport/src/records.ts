@@ -1,7 +1,14 @@
 import * as z from 'zod/mini'
-import { changedValues, field, fieldValue, type FormField } from './fields'
+import {
+  changedValues,
+  field,
+  fieldValue,
+  optionColor,
+  type FormField,
+} from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
+  displayKind,
   id,
   read,
   recordId,
@@ -49,7 +56,12 @@ const record: z.ZodMiniType<
   > &
     Roles & {
       workflow?: {
-        statuses: Pick<Schemas['WorkflowStatus'], 'id' | 'name' | 'category'>[]
+        statuses: (Pick<
+          Schemas['WorkflowStatus'],
+          'id' | 'name' | 'category'
+        > & {
+          color?: string
+        })[]
         transitions: Schemas['WorkflowTransition'][]
       }
       flowTransitions?: (Schemas['WorkflowTransition'] & {
@@ -81,6 +93,7 @@ const record: z.ZodMiniType<
           id,
           name: z.string().check(z.minLength(1)),
           category: z.enum(['todo', 'in_progress', 'done']),
+          color: optionColor,
         }),
       ),
       transitions: z.array(transition),
@@ -193,7 +206,7 @@ const historyPage = z.object({
       actor: z.object({
         id: z.string(),
         name: z.string(),
-        kind: z.exactOptional(z.enum(['member', 'application', 'system'])),
+        kind: z.exactOptional(displayKind),
       }),
       data: z.record(z.string(), z.unknown()),
       changes: z.exactOptional(

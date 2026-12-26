@@ -8,6 +8,8 @@ export interface components {
       channelId?: components['schemas']['NotificationChannelId']
       /** @description Ordered charts included by a metric digest. Each chart ID occurs at most once. Member delivery reads each chart as the current recipient. Channel delivery requires the rule revision's author to retain access to each chart source and the installation to retain its source project grants. A channel renders only project-public work items and fields. An unavailable section omits its chart identity and values. */
       charts?: components['schemas']['MetricDigestChartRef'][]
+      /** @description Planned due date for set_dates. An ISO date, or today with up to 999 days added or subtracted, such as today+3. today is the day of the run in the time zone of the space. An empty string clears the date, and an absent one stays unchanged. */
+      dueDate?: string
       /** @description Current status required for transition_status. A different active status or pinned workflow skips this action. */
       fromStatusId?: components['schemas']['Id']
       /** @enum {unknown} */
@@ -18,12 +20,15 @@ export interface components {
         | 'send_notification'
         | 'send_channel_message'
         | 'send_metric_digest'
+        | 'set_dates'
       /** @description Active project members receiving a metric digest. Mutually exclusive with channelId. */
       memberIds?: components['schemas']['Id'][]
       /** @description Channel messages mask fields with read restrictions as "***" and include a work item link. */
       notificationTemplate?: components['schemas']['NotificationTemplate']
       /** @description One selector per kind. Recipients are deduplicated by member and must be active project members who can read the work item. The member who triggered the rule is excluded unless trigger_actor is included. */
       recipients?: components['schemas']['AutomationNotificationRecipient'][]
+      /** @description Planned start date for set_dates. An ISO date, or today with up to 999 days added or subtracted, such as today+3. today is the day of the run in the time zone of the space. An empty string clears the date, and an absent one stays unchanged. */
+      startDate?: string
       title?: string
       /** @description Target of a single direct transition with no required roles or required form inputs. Must differ from fromStatusId. */
       toStatusId?: components['schemas']['Id']
@@ -91,7 +96,7 @@ export interface components {
       endDate?: string
       /** @description Number of calendar days, weeks or months between runs. */
       every: number
-      /** @description Match all structured filters alongside the rule's equality conditions. The combined count must be 1 to 20. */
+      /** @description Match all structured filters alongside the rule's conditions. The combined count must be 1 to 20. */
       filters?: components['schemas']['AutomationCollectionFilter'][]
       /** @enum {unknown} */
       frequency: 'day' | 'week' | 'month'
@@ -108,10 +113,35 @@ export interface components {
       /** @description ISO weekday, from Monday (1) to Sunday (7). Week intervals are anchored to the ISO week containing startDate. */
       weekday?: number
     }
-    /** @description All conditions must match the work item values at execution time. */
+    /** @enum {string} */
+    AutomationConditionMatch: 'all' | 'any'
+    /** @description Compared with the work item values at execution time. All conditions must match unless conditionMatch is any. */
     AutomationConditions: {
-      equals: boolean | number | string
-      fieldId: components['schemas']['Id']
+      /** @description The value for eq. Responses always use it for eq. */
+      equals?: boolean | number | string
+      fieldId?: components['schemas']['Id']
+      /**
+       * @description Named as in RecordQueryFilter. gt and lt compare numbers, percentages and calendar dates. contains searches a text without regard to case. any_of and none_of take a list of IDs or, for tags, up to 20 tag labels. Missing values match neither eq nor ne, and they match none_of.
+       * @default eq
+       * @enum {string}
+       */
+      operator:
+        | 'eq'
+        | 'ne'
+        | 'gt'
+        | 'lt'
+        | 'contains'
+        | 'any_of'
+        | 'none_of'
+        | 'is_empty'
+        | 'is_set'
+      /**
+       * @description A built-in property in place of fieldId. Values are status IDs, member IDs, type IDs and a calendar date. assignee supports any_of, none_of, is_empty and is_set.
+       * @enum {string}
+       */
+      property?: 'status' | 'assignee' | 'type' | 'due_date'
+      /** @description The value for the other operators. Accepted for eq as well. */
+      value?: string | boolean | number | string[]
     }[]
     AutomationDeadline: {
       /**
@@ -146,7 +176,7 @@ export interface components {
     AutomationDeadlineRecurrence: {
       /** @description Repeat interval in calendar days, preserving the rule's local time. */
       everyDays: number
-      /** @description Stop the recurrence when all supplied equality conditions match. Only public scalar work item fields are eligible. */
+      /** @description Stop the recurrence when all supplied conditions match. Only public scalar work item fields are eligible. */
       stopWhen?: components['schemas']['AutomationConditions']
     }
     AutomationDwell: {
@@ -207,7 +237,12 @@ export interface components {
     /** @description Portable rule definition. A copied rule requires activation with an eligible application installation in the destination project. Channel messages and scheduled metric digests are configured on individual project rules. */
     AutomationTemplate: components['schemas']['AutomationTemplateFields']
     AutomationTemplateFields: {
-      action: components['schemas']['AutomationAction']
+      /** @description The only step of a rule with one step. New clients use actions. */
+      action?: components['schemas']['AutomationAction']
+      /** @description Run in this order. The steps of a run are saved together: when one fails, none has an effect. A step without work to do, such as a notification without recipients, is skipped alone. At most one send_notification and one send_channel_message. */
+      actions?: components['schemas']['AutomationAction'][]
+      /** @description all when omitted. Does not apply to collection filters or stopWhen. */
+      conditionMatch?: components['schemas']['AutomationConditionMatch']
       conditions?: components['schemas']['AutomationConditions']
       id: components['schemas']['Id']
       name: string
@@ -309,6 +344,8 @@ export interface components {
         | 'member'
         | 'multi_member'
       name: string
+      /** @description For number fields and formulas with a number result. */
+      numberFormat?: components['schemas']['NumberFormat']
       options?: components['schemas']['FieldOption'][]
       /**
        * @description Require the child in each supplied group.
@@ -511,6 +548,8 @@ export interface components {
       key: components['schemas']['Id']
       kind: components['schemas']['FieldKind']
       name: string
+      /** @description For number fields and formulas with a number result. */
+      numberFormat?: components['schemas']['NumberFormat']
       options?: components['schemas']['FieldOption'][]
       readGroupIds?: components['schemas']['PermissionGroupIds']
       readRoleIds?: components['schemas']['Id'][]
@@ -564,11 +603,33 @@ export interface components {
       | 'compound'
       | 'formula'
     FieldOption: {
+      /**
+       * @description A named color, so that every client can pick shades that fit its theme. Absent when no color was chosen.
+       * @enum {string}
+       */
+      color?:
+        | 'gray'
+        | 'red'
+        | 'orange'
+        | 'yellow'
+        | 'green'
+        | 'teal'
+        | 'blue'
+        | 'purple'
+        | 'pink'
+        | 'brown'
+      /**
+       * @description Cannot be chosen any more. Work items that have the option keep it. The options below a disabled one are disabled too.
+       * @default false
+       */
+      disabled: boolean
       id: components['schemas']['Id']
       label: string
+      /** @description Another option of the same field, at most 5 levels. An option that has others below it cannot be chosen, and a filter by it includes them. */
+      parentId?: components['schemas']['Id']
     }
     /**
-     * @description Shape follows the bound field kind. A rich_text value is Markdown source, preserved as a string of up to 32768 UTF-8 bytes.
+     * @description Shape follows the bound field kind. A rich_text value is Markdown source, preserved as a string of up to 32768 UTF-8 bytes. The server keeps every character and does not interpret the text. Clients read CommonMark with tables, task lists, strikethrough and autolinks as in GitHub Flavored Markdown, and show HTML as text. An editor keeps source that it does not support unchanged. Object links are [name](aster:member/<member ID>), [title](aster:work-item/<project ID>/<work item ID>) and ![description](aster:file/<file ID>) for a file in an attachment field of the same work item. A link grants no access: a client reads the object with its own operation and shows only the text when that fails.
      *     A tags value is an ordered array of up to 50 distinct, case-sensitive labels. Each label has 1 to 64 Unicode code points, no control characters, and no leading or trailing whitespace.
      *     An attachment value is an ordered array of up to 20 distinct file IDs. Each new ID must be a verified upload created by this caller in the same project. Reusing a consumed upload under a different command key returns 409 upload_consumed to its original uploader. A bound ID belongs to its original record and field. Removing it schedules the file for recycling. Attachment fields do not accept configuration defaults or task template presets.
      *     A compound value is an ordered list of groups. Each group is an object with cells keyed by the configured child IDs. Reading or replacing the whole value requires the parent's field permission.
@@ -650,7 +711,7 @@ export interface components {
       includeCompleted: boolean
       /** @default 20 */
       limit: number
-      /** @description An omitted or empty selection uses title, description and comment where applicable. */
+      /** @description An omitted or empty selection uses title, description and comment where applicable. The title scope includes work item codes: a keyword such as STORY-42 finds the item with this code first, then items whose codes start with it. */
       matchScopes?: components['schemas']['SearchMatchScope'][]
       participantIds?: components['schemas']['SearchFilterIds']
       /** @description Limits results to resources owned by one of these projects. */
@@ -683,6 +744,11 @@ export interface components {
     }
     Member: {
       id: components['schemas']['Id']
+      /**
+       * @description Present in the candidate lists of a space and of a project.
+       * @enum {string}
+       */
+      kind?: 'human' | 'agent'
       name: string
     }
     MemberAgentNotification: {
@@ -691,6 +757,7 @@ export interface components {
       activitySeq: components['schemas']['Revision']
       content: {
         title: string
+        workItem?: components['schemas']['NotificationWorkItem']
       }
       /** Format: date-time */
       createdAt: string
@@ -774,6 +841,11 @@ export interface components {
         | 'work_item.restored'
         | 'work_item.deleted'
         | 'work_item.recovered'
+        | 'work_item.type_changed'
+        | 'work_item.terminated'
+        | 'work_item.resumed'
+        | 'work_item.frozen'
+        | 'work_item.unfrozen'
       id: components['schemas']['Id']
       /**
        * @description discriminator enum property added by openapi-typescript
@@ -842,6 +914,10 @@ export interface components {
       | components['schemas']['MemberRecordImportNotification']
       | components['schemas']['MemberNodeConsentRevokedNotification']
       | components['schemas']['MemberAgentNotification']
+      | components['schemas']['MemberReviewIssueNotification']
+      | components['schemas']['MemberWorkItemAssignedNotification']
+      | components['schemas']['MemberWorkItemNodeAssignedNotification']
+      | components['schemas']['MemberWorkItemDueNotification']
     MemberNotificationActor: {
       id?: components['schemas']['Id']
       /** @enum {string} */
@@ -890,12 +966,44 @@ export interface components {
       /** @enum {string} */
       status: 'succeeded' | 'partially_succeeded' | 'failed' | 'canceled'
     }
+    /** @description A new review issue that the recipient can see. The notice is hidden when the issue is deleted or access is lost. */
+    MemberReviewIssueNotification: {
+      /** @constant */
+      actionable: false
+      content: components['schemas']['NotificationContent']
+      /** Format: date-time */
+      createdAt: string
+      /** @constant */
+      eventType: 'work_item.review_issue_raised'
+      id: components['schemas']['Id']
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'review_issue'
+      /** Format: date-time */
+      latestAt: string
+      mergeCount: number
+      projectId: components['schemas']['Id']
+      /** Format: date-time */
+      readAt?: string
+      /** @description The work item of the issue. */
+      recordId: components['schemas']['WorkItemId']
+      triggerActor?: components['schemas']['MemberNotificationActor']
+    }
     MemberSession: {
       csrfToken: string
       /** Format: date-time */
       expiresAt: string
+      /** @description The name that the account signs in with. It is absent when the account has none. */
+      login?: string
       memberId: components['schemas']['Id']
       name: string
+      /**
+       * Format: date-time
+       * @description A renewal cannot move expiresAt past this time. The member then has to sign in again.
+       */
+      renewableUntil: string
       tenantAdmin: boolean
       tenantId: components['schemas']['Id']
     }
@@ -918,6 +1026,77 @@ export interface components {
       requestId: components['schemas']['Id']
       spaceId: components['schemas']['Id']
       status: components['schemas']['SpaceAccessRequestStatus']
+      triggerActor?: components['schemas']['MemberNotificationActor']
+    }
+    /** @description Someone else made the recipient an assignee. */
+    MemberWorkItemAssignedNotification: {
+      /** @constant */
+      actionable: false
+      content: components['schemas']['NotificationContent']
+      /** Format: date-time */
+      createdAt: string
+      /** @enum {string} */
+      eventType: 'work_item.created' | 'work_item.assignees_changed'
+      id: components['schemas']['Id']
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'work_item_assigned'
+      /** Format: date-time */
+      latestAt: string
+      mergeCount: number
+      projectId: components['schemas']['Id']
+      /** Format: date-time */
+      readAt?: string
+      recordId: components['schemas']['WorkItemId']
+      triggerActor?: components['schemas']['MemberNotificationActor']
+    }
+    /** @description Sent once on the day before and once on the day after the due date of a work item or of an active node, by the calendar of the space. content.node is present for a node. */
+    MemberWorkItemDueNotification: {
+      actionable: boolean
+      content: components['schemas']['NotificationContent']
+      /** Format: date-time */
+      createdAt: string
+      id: components['schemas']['Id']
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'work_item_due'
+      /** Format: date-time */
+      latestAt: string
+      mergeCount: number
+      projectId: components['schemas']['Id']
+      /** Format: date-time */
+      readAt?: string
+      recordId: components['schemas']['WorkItemId']
+    }
+    /** @description An active workflow node waits for the recipient. content.node names it while the recipient can see it. */
+    MemberWorkItemNodeAssignedNotification: {
+      actionable: boolean
+      content: components['schemas']['NotificationContent']
+      /** Format: date-time */
+      createdAt: string
+      /** @enum {string} */
+      eventType:
+        | 'work_item.node_activated'
+        | 'work_item.node_assignees_changed'
+        | 'work_item.roles_changed'
+        | 'work_item.workflow_migrated'
+      id: components['schemas']['Id']
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'work_item_node_assigned'
+      /** Format: date-time */
+      latestAt: string
+      mergeCount: number
+      projectId: components['schemas']['Id']
+      /** Format: date-time */
+      readAt?: string
+      recordId: components['schemas']['WorkItemId']
       triggerActor?: components['schemas']['MemberNotificationActor']
     }
     MemberWorkItemNotificationActions: unknown
@@ -1050,6 +1229,8 @@ export interface components {
        * @description API URL for reading a metric digest's chart sections.
        */
       digestUrl?: string
+      /** @description Present for work_item_due. */
+      due?: components['schemas']['NotificationDue']
       /**
        * Format: uri-reference
        * @description API URL for downloading the error report of a finished bulk import when any rows failed or were skipped.
@@ -1059,10 +1240,31 @@ export interface components {
         label: string
         value: string
       }[]
+      /** @description Present for record_import_completed. */
+      importResult?: components['schemas']['NotificationImportResult']
       link?: components['schemas']['NotificationLink']
       metricDigest?: components['schemas']['NotificationMetricDigest']
+      /** @description The node of a work_item_node_assigned or work_item_due notification. */
+      node?: components['schemas']['NotificationNode']
       paragraphs?: string[]
+      /** @description Present for work_item.status_changed in the inbox. */
+      statusChange?: components['schemas']['NotificationStatusChange']
       title: string
+      /** @description The work item of the notification, only in the inbox. With kind, eventType, statusChange and importResult, a client can write the notice in its own language. Omitted for a deleted work item that the recipient cannot view in the recycle bin, and for automation_work_item, because the rule defines what its notice shows. */
+      workItem?: components['schemas']['NotificationWorkItem']
+    }
+    NotificationDue: {
+      /** Format: date */
+      dueDate: string
+      /** @enum {string} */
+      phase: 'due_soon' | 'overdue'
+    }
+    NotificationImportResult: {
+      createdRows: number
+      failedRows: number
+      fileName?: string
+      skippedRows: number
+      totalRows: number
     }
     NotificationLink: {
       /**
@@ -1100,6 +1302,18 @@ export interface components {
       /** Format: uri-reference */
       url?: string
     }
+    NotificationNode: {
+      nodeAttempt: number
+      nodeId: components['schemas']['Id']
+      /** @description Omitted when the current workflow no longer has the node. */
+      nodeName?: string
+    }
+    NotificationStatusChange: {
+      previousStatus: components['schemas']['RecordStatus']
+      previousStatusName?: string
+      status: components['schemas']['RecordStatus']
+      statusName?: string
+    }
     /**
      * @description Up to 500 Unicode characters across the trimmed title, paragraphs, field
      *     labels, and listed field identifiers. A template allows up to 20 total
@@ -1116,7 +1330,26 @@ export interface components {
       paragraphs?: string[]
       title: string
     }
+    NotificationWorkItem: {
+      /** @description Omitted for a work item without a number. */
+      displayCode?: string
+      title: string
+    }
     NullableFieldValue: components['schemas']['FieldValue'] | null
+    /** @description How clients show the numbers of a field. Stored values, calculations, filters and exports do not change. */
+    NumberFormat: {
+      /** @description Number of decimal places. Omitted: as entered. */
+      decimals?: number
+      /**
+       * @description Separate the thousands.
+       * @default false
+       */
+      grouping: boolean
+      /** @enum {string} */
+      style?: 'plain' | 'percent'
+      /** @description Shown after the number. */
+      unit?: string
+    }
     /**
      * @description Inclusive range of 1 to 3660 recorded work dates. End date must be on or after start date. Valid for node and subtask queries that reference actualMinutes in a dimension, measure, or filter. Contributor queries may use the range with any supported measure.
      *     Omission considers all recorded work dates. This range is independent of the planned allocation dateRange, and recorded minutes are summed on their recorded dates without interpolation.
@@ -1140,7 +1373,7 @@ export interface components {
       /** Format: date */
       startDate: string
     }
-    /** @description Optional grouping by source project or by one readable column of the selected object kind. */
+    /** @description Optional grouping by source project, by one readable column of the selected object kind, or by a built-in date of work items. Periods without items have no bucket. */
     PanoramaMetricDimension:
       | {
           /** @constant */
@@ -1148,8 +1381,27 @@ export interface components {
         }
       | {
           columnId: components['schemas']['Id']
+          /**
+           * @description Groups dates by period. The key of a bucket is its first day, and weeks start on Monday. Only for dates.
+           * @enum {string}
+           */
+          granularity?: 'day' | 'week' | 'month' | 'quarter'
           /** @constant */
           kind: 'column'
+        }
+      | {
+          /**
+           * @description Groups dates by period. The key of a bucket is its first day, and weeks start on Monday. The default is day.
+           * @enum {string}
+           */
+          granularity?: 'day' | 'week' | 'month' | 'quarter'
+          /** @constant */
+          kind: 'property'
+          /**
+           * @description A built-in date of work items. Points in time use the time zone of the space that holds the view or board.
+           * @enum {string}
+           */
+          property: 'created_at' | 'updated_at' | 'start_date' | 'due_date'
         }
     /** @description Combines two operands within the same bucket. A null operand or a zero divisor yields null. Formula chains use exact intermediate values. Finite decimals are preserved exactly and repeating decimals are rounded to 12 fractional digits in the response. */
     PanoramaMetricFormula: {
@@ -1241,7 +1493,7 @@ export interface components {
        */
       teamIds?: components['schemas']['PlanningTeamUUID'][]
     }
-    /** @description One mapped-column predicate or one nonempty logical group. Maximum four levels and 32 nodes. Mapped column filters combine with each source's saved filter. */
+    /** @description One mapped-column predicate or one nonempty logical group. Maximum four levels and 64 nodes. Mapped column filters combine with each source's saved filter. */
     PanoramaQueryFilter: {
       all?: components['schemas']['PanoramaQueryFilter'][]
       any?: components['schemas']['PanoramaQueryFilter'][]
@@ -1293,15 +1545,42 @@ export interface components {
       recordId: components['schemas']['WorkItemId']
       recordTitle: string
       recordTypeId: components['schemas']['Id']
+      recordTypeName: string
       /** @enum {string} */
       scheduleStatus: 'scheduled' | 'incomplete' | 'unscheduled'
       /** @description Authorized components of the workload. A node may have multiple schedule components with different dates. */
       segments: components['schemas']['PanoramaWorkloadTimelineSegment'][]
       status: string
+      /**
+       * @description Category of the status. For a node, completed and skipped are done, active is in_progress, and the others are todo.
+       * @enum {string}
+       */
+      statusCategory: 'todo' | 'in_progress' | 'done'
+      /**
+       * @description Named color of the status in the published workflow, so that a new color appears on all work items at once. The version that the work item uses decides for a status that is no longer published. Absent when no color was chosen. Omitted for a node.
+       * @enum {string}
+       */
+      statusColor?:
+        | 'gray'
+        | 'red'
+        | 'orange'
+        | 'yellow'
+        | 'green'
+        | 'teal'
+        | 'blue'
+        | 'purple'
+        | 'pink'
+        | 'brown'
+      /** @description Name of the status in the workflow of the work item. Omitted for a node, whose status is inactive, waiting, active, completed or skipped. */
+      statusName?: string
     }
     PanoramaWorkloadTimelineMember: {
       /** @description Decimal total of known planned minutes in the filtered window. Omitted when no item has a known allocation. */
       allocatedMinutes?: string
+      /** @description The minutes that this member can work on each date of days, in the same order. Omitted when they equal those of the organization. */
+      availableMinutes?: number[]
+      /** @description The same planned minutes for each date of days, in the same order, rounded to whole minutes. Compare them with availableMinutes to find an overload. Omitted when no item has a known allocation. */
+      dailyMinutes?: number[]
       incompleteCount: number
       memberId: components['schemas']['Id']
       /** @description Current display name of this authorized workload participant. */
@@ -1778,6 +2057,8 @@ export interface components {
       key: components['schemas']['Id']
       kind: components['schemas']['FieldKind']
       name: string
+      /** @description For number fields and formulas with a number result. */
+      numberFormat?: components['schemas']['NumberFormat']
       options?: components['schemas']['FieldOption'][]
     }
     ProjectFieldBinding: {
@@ -1840,7 +2121,11 @@ export interface components {
           typeId: components['schemas']['Id']
         }
     ProjectMember: {
+      /** @description The member keeps this role, but cannot use the project. */
+      disabled: boolean
       id: components['schemas']['Id']
+      /** @enum {string} */
+      kind: 'human' | 'agent'
       name: string
       role: components['schemas']['ProjectRole']
     }
@@ -2274,6 +2559,8 @@ export interface components {
        * @enum {string}
        */
       completion: 'any' | 'all' | 'automatic'
+      /** @description Plain text to show to a person before they complete the node. Not for automatic nodes. */
+      completionTips?: string
       /** @description Optional review conclusions for a manual node. A linked node resource's conclusion is authoritative. */
       conclusion?: components['schemas']['ProjectNodeConclusion']
       /** @description Optional default for new instances using this node definition. Omission keeps node-total planning. */
@@ -2408,6 +2695,10 @@ export interface components {
       roleDefaultBusinessLineModes?: components['schemas']['RoleDefaultBusinessLineModes']
       roleDefaultRules?: components['schemas']['RoleDefaultRules']
       roleIds: components['schemas']['Id'][]
+      /** @description Present when work items of this type are sprints. The type uses status workflows only. A sprint is planned, active or completed by the category of its status. */
+      sprint?: components['schemas']['SprintSettings']
+      /** @description Reasons to choose from when a work item of this type is terminated. A reason is required while one of them is enabled. IDs are unique. */
+      terminationReasons?: components['schemas']['TerminationReason'][]
       /**
        * @description Participants visibility permits project administrators, the human creator, active assignees, and current workflow role assignees in that work item. Application installations have no participant identity.
        * @default project
@@ -2480,7 +2771,7 @@ export interface components {
       /** Format: date-time */
       updatedAt: string
     }
-    /** @description Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed. */
+    /** @description Markdown source, 1 to 16000 UTF-8 bytes after trimming outer whitespace. Internal line breaks and tabs are retained. The NUL character is disallowed. The syntax and the object links are those of a rich_text field value. Write a mention as the Markdown link [name](aster:member/<member ID>) and list the same member in mentionMemberIds. The server does not read mentions from the text, and it notifies only the listed members. */
     RecordCommentBody: string
     /**
      * Format: uuid
@@ -2561,6 +2852,8 @@ export interface components {
       /** @description Assigned project-local work item code. Omitted for unnumbered records and retained for archived records. */
       readonly displayCode?: components['schemas']['RecordDisplayCode']
       flowTransitions?: components['schemas']['RecordFlowTransition'][]
+      /** @description Present while the work item is frozen. It cannot be changed until it is unfrozen. */
+      freeze?: components['schemas']['RecordFreeze']
       /** @description True when the pinned workflow has changed or been retired in the current published definition. */
       readonly hasNewWorkflowVersion: boolean
       /** @description The work item uses node commands to advance its workflow. */
@@ -2575,6 +2868,8 @@ export interface components {
       /** @description Roles active on this work item. */
       roleDefinitions?: components['schemas']['ProjectRoleDefinition'][]
       schedule?: components['schemas']['Schedule']
+      /** @description The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes. */
+      sprintId?: components['schemas']['WorkItemId']
       status: components['schemas']['RecordStatus']
       /** @description Present on a successful creation response when a task template generated child work items. A retry uses the original batch, rechecks visibility and requires active children for application callers. */
       taskTemplateApplication?: {
@@ -2582,6 +2877,8 @@ export interface components {
         taskIds: components['schemas']['WorkItemId'][]
         templateId: components['schemas']['Id']
       }
+      /** @description Present while the work item is terminated. It cannot be changed until it is resumed. */
+      termination?: components['schemas']['RecordTermination']
       title: string
       typeId: components['schemas']['Id']
       /** @description Custom field values visible to the current caller. Restricted keys are omitted. */
@@ -2619,7 +2916,22 @@ export interface components {
         readOnly: boolean
         requiredWhen?: components['schemas']['ProjectFormCondition']
       })[]
+      /** @description Whether the requesting member follows this item. Present for members in detail forms. */
+      followed?: boolean
+      /** @description Members listed by the followers operation. Present for members in detail forms. */
+      followerCount?: number
       id?: components['schemas']['Id']
+      /** @description What the requesting member may do with the item in its current state. A dependency can still prevent it. Present for members in detail forms. */
+      lifecycleActions?: (
+        | 'archive'
+        | 'unarchive'
+        | 'delete'
+        | 'changeType'
+        | 'terminate'
+        | 'resume'
+        | 'freeze'
+        | 'unfreeze'
+      )[]
       recordRevision?: components['schemas']['WorkItemRevision']
       requiredRoleIds: components['schemas']['Id'][]
       /** @description Roles whose appearance the requesting member may change on this active work item. Included in detail forms for permitted editors. */
@@ -2646,6 +2958,13 @@ export interface components {
       }[]
       /** @description Automatic workflow selection rules in the same configuration revision as the creation form. */
       workflowSelectionRules?: components['schemas']['WorkflowSelectionRules']
+    }
+    RecordFreeze: {
+      /** Format: date-time */
+      at: string
+      /** @description Absent when the member no longer exists. */
+      memberId?: components['schemas']['Id']
+      note?: string
     }
     /** @description The visible and active parent linked by a hierarchy relation, when present. */
     RecordHierarchyParent: {
@@ -2677,7 +2996,7 @@ export interface components {
       actor: components['schemas']['RecordHistoryActor']
       /** @description Exact changes recorded with this event. An accepted review vote records one personal opinion change on work_item.node_confirmed, including the vote that completes the node. Opinion history and override reasons are only visible to the author and administrators with access to this work item. Older audit entries may omit this property. */
       changes?: components['schemas']['RecordHistoryChange'][]
-      /** @description Event-specific details, such as the previous and new status or the linked record IDs. Link history includes events for a visible peer only when the caller can read the current relation selector. Review history hides inaccessible deliverable and issue IDs. It omits all identifiers for a restricted node the caller cannot access. */
+      /** @description Event-specific details. The response has no names for the IDs in it. work_item.created has typeId, ownerId (empty without a task owner, absent when the owner is hidden) and, when set, workflowId, businessLineId, displayCode, origin (import) and importId. work_item.updated has titleChanged and fieldIds. work_item.status_changed has the status IDs previousStatus and status. work_item.schedule_changed has previousSchedule and schedule, each null or an object with startDate, dueDate and estimateMinutes. work_item.assignees_changed has previousAssigneeIds and assigneeIds. work_item.roles_changed has roleIds, and work_item.role_appearance_changed has activatedRoleIds and deactivatedRoleIds. work_item.business_line_changed has previousBusinessLineId and businessLineId, null when unset. work_item.archived has archivedAt, work_item.restored previousArchivedAt, work_item.deleted deletedAt, work_item.terminated terminatedAt and optionally reasonId, work_item.resumed previousTerminatedAt, work_item.frozen frozenAt, work_item.unfrozen previousFrozenAt, each of these four with the note when there is one, and work_item.recovered previousDeletedAt. work_item.workflow_migrated has previousWorkflowId, workflowId, previousStatus, status, previousProjectRevision and projectRevision. work_item.type_changed has previousTypeId, typeId, previousWorkflowId, workflowId, previousStatus, status, fieldIds and droppedFieldIds. work_item.linked and work_item.unlinked have relationId, sourceId and targetId. work_item.comment_created, comment_updated and comment_deleted have recordId, commentId and commentRevision. work_item.plan_baseline_created and plan_baseline_deleted have baselineId. The node events node_activated, node_confirmed, node_completed and node_returned have nodeId, attempt and workflowId. node_confirmed adds completed and may add conclusionId, conclusionRevised and conclusionBlocked, all three only for the voter and administrators. node_completed adds selectedSuccessorIds and may add confirmationOverridden, completionTrigger (deliverables), conclusionId, conclusionOutcome (passed, failed or neutral) and conclusionSource (single, rule, independent or override). node_returned adds targetNodeId and targetAttempt and may add delegated. node_assignees_changed has nodeId and workflowId. node_confirmation_overridden has nodeId, attempt and workflowId, and node_confirmations_revoked has attempts, a list of nodeId and attempt. work_item.comment_mentioned has commentId, commentRevision and, until the comment is deleted, mentionMemberIds. work_item.plan_activity_dependencies_updated and task_dependencies_updated have the numbers setCount and removeCount, and work_item.cross_project_plan_dependency_updated has operation (set or remove) and kind (finish_to_start or finish_to_finish). review_element_added and review_element_trimmed have workflowId, nodeId and deliverableId, and review_issue_raised has workflowId, nodeId and issueRecordId. Other event types may have no details. Link history includes events for a visible peer only when the caller can read the current relation selector. Review history hides inaccessible deliverable and issue IDs. It omits all identifiers for a restricted node the caller cannot access. */
       data: Record<string, unknown>
       id: components['schemas']['Id']
       /** Format: date-time */
@@ -2848,6 +3167,8 @@ export interface components {
          * @enum {string}
          */
         state: 'inactive' | 'waiting' | 'active' | 'completed' | 'skipped'
+        /** @description The caller's latest submission in the current attempt. */
+        submission?: components['schemas']['RecordNodeSubmission']
         submissionRevision?: components['schemas']['RecordNodeRevision']
         /** @description Current completion form fields visible and writable by the caller. */
         submitFieldIds?: components['schemas']['Id'][]
@@ -2871,6 +3192,17 @@ export interface components {
     }
     /** @description Opaque revision scoped to the caller, the pinned work item and one operation on the current node round. */
     RecordNodeRevision: string
+    RecordNodeSubmission: {
+      /** @enum {string} */
+      action: 'confirm' | 'return' | 'override_confirm'
+      /** @description What a pending submission waits for, or why it was rejected, as an error code. */
+      code?: string
+      receiptId: components['schemas']['Id']
+      /** @enum {string} */
+      state: 'pending' | 'applied' | 'rejected'
+      /** Format: date-time */
+      submittedAt: string
+    }
     RecordNumberSeries: {
       id: components['schemas']['Id']
       /**
@@ -2881,20 +3213,29 @@ export interface components {
       typeIds: components['schemas']['Id'][]
     }
     /**
-     * @description One leaf or one nonempty logical group. At most four levels and 32 nodes.
+     * @description One leaf or one nonempty logical group. At most four levels and 64 nodes.
      *     Field predicates require exactly one effective type. Record queries and
      *     query exports accept formula leaves with numeric, boolean, text, or date
      *     results and use the operators for the corresponding scalar kind. Formula
      *     predicates only consider results the caller is authorized to read. The
      *     is_empty operator matches an authorized empty result, including an empty
      *     string from a readable text formula.
+     *     Record queries, query exports and saved project views accept property, part,
+     *     includeCurrentMember and relativeDate. Other filters reject them. A condition
+     *     on a property needs no work item type. Detail form, panorama column
+     *     and metric filters also reject any_of, none_of, all_of, not_contains and within.
      */
     RecordQueryFilter: {
       all?: components['schemas']['RecordQueryFilter'][]
       any?: components['schemas']['RecordQueryFilter'][]
       fieldId?: components['schemas']['Id']
       /**
-       * @description Ordering comparisons apply to numbers, percentages and calendar dates. Contains checks a case-insensitive literal substring in text or Markdown, or an exact ID or case-sensitive label in a multi-value field. Missing values do not match eq or ne.
+       * @description Adds the calling member to the list of any_of, none_of or all_of on a member field, so a shared view follows its viewer. value can then be omitted. Applications have no current member and cannot use it.
+       * @constant
+       */
+      includeCurrentMember?: true
+      /**
+       * @description Ordering comparisons apply to numbers, percentages and calendar dates. Contains checks a case-insensitive literal substring in text or Markdown, or an exact ID or case-sensitive label in a multi-value field. Missing values do not match eq or ne. any_of and none_of take a list of option IDs, member IDs or tag labels for select, member and multi-value fields. all_of takes the same list for multi-value fields. not_contains is the opposite of contains. none_of and not_contains also match missing values. within matches a calendar date in a range that includes both ends, and a date range that shares at least one day with it.
        * @enum {string}
        */
       operator?:
@@ -2907,6 +3248,35 @@ export interface components {
         | 'contains'
         | 'is_empty'
         | 'is_set'
+        | 'any_of'
+        | 'none_of'
+        | 'all_of'
+        | 'not_contains'
+        | 'within'
+      /**
+       * @description Compares only the start or the end of a date range field, with the operators of a date field.
+       * @enum {string}
+       */
+      part?: 'start' | 'end'
+      /**
+       * @description A built-in property in place of fieldId. title is a text; number and estimate_minutes are numbers; state is open, frozen or terminated and takes any_of and none_of, and an item that is both counts as terminated; sprint takes any_of and none_of with work item IDs of sprints or the word active for all active sprints, and is_empty and is_set, and treats a sprint that the caller cannot read as absent; type and status are single choices whose values are IDs; assignee is a list of members and does not accept eq and ne; the others are calendar dates. created_at and updated_at compare the day in the time zone of the space. A status ID that no current workflow has is accepted, because items can keep an earlier version.
+       * @enum {string}
+       */
+      property?:
+        | 'title'
+        | 'number'
+        | 'type'
+        | 'status'
+        | 'assignee'
+        | 'created_at'
+        | 'updated_at'
+        | 'start_date'
+        | 'due_date'
+        | 'estimate_minutes'
+        | 'state'
+        | 'sprint'
+      /** @description Replaces value for lt, lte, gt, gte and within on a date field, and for within on a date range field. lt and gte compare with the first day of the range, lte and gt with the last day. */
+      relativeDate?: components['schemas']['RelativeDateRange']
       /** @description Omit for is_empty and is_set. Attachments and compound fields support only these two operators. Multi-value contains takes one option ID, member ID or tag label. Equality of array values includes their order. Use an exact JSON number when comparing numeric formula results. Projected numeric formula values are returned as decimal strings. */
       value?: components['schemas']['FieldValue']
     }
@@ -2967,6 +3337,15 @@ export interface components {
     RecordRoleAssignments: Record<string, components['schemas']['Id'][]>
     /** @description A stable status ID in the record's workflow. */
     RecordStatus: components['schemas']['Id']
+    RecordTermination: {
+      /** Format: date-time */
+      at: string
+      /** @description Absent when the member no longer exists. */
+      memberId?: components['schemas']['Id']
+      note?: string
+      /** @description A termination reason of the type at that time. */
+      reasonId?: components['schemas']['Id']
+    }
     RecordTransitionForm: {
       fields: components['schemas']['Field'][]
       id: components['schemas']['Id']
@@ -3045,6 +3424,17 @@ export interface components {
       targetMax?: number
       targetOptionId?: components['schemas']['Id']
       targetTypeId: components['schemas']['Id']
+    }
+    /**
+     * @description Whole days, weeks or months counted from today, both ends included. Today follows the base time zone of the project's space. Weeks start on Monday.
+     *     For example, day -6 to 0 is the last seven days, week 0 to 0 is this week, and month -1 to -1 is last month.
+     */
+    RelativeDateRange: {
+      from: number
+      /** @description At least from. */
+      to: number
+      /** @enum {string} */
+      unit: 'day' | 'week' | 'month'
     }
     RestoreProjectDefinitionDraft: {
       baseProjectRevision: components['schemas']['Revision']
@@ -3141,6 +3531,8 @@ export interface components {
       archived?: boolean
       /** Format: date-time */
       createdAt: string
+      /** @description Code of a work item, such as STORY-42. Omitted for a work item without a number and for other kinds. */
+      displayCode?: string
       id: components['schemas']['Id']
       /** @enum {string} */
       kind: 'work_item' | 'view' | 'chart' | 'dashboard' | 'project'
@@ -3157,7 +3549,7 @@ export interface components {
           end: number
           start: number
         }[]
-        /** @description A normalized plain-text excerpt of a readable matching fragment. */
+        /** @description A plain-text excerpt of a readable matching fragment, in its original letters and with single spaces. Contains the title when a work item is found by its code. */
         text: string
       }
       spaceId: components['schemas']['Id']
@@ -3192,7 +3584,7 @@ export interface components {
       name?: string
     }
     SpaceAuditDetail: components['schemas']['SpaceAuditEntry'] & {
-      /** @description Approved event-specific metadata. Older and unrecognized events may return an empty object. */
+      /** @description Approved metadata varies by event. Older or unknown events may return an empty object. Settings changes list changedFields. The before and after snapshots can include revision and settings (spaceId, name, iconKey, baseTimeZone, showLateNodes), user group fields (id, spaceId, name, active, memberIds, departmentIds), department grants (adminDepartmentIds, memberDepartmentIds) or access policy (approverMemberIds). Grants and policy changes also report revision. Membership changes report memberId, action, previousRole and role when applicable. Access requests report status. Template events can include templateId, draftRevision and templateRevision. Deletion and restoration of a space, project or template report lifecycleRevision and the corresponding spaceId, projectId or templateId. Panorama views, metric boards and charts report revision with viewId, boardId or chartId. Charts also identify ownerKind and ownerId. Notification channels report enabled. */
       details: Record<string, unknown>
     }
     SpaceAuditEntry: {
@@ -3209,6 +3601,8 @@ export interface components {
     }
     SpaceAuditResource: {
       id: components['schemas']['Id']
+      /** @description The name when the event happened. For space_member and space_access_request the name of the member or applicant. Missing for older events and for settings that have no name. */
+      name?: string
       revision?: components['schemas']['Revision']
       type: components['schemas']['Id']
     }
@@ -3226,6 +3620,21 @@ export interface components {
     SpaceIconKey:
       '' | 'building' | 'code' | 'film' | 'layers' | 'rocket' | 'shapes'
     SpaceMember: {
+      /** @description The departments that give the member a role. Only for readers who manage the space. */
+      departments?: components['schemas']['SpaceMemberDepartment'][]
+      /** @description The member's own role. It is absent for a member who is in the space only through departments, and for readers who do not manage the space. */
+      directRole?: components['schemas']['SpaceRole']
+      /** @description The member keeps this role, but cannot use the space. */
+      disabled: boolean
+      id: components['schemas']['Id']
+      /** @enum {string} */
+      kind: 'human' | 'agent'
+      name: string
+      /** @description The effective role: the higher one of the member's own role and the roles of their departments. */
+      role: components['schemas']['SpaceRole']
+    }
+    /** @description A department grant of the space that covers a member, also through a department below it. */
+    SpaceMemberDepartment: {
       id: components['schemas']['Id']
       name: string
       role: components['schemas']['SpaceRole']
@@ -3268,6 +3677,10 @@ export interface components {
       useViewDefaults?: false
     }
     SpaceWorkloadTimelinePage: components['schemas']['WorkloadTimelinePage']
+    SprintSettings: {
+      /** @description Relations that put work items into a sprint of this type. Each connects the sprint type with another type and allows an item at most one sprint. */
+      itemRelationIds: components['schemas']['Id'][]
+    }
     /**
      * @description Forward computes from an inclusive start and backward computes from an inclusive finish. Dependent tasks use the next eligible workday at the dependency boundary.
      * @enum {string}
@@ -3464,6 +3877,15 @@ export interface components {
       workEmail?: string | null
       workPhone?: string | null
     }
+    TerminationReason: {
+      /**
+       * @description Cannot be chosen any more. Work items that have the reason keep it.
+       * @default false
+       */
+      disabled: boolean
+      id: components['schemas']['Id']
+      name: string
+    }
     UpdateRecord: {
       /** @description Replace the current assignments. An empty array clears them. */
       assigneeIds?: components['schemas']['Id'][]
@@ -3537,6 +3959,21 @@ export interface components {
       archiveOnEnter: boolean
       /** @enum {string} */
       category: 'todo' | 'in_progress' | 'done'
+      /**
+       * @description A named color, so that every client can pick shades that fit its theme. Absent when no color was chosen. A new color is not a new workflow version: the workflow that a work item uses omits it, and rows return the current color as statusColor.
+       * @enum {string}
+       */
+      color?:
+        | 'gray'
+        | 'red'
+        | 'orange'
+        | 'yellow'
+        | 'green'
+        | 'teal'
+        | 'blue'
+        | 'purple'
+        | 'pink'
+        | 'brown'
       id: components['schemas']['Id']
       name: string
     }
@@ -3715,6 +4152,8 @@ export interface components {
       dateRange: components['schemas']['PanoramaWorkloadTimelineDateRange']
       /** @description All calendar dates in the requested range in ascending order. */
       days: {
+        /** @description Minutes that one person can work on this date: the standard daily minutes of the tenant calendar on a workday, otherwise 0. It is the same for everyone, because personal leave is not recorded. */
+        availableMinutes: number
         /** Format: date */
         date: string
         working: boolean
@@ -3777,7 +4216,17 @@ export interface components {
       /** Format: int64 */
       entryCount: number
       groups: components['schemas']['WorkTimeSummaryGroup'][]
+      /**
+       * Format: int64
+       * @description Number of entries in nodeMinutes.
+       */
+      nodeEntryCount?: number
       nodeId?: components['schemas']['Id']
+      /**
+       * Format: int64
+       * @description Minutes on workflow nodes, which totalMinutes does not include. Nodes that the caller cannot read are left out. Present when the request names no node.
+       */
+      nodeMinutes?: number
       projectId: components['schemas']['Id']
       recordId: components['schemas']['WorkItemId']
       /** Format: int64 */
@@ -3875,6 +4324,9 @@ export interface components {
       | 'agent_question'
       | 'agent_completed'
       | 'agent_failed'
+      | 'work_item_assigned'
+      | 'work_item_node_assigned'
+      | 'work_item_due'
     /** @description Scope notifications to one project. */
     NotificationProjectFilter: components['schemas']['Id']
     /** @description Revision of a project-owned definition release. */
@@ -4189,7 +4641,7 @@ export interface operations {
         'application/json': {
           /**
            * Format: password
-           * @description The account's current password, at most 256 bytes in UTF-8.
+           * @description The account's current password, at most 256 bytes in UTF-8. It is the proof for the change, so the session may be old.
            */
           currentPassword: string
           newPassword: components['schemas']['NewMemberPassword']
@@ -5673,7 +6125,10 @@ export interface operations {
   createSpace: {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Reuse the same request and key after a timeout. Scoped to the tenant and member. Different request parameters for the same successful key return idempotency_conflict. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
       path?: never
       cookie?: never
     }

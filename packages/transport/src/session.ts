@@ -6,6 +6,7 @@ import {
   empty,
   id,
   json,
+  moment,
   read,
   remove,
   send,
@@ -18,8 +19,10 @@ const memberSession: z.ZodMiniType<Schemas['MemberSession']> = z.object({
   tenantId: id,
   memberId: id,
   name: z.string(),
+  login: z.exactOptional(z.string()),
   tenantAdmin: z.boolean(),
-  expiresAt: z.string(),
+  expiresAt: moment,
+  renewableUntil: moment,
   // It goes into a header.
   csrfToken: z.string().check(z.regex(/^[\x21-\x7e]+$/)),
 })
@@ -101,11 +104,17 @@ export function connectSession() {
     readSession: async (signal: Cancellation) => {
       try {
         const { value } = await request('getMemberSession', { signal })
-        const { tenantId, memberId, name, tenantAdmin, csrfToken } =
+        const { tenantId, memberId, name, login, tenantAdmin, csrfToken } =
           memberSession.parse(value)
         // A newer reading owns the token once this one is cancelled.
         if (!signal.aborted) csrf = csrfToken
-        return { tenantId, memberId, name, tenantAdmin }
+        return {
+          tenantId,
+          memberId,
+          name,
+          tenantAdmin,
+          ...(login !== undefined && { login }),
+        }
       } catch (error) {
         if (!signal.aborted) csrf = undefined
         if (error instanceof HttpError && error.status === 401) return null

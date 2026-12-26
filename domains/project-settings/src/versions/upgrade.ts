@@ -17,4 +17,5 @@ export function upgradeText(
     case 'blocked':
       return t('versionMoveStopped', { count: moved })
   }
+  return [state, t('versionMoved', { count: moved })].join(' · ')
 }
