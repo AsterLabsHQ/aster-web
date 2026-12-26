@@ -255,10 +255,10 @@ async function lacks(page: Page) {
     typeId: 'task',
     fields: [
       {
-        id: 'files',
-        key: 'files',
-        name: 'Files',
-        kind: 'attachment',
+        id: 'parts',
+        key: 'parts',
+        name: 'Parts',
+        kind: 'compound',
         readOnly: false,
         required: true,
       },
@@ -267,7 +267,7 @@ async function lacks(page: Page) {
   await pick(page, 'Type').click()
   await page.getByRole('option', { name: 'Task' }).click()
   await expect(form(page).getByRole('alert')).toHaveText(
-    'This type also needs Files, which can’t be entered here yet.',
+    'This type also needs Parts, which can’t be entered here yet.',
   )
   await text(page, 'Title').press('Enter')
   await expect(send(page)).toBeDisabled()
