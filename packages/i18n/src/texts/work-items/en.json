@@ -134,7 +134,7 @@
   "boardMovedLane": "{{record}} moved to {{lane}}",
   "boardMovedBoth": "{{record}} moved to {{column}}, {{lane}}",
   "boardSorted": "Sorted by {{fields}}",
-  "boardAdd": "Add an item to {{column}}",
+  "boardAdd": "New item in {{column}}",
   "boardCollapse": "Collapse {{column}}",
   "boardExpand": "Expand {{column}}",
   "boardLimit": "{{count, number}} / {{limit, number}}",
