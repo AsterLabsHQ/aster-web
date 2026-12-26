@@ -736,6 +736,12 @@ try {
         },
       ],
     },
+    '/open/v1/projects/test/records/batch-transition:targets': {
+      configRevision: 1,
+      items: [
+        { id: recordId, status: 'open', batchAllowed: true, targets: [] },
+      ],
+    },
     '/open/v1/projects/test/records:group': {
       groups: [
         { key: 'true', count: 1 },
