@@ -17,7 +17,7 @@ function LockedField({
   const reading = useFieldReading(page.today, people)
   const display = kindOf(field.type).display(value, reading)
   return (
-    <FormValue label={field.name} emptyText={t('formEmpty')}>
+    <FormValue label={field.name} emptyText={t('gridBlank')}>
       {display ? drawn(display) : value?.kind === 'text' && value.text}
     </FormValue>
   )

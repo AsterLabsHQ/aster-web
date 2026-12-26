@@ -333,6 +333,14 @@ async function depends(page: Page) {
   const effort = form(page).getByRole('group', { name: 'Effort', exact: true })
   await expect(effort).toContainText('3')
   await expect(effort.getByRole('textbox')).toHaveCount(0)
+  // What somebody wrote comes back with the field.
+  await urgent.click()
+  await page.getByRole('option', { name: 'No' }).click()
+  await expect(text(page, 'Effort (optional)')).toHaveValue('8')
+  await expect(form(page).getByText(/^Reason/)).toHaveCount(0)
+  await urgent.click()
+  await page.getByRole('option', { name: 'Yes' }).click()
+  await expect(text(page, 'Reason')).toHaveValue('The fair is in May')
   await send(page).click()
   await expect(form(page)).toHaveCount(0)
   expect(state.seen[0]?.body.values).toEqual({

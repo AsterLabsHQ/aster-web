@@ -124,5 +124,5 @@ export function settleEdits(
   return { values, fields }
 }
 
-export const editedValues = (before: FieldValues, edits: FieldValues) =>
+const editedValues = (before: FieldValues, edits: FieldValues) =>
   new Map([...before, ...edits])

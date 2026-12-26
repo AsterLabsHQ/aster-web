@@ -4,6 +4,18 @@ import type { Condition, Field } from '../api'
 import type { answersOf as answers } from './asked'
 import { conditionOn } from './needs'
 
+export type ConditionEditorProps = {
+  readonly name: string
+  readonly condition: Condition | undefined
+  readonly fields: readonly Field[]
+  // Where the field or answer decides about something else.
+  readonly fieldLabel?: string
+  readonly answerLabel?: string
+  readonly answersOf: (field: Field) => ReturnType<typeof answers>
+  readonly disabled: boolean
+  readonly onChange: (condition: Condition) => void
+}
+
 // Which answer to a field decides, such as about another one that is required then.
 export function ConditionEditor({
   name,
@@ -14,17 +26,7 @@ export function ConditionEditor({
   answersOf,
   disabled,
   onChange,
-}: {
-  readonly name: string
-  readonly condition: Condition | undefined
-  readonly fields: readonly Field[]
-  // Where the field or answer decides about something else.
-  readonly fieldLabel?: string
-  readonly answerLabel?: string
-  readonly answersOf: (field: Field) => ReturnType<typeof answers>
-  readonly disabled: boolean
-  readonly onChange: (condition: Condition) => void
-}) {
+}: ConditionEditorProps) {
   const t = useMessages()
   const field = fields.find(({ id }) => id === condition?.fieldId)
   const choices = (field ? answersOf(field) : []).map(({ equals, label }) => ({

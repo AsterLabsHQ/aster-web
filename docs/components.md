@@ -81,6 +81,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `EntryIcon`                                                    | The symbol of an entry in the navigation of a project                                          | done   |
 | `NoticeBar`                                                    | Says that something on the page waits for a decision, and offers it                            | done   |
 | `FormGroup`                                                    | Controls of a form that belong together, below one label                                       | done   |
+| `FormValue`                                                    | A field of a form that shows its value and cannot be changed                                   | done   |
 | `Block`                                                        | Card with title, actions and body, for workbenches and space home                              | done   |
 | `ViewToolbar` (`@aster/view-query`)                            | [Filter panel, groups, chips and search](view-query.md)                                        | done   |
 | `FilterChip`, `SearchField`                                    | Removable filter button and debounced search input                                             | done   |
@@ -188,6 +189,10 @@ Close in `onConfirm` for an immediate action. When the action takes the opener a
 ### FormGroup
 
 `FormGroup` gives related controls a shared `label` and an optional `error` below them. Pass an `action` as a React node to place a control at the right of the label. The line takes the height of the control and centers both vertically. Only the label names the group. The fields below use the full width, including the space under the action.
+
+### FormValue
+
+`FormValue` stands in a form for a control that nobody can use at the moment. It keeps the label and the height of a control, so the form does not jump when the field closes. The value is text or read-only content. Use it instead of a disabled control when the value is worth reading: its text keeps the full contrast, and a screen reader finds it below the label. Without a value it shows `emptyText`.
 
 ### FormDialog
 

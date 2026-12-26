@@ -4,7 +4,7 @@ import type { Condition, Field, ItemType } from '../api'
 import { isComputed } from '../fields/kinds'
 import type { EntryControls } from '../ordered-editor'
 import { allRules, answersOf, isNeeded, type Asked, type Rule } from './asked'
-import { ConditionEditor } from './condition'
+import { ConditionEditor, type ConditionEditorProps } from './condition'
 import {
   allNeeds,
   conditionOn,
@@ -15,6 +15,33 @@ import {
 import { ruleWords } from './words'
 
 const noRules: ReadonlyMap<Rule, Condition> = new Map()
+
+function RuleEditor({
+  rule,
+  name,
+  condition,
+  fields,
+  answersOf: answers,
+  disabled,
+  onChange,
+}: ConditionEditorProps & { readonly rule: Rule }) {
+  const t = useMessages()
+  const { title, fieldLabel, answerLabel } = ruleWords(t, rule, name)
+  return (
+    <FormGroup label={title}>
+      <ConditionEditor
+        name={name}
+        condition={condition}
+        fields={fields}
+        fieldLabel={fieldLabel}
+        answerLabel={answerLabel}
+        answersOf={answers}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    </FormGroup>
+  )
+}
 
 // A field of a form: when it is required, and when people see it or can change it.
 export function AskedRow({
@@ -128,22 +155,17 @@ export function AskedRow({
           }}
         />
       )}
-      {[...rules].map(([rule, holds]) => {
-        const { title, fieldLabel, answerLabel } = ruleWords(t, rule, name)
-        return (
-          <FormGroup key={rule} label={title}>
-            <ConditionEditor
-              {...editor}
-              fieldLabel={fieldLabel}
-              answerLabel={answerLabel}
-              condition={holds}
-              onChange={(next) => {
-                setRule(rule, next)
-              }}
-            />
-          </FormGroup>
-        )
-      })}
+      {[...rules].map(([rule, holds]) => (
+        <RuleEditor
+          key={rule}
+          {...editor}
+          rule={rule}
+          condition={holds}
+          onChange={(next) => {
+            setRule(rule, next)
+          }}
+        />
+      ))}
     </div>
   )
 }
