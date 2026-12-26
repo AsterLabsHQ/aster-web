@@ -29,7 +29,7 @@
         "jsKiB": 6
       }
     },
-    "jsKiB": 273,
+    "jsKiB": 274,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -149,7 +149,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 94,
+      "jsKiB": 95,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -319,13 +319,6 @@
         "packages/ui": ["@base-ui/react/tabs", "@base-ui/react/switch"]
       }
     },
-    "src/password.tsx": {
-      "jsKiB": 10,
-      "owners": ["domains/identity"],
-      "entries": {
-        "packages/ui": ["@base-ui/react/dialog", "@base-ui/react/input"]
-      }
-    },
     "src/directory.tsx": {
       "jsKiB": 35,
       "owners": ["domains/identity"],
@@ -454,7 +447,7 @@
       }
     },
     "src/personal.tsx": {
-      "jsKiB": 6,
+      "jsKiB": 15,
       "owners": [],
       "entries": {
         "packages/ui": ["@base-ui/react/button"]
@@ -487,6 +480,14 @@
       "owners": ["domains/identity"],
       "entries": {
         "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
+    },
+    "src/password.tsx": {
+      "parent": "src/personal-security.tsx",
+      "jsKiB": 10,
+      "owners": ["domains/identity"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/dialog", "@base-ui/react/input"]
       }
     },
     "src/server/renewal.ts": {

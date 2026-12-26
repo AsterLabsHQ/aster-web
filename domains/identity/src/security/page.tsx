@@ -239,8 +239,7 @@ export function SecuritySection({
           remove={remove}
           onClosed={(confirmed) => {
             setAction(undefined)
-            // Restore focus before the row disappears, so ActionList can move it.
-            if (confirmed) removed(action)
+            if (confirmed) void removed(action)
           }}
         />
       )}

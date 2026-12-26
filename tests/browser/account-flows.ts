@@ -308,8 +308,8 @@ async function lastMethod(page: Page) {
 async function renewal(page: Page) {
   const start = Date.parse('2026-12-26T12:00:00Z')
   const hour = 3_600_000
-  await page.clock.install({ time: new Date(start - 60_000) })
-  await page.clock.pauseAt(new Date(start))
+  // The page needs a running clock until it is there. Opening it counts as activity for five minutes.
+  await page.clock.install({ time: new Date(start - 180_000) })
   let expiresAt = new Date(start + 4 * hour + 60_000).toISOString()
   const session = () => ({
     ...member,
@@ -328,6 +328,7 @@ async function renewal(page: Page) {
   await expect(page.getByRole('heading', { name: 'Spaces' })).toBeVisible({
     timeout: 20_000,
   })
+  await page.clock.pauseAt(new Date(start))
   await page.clock.runFor(60_000)
   expect(renewals).toBe(0)
   await page.clock.runFor(1)

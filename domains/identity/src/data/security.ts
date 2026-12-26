@@ -116,21 +116,23 @@ export function useSecurity(
   }
 
   // A confirmed action may also have ended sessions opened by the same account or service.
-  function removed(action: Removal) {
-    if (action.kind === 'link') {
+  // The rows leave with the answer, when the focus is back in the list.
+  async function removed(action: Removal) {
+    await Promise.all([
+      sessions.refresh(),
+      action.kind === 'link' && links.refresh(),
+    ])
+    if (action.kind === 'link')
       links.change((value) => ({
         ...value,
         linked: value.linked.filter((link) => link.connectionId !== action.id),
       }))
-      void links.refresh()
-    } else {
+    else
       sessions.change((value) =>
         value.filter((one) =>
           action.kind === 'others' ? one.current : one.id !== action.id,
         ),
       )
-    }
-    void sessions.refresh()
   }
   return {
     signedIn,
