@@ -2,7 +2,8 @@ import type { Definition, Edit, Field, FieldBinding, ItemType } from '../api'
 import { fieldsOf } from '../bindings'
 import { same } from '../changes'
 import { editOf } from '../edit-of'
-import { editorOf, type DefaultInput } from './editors'
+import { editorOf } from './editors'
+import type { DefaultInput } from './values'
 
 // No entry means "take the latest". An entry without a value means "clear".
 export type Changes = readonly {

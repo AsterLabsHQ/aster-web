@@ -93,7 +93,9 @@ Without a form of its own, a new item shows every field of its type. An administ
 
 Each type can give new items a different starting value for the same field. The list shows how many defaults each type has. Publishing a change leaves existing items as they are.
 
-- **The dialog** offers text, Markdown source, links, numbers, percentages, single and multiple choices, tags, yes or no, dates and date ranges. Both “No” and zero count as values. Clear a value to remove the default, even if the field is required.
+- **The dialog** offers text, Markdown source, links, numbers, percentages, single and multiple choices, tags, yes or no, dates and date ranges. Both “No” and zero count as values.
+- **To remove a default**, empty the text, choose “No default” for yes or no, or clear the selection in the option or date picker. Even a required field can start empty. A separate “Clear” button appears below a compound default or a saved value that no longer fits, until you change it.
+- **Numbers** use plain decimals. Trailing zeros are fine. If saving would round a number, the dialog asks for a change. Links get the same HTTP or HTTPS check as on a work item. The server makes the final check.
 - **Members, attachments and formulas** have no defaults. A compound default set elsewhere can stay or be removed here.
 - **Choices** must be available and have no suboptions. Disabling a parent also disables every option below it. Enter tags one per line, keeping spaces and commas inside a tag.
 - **Removing an option** in Fields leaves any default that uses it in the draft. The publish preview names the type and field that need attention. Open Default values and change or clear the value. The dialog also flags any other value that no longer fits its field before saving.

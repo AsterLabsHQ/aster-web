@@ -989,6 +989,7 @@ async function defaults(page: Page) {
     { id: 'high', label: 'High' },
   ]
   const risk = { fieldId: 'risk', required: true }
+  const outdated = { ...risk, defaultValue: 'removed' }
   for (const one of [state.draft, state.published]) {
     one.fields.push({
       id: risk.fieldId,
@@ -997,7 +998,7 @@ async function defaults(page: Page) {
       kind: 'select',
       options,
     })
-    one.types[0]?.fieldBindings.push(risk)
+    one.types[0]?.fieldBindings.push(one === state.draft ? outdated : risk)
   }
   await open(page)
   await section(page, 'Default values').click()
@@ -1008,6 +1009,15 @@ async function defaults(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Default values for Story' })
   const goal = dialog.getByRole('textbox', { name: 'Goal', exact: true })
   const urgent = dialog.getByRole('combobox', { name: 'Urgent', exact: true })
+  const choice = dialog.getByRole('combobox', { name: 'Risk', exact: true })
+  await expect(choice).toHaveText('Unavailable option')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Risk: An option is unavailable')
+  await button(dialog, 'Clear').click()
+  await expect(button(dialog, 'Clear')).toHaveCount(0)
+  await expect(choice).toHaveText('No default')
+  await expect(choice).toBeFocused()
+  await expect(choice).toBeInViewport({ ratio: 1 })
   await expect(urgent).toHaveText('No default')
   await goal.fill('Ship a sample')
   await choose(page, 'Risk', 'Low')
@@ -1030,9 +1040,10 @@ async function defaults(page: Page) {
 
   await edit.click()
   await expect(goal).toHaveValue('Ship a sample')
-  await expect(dialog.getByRole('combobox', { name: 'Risk' })).toHaveText('Low')
+  await expect(choice).toHaveText('Low')
   await expect(urgent).toHaveText('No')
-  await button(dialog, 'Clear default for Urgent').click()
+  await choose(page, 'Urgent', 'No default')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
   await expect(urgent).toHaveText('No default')
   await button(dialog, 'Save').click()
   await expect(dialog).toHaveCount(0)
@@ -1043,6 +1054,18 @@ async function defaults(page: Page) {
     { fieldId: 'urgent' },
     { ...risk, defaultValue: 'low' },
   ])
+
+  await edit.click()
+  await goal.clear()
+  await choice.click()
+  await button(page, 'Clear selection').click()
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(choice).toHaveText('No default')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(line).toContainText('0 defaults')
+  await expect(line).not.toContainText('Changed')
+  expect(bindings()).toEqual(state.published.types[0]?.fieldBindings)
 }
 
 async function itemPage(page: Page) {

@@ -1,8 +1,6 @@
 import { expect, it } from 'vitest'
-import {
-  isAmount,
-  isWebAddress,
-} from '../../domains/work-items/src/fields/numbers'
+import { isAmount } from '../../domains/work-items/src/fields/numbers'
+import { isWebAddress } from '../../packages/ui/src/text-checks'
 
 it.each(['0', '8', '1.5', '0.25', '8760', '8759.99'])(
   'accepts %j as an estimate',

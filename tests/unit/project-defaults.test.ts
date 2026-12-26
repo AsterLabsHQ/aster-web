@@ -13,7 +13,7 @@ import {
   linesOf,
   type Changes,
 } from '../../domains/project-settings/src/defaults/edit'
-import type { DefaultInput } from '../../domains/project-settings/src/defaults/editors'
+import type { DefaultInput } from '../../domains/project-settings/src/defaults/values'
 import { putField } from '../../domains/project-settings/src/fields/edit'
 import {
   fieldOf,
@@ -148,40 +148,55 @@ it('counts JSON bytes for text and UTF-8 source bytes for Markdown', () => {
   check('rich_text', 'a\u0085b', false)
 })
 
-it('checks numbers and the inclusive percentage limits before rounding', () => {
-  for (const value of ['-3.5', '1e2', '0.' + '0'.repeat(1022)])
+it('checks plain decimals and inclusive percentage limits before rounding', () => {
+  for (const value of ['-3.5', '-0.00', '100.50', '0.' + '0'.repeat(1022)])
     check('number', value, true)
   for (const value of [
     '0x10',
     '1.',
     'NaN',
     'Infinity',
-    '1e309',
-    '0e1025',
+    '1e2',
     '0.' + '0'.repeat(1023),
   ])
     check('number', value, false)
-  for (const value of ['0', '10e1', '100.00']) check('percentage', value, true)
+  for (const value of ['0', '100', '100.00']) check('percentage', value, true)
   for (const value of ['-0.1', '101', '100.00000000000000001'])
     check('percentage', value, false)
   check('number', '9007199254740993', false)
   check('percentage', '99.999999999999999999', false)
-  check('number', '1.25e-12', true)
+  const { line, enter } = draft([field('number')], [{ fieldId: 'number' }])
+  expect(line('number', enter('number', '1.25e-12')).problem).toBe(
+    'defaultNumber',
+  )
+  expect(line('number', enter('number', '1.00000000000000001')).problem).toBe(
+    'defaultPrecision',
+  )
 })
 
-it('accepts only absolute HTTP links with valid hosts, ports and escapes', () => {
-  check('url', 'http://[::1]:65535/path?q=a#b', true)
+it('opens and saves exact decimals even when JSON uses an exponent', () => {
+  for (const [text, value] of [
+    ['0.00000000000125', 1.25e-12],
+    ['1000000000000000000000', 1e21],
+  ] as const) {
+    const { line } = draft(
+      [field('number')],
+      [{ fieldId: 'number', defaultValue: value }],
+    )
+    expect(line('number')).toMatchObject({ input: text, problem: undefined })
+    check('number', text, true)
+  }
+})
+
+it('checks HTTP links like the work item form', () => {
+  check('url', 'http://example.org:8080/path?q=a#b', true)
   for (const value of [
     '/path',
     'ftp://example.org',
     'https://',
     'https://user@example.org',
-    'http://[::gg]',
-    'https://example.org:65536',
     'https://example.org/a b',
     'https://example.org\\more',
-    'https://example.org/%x',
-    'https://example.org/%#20',
   ])
     check('url', value, false)
 })
