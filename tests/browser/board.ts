@@ -264,14 +264,14 @@ async function keyboard(page: Page, book: string) {
   await page.keyboard.press('Enter')
   await expect(page.getByText('Opened WEB-1', { exact: true })).toBeVisible()
   await page.keyboard.press('Shift+Tab')
-  await expect(button(page, 'Add an item to In progress')).toBeFocused()
+  await expect(button(page, 'New item in In progress')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
   await expect(button(page, 'Collapse In progress')).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(button(page, 'Add an item to In progress')).toBeFocused()
+  await expect(button(page, 'New item in In progress')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(
-    page.locator('output').filter({ hasText: 'Add an item to In progress' }),
+    page.locator('output').filter({ hasText: 'New item in In progress' }),
   ).toBeVisible()
 }
 
@@ -460,7 +460,7 @@ async function insert(
   await active(list, /^WEB-1\b/)
   const check = await reading(page, list, 'WEB-2', settleScroll)
   // Deliver the insertion while focus stays on the list.
-  await button(page, 'Add an item to In progress').dispatchEvent('click')
+  await button(page, 'New item in In progress').dispatchEvent('click')
   const updated = page.getByRole('listbox', { name: 'In progress 4,001' })
   await expect(updated).toBeFocused()
   await expect(card(page, 4037)).toBeVisible()
@@ -483,7 +483,7 @@ async function prepend(
     (el) => el.getBoundingClientRect().top,
   )
   await list.focus()
-  await button(page, 'Add an item to In progress').dispatchEvent('click')
+  await button(page, 'New item in In progress').dispatchEvent('click')
   const updated = page.getByRole('listbox', { name: 'In progress 4,001' })
   await expect(updated).toBeFocused()
   await expect(card(page, 4037)).toBeVisible()
@@ -1408,7 +1408,7 @@ async function arrival(page: Page, book: string) {
   await beginDrag(page, 4001)
   await moveTo(page, 2)
   await checkLine(page, 1, 2)
-  await button(page, 'Add an item to In progress').dispatchEvent('click')
+  await button(page, 'New item in In progress').dispatchEvent('click')
   await expect(card(page, 4037)).toBeVisible()
   await checkLine(page, 4037, 1)
   await page.mouse.up()
@@ -1536,7 +1536,7 @@ async function laneAnchor(
     }
   })
   const before = await scroll.evaluate((el) => el.scrollTop)
-  await button(page, 'Add an item to Ava').dispatchEvent('click')
+  await button(page, 'New item in Ava').dispatchEvent('click')
   await expect(
     list(page, /^In progress Ava 2$/).getByRole('option', { name: /^WEB-/ }),
   ).toHaveCount(2)
@@ -1972,9 +1972,9 @@ async function laneCommands(page: Page, book: string) {
   const origin = list(page, /^In progress Ava /)
   await origin.focus()
   await page.keyboard.press('Shift+Tab')
-  await expect(button(page, 'Add an item to Ava')).toBeFocused()
+  await expect(button(page, 'New item in Ava')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
-  await expect(button(page, 'Add an item to In progress')).toBeFocused()
+  await expect(button(page, 'New item in In progress')).toBeFocused()
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await active(origin, /^WEB-1\b/)
