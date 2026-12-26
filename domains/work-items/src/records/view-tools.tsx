@@ -117,6 +117,7 @@ export function useViewTools(
   const conflict = failure === 'stale' || base?.revision !== current?.revision
   const fixed = base?.scope === 'fixed'
   const canStoreGroup = canSaveGrouping(type, draft)
+  const groupHint = canStoreGroup ? undefined : t('savedGroupUnsupported')
   const canSave =
     current !== undefined &&
     base !== undefined &&
@@ -326,6 +327,7 @@ export function useViewTools(
     change,
     bar,
     question: viewQuestion(projectId, type, base, draft, chosen),
+    groupHint,
     onQuickMissing: lostQuick,
     dialog: panel !== 'menu' && editing,
     trailing: (
@@ -375,23 +377,6 @@ export function useViewTools(
     ),
     notice: (
       <>
-        {!canStoreGroup && (
-          <NoticeBar
-            label={t('savedViews')}
-            text={t('savedGroupUnsupported')}
-            icon="CircleAlert"
-          >
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                change({ ...draft, query: { ...draft.query, group: [] } })
-              }}
-            >
-              {t('panelRemoveItem')}
-            </Button>
-          </NoticeBar>
-        )}
         {missing && (
           <NoticeBar
             label={t('savedQuick')}
@@ -414,7 +399,7 @@ export function useViewTools(
             label={t('savedViews')}
             icon={notice.icon}
             text={dirty && !conflict ? messages.dirty.text : notice.text}
-            detail={notice.detail}
+            detail={notice.detail ?? groupHint}
             error={
               conflict && readFailed ? (
                 <ErrorMessage>{t('recordFailed')}</ErrorMessage>

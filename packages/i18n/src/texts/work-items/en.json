@@ -112,7 +112,7 @@
   "flowDue": "Due date",
   "pathLabel": "Location",
   "pathMore": "More locations",
-  "savedGroupUnsupported": "You can save grouping on a board by status or a single-choice field.",
+  "savedGroupUnsupported": "A view doesn’t keep this grouping. It can only keep a board grouped by status or a single-choice field.",
   "itemsSortedOrder": "Clear the sort to move items by hand",
   "itemsStalePlace": "That position is no longer available. The order has been refreshed.",
   "itemsNotMoved": "Couldn’t move the item",

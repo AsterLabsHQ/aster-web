@@ -7,7 +7,7 @@ const button = (scope: Page | Locator, name: string | RegExp) =>
   scope.getByRole('button', { name, exact: typeof name === 'string' })
 const story = (number: number) => 'Story number ' + String(number)
 const board = (page: Page) =>
-  page.getByRole('group', { name: 'Board', exact: true })
+  page.getByRole('group', { name: 'Work item board', exact: true })
 const column = (page: Page, name: string, count: number) =>
   board(page).getByRole('listbox', {
     name: name + ' ' + String(count),
@@ -27,7 +27,15 @@ const open = rowsInAll - doing
 type Server = Awaited<ReturnType<typeof serveList>>
 async function show(
   page: Page,
-  { role, prepare }: { role?: string; prepare?: (server: Server) => void } = {},
+  {
+    role,
+    prepare,
+    counts: [first, second] = [open, doing],
+  }: {
+    role?: string
+    prepare?: (server: Server) => void
+    counts?: readonly [number, number]
+  } = {},
 ) {
   await page.setViewportSize({ width: 1600, height: 900 })
   const server = await serveList(page, role)
@@ -36,7 +44,8 @@ async function show(
   await page
     .getByRole('tab', { name: 'Board', exact: true })
     .click({ timeout: 20_000 })
-  await expect(column(page, 'Open', open)).toBeVisible()
+  await expect(column(page, 'Open', first)).toBeVisible()
+  await expect(column(page, 'In progress', second)).toBeVisible()
   return server
 }
 
@@ -140,8 +149,12 @@ async function drags(page: Page) {
   await expect(board(page).locator('[data-forbidden]')).toHaveCount(0)
   await expect.poll(() => state.batches).toHaveLength(1)
   // It stands behind the card where it was dropped.
-  const at = state.rows.findIndex(({ title }) => title === story(1))
-  expect(state.rows[at + 1]?.title).toBe(story(2))
+  const order = state.rows.filter(({ status }) => status === 'doing')
+  expect(order.slice(0, 3).map(({ title }) => title)).toEqual([
+    story(1),
+    story(2),
+    story(4),
+  ])
 }
 
 async function refuses(page: Page) {
@@ -156,12 +169,11 @@ async function refuses(page: Page) {
   await expect(column(page, 'In progress', doing)).toBeVisible()
   expect(state.batches).toEqual([])
   // Somebody took the neighbor away. The order is read again.
-  const first = state.rows[0]
-  if (!first) throw Error('LIST_SHORT')
-  const fourth = state.rows[3]
-  if (!fourth) throw Error('LIST_SHORT')
   state.beforeSave = () => {
-    state.hidden.add(fourth.id)
+    for (const { id } of [state.rows[3], state.rows[6]].flatMap(
+      (one) => one ?? [],
+    ))
+      state.hidden.add(id)
   }
   await card(page, story(1)).click({ modifiers: ['Control'] })
   await page.keyboard.press('Escape')
@@ -179,17 +191,16 @@ async function asksForm(page: Page) {
     prepare: ({ item }) => {
       item.record.status = 'doing'
     },
-  }).catch(() => {
-    throw Error('BOARD_FORM_START')
+    counts: [open - 1, doing + 1],
   })
   await send(page, record.title, 'Closed')
-  const dialog = page.getByRole('dialog', { name: /Closed/ })
+  const dialog = page.getByRole('dialog', { name: 'Close the story' })
   await button(dialog, 'Cancel').click()
   await expect(dialog).toHaveCount(0)
   expect(state.batches).toEqual([])
   await send(page, record.title, 'Closed')
   await dialog.getByRole('textbox', { name: 'Reason' }).fill('It is done')
-  await dialog.getByRole('button').last().click()
+  await button(dialog, 'Move').click()
   await expect(column(page, 'Closed', 1)).toContainText(record.title)
   expect(state.rows.find(({ id }) => id === record.id)?.values.reason).toBe(
     'It is done',
@@ -225,17 +236,18 @@ async function groups(page: Page) {
   await page.keyboard.press('Escape')
   const head = (name: RegExp) => table(page).getByRole('row', { name })
   const web = head(/^Web/)
-  await expect(web).toHaveAttribute('aria-expanded', 'true')
+  const fold = web.getByRole('button')
+  await expect(fold).toHaveAttribute('aria-expanded', 'true')
   await expect(web).toContainText('120')
   expect(state.groupings.at(-1)?.groupBy).toEqual({ fieldId: 'area' })
   await expect(row(page, story(1))).toBeVisible()
   await expect(row(page, story(2))).toHaveCount(0)
   // A closed group leaves the rows of the next one.
-  await web.getByRole('button').click()
-  await expect(web).toHaveAttribute('aria-expanded', 'false')
+  await fold.click()
+  await expect(fold).toHaveAttribute('aria-expanded', 'false')
   await expect(row(page, story(1))).toHaveCount(0)
   await expect(row(page, story(2))).toBeVisible()
-  await web.getByRole('button').click()
+  await fold.click()
   await expect(row(page, story(1))).toBeVisible()
 
   // An edit takes the item to its new group.
@@ -305,15 +317,24 @@ async function adds(page: Page) {
   // The server puts a new item into the first status, so no column offers one.
   await expect(board(page).getByText('New item')).toHaveCount(0)
   await button(page, 'Group').click()
-  await page.getByRole('option', { name: 'Area' }).click()
+  await page.getByRole('option', { name: 'Urgent' }).click()
   await page.keyboard.press('Escape')
-  await expect(column(page, 'App', 120)).toBeVisible()
-  expect(state.groupings.at(-1)?.groupBy).toEqual({ fieldId: 'area' })
-  await button(board(page), 'Add an item to App').click()
+  await expect(column(page, 'Yes', 1)).toContainText(record.title)
+  await expect(column(page, 'No value', rowsInAll - 1)).toBeVisible()
+  expect(state.groupings.at(-1)?.groupBy).toEqual({ fieldId: 'urgent' })
   const dialog = page.getByRole('dialog', { name: 'New Story' })
-  await expect(dialog.getByText('App', { exact: true })).toBeVisible({
-    timeout: 20_000,
-  })
+  const urgent = dialog.getByRole('combobox', { name: /^Urgent/ })
+  await button(board(page), 'Add an item to Yes').click()
+  await expect(urgent).toHaveText('Yes', { timeout: 20_000 })
+  await dialog.getByRole('textbox', { name: 'Title' }).fill('Ask the bank')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  // The text stays for the next try, and the value is the one of the new column.
+  await button(board(page), 'Add an item to No').click()
+  await expect(urgent).toHaveText('No')
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveValue(
+    'Ask the bank',
+  )
 }
 
 export const boardFlows = [

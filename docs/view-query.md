@@ -216,6 +216,7 @@ One press never opens two popups. While a filter, a sort or a grouping is empty,
 - **Sort panel.** A popover of 400 px with up to 3 rows: a grip, the field, the direction and a remove button. The first row decides first. A field can be used once.
 - **The direction** is worded for the kind of field: "A → Z", "1 → 9", "Earliest first", or "First to last" for options in their own order.
 - **Group panel.** The same with up to 3 levels and without a direction. The order of the groups follows the field.
+- **A single group.** A caller whose server counts one field at a time passes `singleGroup`. The panel then holds one field and its remove button. `groupHint` stands below it, for example when a view cannot keep the grouping.
 - **Both panels** start with the field list while they are empty. Only rows with a field reach the caller. At three rows, Add is disabled and the panel explains the limit. An unknown field appears in `destructive-text` and can only be removed.
 - **`ReorderList`** in `@aster/ui` holds the rows. Drag the grip, open its move menu, or focus it and use `ArrowUp` and `ArrowDown`. The dragged row follows the pointer, and the others make room with `transition-transform` in `duration-base`. `Escape` cancels a drag. The list scrolls at its edges. A move is announced, such as "Due date, position 1 of 3". Reduced motion moves the rows without a transition.
 - **A click on a column header** replaces the whole sort, and the toolbar shows it. The caller wires this.

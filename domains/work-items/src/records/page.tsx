@@ -29,12 +29,20 @@ import type {
 } from '../types'
 import { useSaves } from '../use-saves'
 import { isSorted } from './view'
-import { MoveDialog } from './move-dialog'
+import { createPart } from '../part'
+import { PartLoader } from '../part-loader'
+import type { MoveContext } from './move-dialog'
 import { canFilter, groupBy, sortKey } from './question'
 import { useRecordList } from './use-list'
 import { useViewTools, type ViewSelection } from './view-tools'
 import type { SavedViewsApi } from './view-types'
 import { isCalendar } from '../view-looks'
+
+// What a move asks for, such as the form of a step. Most moves ask nothing.
+function loadMoves() {
+  return import('./move-dialog')
+}
+const moves = createPart<MoveContext>(loadMoves)
 
 export type RecordListPageProps = {
   readonly api: Pick<RecordsApi, 'members' | 'change' | 'newKey' | 'readStep'> &
@@ -219,6 +227,7 @@ export function RecordListPage({
           board: list.board,
           days: list.days,
           rules: list.rules,
+          groupHint: tools.groupHint,
           onBulkChange: readOnly ? undefined : list.changeAll,
           onCreate: readOnly ? undefined : create,
         }}
@@ -249,9 +258,10 @@ export function RecordListPage({
       />
       {tools.dialog}
       {list.prompt && (
-        <MoveDialog
-          prompt={list.prompt}
+        <PartLoader
+          part={moves}
           context={{
+            prompt: list.prompt,
             api,
             type,
             people: schema.people,

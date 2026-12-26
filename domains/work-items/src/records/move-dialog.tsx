@@ -33,7 +33,8 @@ export type MovePrompt =
       readonly count: number
       readonly answer: (accepted: boolean) => void
     }
-type Context = {
+export type MoveContext = {
+  readonly prompt: MovePrompt
   readonly api: Pick<RecordsApi, 'readStep'>
   readonly page: EditorPage
   readonly people: WorkItemPeople
@@ -48,7 +49,7 @@ function PinnedStep({
   context,
 }: {
   prompt: AskStep
-  context: Context
+  context: MoveContext
 }) {
   const t = useMessages()
   const { place, revision, to, answer } = prompt
@@ -113,13 +114,8 @@ function PinnedStep({
   )
 }
 
-export function MoveDialog({
-  prompt,
-  context,
-}: {
-  prompt: MovePrompt
-  context: Context
-}) {
+export default function MoveDialog({ context }: { context: MoveContext }) {
+  const { prompt } = context
   const t = useMessages()
   if (prompt.kind === 'step')
     return (

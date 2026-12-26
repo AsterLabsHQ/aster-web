@@ -59,6 +59,7 @@ function fieldTarget(row: OrderRow): Target {
 export function OrderPanel({
   mode,
   singleGroup,
+  groupHint,
   fields,
   labels,
   query,
@@ -66,6 +67,7 @@ export function OrderPanel({
 }: {
   mode: Mode
   singleGroup?: boolean | undefined
+  groupHint?: string | undefined
   fields: readonly ViewField[]
   labels: PanelLabels & { order: OrderLabels }
   query: ViewQuery
@@ -224,7 +226,7 @@ export function OrderPanel({
   }
   if (single)
     return (
-      <FilterLayout>
+      <FilterLayout hint={groupHint}>
         {items.map((item) => (
           <Box key={item.id} className="flex items-center gap-2">
             {render(item)}

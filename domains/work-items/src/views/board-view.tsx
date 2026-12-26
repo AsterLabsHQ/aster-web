@@ -16,16 +16,12 @@ import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem, WorkItemField, WorkItemGroup } from '../types'
 import { datesOf } from '../values'
 import { useJoinValues } from '../join-values'
-import {
-  currentStatus,
-  type BoardContext,
-  type ViewContext,
-} from '../view-props'
+import { currentStatus, type BoardContext } from '../view-props'
 import { useFieldCell } from './cell-content'
 import { useSelection } from './selection'
 
-function useCard(context: ViewContext) {
-  const { schema, today } = context
+function useCard(context: BoardContext) {
+  const { schema, today, board } = context
   const t = useMessages()
   const texts = useDateTexts(today)
   const reading = useFieldReading(today, schema.people)
@@ -75,8 +71,9 @@ function useCard(context: ViewContext) {
       title: item.title,
       type: item.type,
       priority: urgency?.kind === 'options' ? urgency.options[0] : undefined,
+      // The column already tells the value of its own field.
       facts: schema.card.flatMap((id): BoardFact[] => {
-        const field = fields.find((one) => one.id === id)
+        const field = fields.find((one) => one.id === id && id !== board.field)
         const shown = field && content(item, field)
         return shown
           ? [

@@ -504,6 +504,8 @@ export async function serveList(page: Page, role = 'editor') {
   function change(row: Row, body: Change) {
     row.title = body.title ?? row.title
     row.status = body.status ?? row.status
+    if (body.status === 'closed' && state.archiving.has(row.id))
+      state.archived.add(row.id)
     for (const [key, value] of Object.entries({
       ...body.values,
       ...body.transitionValues,
@@ -609,8 +611,6 @@ export async function serveList(page: Page, role = 'editor') {
           items: items.map((body) => {
             const row = byId.get(body.id)
             if (!row) throw Error('LIST_MISSING_RECORD')
-            if (body.status === 'closed' && state.archiving.has(row.id))
-              state.archived.add(row.id)
             return change(row, body)
           }),
         } satisfies Api['WorkItemBatchResult'],

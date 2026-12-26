@@ -112,7 +112,7 @@
   "flowDue": "截止日期",
   "pathLabel": "当前位置",
   "pathMore": "更多上级页面",
-  "savedGroupUnsupported": "看板只能保存按状态或单选字段的分组。",
+  "savedGroupUnsupported": "视图不会保存这个分组。只有按状态或单选字段分组的看板能保存。",
   "itemsSortedOrder": "清除排序后才能手动调整顺序",
   "itemsStalePlace": "这个位置已不存在，顺序已刷新。",
   "itemsNotMoved": "未能移动工作项",

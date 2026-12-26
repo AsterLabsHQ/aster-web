@@ -226,8 +226,9 @@ export function NewItemDialog({
     <FormDialog
       open={open}
       onOpenChange={() => {
-        // Reopening a draft on another day keeps what the person wrote.
-        setCanStart(entry.edits.size === 0)
+        // A draft keeps what the person wrote. The day or the column is the one
+        // where they ask for it the next time.
+        setCanStart(true)
         forgetRefusal()
         setMade(undefined)
         onClose()
