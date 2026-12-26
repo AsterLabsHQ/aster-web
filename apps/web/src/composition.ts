@@ -20,8 +20,7 @@ export type Api = {
 export async function bootstrap() {
   const config = await loadConfig()
   const calls = connectSession()
-  // The server has no renewal. Reading the session again keeps what is on the
-  // screen while the same person is signed in.
+  // Rechecking identity after a refusal must not extend the session.
   const session = new Session({
     verify: calls.readSession,
     renew: calls.readSession,

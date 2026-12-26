@@ -3,8 +3,16 @@ import type { Space, Workspace } from './places'
 
 export type SpaceRole = 'admin' | 'member'
 export type ProjectRole = 'admin' | 'editor' | 'viewer'
-export type Person = { readonly id: string; readonly name: string }
-export type Member<Role> = Person & { readonly role: Role }
+export type Person = {
+  readonly id: string
+  readonly name: string
+  readonly kind?: string
+}
+export type Member<Role> = Person & {
+  readonly role: Role
+  readonly kind: string
+  readonly disabled: boolean
+}
 export type MemberRefusal =
   | 'forbidden'
   | 'gone'

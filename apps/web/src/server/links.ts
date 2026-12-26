@@ -50,7 +50,9 @@ export function openLinks({ token, guard }: Server): LinksApi {
       )
       return {
         items: groups.flatMap(({ items }) =>
-          items.map(({ id, title }) => ({ id, title })),
+          items
+            .filter((hit) => hit.kind === 'work_item')
+            .map(({ id, title }) => ({ id, title })),
         ),
         partial: groups.some(({ nextCursor }) => nextCursor !== undefined),
       }

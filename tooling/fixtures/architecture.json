@@ -815,6 +815,25 @@
   "packages/i18n/src/en.ts": {
     "ARCH-HEAVY import a from \"./texts/web/en.json\"": "^import a from \"./texts/web/zh-CN.json\""
   },
+  "packages/i18n/src/index.ts": {
+    "ARCH-LOADER import(\"./en-items\"); import(\"./zh-CN-settings\")": "^import(\"./en-other\")",
+    "ARCH-HEAVY import type en from \"./en-items\"": [
+      "^import en from \"./en-items\"",
+      "^import zh from \"./zh-CN-settings\""
+    ]
+  },
+  "packages/i18n/src/zh-CN-items.ts": {
+    "ARCH-HEAVY import a from \"./texts/search/zh-CN.json\"": "^import a from \"./texts/search/en.json\""
+  },
+  "packages/i18n/src/en-settings.ts": {
+    "ARCH-HEAVY import a from \"./texts/project-settings/en.json\"": "^import a from \"./texts/project-settings/zh-CN.json\""
+  },
+  "packages/i18n/src/en-other.ts": {
+    "ARCH-HEAVY import type a from \"./texts/search/en.json\"": "^import a from \"./texts/search/en.json\""
+  },
+  "packages/i18n/src/stories.ts": {
+    "ARCH-HEAVY import {loadTexts} from \"./index\"": "^import en from \"./en-settings\""
+  },
   "packages/i18n/src/texts/web/index.ts": {
     "ARCH-HEAVY import type en from \"./en.json\"": "^import en from \"./en.json\""
   }

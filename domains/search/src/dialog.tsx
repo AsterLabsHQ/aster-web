@@ -82,6 +82,13 @@ function Results({
   const text = query.trim().slice(0, mostText)
   const { shown, busy, onRetry } = useSearch(api, opening, text)
   const recent = shown?.query === ''
+  function itemDetail({ displayCode, projectId }: FoundItem) {
+    const project = projectName(projectId)
+    if (displayCode === undefined) return project
+    return project === undefined
+      ? displayCode
+      : t('timelineLinkSummary', { value: displayCode, summary: project })
+  }
   function hit(
     found: Found,
     to: NavTarget,
@@ -107,7 +114,7 @@ function Results({
     if (partial) return t('searchPartial')
     if (items.length > 0 || projects.length > 0) return undefined
     if (recent) return t('searchStart')
-    // The server compares so few letters only with the start of a title.
+    // Short queries only match title and code prefixes.
     return lengthOf(text) < 3 ? t('searchShort') : t('searchNone')
   }
   return (
@@ -136,7 +143,7 @@ function Results({
           hits: (shown?.result.items ?? []).map((item) => ({
             ...hit(item, linkToItem(item)),
             mark: item.done ? <CircleCheck /> : <Bookmark />,
-            detail: projectName(item.projectId),
+            detail: itemDetail(item),
           })),
         },
         {

@@ -1,8 +1,10 @@
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { cva } from 'class-variance-authority'
-import { useRef, type ReactNode, type RefObject } from 'react'
+import { useContext, useRef, type ReactNode, type RefObject } from 'react'
 import { Brand, button } from './controls'
+import { isThere } from './input-focus'
+import { PageContext } from './page-context'
 import { OverlayHost, useScope } from './scope'
 import { DialogScrim } from './scrim'
 import { SpinnerArc } from './spinner'
@@ -38,6 +40,15 @@ export function DialogFrame({
 }) {
   const { host } = useScope()
   const layer = useRef<HTMLDivElement>(null)
+  const page = useContext(PageContext)
+  function returnTo() {
+    const target = finalFocus?.current
+    if (target && isThere(target)) return target
+    // What the dialog did took away the button that opened it. Left to itself, the dialog
+    // would look for a control in the page.
+    page?.current?.focus()
+    return page === undefined
+  }
   return (
     <BaseDialog.Portal
       ref={layer}
@@ -47,7 +58,7 @@ export function DialogFrame({
       <DialogScrim />
       <BaseDialog.Popup
         initialFocus={initialFocus}
-        finalFocus={finalFocus}
+        finalFocus={finalFocus && returnTo}
         className={popup({ size })}
       >
         <OverlayHost host={layer}>

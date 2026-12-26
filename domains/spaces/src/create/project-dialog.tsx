@@ -65,7 +65,6 @@ export function NewProjectDialog({
   const [includeSampleData, setIncludeSampleData] = useState(false)
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<PlaceRefusal>()
-  // The same payload keeps its key, so retrying never creates two projects.
   const { keyFor } = useSendKey(api.newKey)
   const selected =
     templates === undefined

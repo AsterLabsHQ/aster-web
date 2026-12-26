@@ -1,4 +1,5 @@
-import { createMessages, type Plain } from '../../catalog'
+import type { Plain } from '../../catalog'
+import { createLaterMessages } from '../../later'
 import type * as shared from '../shared'
 import type en from './en.json'
 
@@ -37,8 +38,6 @@ export type Variables = {
   boardExpand: { column: string }
   boardLimit: { count: number; limit: number }
   boardExceeded: { count: number; over: number }
-  reorderMove: { name: string }
-  reorderPosition: { name: string; position: number; total: number }
   viewSortCount: { count: number }
   viewGroupCount: { count: number }
   viewDirection: { name: string }
@@ -85,7 +84,6 @@ export type Variables = {
   timelineStatScheduled: { count: number }
   timelineStatEstimate: { hours: number }
   timelineStatUnscheduled: { count: number }
-  peopleSome: { count: number; total: number }
   peopleWaitingCount: { count: number }
   timelineNoDates: { title: string }
   timelineBarName: { title: string; start: string; end: string }
@@ -120,7 +118,7 @@ export type Variables = {
 
 export type Message = shared.Message | Plain<keyof typeof en, Variables>
 
-export const useMessages = createMessages<
+export const useMessages = createLaterMessages<
   Message,
   shared.Variables & Variables
->()
+>('items')

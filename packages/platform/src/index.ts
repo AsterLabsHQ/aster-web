@@ -1,3 +1,4 @@
+export { defer, useDeferred, type Deferred } from './deferred'
 export { queryScope, type Principal } from './query-cache'
 export { ResourceOwner, type CancellationSignal } from './resource-owner'
 export {

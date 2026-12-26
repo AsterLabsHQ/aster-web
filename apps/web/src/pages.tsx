@@ -88,6 +88,11 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
   '/s/$spaceId/p/$projectId/members': {
     Page: Members,
   },
+  '/s/$spaceId/p/$projectId/settings': {
+    Page: later(
+      async () => (await import('./project-settings')).ProjectSettingsRoute,
+    ),
+  },
   '/s/$spaceId/p/$projectId/m/$moduleId': {
     Page: later(async () => (await import('./list')).ListRoute),
   },

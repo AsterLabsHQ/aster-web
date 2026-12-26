@@ -159,9 +159,9 @@ function LogBody({ log }: { log: AgentLogProps }) {
   function loadAction(action: CardActionProps): CardActionProps {
     return {
       ...action,
-      onSelect() {
+      onSelect(event) {
         viewport.current?.focus({ preventScroll: true })
-        action.onSelect()
+        action.onSelect(event)
       },
     }
   }

@@ -167,13 +167,12 @@ export function useWindows<
   const held = new Map(
     indices.map((index, at) => [index, parts.at(at)?.data] as const),
   )
-  function find(id: string) {
-    for (const [index, window] of held) {
-      const at = window?.items.findIndex((item) => item.id === id) ?? -1
-      if (at >= 0) return index * size + at
-    }
-    return
-  }
+  const positions = new Map<string, number>()
+  for (const [index, window] of held)
+    window?.items.forEach(({ id }, at) => {
+      if (!positions.has(id)) positions.set(id, index * size + at)
+    })
+  const find = (id: string) => positions.get(id)
   const near = opened === undefined ? undefined : find(opened)
   const far = useQuery({
     queryKey: [...keys.all, 'place', shown?.question, opened],
@@ -198,6 +197,7 @@ export function useWindows<
     setShown({ ...shown, total })
   const failed = [
     ...(answered ? [] : [first]),
+    ...(near === undefined && opened !== undefined ? [far] : []),
     ...parts.slice(0, view.length),
   ].filter(({ status }) => status === 'error')
   async function load(of: Question, index: number): Promise<Answer> {
@@ -268,9 +268,12 @@ export function useWindows<
     },
     // The item as the session has it at this moment.
     get: (id: string) => {
-      for (const [, window] of client.getQueriesData<Window<Item>>({
-        queryKey: keys.windows,
-      })) {
+      for (const query of client
+        .getQueryCache()
+        .findAll({ queryKey: keys.windows })
+        .filter(({ state }) => !state.isInvalidated)
+        .toSorted((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)) {
+        const window = client.getQueryData<Answer>(query.queryKey)
         const found = window?.items.find((item) => item.id === id)
         if (found) return found
       }
@@ -281,6 +284,7 @@ export function useWindows<
       client
         .getQueryCache()
         .findAll({ queryKey: keys.windows })
+        .filter(({ state }) => !state.isInvalidated)
         .toSorted((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
         .map(({ queryKey }) => client.getQueryData<Answer>(queryKey))
         .find((window) => window !== undefined),

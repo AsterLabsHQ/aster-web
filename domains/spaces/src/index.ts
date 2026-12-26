@@ -1,4 +1,3 @@
-export { moduleIcon } from './module-icon'
 export {
   ProjectGate,
   ProjectPage,
@@ -6,6 +5,7 @@ export {
   SpacesPage,
   type PlaceActions,
 } from './pages'
+export { PlacePage, ready } from './place-page'
 export { SpaceSidebar, type SpaceMenuItem } from './sidebar'
 export {
   useAllProjects,

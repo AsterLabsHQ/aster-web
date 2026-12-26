@@ -30,7 +30,7 @@ import {
 import { spacesReading, useProjects, type Space } from '../data/places'
 import { SpaceGate } from '../pages'
 import { PlacePage, ready } from '../place-page'
-import type { Places } from '../places'
+import { personChoice, type Places } from '../places'
 import {
   dateRangeToBounds,
   dayOfAnswer,
@@ -39,7 +39,6 @@ import {
 } from './dates'
 import { AuditEventDetail } from './detail'
 import {
-  actorChoices,
   eventChoices,
   eventHasDetails,
   eventMessage,
@@ -119,7 +118,7 @@ function AuditContent({
       ? pages.answer.value.flatMap((page) => page.items)
       : []
 
-  const actors = actorChoices(members)
+  const actors = members.map(personChoice)
   const types = eventChoices(t)
   const selectedActor =
     filter.actorMemberId !== undefined
@@ -158,6 +157,8 @@ function AuditContent({
             : undefined) ??
           t('spaceAuditActorUnknown')
         )
+      default:
+        return actor.name ?? t('spaceAuditActorUnknown')
     }
   }
 

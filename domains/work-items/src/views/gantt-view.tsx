@@ -12,7 +12,7 @@ import { useDateLabels, useDateTexts } from '../dates'
 import { fieldOf, kindOf, useDisplayText, useFieldReading } from '../fields'
 import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem } from '../types'
-import type { ViewContext, ViewProps } from '../view-props'
+import { currentStatus, type ViewContext, type ViewProps } from '../view-props'
 import { monthsLater, periodAt, showsDay } from '../chart-period'
 import { ChartToolbar } from './chart-toolbar'
 import { useColumns } from './columns'
@@ -59,7 +59,7 @@ function useBar(context: ViewContext) {
     const estimate =
       estimated &&
       kindOf(estimated.type).display(item.values.get(estimated.id), reading)
-    const status = schema.statuses.find(({ id }) => id === item.status)
+    const status = currentStatus(item, context)
     const [from, to] = [texts.date(start), texts.date(due)]
     const node = status && { label: status.label, hue: status.hue }
     const description = t('timelineLinkSummary', {

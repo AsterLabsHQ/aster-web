@@ -1,6 +1,7 @@
 import * as z from 'zod/mini'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
+  displayKind,
   id,
   inbox,
   moment,
@@ -9,7 +10,6 @@ import {
   send,
   unreadCount,
   type Body,
-  type Query,
   type Registry,
   type Schemas,
 } from './operations'
@@ -18,19 +18,58 @@ type Notification = Schemas['MemberNotification']
 type AccessNotification = Schemas['MemberSpaceAccessNotification']
 type NotificationContent = Pick<
   Schemas['NotificationContent'],
-  'title' | 'paragraphs' | 'fields'
-> & { link?: Pick<Schemas['NotificationLink'], 'archived' | 'recycleBin'> }
-type NotificationKind = NonNullable<Query<'listMemberNotifications'>['kind']>
-type AgentKind = Schemas['MemberAgentNotification']['kind']
-// What the kind alone says, and what the server words.
-type PlainKind = AgentKind | 'node_consent_revoked'
+  | 'title'
+  | 'paragraphs'
+  | 'fields'
+  | 'workItem'
+  | 'statusChange'
+  | 'importResult'
+> & {
+  link?: Pick<Schemas['NotificationLink'], 'archived' | 'recycleBin'>
+  node?: Pick<Schemas['NotificationNode'], 'nodeName'>
+  due?: Pick<Schemas['NotificationDue'], 'dueDate'> & { phase: string }
+}
+const rows = z.int().check(z.nonnegative())
+const content: z.ZodMiniType<NotificationContent> = z.object({
+  title: z.string(),
+  paragraphs: z.exactOptional(z.array(z.string())),
+  fields: z.exactOptional(
+    z.array(z.object({ label: z.string(), value: z.string() })),
+  ),
+  link: z.exactOptional(
+    z.object({
+      archived: z.exactOptional(z.literal(true)),
+      recycleBin: z.exactOptional(z.literal(true)),
+    }),
+  ),
+  workItem: z.exactOptional(
+    z.object({ title: z.string(), displayCode: z.exactOptional(z.string()) }),
+  ),
+  statusChange: z.exactOptional(
+    z.object({
+      previousStatus: id,
+      previousStatusName: z.exactOptional(z.string()),
+      status: id,
+      statusName: z.exactOptional(z.string()),
+    }),
+  ),
+  importResult: z.exactOptional(
+    z.object({
+      fileName: z.exactOptional(z.string()),
+      totalRows: rows,
+      createdRows: rows,
+      failedRows: rows,
+      skippedRows: rows,
+    }),
+  ),
+  node: z.exactOptional(z.object({ nodeName: z.exactOptional(z.string()) })),
+  due: z.exactOptional(z.object({ phase: displayKind, dueDate: z.iso.date() })),
+})
 const anyNotification = z.object({
   id,
-  projectId: z.exactOptional(id),
-  recordId: z.exactOptional(recordId),
   triggerActor: z.exactOptional(
     z.object({
-      kind: z.enum(['member', 'application', 'system']),
+      kind: displayKind,
       id: z.exactOptional(id),
       name: z.exactOptional(z.string()),
     }),
@@ -39,19 +78,31 @@ const anyNotification = z.object({
   mergeCount: z.int().check(z.positive()),
   readAt: z.exactOptional(moment),
 })
+const inProject = z.extend(anyNotification, { projectId: id, content })
+type Special =
+  | (Pick<AccessNotification, 'kind' | 'spaceId'> & { status: string })
+  | { kind: 'node_consent_revoked' }
+  | {
+      kind: 'record_import_completed'
+      status: string
+      content: NotificationContent
+    }
+  | {
+      kind: 'followed_work_item'
+      eventType: string
+      content: NotificationContent
+    }
 const notification: z.ZodMiniType<
   Pick<Notification, 'id' | 'latestAt' | 'mergeCount' | 'readAt'> & {
     projectId?: string
     recordId?: string
-    triggerActor?: Schemas['MemberNotificationActor']
+    triggerActor?: Pick<Schemas['MemberNotificationActor'], 'id' | 'name'> & {
+      kind: string
+    }
   } & (
-      | Pick<AccessNotification, 'kind' | 'spaceId' | 'status'>
-      | { kind: PlainKind }
+      | Special
       | {
-          kind: Exclude<
-            NotificationKind,
-            AccessNotification['kind'] | PlainKind
-          >
+          kind: Exclude<Notification['kind'], Special['kind']>
           content: NotificationContent
         }
     )
@@ -59,41 +110,33 @@ const notification: z.ZodMiniType<
   z.extend(anyNotification, {
     kind: z.enum(['space_access_review', 'space_access_result']),
     spaceId: id,
-    status: z.enum(['pending', 'approved', 'rejected', 'superseded']),
+    status: displayKind,
   }),
-  z.extend(anyNotification, {
+  z.extend(anyNotification, { kind: z.literal('node_consent_revoked') }),
+  z.extend(inProject, { kind: z.literal('metric_digest') }),
+  // Events and import outcomes only supply words. A new one can use the server's title.
+  z.extend(inProject, {
+    kind: z.literal('record_import_completed'),
+    status: displayKind,
+  }),
+  z.extend(inProject, {
+    kind: z.literal('followed_work_item'),
+    eventType: displayKind,
+    recordId: z.exactOptional(recordId),
+  }),
+  z.extend(inProject, {
     kind: z.enum([
       'agent_question',
       'agent_completed',
       'agent_failed',
-      'node_consent_revoked',
-    ]),
-  }),
-  z.extend(anyNotification, {
-    kind: z.enum([
       'automation_work_item',
-      'followed_work_item',
       'comment_mention',
-      'metric_digest',
       'review_issue',
-      'record_import_completed',
       'work_item_assigned',
       'work_item_node_assigned',
       'work_item_due',
     ]),
-    content: z.object({
-      title: z.string(),
-      paragraphs: z.exactOptional(z.array(z.string())),
-      fields: z.exactOptional(
-        z.array(z.object({ label: z.string(), value: z.string() })),
-      ),
-      link: z.exactOptional(
-        z.object({
-          archived: z.exactOptional(z.literal(true)),
-          recycleBin: z.exactOptional(z.literal(true)),
-        }),
-      ),
-    }),
+    recordId,
   }),
 ])
 const notifications = z.object({

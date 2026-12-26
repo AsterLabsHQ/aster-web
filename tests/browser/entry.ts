@@ -124,9 +124,10 @@ async function refusing(page: Page, book: string) {
   const alert = page.getByRole('alert')
   for (const [word, reason] of [
     ['wrong', 'The account or password is not correct.'],
+    ['stranger', 'The account or password is not correct.'],
     [
-      'stranger',
-      'This account has no active place in this organization. Ask an administrator.',
+      'address',
+      'This address doesn’t belong to an organization. Check the sign-in address.',
     ],
     ['limit', 'Too many attempts. Wait a few minutes, then try again.'],
     [

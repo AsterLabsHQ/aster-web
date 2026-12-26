@@ -1,6 +1,7 @@
 import { useMessages } from '@aster/i18n/spaces'
 import {
   EmptyState,
+  EntryIcon,
   Place,
   PlaceList,
   SpaceIcon,
@@ -17,7 +18,6 @@ import {
   type Workspace,
 } from './data/places'
 import { Missing, PlacePage } from './place-page'
-import { moduleIcon } from './module-icon'
 import { spaceIcon, type Places } from './places'
 
 export type PlaceActions = {
@@ -199,7 +199,7 @@ function Modules({
         <Place
           key={id}
           to={places.links.module(project.spaceId, project.id, id)}
-          mark={moduleIcon(icon)}
+          mark={<EntryIcon icon={icon} />}
           text={name}
         />
       ))}

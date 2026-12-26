@@ -6,8 +6,20 @@ export const recordPath = '/s/design/p/apollo/r/' + recordId
 const revision = (count: number) => count.toString(16).padStart(64, '0')
 
 export const members = [
-  { id: member.memberId, name: member.name, role: 'editor' },
-  { id: 'liam', name: 'Liam Chen', role: 'editor' },
+  {
+    id: member.memberId,
+    name: member.name,
+    role: 'editor',
+    kind: 'human',
+    disabled: false,
+  },
+  {
+    id: 'liam',
+    name: 'Liam Chen',
+    role: 'editor',
+    kind: 'human',
+    disabled: false,
+  },
 ]
 export const record = {
   id: recordId,
@@ -33,9 +45,9 @@ export const record = {
   workflow: {
     initialStatusId: 'open',
     statuses: [
-      { id: 'open', name: 'Open', category: 'todo' },
-      { id: 'doing', name: 'In progress', category: 'in_progress' },
-      { id: 'closed', name: 'Closed', category: 'done' },
+      { id: 'open', name: 'Open', category: 'todo' as const },
+      { id: 'doing', name: 'In progress', category: 'in_progress' as const },
+      { id: 'closed', name: 'Closed', category: 'done' as const },
     ],
     transitions: [
       { from: 'open', to: 'doing' },
@@ -77,6 +89,14 @@ const field = (id: string, name: string, kind: string, more = {}) => ({
   readOnly: false,
   ...more,
 })
+// Who the people are for the item.
+const roles = {
+  roleDefinitions: [
+    { id: 'lead', key: 'lead', name: 'Lead' },
+    { id: 'tester', key: 'tester', name: 'Tester', multiple: true },
+  ],
+  roleAssignments: { lead: [member.memberId] } as Record<string, string[]>,
+}
 export const recordForm = {
   typeId: 'story',
   context: 'detail',
@@ -86,8 +106,8 @@ export const recordForm = {
   fields: [
     field('area', 'Area', 'select', {
       options: [
-        { id: 'web', label: 'Web' },
-        { id: 'app', label: 'App' },
+        { id: 'web', label: 'Web', color: 'purple' },
+        { id: 'app', label: 'App', color: 'teal', disabled: false },
       ],
     }),
     field('due', 'Due', 'date'),
@@ -97,14 +117,19 @@ export const recordForm = {
     field('notes', 'Notes', 'rich_text'),
     field('score', 'Score', 'formula', {
       readOnly: true,
-      formula: { resultKind: 'number', expression: { op: 'literal' } },
+      formula: {
+        resultKind: 'number',
+        expression: { op: 'literal', kind: 'number', value: '12.50' },
+      },
     }),
     field('link', 'Link', 'url'),
     field('reviewers', 'Reviewers', 'multi_member', { required: true }),
     field('goal', 'Goal', 'text'),
     field('labels', 'Labels', 'tags'),
     // The page has nothing for this kind yet.
-    field('parts', 'Parts', 'compound'),
+    field('parts', 'Parts', 'compound', {
+      children: [{ id: 'count', name: 'Count', kind: 'number' }],
+    }),
   ],
 }
 const comment = {
@@ -189,12 +214,16 @@ type Body = Record<string, unknown> & {
 // A server with one work item. It remembers what the page sends.
 export async function serveRecord(page: Page) {
   const state = {
-    record: structuredClone(record),
+    record: structuredClone({ ...record, ...roles }),
     comments: structuredClone(comments),
     seen: [] as Body[],
     keys: [] as (string | undefined)[],
     // The next changes wait for it.
     hold: undefined as Promise<void> | undefined,
+    // Only an administrator of the project can.
+    canAssignRoles: false,
+    // How the project arranges the fields.
+    detailLayout: undefined as { tabs: unknown[] } | undefined,
     // Nothing can be read.
     unread: false,
     // How often the older comments were asked for.
@@ -223,7 +252,13 @@ export async function serveRecord(page: Page) {
     route.fulfill({ json: { items: members } }),
   )
   await page.route(base + '/detail-form', (route) =>
-    route.fulfill({ json: recordForm }),
+    route.fulfill({
+      json: {
+        ...recordForm,
+        canAssignRoles: state.canAssignRoles,
+        detailLayout: state.detailLayout,
+      },
+    }),
   )
   await page.route(base, async (route) => {
     if (route.request().method() === 'GET') {

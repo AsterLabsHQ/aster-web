@@ -29,9 +29,8 @@ export function NewSpaceDialog({
   const isOnScreen = useOnScreen()
   const [text, setText] = useState('')
   const name = useName(text)
-  const [pending, setPending] = useState(false)
-  // Trying again never creates two spaces.
   const { keyFor } = useSendKey(api.newKey)
+  const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<PlaceRefusal>()
   function refusalText(reason: PlaceRefusal) {
     switch (reason) {

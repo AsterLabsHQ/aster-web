@@ -129,6 +129,16 @@ function scheduleSteps(data: RecordEvent['data']): RecordStep[] {
   )
 }
 
+function roleSteps(
+  { roleIds }: RecordEvent['data'],
+  { record: { roleDefinitions = [] } }: RecordDetail,
+): RecordStep[] {
+  const changed = new Set(idsIn(roleIds))
+  return roleDefinitions
+    .filter(({ id }) => changed.has(id))
+    .map(({ name }) => ({ name: { field: name }, icon: 'User' }))
+}
+
 // What an event of the server means to a reader. The definition of the type has the
 // present fields, so a value of a field that is gone or got another kind is left out.
 export function stepsOf(
@@ -162,6 +172,9 @@ export function stepsOf(
         idsValue(idsIn(data.assigneeIds)),
       ),
     })
+  else if (event === 'work_item.roles_changed')
+    // The server does not say who had the role before.
+    steps.push(...roleSteps(data, detail))
   else if (event === 'work_item.schedule_changed')
     steps.push(...scheduleSteps(data))
   for (const { field, fieldId, before, after } of changes) {

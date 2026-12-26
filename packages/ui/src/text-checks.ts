@@ -7,3 +7,7 @@ export function bytes(text: string) {
   }
   return size
 }
+
+export function isWebAddress(value: string) {
+  return /^https?:\/\/[^\s/?#\\:@[\]]+(?::\d+)?(?:[/?#]\S*)?$/i.test(value)
+}

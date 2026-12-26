@@ -10,6 +10,7 @@ import type {
   WorkItemValue,
 } from '../types'
 import { hoursOf } from '../fields/numbers'
+import type { ItemLayout } from '../layout'
 import { datesOf, datesValue, idsOf, idsValue, textValue } from '../values'
 import type {
   RecordChange,
@@ -20,6 +21,7 @@ import type {
   RecordSnapshot,
   RecordType,
 } from './api'
+import { assignmentsAfter, roleField, roleValues } from './roles'
 
 export type RecordItem = Omit<WorkItem, 'type'>
 
@@ -37,6 +39,19 @@ function idOf(field: string | undefined) {
 }
 
 const hues = { todo: 'gray', in_progress: 'blue', done: 'green' } as const
+// Only colors with matching tag hues can be painted.
+const optionHues: readonly WorkItemStatus['hue'][] = [
+  'gray',
+  'blue',
+  'green',
+  'orange',
+  'purple',
+  'teal',
+  'red',
+  'yellow',
+]
+const hueOf = (color: string | undefined) =>
+  optionHues.find((hue) => hue === color)
 
 // A number without an exponent, digit for digit as the server sent it.
 export function decimalText(value: number) {
@@ -75,6 +90,37 @@ function isDays(
 
 // A field in the form of a step has no rights of its own.
 type StepField = Omit<RecordField, 'readOnly'>
+
+type Options = NonNullable<RecordField['options']>
+type Choices = Extract<WorkItemFieldType, { kind: 'options' }>['options']
+// Every row uses the same option tree. Release it with the definition of its field.
+const choicesByOptions = new WeakMap<Options, Choices>()
+function choicesOf({ options }: StepField): Choices {
+  if (!options) return []
+  const known = choicesByOptions.get(options)
+  if (known) return known
+  const byId = new Map(options.map((option) => [option.id, option]))
+  const parents = new Set(options.map(({ parentId }) => parentId))
+  function selectable(option: Options[number]) {
+    if (parents.has(option.id)) return false
+    // Only a leaf with an enabled path to the root in at most five levels can be added.
+    let current: Options[number] | undefined = option
+    for (let level = 0; level < 5; level++) {
+      if (!current || current.disabled === true) return false
+      if (current.parentId === undefined) return true
+      current = byId.get(current.parentId)
+    }
+    return false
+  }
+  const choices: Choices = options.map((option) => ({
+    id: option.id,
+    label: option.label,
+    hue: hueOf(option.color) ?? 'gray',
+    ...(!selectable(option) && { disabled: true }),
+  }))
+  choicesByOptions.set(options, choices)
+  return choices
+}
 
 type Kind = {
   readonly type: WorkItemFieldType
@@ -126,11 +172,6 @@ function kindOf(
   value: unknown,
 ): Kind | undefined {
   const { kind } = field
-  const options = (field.options ?? []).map(({ id, label }) => ({
-    id,
-    label,
-    hue: 'gray' as const,
-  }))
   switch (kind) {
     case 'text': {
       // A field of one line would lose the breaks.
@@ -149,14 +190,14 @@ function kindOf(
     case 'percentage':
       return { type: { kind: 'number', unit: 'percent' }, read: read.number }
     case 'select':
-      return {
-        type: { kind: 'options', multiple: false, options },
-        read: read.id,
-      }
     case 'multi_select':
       return {
-        type: { kind: 'options', multiple: true, options },
-        read: read.ids,
+        type: {
+          kind: 'options',
+          multiple: kind === 'multi_select',
+          options: choicesOf(field),
+        },
+        read: kind === 'multi_select' ? read.ids : read.id,
       }
     case 'member':
       return { type: { kind: 'person', multiple: false }, read: read.id }
@@ -233,10 +274,10 @@ function taskValues({ assigneeIds, schedule = {} }: RecordSnapshot) {
 export function statusOptions({
   workflow,
 }: Pick<RecordSnapshot, 'workflow'>): WorkItemStatus[] {
-  return (workflow?.statuses ?? []).map(({ id, name, category }) => ({
+  return (workflow?.statuses ?? []).map(({ id, name, category, color }) => ({
     id,
     label: name,
-    hue: hues[category],
+    hue: hueOf(color) ?? hues[category],
     done: category === 'done',
   }))
 }
@@ -314,7 +355,7 @@ function statusesOf(
 
 // How the page shows a record: its fields, its values and its statuses.
 export function describeRecord(
-  { record, fields }: RecordDetail,
+  { record, fields, canAssignRoles, layout }: RecordDetail,
   type: RecordType,
   names: TaskFieldNames,
   // This person may not change anything in the project.
@@ -325,6 +366,11 @@ export function describeRecord(
   if (type.isTask)
     for (const [id, value] of taskValues(record))
       if (value) values.set(id, value)
+  const { roleDefinitions: roles = [], roleAssignments } = record
+  for (const role of roles)
+    shown.push(roleField(role, { readOnly: readOnly || !canAssignRoles }))
+  for (const [id, value] of roleValues(roles, roleAssignments))
+    values.set(id, value)
   for (const field of fields) {
     const described = describeField(field, type, record)
     if (!described) continue
@@ -346,6 +392,15 @@ export function describeRecord(
   return {
     item,
     fields: shown,
+    layout: layout?.map(({ id, name, groups }): ItemLayout[number] => ({
+      id,
+      name,
+      groups: groups.map((group) => ({
+        id: group.id,
+        name: group.name,
+        fields: group.fieldIds.map((fieldId) => fieldPrefix + fieldId),
+      })),
+    })),
     statuses,
     readOnly: {
       title: readOnly,
@@ -396,10 +451,7 @@ export function describeType(
   return {
     statuses: statusOptions(type),
     fields: [
-      // The rows of a list have no schedule of a task yet.
-      ...(type.isTask ? taskFields(names, readOnly) : []).filter(
-        ({ id }) => id === task.owner,
-      ),
+      ...(type.isTask ? taskFields(names, readOnly) : []),
       ...type.fields.flatMap((field): WorkItemField[] => {
         const kind = kindOf(field, isEstimate(type, field), undefined)
         return kind
@@ -417,18 +469,28 @@ export function describeType(
     ],
     roles: {
       owner: type.isTask ? task.owner : undefined,
-      schedule: idOf(overall?.dateRangeFieldId),
-      estimate: idOf(overall?.estimateFieldId),
+      schedule: type.isTask ? task.schedule : idOf(overall?.dateRangeFieldId),
+      estimate: type.isTask ? task.estimate : idOf(overall?.estimateFieldId),
     },
     card: [],
+  }
+}
+
+// The item can still use a workflow that its type no longer has.
+export function rowStatus(row: RecordRow): WorkItemStatus {
+  return {
+    id: row.status,
+    label: row.statusName,
+    hue: hueOf(row.statusColor) ?? hues[row.statusCategory],
+    done: row.statusCategory === 'done',
   }
 }
 
 // A row of a list as an item.
 export function describeRow(row: RecordRow, type: RecordType): RecordItem {
   const values = new Map<string, WorkItemValue>()
-  const owner = type.isTask ? idsValue(row.assigneeIds) : undefined
-  if (owner) values.set(task.owner, owner)
+  if (type.isTask)
+    for (const [id, value] of taskValues(row)) if (value) values.set(id, value)
   for (const field of type.fields) {
     const described = describeField(field, type, row)
     if (described?.value) values.set(described.shown.id, described.value)
@@ -439,7 +501,10 @@ export function describeRow(row: RecordRow, type: RecordType): RecordItem {
     title: row.title,
     status: row.status,
     values,
-    readOnly: !row.canEdit,
+    readOnly:
+      !row.actions.update ||
+      row.freeze !== undefined ||
+      row.termination !== undefined,
   }
 }
 
@@ -484,7 +549,11 @@ export function toRecordChange(
   }: {
     readonly record: Pick<
       RecordSnapshot,
-      'status' | 'schedule' | 'flowTransitions'
+      | 'status'
+      | 'schedule'
+      | 'flowTransitions'
+      | 'roleDefinitions'
+      | 'roleAssignments'
     >
     readonly fields: readonly StepField[]
   },
@@ -513,6 +582,12 @@ export function toRecordChange(
     else change.values = raw
   if (values.has(task.owner))
     change.assigneeIds = [...idsOf({ values }, task.owner)]
+  const people = assignmentsAfter(
+    record.roleDefinitions ?? [],
+    record.roleAssignments,
+    values,
+  )
+  if (people) change.roleAssignments = people
   if (values.has(task.schedule) || values.has(task.estimate)) {
     // The server replaces the schedule as a whole.
     const { startDate, dueDate, estimateMinutes } = record.schedule ?? {}

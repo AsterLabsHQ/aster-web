@@ -18,12 +18,15 @@ import type { Saves } from './use-saves'
 import { useViewLabels } from './view-labels'
 import { views } from './view-list'
 import { useLooks } from './view-looks'
+import type { ListRules } from './view-props'
 
 export type ItemViewsProps = {
   readonly title: string
   readonly mark: ReactNode
   readonly sidebarButton?: ReactNode
-  readonly source: Omit<WorkItemsSource, 'detail' | 'onOpen' | 'onChange'>
+  readonly source: Omit<WorkItemsSource, 'detail' | 'onOpen' | 'onChange'> & {
+    readonly rules?: ListRules
+  }
   readonly saves: Saves
   readonly opened: string | undefined
   readonly onOpen: (id: string) => void

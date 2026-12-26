@@ -6,6 +6,7 @@ import {
   field,
   fieldValue,
   owners,
+  recordFields,
   recordRevision,
   schedule,
   transition,
@@ -15,6 +16,7 @@ import {
 } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
+  displayKind,
   id,
   read,
   recordId,
@@ -28,74 +30,98 @@ const formField: z.ZodMiniType<FormField & { readOnly: boolean }> = z.extend(
   field,
   { readOnly: z.boolean() },
 )
+const roleDefinitions = z.exactOptional(
+  z.array(
+    z.object({
+      id,
+      name: z.string().check(z.minLength(1)),
+      multiple: z.exactOptional(z.boolean()),
+    }),
+  ),
+)
+type Roles = {
+  roleDefinitions?: (Pick<Schemas['ProjectRoleDefinition'], 'id' | 'name'> &
+    Partial<Pick<Schemas['ProjectRoleDefinition'], 'multiple'>>)[]
+}
+const roleAssignments = z.exactOptional(
+  z
+    .record(id, owners)
+    .check(z.refine((roles) => Object.keys(roles).length <= 80)),
+)
 const record: z.ZodMiniType<
   Pick<
     Schemas['WorkItemSnapshot'],
-    | 'id'
-    | 'displayCode'
-    | 'typeId'
+    | keyof typeof recordFields
     | 'title'
-    | 'status'
-    | 'values'
-    | 'schedule'
-    | 'assigneeIds'
+    | 'roleAssignments'
     | 'hasNodeFlow'
-    | 'revision'
-  > & {
-    workflow?: Workflow
-    flowTransitions?: (Schemas['WorkflowTransition'] & {
-      form?: { name: string; fields: FormField[] }
-    })[]
-  }
+    | 'hasNewWorkflowVersion'
+  > &
+    Roles & {
+      workflow?: Workflow
+      flowTransitions?: (Schemas['WorkflowTransition'] & {
+        form?: { name: string; fields: FormField[] }
+      })[]
+    }
 > = z.object({
-  id: recordId,
-  displayCode: z.exactOptional(z.string().check(z.minLength(1))),
-  typeId: id,
-  title: z.string().check(z.minLength(1)),
-  status: id,
-  values: z.record(id, fieldValue),
-  schedule: z.exactOptional(
-    z.object({
-      startDate: z.exactOptional(z.iso.date()),
-      dueDate: z.exactOptional(z.iso.date()),
-      estimateMinutes: z.exactOptional(z.int().check(z.nonnegative())),
-    }),
-  ),
-  assigneeIds: z.array(id),
+  ...recordFields,
+  title: changedTitle,
+  roleDefinitions,
+  roleAssignments,
   hasNodeFlow: z.exactOptional(z.boolean()),
+  hasNewWorkflowVersion: z.boolean(),
   workflow: z.exactOptional(workflow),
   flowTransitions: z.exactOptional(
     z.array(
-      z.extend(transition, {
+      z.object({
+        ...transition,
         form: z.exactOptional(
           z.object({ name: z.string(), fields: z.array(field) }),
         ),
       }),
     ),
   ),
-  revision: recordRevision,
 })
-const recordForm = z.object({ typeId: id, fields: z.array(formField) })
+const detailTab: z.ZodMiniType<
+  Pick<Schemas['RecordDetailLayout']['tabs'][number], 'id' | 'name' | 'groups'>
+> = z.object({
+  id,
+  name: z.string(),
+  groups: z.array(z.object({ id, name: z.string(), fieldIds: z.array(id) })),
+})
+const recordForm = z.object({
+  typeId: id,
+  fields: z.array(formField),
+  canAssignRoles: z.boolean(),
+  detailLayout: z.exactOptional(z.object({ tabs: z.array(detailTab) })),
+})
+type RoleMode = Schemas['RoleAppearancePolicies'][string]['mode']
 // The form of an item that does not exist yet.
 const requiredWhen = z.exactOptional(
   z.object({ fieldId: id, equals: z.union([z.boolean(), z.string()]) }),
 )
 const createForm: z.ZodMiniType<
-  Pick<Schemas['RecordForm'], 'configRevision' | 'conditionValues'> & {
-    fields: (FormField & {
-      readOnly: boolean
-      defaultValue?: Schemas['FieldValue']
-      requiredWhen?: Schemas['ProjectFormCondition']
-    })[]
-    crossSpaceFields?: Pick<
-      Schemas['RecordCrossSpaceField'],
-      'name' | 'required'
-    >[]
-    businessLine?: Pick<
-      Schemas['RecordBusinessLineCreateForm'],
-      'createMode' | 'defaultBusinessLineId' | 'requiredWhen'
-    >
-  }
+  Pick<
+    Schemas['RecordForm'],
+    'configRevision' | 'conditionValues' | 'canAssignRoles' | 'requiredRoleIds'
+  > &
+    Roles & {
+      roleDefaultRules?: { roleId: string }[]
+      roleAppearancePolicies?: Record<string, { mode: RoleMode }>
+      fields: (FormField & {
+        readOnly: boolean
+        defaultValue?: Schemas['FieldValue']
+        requiredWhen?: Schemas['ProjectFormCondition']
+      })[]
+      crossSpaceFields?: Pick<
+        Schemas['RecordCrossSpaceField'],
+        'name' | 'required'
+      >[]
+      businessLine?: Pick<
+        Schemas['RecordBusinessLineCreateForm'],
+        'createMode' | 'defaultBusinessLineId' | 'requiredWhen'
+      >
+    }
 > = z.object({
   configRevision: z.int().check(z.positive()),
   conditionValues: z.exactOptional(
@@ -117,6 +143,16 @@ const createForm: z.ZodMiniType<
       defaultBusinessLineId: z.exactOptional(id),
       requiredWhen,
     }),
+  ),
+  canAssignRoles: z.boolean(),
+  roleDefinitions,
+  requiredRoleIds: z.array(id),
+  roleDefaultRules: z.exactOptional(z.array(z.object({ roleId: id }))),
+  roleAppearancePolicies: z.exactOptional(
+    z.record(
+      id,
+      z.object({ mode: z.enum(['always', 'manual', 'conditional']) }),
+    ),
   ),
 })
 const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
@@ -142,7 +178,7 @@ const historyPage = z.object({
       actor: z.object({
         id: z.string(),
         name: z.string(),
-        kind: z.exactOptional(z.enum(['member', 'application', 'system'])),
+        kind: z.exactOptional(displayKind),
       }),
       data: z.record(z.string(), z.unknown()),
       changes: z.exactOptional(
@@ -170,16 +206,28 @@ const recordChange: z.ZodMiniType<
     | 'transitionValues'
     | 'schedule'
     | 'assigneeIds'
+    | 'roleAssignments'
   >
-> = z.strictObject({
-  revision: recordRevision,
-  title: z.exactOptional(changedTitle),
-  status: z.exactOptional(id),
-  values: z.exactOptional(changedValues),
-  transitionValues: z.exactOptional(changedValues),
-  schedule: z.exactOptional(schedule),
-  assigneeIds: z.exactOptional(owners),
-})
+> = z
+  .strictObject({
+    revision: recordRevision,
+    title: z.exactOptional(changedTitle),
+    status: z.exactOptional(id),
+    values: z.exactOptional(changedValues),
+    transitionValues: z.exactOptional(changedValues),
+    schedule: z.exactOptional(schedule),
+    assigneeIds: z.exactOptional(owners),
+    roleAssignments,
+  })
+  .check(
+    z.refine(
+      (change) =>
+        Object.keys(change).length > 1 &&
+        (change.status === undefined
+          ? change.transitionValues === undefined
+          : change.roleAssignments === undefined),
+    ),
+  )
 const newRecord: z.ZodMiniType<
   Pick<
     Body<'createRecord'>,
@@ -189,6 +237,7 @@ const newRecord: z.ZodMiniType<
     | 'values'
     | 'schedule'
     | 'assigneeIds'
+    | 'roleAssignments'
   >
 > = z.strictObject({
   typeId: id,
@@ -197,6 +246,7 @@ const newRecord: z.ZodMiniType<
   values: z.exactOptional(changedValues),
   schedule: z.exactOptional(schedule),
   assigneeIds: z.exactOptional(owners),
+  roleAssignments,
 })
 const commentText = {
   body: z.string().check(z.trim(), z.minLength(1)),
@@ -208,6 +258,12 @@ const correctedComment: z.ZodMiniType<Body<'updateRecordComment'>> =
   z.strictObject({ ...commentText, revision: z.int().check(z.positive()) })
 const recordPath = '/open/v1/projects/{projectId}/records/{recordId}'
 type RecordParams = { projectId: string; recordId: string }
+
+function requestedRecord({ recordId }: RecordParams, value: unknown) {
+  const item = record.parse(value)
+  if (item.id !== recordId) throw new Error('RECORD_ID')
+  return item
+}
 
 const registry: Registry = [
   ['getRecord', read(recordPath)],
@@ -265,7 +321,7 @@ export function connectRecords(token: Token) {
   return {
     readRecord: async (params: RecordParams, signal: Cancellation) => {
       const { value } = await request('getRecord', { params, signal })
-      return record.parse(value)
+      return requestedRecord(params, value)
     },
     readRecordForm: async (params: RecordParams, signal: Cancellation) => {
       const { value } = await request('getRecordDetailForm', { params, signal })
@@ -295,7 +351,7 @@ export function connectRecords(token: Token) {
       body: z.input<typeof recordChange>,
     ) => {
       const { value } = await request('updateRecord', { params, body })
-      return record.parse(value)
+      return requestedRecord(params, value)
     },
     listHistory: async (
       params: RecordParams,

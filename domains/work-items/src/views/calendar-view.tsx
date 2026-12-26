@@ -8,13 +8,13 @@ import { Tab, TabList, Tabs } from '@aster/ui'
 import { useCalendarLabels } from '../calendar-labels'
 import { useDateLabels } from '../dates'
 import type { WorkItem } from '../types'
-import type { DaysContext } from '../view-props'
+import { currentStatus, type DaysContext } from '../view-props'
 import { scheduleOf } from './schedule'
 
 type Create = NonNullable<CalendarProps['onCreate']>
 
 export default function CalendarView({ context }: { context: DaysContext }) {
-  const { days, schema, looks, locale, today, onCreate } = context
+  const { days, looks, locale, today, onCreate } = context
   const { scale, day } = looks.days.value
   const t = useMessages()
   const labels = useCalendarLabels(locale, today)
@@ -30,7 +30,7 @@ export default function CalendarView({ context }: { context: DaysContext }) {
         id,
         title,
         type,
-        status: schema.statuses.find((status) => status.id === item.status),
+        status: currentStatus(item, context),
         editable: schedule.editable(item),
         pending: schedule.pending(item),
       },

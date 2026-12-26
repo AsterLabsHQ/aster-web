@@ -1,6 +1,10 @@
 import type { CancellationSignal } from '@aster/platform'
 
-export type SpaceMember = { readonly id: string; readonly name: string }
+export type SpaceMember = {
+  readonly id: string
+  readonly name: string
+  readonly kind: string
+}
 
 export const peopleOrders = [
   'allocated_minutes_desc',
@@ -29,7 +33,7 @@ export type WorkloadItem = {
   readonly projectName: string
   readonly recordId: string
   readonly recordTitle: string
-  readonly kind: 'node' | 'work_item' | 'subtask'
+  readonly kind: string
   readonly nodeId?: string
   // The name of the node.
   readonly name: string
@@ -50,7 +54,7 @@ export type WorkloadPage = {
 }
 
 export type WorkloadQuestion = {
-  // At least one, and at most `mostPeople`.
+  // Empty selects the whole space. Explicit selections stop at 100.
   readonly memberIds: readonly string[]
   readonly dateRange: { readonly startDate: string; readonly endDate: string }
   // `''`: every item.

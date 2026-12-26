@@ -14,7 +14,7 @@ type Item = Pick<WorkItemDetail['item'], 'id' | 'values'>
 
 type TextsProps = {
   readonly item: Item
-  readonly schema: WorkItemSchema
+  readonly fields: readonly WorkItemField[]
   readonly mentions: WorkItemDetail['mentions']
   // What this person writes, by the id of the field.
   readonly corrections: ReturnType<typeof useItemTexts>
@@ -61,7 +61,7 @@ function FormattedText({
   item,
   mentions,
   corrections,
-}: Omit<TextsProps, 'schema'> & { readonly field: WorkItemField }) {
+}: Omit<TextsProps, 'fields'> & { readonly field: WorkItemField }) {
   const t = useMessages()
   const labels = useComposerLabels(true)
   const saved = textOf(item, id)
@@ -130,11 +130,11 @@ function FormattedText({
 // Each longer text of an item has a section of its own.
 export function WorkItemTexts({
   item,
-  schema,
+  fields,
   mentions,
   corrections,
 }: TextsProps) {
-  return schema.fields
+  return fields
     .filter(({ type }) => kindOf(type).place === 'section')
     .map((field) => (
       <FormattedText

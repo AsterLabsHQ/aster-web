@@ -49,9 +49,10 @@ async function shows(page: Page) {
     undefined,
     'second',
   ])
+  for (const question of state.questions)
+    expect(question).not.toHaveProperty('memberIds')
   expect(state.questions[0]).toMatchObject({
     scope: 'team',
-    memberIds: ['maya', 'liam', 'noor'],
     // The week before this one, this one and seven more.
     dateRange: { startDate: '2026-12-13', endDate: '2027-02-13' },
     includeUnscheduled: true,

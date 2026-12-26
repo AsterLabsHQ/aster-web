@@ -6,7 +6,23 @@
       "en": "../../packages/i18n/src/en.ts",
       "zh-CN": "../../packages/i18n/src/zh-CN.ts"
     },
-    "jsKiB": 278,
+    "later": {
+      "items": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-items.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-items.ts"
+        },
+        "jsKiB": 9
+      },
+      "settings": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-settings.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-settings.ts"
+        },
+        "jsKiB": 9
+      }
+    },
+    "jsKiB": 271,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -45,7 +61,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 166,
+      "jsKiB": 167,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -81,7 +97,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 87,
+      "jsKiB": 88,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -114,7 +130,7 @@
       }
     },
     "src/members.tsx": {
-      "jsKiB": 57,
+      "jsKiB": 55,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -125,8 +141,122 @@
         ]
       }
     },
+    "src/project-settings.tsx": {
+      "jsKiB": 94,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group",
+          "@base-ui/react/select",
+          "@base-ui/react/switch"
+        ]
+      }
+    },
+    "../../domains/project-settings/src/navigation/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 7,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/switch"]
+      }
+    },
+    "../../domains/project-settings/src/versions/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/menu"]
+      }
+    },
+    "../../domains/project-settings/src/item-page/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 9,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
+    "../../domains/project-settings/src/relations/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 4,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
+    "../../domains/project-settings/src/step-forms/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 10,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
+    "../../domains/project-settings/src/access/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 5,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
+    "../../domains/project-settings/src/actions/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
+    "../../domains/project-settings/src/new-items/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
+    "../../domains/project-settings/src/defaults/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 22,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
+    "../../domains/project-settings/src/roles/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 4,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/switch"]
+      }
+    },
+    "../../domains/project-settings/src/workflows/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 7,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
+    "../../domains/project-settings/src/nodes/panel.tsx": {
+      "parent": "../../domains/project-settings/src/workflows/section.tsx",
+      "jsKiB": 34,
+      "owners": ["domains/project-settings", "packages/node-flow"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/select",
+          "@base-ui/react/switch"
+        ]
+      }
+    },
     "src/settings.tsx": {
-      "jsKiB": 50,
+      "jsKiB": 51,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -154,9 +284,7 @@
     "src/schedule.tsx": {
       "jsKiB": 60,
       "owners": ["domains/work-items"],
-      "entries": {
-        "packages/ui": ["@base-ui/react/combobox"]
-      }
+      "entries": { "packages/ui": ["@base-ui/react/combobox"] }
     },
     "src/search.tsx": {
       "jsKiB": 40,
@@ -171,9 +299,7 @@
     "src/inbox.tsx": {
       "jsKiB": 16,
       "owners": ["domains/inbox"],
-      "entries": {
-        "packages/ui": ["@base-ui/react/tabs"]
-      }
+      "entries": { "packages/ui": ["@base-ui/react/tabs"] }
     },
     "src/password.tsx": {
       "jsKiB": 10,
@@ -191,7 +317,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 163,
+      "jsKiB": 164,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -212,7 +338,7 @@
     },
     "../../domains/work-items/src/views/people-chart.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 171,
+      "jsKiB": 165,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],

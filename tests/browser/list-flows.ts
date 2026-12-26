@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { serveCreating } from './creates'
 import { record, recordId } from './records'
 import { rowsInAll, serveList } from './record-list'
+import { member } from './session'
 
 const button = (scope: Page | Locator, name: string | RegExp) =>
   scope.getByRole('button', { name, exact: typeof name === 'string' })
@@ -47,6 +48,11 @@ async function scrolls(page: Page) {
     limit: 100,
     includeTotal: true,
   })
+  const first = state.rows.slice(0, 100).map(({ id }) => id)
+  expect(state.capabilities).toContainEqual(first)
+  expect(state.targets.flat()).toContain(first[3])
+  expect(state.targets.flat()).not.toContain(first[2])
+  await expect(row(page, story(6))).toContainText('Waiting for design')
   // The far end comes without what lies between.
   await table(page).focus()
   await page.keyboard.press('Control+End')
@@ -78,7 +84,7 @@ async function asks(page: Page) {
   await expect(
     table(page).getByRole('columnheader', { name: 'Title' }),
   ).toHaveAttribute('aria-sort', 'ascending')
-  // The formula has no order on the server.
+  // Formula ordering is separate from the list's field sorts.
   await expect(
     table(page).getByRole('button', { name: 'Score', exact: true }),
   ).toHaveCount(0)
@@ -91,6 +97,20 @@ async function asks(page: Page) {
     .poll(() => last()?.filter)
     .toEqual({ fieldId: 'area', operator: 'any_of', value: ['app'] })
   await expect(table(page)).toHaveAttribute('aria-rowcount', '121')
+
+  await page.keyboard.press('Escape')
+  await button(page, 'Add condition').click()
+  await page.getByRole('option', { name: 'Status', exact: true }).click()
+  await page.getByRole('option', { name: 'In progress' }).click()
+  await expect
+    .poll(() => last()?.filter)
+    .toEqual({
+      all: [
+        { fieldId: 'area', operator: 'any_of', value: ['app'] },
+        { property: 'status', operator: 'any_of', value: ['doing'] },
+      ],
+    })
+  await expect(table(page)).toHaveAttribute('aria-rowcount', '41')
 }
 
 async function edits(page: Page) {
@@ -103,6 +123,7 @@ async function edits(page: Page) {
   await field.press('Enter')
   await expect(effort).toHaveText('7.5')
   await expect.poll(() => state.changes.length).toBe(1)
+  await expect(effort).not.toHaveAttribute('aria-busy', 'true')
   expect(state.changes[0]).toEqual({
     revision: '1'.padStart(64, '0'),
     values: { effort: 7.5 },
@@ -110,8 +131,10 @@ async function edits(page: Page) {
   // Somebody else was faster. The page shows what they left.
   const [stale] = state.rows
   if (!stale) throw Error('LIST_EMPTY')
-  stale.revision = '9'.padStart(64, '0')
-  stale.values = { ...stale.values, effort: 40 }
+  state.beforeSave = () => {
+    stale.revision = '9'.padStart(64, '0')
+    stale.values = { ...stale.values, effort: 40 }
+  }
   await effort.dblclick()
   await field.fill('8')
   await field.press('Enter')
@@ -119,20 +142,46 @@ async function edits(page: Page) {
   await expect(page.getByText(/Somebody else/).first()).toBeVisible()
   expect(state.changes).toHaveLength(2)
 
-  // Nobody may change the third item, and a cell of one line would lose the breaks of the
-  // text in the second one.
+  // While the cell was open the grant was revoked. Even a 403 must update the row.
+  const sixth = state.rows[5]
+  if (!sixth) throw Error('LIST_SHORT')
+  // The type has a transition, but this item's target refuses it.
+  await (await cell(page, sixth.title, 'Status')).dblclick()
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  const lost = await cell(page, story(6), 'Effort')
+  await lost.dblclick()
+  await field.fill('11')
+  state.beforeSave = () => {
+    state.blocked.add(sixth.id)
+    sixth.values.effort = 25
+    sixth.revision = 'a'.repeat(64)
+  }
+  await field.press('Enter')
+  await expect(lost).toHaveText('25')
+  await expect(page.getByText(/don’t have permission/).first()).toBeVisible()
+  expect(state.changes).toHaveLength(3)
+
+  // The second item allows ordinary changes except to Effort. A one-line cell
+  // would also lose the breaks in Goal. The fourth item allows only transitions.
   for (const [name, column] of [
     [story(3), 'Effort'],
+    [story(2), 'Effort'],
     [story(2), 'Goal'],
+    [story(4), 'Effort'],
+    [story(6), 'Effort'],
+    [story(8), 'Effort'],
+    [story(9), 'Effort'],
   ] as const) {
     await (await cell(page, name, column)).dblclick()
     await expect(field).toHaveCount(0)
   }
+  expect(state.changes).toHaveLength(3)
 }
 
 // Several items change with one request, or none of them does.
 async function together(page: Page) {
   const { state } = await open(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
   const check = (name: string) =>
     row(page, name).getByRole('checkbox', { name: /^Select/ })
   await check(story(1)).click()
@@ -145,16 +194,136 @@ async function together(page: Page) {
   expect(
     state.batches.map((batch) => batch.map(({ status }) => status)),
   ).toEqual([['closed', 'closed']])
+  expect(state.previews).toEqual(state.batches)
   // The workflow does not lead there from the status of the second one.
   await check(story(7)).click()
   await check(story(2)).click()
-  await button(bar, 'Mark done').click()
-  await expect(
-    page.getByText('The workflow doesn’t allow this status for').first(),
-  ).toBeVisible()
+  await expect(check(story(2))).toBeChecked()
+  await expect(button(bar, 'Mark done')).toHaveCount(0)
+  expect(state.previews).toHaveLength(1)
   await expect(check(story(7))).toBeChecked()
   await expect(row(page, story(7))).toContainText('In progress')
   expect(state.batches).toHaveLength(1)
+
+  // The thirteenth item can make the move on its own, but not in a batch.
+  await check(story(2)).click()
+  await check(story(13)).click()
+  await expect(check(story(13))).toBeChecked()
+  await expect(button(bar, 'Mark done')).toHaveCount(0)
+  await check(story(13)).click()
+
+  // A permitted selection can still fail its preview. The selection stays
+  // and the latest rows and rights replace the ones that allowed the action.
+  await check(story(10)).click()
+  await expect(button(bar, 'Mark done')).toBeVisible()
+  const tenth = state.rows[9]
+  if (!tenth) throw Error('LIST_SHORT')
+  state.beforeSave = () => {
+    state.blocked.add(tenth.id)
+    tenth.title = 'Already reassigned'
+    tenth.revision = 'b'.repeat(64)
+  }
+  await button(bar, 'Mark done').click()
+  await expect(page.getByText(/don’t have permission/).first()).toBeVisible()
+  await expect(check(tenth.title)).toBeChecked()
+  await expect(check(story(7))).toBeChecked()
+  await expect(row(page, story(7))).toContainText('In progress')
+  await expect(button(bar, 'Mark done')).toHaveCount(0)
+  expect(state.previews).toHaveLength(2)
+  expect(state.batches).toHaveLength(1)
+
+  // Row one is complete already. The command and its confirmation count only row seven.
+  await check(tenth.title).click()
+  await check(story(1)).click()
+  await button(bar, 'Mark done').click()
+  await expect(row(page, story(7))).toContainText('Closed')
+  await expect(page.getByText('1 item changed', { exact: true })).toBeVisible()
+  expect(state.batches.at(-1)?.map(({ id }) => id)).toEqual([state.rows[6]?.id])
+}
+
+async function tasks(page: Page) {
+  await page.clock.setFixedTime('2026-12-16T10:00:00')
+  const { state } = await serveList(page)
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.goto('/s/design/p/apollo/m/task', { waitUntil: 'commit' })
+  const title = 'Prepare the brief'
+  await expect(row(page, title)).toBeVisible({ timeout: 20_000 })
+  const estimate = await cell(page, title, 'Estimate')
+  const dates = await cell(page, title, 'Schedule')
+  await expect(dates).toHaveText('Dec 15 → Dec 17')
+  await expect(estimate).toHaveText('1.5 h')
+  await estimate.dblclick()
+  const field = table(page).getByRole('textbox')
+  await field.fill('2.25')
+  await field.press('Enter')
+  await expect
+    .poll(() => state.changes)
+    .toEqual([
+      {
+        revision: '1'.padStart(64, '0'),
+        schedule: {
+          startDate: '2026-12-15',
+          dueDate: '2026-12-17',
+          estimateMinutes: 135,
+        },
+      },
+    ])
+  await expect(estimate).toHaveText('2.25 h')
+  await expect(estimate).not.toHaveAttribute('aria-busy', 'true')
+  const picked = state.rows.filter(({ typeId }) => typeId === 'task')
+  const assignments = picked.map(({ id, revision }) => ({
+    id,
+    revision,
+    assigneeIds: [member.memberId],
+  }))
+  for (const task of picked)
+    await row(page, task.title).getByRole('checkbox').click()
+  await button(
+    page.getByRole('toolbar', { name: 'Bulk actions' }),
+    'Assign to me',
+  ).click()
+  await expect.poll(() => state.batches).toEqual([assignments])
+  expect(state.previews).toEqual(state.batches)
+  for (const task of picked)
+    await expect(row(page, task.title).getByRole('checkbox')).not.toBeChecked()
+  await expect(estimate).toHaveText('2.25 h')
+
+  const tabs = page.getByRole('tablist', { name: 'View tabs' })
+  await tabs.getByRole('tab', { name: 'Gantt' }).click()
+  const chart = page.getByRole('grid', { name: 'Plan Gantt' })
+  await expect(
+    button(chart, /^Prepare the brief, starts Dec 15, ends Dec 17/),
+  ).toBeInViewport()
+  await tabs.getByRole('tab', { name: 'Calendar' }).click()
+  const task = button(page, 'Prepare the brief, Dec 15 → Dec 17, In progress')
+  await expect(task).toBeVisible()
+  // Only the due day was set for the second task.
+  await expect(
+    button(page, 'Share the brief, Dec 18, In progress'),
+  ).toBeVisible()
+  const within = { startDate: '2026-11-29', endDate: '2027-01-02' }
+  expect(state.questions.at(-1)?.filter).toEqual({
+    any: [
+      { property: 'start_date', operator: 'within', value: within },
+      { property: 'due_date', operator: 'within', value: within },
+      {
+        all: [
+          { property: 'start_date', operator: 'lte', value: within.endDate },
+          { property: 'due_date', operator: 'gte', value: within.startDate },
+        ],
+      },
+    ],
+  })
+  await button(page, 'Later dates').click()
+  await expect
+    .poll(() => state.questions.at(-1)?.filter?.any?.[0]?.value)
+    .toEqual({
+      startDate: '2026-12-27',
+      endDate: '2027-02-06',
+    })
+  await expect(task).toHaveCount(0)
+  await tabs.getByRole('tab', { name: 'Table', exact: true }).click()
+  await expect(estimate).toHaveText('2.25 h')
 }
 
 // The drawer shows the item of the address, and what it saves is in the list.
@@ -185,6 +354,14 @@ async function opens(page: Page) {
   await page.goto(address + '?record=' + far.id, { waitUntil: 'commit' })
   await expect(row(page, story(201))).toHaveCount(1, { timeout: 20_000 })
   expect(state.questions.map(({ positionOf }) => positionOf)).toContain(far.id)
+  expect(
+    state.questions.find(({ positionOf }) => positionOf === far.id),
+  ).toEqual({
+    typeIds: ['story'],
+    limit: 1,
+    includeTotal: false,
+    positionOf: far.id,
+  })
   // Nothing lies behind it, so closing stays with the list.
   await page.keyboard.press('Escape')
   await expect(page).toHaveURL(address)
@@ -285,6 +462,7 @@ export const listFlows = [
   ['a list asks for what the query says', 'editor', asks],
   ['a list saves a cell', 'editor', edits],
   ['a list changes several items together', 'editor', together],
+  ['a list saves task hours and keeps the dates', 'editor', tasks],
   ['a list opens an item beside it', 'editor', opens],
   ['a list goes on after a failure', 'editor', fails],
   ['a list makes a new item', 'editor', makes],

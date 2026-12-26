@@ -31,7 +31,13 @@ export type RecordField = {
   readonly kind: RecordFieldKind
   readonly required?: boolean
   readonly readOnly: boolean
-  readonly options?: readonly { readonly id: string; readonly label: string }[]
+  readonly options?: readonly {
+    readonly id: string
+    readonly label: string
+    readonly color?: string
+    readonly disabled?: boolean
+    readonly parentId?: string
+  }[]
   readonly formula?: {
     readonly resultKind: 'number' | 'boolean' | 'text' | 'date'
   }
@@ -56,15 +62,32 @@ type RecordWorkflow = {
     readonly id: string
     readonly name: string
     readonly category: 'todo' | 'in_progress' | 'done'
+    readonly color?: string
   }[]
   readonly transitions: readonly RecordTransition[]
 }
+
+// Who somebody is for an item, such as its reviewer.
+export type RecordRole = {
+  readonly id: string
+  readonly name: string
+  // Several people can have it.
+  readonly multiple?: boolean
+}
+// The people, by role.
+export type RoleAssignments = Readonly<Record<string, readonly string[]>>
 
 // Days as `YYYY-MM-DD`.
 export type RecordSchedule = {
   readonly startDate?: string
   readonly dueDate?: string
   readonly estimateMinutes?: number
+}
+
+type RecordPause = {
+  readonly at: string
+  readonly memberId?: string
+  readonly note?: string
 }
 
 export type RecordSnapshot = {
@@ -76,7 +99,12 @@ export type RecordSnapshot = {
   // By field. A field without a value, or one that this person may not see, has none.
   readonly values: Readonly<Record<string, unknown>>
   readonly schedule?: RecordSchedule
+  readonly sprintId?: string
+  readonly freeze?: RecordPause
+  readonly termination?: RecordPause & { readonly reasonId?: string }
   readonly assigneeIds: readonly string[]
+  readonly roleDefinitions?: readonly RecordRole[]
+  readonly roleAssignments?: RoleAssignments
   // Its nodes move the status forward.
   readonly hasNodeFlow?: boolean
   readonly workflow?: RecordWorkflow
@@ -100,17 +128,51 @@ export type RecordRow = Pick<
   | 'typeId'
   | 'title'
   | 'status'
+  | 'schedule'
+  | 'sprintId'
+  | 'freeze'
+  | 'termination'
   | 'values'
   | 'assigneeIds'
   | 'revision'
 > & {
   readonly canEdit: boolean
+  readonly createdAt: string
+  readonly statusName: string
+  readonly statusCategory: RecordWorkflow['statuses'][number]['category']
+  readonly statusColor?: string
+  readonly actions: {
+    readonly update: boolean
+    readonly batchUpdate: boolean
+    readonly transition: boolean
+  }
+  readonly writableFieldIds: readonly string[]
+  readonly batchAllowed: boolean
+  readonly targets: readonly {
+    readonly status: string
+    readonly allowed: boolean
+    readonly hasForm?: boolean
+    readonly requiresForm?: boolean
+    readonly willArchive?: boolean
+  }[]
   // The workflow of its type is another one by now. It keeps its own.
   readonly hasNewWorkflowVersion?: boolean
 }
 
-export type RecordCondition = {
-  readonly fieldId: string
+export type RecordSelector =
+  | { readonly fieldId: string; readonly part?: 'start' | 'end' }
+  | {
+      readonly property:
+        | 'title'
+        | 'number'
+        | 'status'
+        | 'assignee'
+        | 'start_date'
+        | 'due_date'
+        | 'estimate_minutes'
+    }
+
+export type RecordCondition = RecordSelector & {
   readonly operator:
     | 'eq'
     | 'ne'
@@ -170,15 +232,33 @@ export type RecordPart = {
 export type RecordEdit = {
   readonly recordId: string
   readonly revision: string
-  readonly change: Omit<RecordChange, 'transitionValues'>
+  readonly change: Omit<RecordChange, 'transitionValues' | 'roleAssignments'>
 }
 
-export type RecordMember = { readonly id: string; readonly name: string }
+export type RecordMember = {
+  readonly id: string
+  readonly name: string
+  readonly kind: string
+}
+
+type RecordTab = {
+  readonly id: string
+  readonly name: string
+  readonly groups: readonly {
+    readonly id: string
+    readonly name: string
+    readonly fieldIds: readonly string[]
+  }[]
+}
 
 export type RecordDetail = {
   readonly record: RecordSnapshot
   readonly fields: readonly RecordField[]
   readonly members: readonly RecordMember[]
+  // This person decides who has which role.
+  readonly canAssignRoles: boolean
+  // The tabs of the page, with their groups of fields.
+  readonly layout?: readonly RecordTab[]
 }
 
 // Another field asks for something once it has the value.
@@ -206,13 +286,27 @@ export type RecordCreateForm = {
     readonly defaultBusinessLineId?: string
     readonly requiredWhen?: RequiredWhen
   }
+  // Only somebody who can assign roles gets to know them.
+  readonly canAssignRoles: boolean
+  readonly roleDefinitions?: readonly RecordRole[]
+  // A new item needs somebody for each of them.
+  readonly requiredRoleIds: readonly string[]
+  // The project finds the people for these by itself.
+  readonly roleDefaultRules?: readonly { readonly roleId: string }[]
+  // When an item has the role. Without a policy it always does.
+  readonly roleAppearancePolicies?: Readonly<
+    Record<string, { readonly mode: 'always' | 'manual' | 'conditional' }>
+  >
 }
 export type NewRecord = {
   readonly typeId: string
   readonly configRevision: number
   readonly title: string
   // `null` keeps a field empty that the project would fill.
-  readonly change: Pick<RecordChange, 'values' | 'schedule' | 'assigneeIds'>
+  readonly change: Pick<
+    RecordChange,
+    'values' | 'schedule' | 'assigneeIds' | 'roleAssignments'
+  >
 }
 
 export type RecordChange = {
@@ -224,6 +318,8 @@ export type RecordChange = {
   transitionValues?: RawValues
   schedule?: { startDate?: string; dueDate?: string; estimateMinutes?: number }
   assigneeIds?: string[]
+  // All roles at once.
+  roleAssignments?: Record<string, string[]>
 }
 type RawValues = Record<
   string,
@@ -253,7 +349,7 @@ export type RecordEvent = {
   readonly actor: {
     readonly id: string
     readonly name: string
-    readonly kind?: 'member' | 'application' | 'system'
+    readonly kind?: string
   }
   readonly data: Readonly<Record<string, unknown>>
   readonly changes?: readonly {

@@ -24,6 +24,8 @@ const text = (value: string): WorkItemValue => ({ kind: 'text', text: value })
 const urgent = (on: boolean) =>
   new Map<string, WorkItemValue>([['field/urgent', { kind: 'flag', on }]])
 type Field = RecordCreateForm['fields'][number]
+// Most projects ask for no roles.
+const noRoles = { canAssignRoles: false, requiredRoleIds: [] }
 const files = (more: Partial<Field>): Field => ({
   id: 'files',
   name: 'Files',
@@ -68,6 +70,7 @@ it('knows conditions on options and on fields outside the form', () => {
   const required = (equals: string, fieldId: string) =>
     describeCreateForm(
       {
+        ...noRoles,
         configRevision: 1,
         conditionValues: { phase: 'draft', area: 'api' },
         fields: [
@@ -101,7 +104,7 @@ it('knows conditions on options and on fields outside the form', () => {
 it('says what the project asks for and the form cannot take', () => {
   const lacks = (more: Partial<RecordCreateForm>, values = urgent(false)) => {
     const { missingFor, lacksBusinessLine } = describeCreateForm(
-      { configRevision: 1, fields: [], ...more },
+      { ...noRoles, configRevision: 1, fields: [], ...more },
       story,
       names,
     )
@@ -149,6 +152,7 @@ it('says what the project asks for and the form cannot take', () => {
 it('takes the value of a field that nobody can change from the project', () => {
   const { fieldsFor } = describeCreateForm(
     {
+      ...noRoles,
       configRevision: 1,
       conditionValues: { urgent: true },
       fields: form.fields.map((field) =>
@@ -199,7 +203,7 @@ it('sends only what differs from the suggestions', () => {
   })
   const task = { ...story, id: 'task', isTask: true }
   const { fieldsFor } = describeCreateForm(
-    { configRevision: 1, fields: [] },
+    { ...noRoles, configRevision: 1, fields: [] },
     task,
     names,
   )
@@ -219,4 +223,87 @@ it('sends only what differs from the suggestions', () => {
   expect(
     toNewRecord(form, story, new Map([['field/period', start]])),
   ).toBeUndefined()
+})
+
+it('starts a new item on the chosen day when its form allows it', () => {
+  const day = { year: 2027, month: 3, day: 5 }
+  const date = '2027-03-05'
+  const scheduled = {
+    ...story,
+    overallSchedule: { dateRangeFieldId: 'period', estimateFieldId: 'effort' },
+  }
+  const period: Field = {
+    id: 'period',
+    name: 'Period',
+    kind: 'date_range',
+    readOnly: false,
+  }
+  function start(type: RecordType, fields: readonly Field[]) {
+    const asked = { ...form, fields }
+    const { startOn, fieldsFor, suggested } = describeCreateForm(
+      asked,
+      type,
+      names,
+    )
+    const dates = startOn(day)
+    if (!dates) return
+    const edits = new Map([[dates.id, dates.value]])
+    const changed = changedValues(fieldsFor(suggested), suggested, edits)
+    return toNewRecord(asked, type, changed)?.change
+  }
+  expect(start({ ...story, id: 'task', isTask: true }, [])).toEqual({
+    schedule: { startDate: date, dueDate: date },
+  })
+  const range = { startDate: date, endDate: date }
+  expect(start(scheduled, [period])).toEqual({ values: { period: range } })
+  // A day the project already suggests needs no edit.
+  expect(start(scheduled, [{ ...period, defaultValue: range }])).toEqual({})
+  expect(start(scheduled, [{ ...period, readOnly: true }])).toBeUndefined()
+  expect(start(scheduled, [])).toBeUndefined()
+  expect(start(story, [period])).toBeUndefined()
+})
+
+it('asks an administrator for the people of a role', () => {
+  const people = {
+    ...noRoles,
+    configRevision: 1,
+    fields: [],
+    requiredRoleIds: ['tester', 'lead'],
+    // The project finds the lead by itself.
+    roleDefaultRules: [{ roleId: 'lead' }],
+  }
+  const roleDefinitions = [
+    { id: 'tester', name: 'Tester', multiple: true },
+    { id: 'lead', name: 'Lead' },
+    { id: 'sponsor', name: 'Sponsor' },
+  ]
+  // Only some items have a sponsor, so nobody can choose one yet.
+  const roleAppearancePolicies = { sponsor: { mode: 'manual' } } as const
+  const admin: RecordCreateForm = {
+    ...people,
+    canAssignRoles: true,
+    roleDefinitions,
+    roleAppearancePolicies,
+  }
+  const { fieldsFor, lacksRole } = describeCreateForm(admin, story, names)
+  expect(fieldsFor(new Map())).toMatchObject([
+    { name: 'Tester', required: true, type: { multiple: true } },
+    { name: 'Lead', required: false, type: { multiple: false } },
+  ])
+  expect(lacksRole).toBe(false)
+  expect(
+    toNewRecord(
+      admin,
+      story,
+      new Map([['role/tester', { kind: 'ids', ids: ['maya'] } as const]]),
+    )?.change,
+  ).toEqual({ roleAssignments: { tester: ['maya'] } })
+  // Somebody else can neither see nor fill it.
+  const lacks = (more: Partial<RecordCreateForm>) =>
+    describeCreateForm({ ...people, ...more }, story, names).lacksRole
+  expect(lacks({})).toBe(true)
+  expect(lacks({ requiredRoleIds: ['lead'] })).toBe(false)
+  expect(lacks({ requiredRoleIds: ['sponsor'], roleAppearancePolicies })).toBe(
+    false,
+  )
 })

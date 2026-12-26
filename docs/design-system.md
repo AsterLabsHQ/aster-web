@@ -342,6 +342,7 @@ Use the [app shell](app-shell.md) around the page. Keep the frame mounted. Only 
 
 - Ghost text buttons with an `sm` icon: 筛选, 排序, 分组, 查找, then the view switcher (表格 ▾).
 - The active view tab is `muted` at weight 500. Mutually exclusive layout modes inside a view (such as Table, Table + Timeline, Timeline) use the `segmented` `Tabs` variant: a `muted` pill track with a sliding `card` indicator (`shadow-raised`).
+- A page with more sections than a row of tabs can hold uses `PageSections`: links in groups, 176 wide, that stay beside the section while it scrolls. The current one looks like that of the sidebar. When the page has less room than `toolbar`, the links form one row above the section that scrolls, without the names of the groups.
 - Active filters show as removable chips in the toolbar row. [The view toolbar](view-query.md) specifies the row and its panels.
 
 ### Reordering rows
@@ -407,7 +408,7 @@ Use a single `h-control-xl` row of small controls. Filter chips use `muted` and 
 - A check marks the chosen value of `Select`, `SearchSelect` and the pickers at the end of the row, so the labels share one edge with the text above them. A menu keeps the check at the start, where its other items have an icon. The menu that moves a card is a list of places, so it follows the pickers. A disabled menu item shows its reason below its name.
   Use Switch for an immediate change and Checkbox for a choice saved with a form. RadioGroup presents two to five choices. Cards share a row only when each gets at least `radio-card` of space.
 
-Input, Select and SearchSelect share a border, label and error. Use sm in toolbars and md in inline fields. Textarea grows from three to twelve lines by default. For multiline fields, use `fit="content"` to show every line. A search popup keeps the borderless search row above the list and Clear below it. The caret and the highlighted row show the focus there. Empty states center a muted circular icon, a heading and an optional action.
+Input, Select and SearchSelect share a border, label and error. When a SearchSelect takes several values, each one shows its own edge: a tag for an option with a hue, an avatar for a person, and a `muted` chip for any other name. Use sm in toolbars and md in inline fields. Textarea grows from three to twelve lines by default. For multiline fields, use `fit="content"` to show every line. A search popup keeps the borderless search row above the list and Clear below it. The caret and the highlighted row show the focus there. Empty states center a muted circular icon, a heading and an optional action.
 
 ### Toasts
 

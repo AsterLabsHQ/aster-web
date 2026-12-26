@@ -1,20 +1,37 @@
-import { CircleAlert } from '@aster/ui/icons'
+import { CircleAlert, type IconName } from '@aster/ui/icons'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { Menu as BaseMenu } from '@base-ui/react/menu'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { watchMessages } from './agent-log-size'
 import { SectionTitle } from './block'
 import { RowActionButton } from './controls'
+import { Glyph } from './glyph'
 import { IconFace } from './icon-button'
-import { MenuParts } from './menu'
+import { MenuItem, MenuParts } from './menu'
 import { followLink, type NavTarget } from './nav-target'
 import { rowHeight } from './reorder-list/geometry'
 import { useRowFocus } from './row-focus'
 import { SpinnerArc } from './spinner'
 
+export type ActionRowMenuItem = {
+  readonly label: string
+  readonly icon?: IconName
+  readonly tone?: 'default' | 'destructive'
+  // It gets the button of the menu. A dialog that it opens gives the focus back to that.
+  readonly onSelect: (button: RefObject<HTMLButtonElement | null>) => void
+}
+
 export type ActionRowMenu = {
   readonly label: string
-  readonly items: ReactNode
+  readonly items: readonly ActionRowMenuItem[]
 }
 
 export type ActionRowBody = {
@@ -26,6 +43,8 @@ export type ActionRowBody = {
 export type ActionRow = {
   readonly id: string
   readonly mark?: ReactNode
+  // Takes the place of a mark.
+  readonly icon?: IconName | undefined
   readonly name: string
   readonly meta?: string | undefined
   readonly detail?: string | undefined
@@ -39,7 +58,8 @@ export type ActionRow = {
   readonly actionLabel?: string | undefined
   readonly actionAriaLabel?: string | undefined
   readonly actionExpanded?: boolean | undefined
-  readonly onAction?: (() => void) | undefined
+  readonly onAction?:
+    ((event: MouseEvent<HTMLButtonElement>) => void) | undefined
   readonly menu?: ActionRowMenu | undefined
   readonly pending?: string | undefined
   readonly error?: string | undefined
@@ -122,8 +142,19 @@ function ActionItem({
   readonly onLeave: () => void
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
   const errorId = useId()
+  // Both the list and this row need the button of the menu.
+  useLayoutEffect(() => {
+    const element = menuButton.current
+    if (!element) return
+    attach(element)
+    return () => {
+      attach(null)
+    }
+  })
   const { to } = row
+  const mark = row.icon ? <Glyph name={row.icon} size="sm" /> : row.mark
   const busy = row.pending !== undefined
   const hasError = row.error !== undefined
   const description = hasError ? errorId : undefined
@@ -135,7 +166,7 @@ function ActionItem({
   const menuTrigger =
     menu !== undefined ? (
       <BaseMenu.Trigger
-        ref={attach}
+        ref={menuButton}
         aria-label={menu.label}
         aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
@@ -151,9 +182,9 @@ function ActionItem({
   return (
     <li className="min-h-control-xl px-4 py-2">
       <div className="flex items-start gap-3">
-        {row.mark != null && row.mark !== false && (
+        {mark != null && mark !== false && (
           <span className="flex h-control-sm w-6 shrink-0 items-center justify-center text-muted-foreground">
-            {row.mark}
+            {mark}
           </span>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -216,8 +247,8 @@ function ActionItem({
                 busy={busy}
                 onFocus={onEnter}
                 onBlur={onLeave}
-                onClick={() => {
-                  if (!busy) row.onAction?.()
+                onClick={(event) => {
+                  if (!busy) row.onAction?.(event)
                 }}
               />
             )}
@@ -234,7 +265,20 @@ function ActionItem({
                   if (next) onEnter()
                 }}
               >
-                {menu.items}
+                {menu.items.map(
+                  ({ label, icon, tone = 'default', onSelect }) => (
+                    <MenuItem
+                      key={label}
+                      icon={icon}
+                      tone={tone}
+                      onSelect={() => {
+                        onSelect(menuButton)
+                      }}
+                    >
+                      {label}
+                    </MenuItem>
+                  ),
+                )}
               </MenuParts>
             )}
           </div>

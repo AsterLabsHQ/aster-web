@@ -3,9 +3,11 @@ import { bootstrap } from '../../apps/web/src/composition'
 import { openDirectory } from '../../apps/web/src/server/directory'
 import { openLinks } from '../../apps/web/src/server/links'
 import { openNodes } from '../../apps/web/src/server/nodes'
+import { openProjectSettings } from '../../apps/web/src/server/project-settings'
 import { openWorkTime } from '../../apps/web/src/server/work-time'
 import { openRecordList } from '../../apps/web/src/server/record-list'
 import { openRecycleBin } from '../../apps/web/src/server/recycle-bin'
+import { openSearch } from '../../apps/web/src/server/search'
 import {
   invitation,
   member as session,
@@ -16,6 +18,7 @@ import {
   types,
 } from '../browser/session'
 import { recordId } from '../browser/records'
+import { recentAnswer, searchAnswer } from '../browser/search'
 
 const { signal } = new AbortController()
 const refuse = (status: number, code = 'refused') =>
@@ -50,11 +53,12 @@ async function start(
 it('names the reason of a refused sign-in', async () => {
   for (const [answer, reason] of [
     [() => refuse(401), 'rejected'],
-    [() => refuse(403, 'member_identity_not_bound'), 'notMember'],
+    [() => refuse(401, 'invalid_login_credentials'), 'rejected'],
+    [() => refuse(401, 'unauthenticated'), 'noOrganization'],
     [() => refuse(403), 'failed'],
     [() => refuse(429), 'limited'],
     [() => refuse(500), 'failed'],
-    [() => refuse(500, 'member_identity_not_bound'), 'failed'],
+    [() => refuse(500, 'unauthenticated'), 'failed'],
   ] as const) {
     const { access, session } = await start({ 'POST session': answer })
     expect(await access.signIn({ login: 'a', password: 'b' })).toBe(reason)
@@ -241,10 +245,12 @@ it('changes several items together or none of them', async () => {
     return Response.json(value)
   }
   const allowed = {
+    configRevision: 1,
+    canApply: true,
     previewHash: 'a'.repeat(64),
-    items: [{ allowed: true }, { allowed: true }],
+    items: [{ id, allowed: true }],
   }
-  const done = { items: [{ id, revision: next }] }
+  const done = { configRevision: 1, items: [{ id, revision: next }] }
   const answers = {
     'GET session': () => Response.json(session),
     [batch + 'update:preview']: answer('check', allowed),
@@ -282,20 +288,33 @@ it('changes several items together or none of them', async () => {
     ['invalid_value', 'invalid'],
   ] as const) {
     answers[batch + 'update:preview'] = answer('check', {
-      items: [{ allowed: true }, { allowed: false, code }],
+      configRevision: 1,
+      canApply: false,
+      items: [{ id, allowed: false, code }],
     })
     expect(await change([edit]), code).toBe(refusal)
   }
   // The reason can lie in a field alone, and an old list matters more than any other one.
+  const second = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e91'
   const refuse = (...items: object[]) => {
     answers[batch + 'update:preview'] = answer('check', {
-      items: items.map((item) => ({ allowed: false, ...item })),
+      configRevision: 1,
+      canApply: false,
+      items: items.map((item, index) => ({
+        id: index === 0 ? id : second,
+        allowed: false,
+        ...item,
+      })),
     })
   }
-  refuse({ fieldErrors: [{ code: 'field_write_forbidden' }] })
+  refuse({
+    fieldErrors: [
+      { property: 'title', message: 'Denied', code: 'field_write_forbidden' },
+    ],
+  })
   expect(await change([edit])).toBe('forbidden')
   refuse({ code: 'invalid_value' }, { code: 'stale_revision' })
-  expect(await change([edit, edit])).toBe('stale')
+  expect(await change([edit, { ...edit, recordId: second }])).toBe('stale')
   // A refused check sends no change.
   expect(new Set(sent)).toEqual(new Set(['check']))
 })
@@ -310,10 +329,8 @@ it('maps password change refusals and renews on 401', async () => {
     [() => refuse(403, 'invalid_current_password'), 'rejected'],
     [() => refuse(429, 'login_temporarily_locked'), 'limited'],
     [() => refuse(429, 'other'), 'limited'],
-    [() => refuse(409, 'password_login_not_configured'), 'none'],
     [() => refuse(409, 'other'), 'failed'],
     [() => refuse(403, 'account_password_required'), 'none'],
-    [() => refuse(403, 'recent_authentication_required'), 'signInAgain'],
     [() => refuse(403, 'other'), 'failed'],
     [() => refuse(500), 'failed'],
   ] as const) {
@@ -333,6 +350,61 @@ it('maps password change refusals and renews on 401', async () => {
   await app.session.verify()
   answers['GET session'] = () => refuse(401, 'unauthenticated')
   expect(await app.access.changePassword(change)).toBe('failed')
+  expect(app.session.read().state).toBe('anonymous')
+})
+
+it('reads the new session after changing a password, even during another check', async () => {
+  const answers: Record<string, () => Response | Promise<Response>> = {
+    'GET session': () => Response.json(session),
+    'PUT me/password': done,
+    'DELETE session': done,
+  }
+  const app = await start(answers)
+  await app.session.verify()
+  const { epoch } = app.session.read()
+  let finish!: (response: Response) => void
+  answers['GET session'] = () =>
+    new Promise<Response>((resolve) => {
+      finish = resolve
+    })
+  const previous = app.session.renew()
+  answers['GET session'] = () =>
+    Response.json({ ...session, csrfToken: 'rotated', login: 'maya.p' })
+  expect(
+    await app.access.changePassword({
+      currentPassword: 'correct horse',
+      newPassword: 'battery staple',
+    }),
+  ).toBeUndefined()
+  finish(Response.json(session))
+  await previous
+  expect(app.session.read()).toMatchObject({
+    state: 'authenticated',
+    epoch,
+    principal: { login: 'maya.p' },
+  })
+  expect(await app.access.signOut()).toBe(true)
+  expect(tokens).toEqual([session.csrfToken, 'rotated'])
+})
+
+it('cannot reopen the session if sign-out wins the password change race', async () => {
+  let finish!: (response: Response) => void
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'PUT me/password': () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve
+      }),
+    'DELETE session': done,
+  })
+  await app.session.verify()
+  const change = app.access.changePassword({
+    currentPassword: 'correct horse',
+    newPassword: 'battery staple',
+  })
+  expect(await app.access.signOut()).toBe(true)
+  finish(done())
+  expect(await change).toBe('failed')
   expect(app.session.read().state).toBe('anonymous')
 })
 
@@ -482,6 +554,51 @@ it('does not finish a move for the person who signed in meanwhile', async () => 
   expect(tokens).toEqual([])
 })
 
+it('names the type that cannot use a workflow when publishing', async () => {
+  const code = 'invalid_project_node_role'
+  const location = {
+    section: 'workflows',
+    id: 'delivery',
+    name: 'Delivery',
+    itemName: 'QA',
+    workItemTypeName: 'Bug',
+  }
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'POST projects/apollo/definition-draft:preview': () =>
+      Response.json({
+        changes: [],
+        affectedTypes: [],
+        issues: [{ code, location }, { code: 'blocked' }],
+      }),
+  })
+  await app.session.verify()
+  const definition = {
+    types: [],
+    fields: [],
+    forms: [],
+    workflows: [],
+    roles: [],
+    relations: [],
+  }
+  const settings = {
+    projectRevision: 2,
+    draft: { revision: 1, projectRevision: 2, definition },
+    published: { revision: 1, definition },
+  }
+  expect(
+    await openProjectSettings(app.api.server).preview(
+      'apollo',
+      settings,
+      false,
+    ),
+  ).toEqual({
+    changes: [],
+    affectedTypes: [],
+    issues: [{ code, place: 'Delivery · QA · Bug' }, { code: 'blocked' }],
+  })
+})
+
 it('names the reason why a link was refused', async () => {
   const link = { relationId: 'blocks', sourceId: recordId, targetId: recordId }
   for (const [status, code, expected] of [
@@ -507,6 +624,34 @@ it('names the reason why a link was refused', async () => {
       expected,
     )
   }
+})
+
+it('keeps the code on search and recent items without opening other kinds as records', async () => {
+  const hit = recentAnswer([recordId]).items[0]
+  const other = { ...hit, kind: 'another_resource', id: 'other' }
+  const response = searchAnswer('story-42')
+  const app = await start({
+    'GET session': () => Response.json(session),
+    'GET me/recent-items': () => Response.json({ items: [other, hit] }),
+    'POST search': () =>
+      Response.json({
+        groups: [
+          { category: 'other_group', items: [other] },
+          ...response.groups.map((group) => ({
+            ...group,
+            items: [other, ...group.items],
+          })),
+        ],
+      }),
+  })
+  await app.session.verify()
+  const search = openSearch(app.api.server)
+  const item = { id: recordId, displayCode: 'STORY-42', projectId: 'apollo' }
+  expect(await search.recent(signal)).toMatchObject([item])
+  expect(await search.find('story-42', signal)).toMatchObject({
+    items: [{ ...item, match: { place: 'title', ranges: [] } }],
+    projects: [],
+  })
 })
 
 it('names the reason why a node was not completed', async () => {

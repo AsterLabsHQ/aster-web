@@ -25,6 +25,7 @@ export type LaneBar = {
 export type Lane = {
   readonly id: string
   readonly name: string
+  readonly agent: boolean
   readonly summary: WorkloadSummary | undefined
   readonly bars: readonly LaneBar[]
   // Work without any date.
@@ -69,8 +70,10 @@ export function barsOf(item: WorkloadItem): readonly LaneBar[] {
 // here and nothing else hides somebody.
 export function lanesOf(
   pages: readonly WorkloadPage[],
-  others: readonly SpaceMember[],
+  roster: readonly SpaceMember[],
+  includeIdle: boolean,
 ): readonly Lane[] {
+  const kinds = new Map(roster.map(({ id, kind }) => [id, kind]))
   const work = new Map<string, WorkloadItem[]>()
   const people = new Map<string, WorkloadSummary>()
   for (const { members, items } of pages) {
@@ -88,6 +91,7 @@ export function lanesOf(
       return {
         id: summary.memberId,
         name: summary.name,
+        agent: kinds.get(summary.memberId) === 'agent',
         summary,
         bars: bars.flatMap((one) => one.bars),
         waiting: bars
@@ -95,11 +99,12 @@ export function lanesOf(
           .map(({ item }) => item),
       }
     }),
-    ...others
+    ...(includeIdle ? roster : [])
       .filter(({ id }) => !people.has(id))
-      .map(({ id, name }): Lane => ({
+      .map(({ id, name, kind }): Lane => ({
         id,
         name,
+        agent: kind === 'agent',
         summary: undefined,
         bars: [],
         waiting: [],

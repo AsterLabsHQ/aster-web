@@ -359,7 +359,21 @@ try {
       groups: [
         {
           category: 'work_items',
-          items: [],
+          items: [
+            {
+              id: recordId,
+              kind: 'work_item',
+              projectId: 'test',
+              spaceId: 'demo',
+              apiPath: recordPath,
+              displayCode: mark('modules'),
+              title: mark('title'),
+              createdAt: moment,
+              updatedAt: moment,
+              matchedScopes: ['title'],
+              snippet: { text: mark('title'), highlights: [] },
+            },
+          ],
           nextCursor: 'next',
         },
         {
@@ -395,22 +409,67 @@ try {
           ...notice,
           id: '01981f3e-0000-7d3a-9c41-000000000003',
           kind: 'agent_completed',
-          eventType: 'agent_run.completed',
           projectId: 'test',
           recordId,
           runId: '01981f3e-0000-7d3a-9c41-000000000004',
           activitySeq: 1,
-          content: { title: mark('title') },
+          content: { title: mark('title'), workItem: { title: mark('title') } },
+          readAt: moment,
+        },
+        {
+          ...notice,
+          id: '01981f3e-0000-7d3a-9c41-000000000005',
+          kind: 'work_item_due',
+          projectId: 'test',
+          recordId,
+          content: {
+            title: mark('title'),
+            workItem: { title: mark('title'), displayCode: mark('brand') },
+            node: {
+              nodeId: 'review',
+              nodeName: mark('project'),
+              nodeAttempt: 1,
+            },
+            due: { phase: 'overdue', dueDate: '2020-03-04' },
+          },
+          readAt: moment,
+        },
+        {
+          ...notice,
+          id: '01981f3e-0000-7d3a-9c41-000000000006',
+          kind: 'record_import_completed',
+          projectId: 'test',
+          eventType: 'work_item.import_completed',
+          importId: '01981f3e-0000-7d3a-9c41-000000000007',
+          status: 'partially_succeeded',
+          content: {
+            title: mark('title'),
+            importResult: {
+              fileName: mark('title'),
+              totalRows: 6,
+              createdRows: 3,
+              failedRows: 2,
+              skippedRows: 1,
+            },
+          },
           readAt: moment,
         },
       ],
       unreadCount: 0,
     },
     '/open/v1/spaces/demo/members': {
-      items: [{ id: 'maya', name: mark('brand'), role: 'admin' }],
+      items: [
+        {
+          id: 'maya',
+          name: mark('brand'),
+          role: 'admin',
+          kind: 'human',
+          disabled: false,
+        },
+      ],
     },
     '/open/v1/spaces/demo/member-candidates': {
-      items: [{ id: 'noor', name: mark('project') }],
+      items: [{ id: 'noor', name: mark('project'), kind: 'agent' }],
     },
     '/open/v1/spaces/demo/settings': {
       spaceId: 'demo',
@@ -495,17 +554,20 @@ try {
         recordId,
         recordTitle: mark('modules'),
         recordTypeId: 'story',
+        recordTypeName: mark('modules'),
         parentRecordId: recordId,
         kind: 'work_item',
         name: mark('modules'),
         status: 'open',
+        statusCategory: 'todo',
         scheduleStatus: segments.length > 0 ? 'scheduled' : 'unscheduled',
         segments,
       })),
-      days: [{ date: today, working: true }],
+      days: [{ date: today, working: true, availableMinutes: 480 }],
     },
     '/open/v1/projects/test/workspace': {
       project,
+      configRevision: 1,
       role: 'admin',
       types: [
         {
@@ -534,10 +596,14 @@ try {
       items: [
         {
           id: recordId,
-          displayCode: mark('shellProjects'),
           typeId: 'story',
           title: mark('modules'),
           status: 'open',
+          statusName: mark('title'),
+          statusCategory: 'todo',
+          createdAt: '2026-12-01T00:00:00Z',
+          childCount: 0,
+          hasNewWorkflowVersion: false,
           values: { reviewer: 'maya', urgent: true },
           assigneeIds: [],
           canEdit: true,
@@ -547,29 +613,215 @@ try {
       total: 1,
       configRevision: 1,
     },
+    '/open/v1/projects/test/records:capabilities': {
+      configRevision: 1,
+      items: [
+        {
+          id: recordId,
+          actions: ['update'],
+          writableFieldIds: ['reviewer', 'urgent', 'effort'],
+        },
+      ],
+    },
     '/open/v1/projects/test/members': {
-      items: [{ id: 'maya', name: mark('brand'), role: 'editor' }],
+      items: [
+        {
+          id: 'maya',
+          name: mark('brand'),
+          role: 'editor',
+          kind: 'human',
+          disabled: false,
+        },
+        {
+          id: 'bot',
+          name: mark('project'),
+          role: 'viewer',
+          kind: 'agent',
+          disabled: true,
+        },
+      ],
+    },
+    '/open/v1/projects/test/definition-releases': {
+      items: [
+        { revision: 2, isCurrent: true, publishedAt: '2026-12-02T00:00:00Z' },
+        {
+          revision: 1,
+          isCurrent: false,
+          publishedAt: '2026-12-01T00:00:00Z',
+          workflowUpgradeState: 'finished',
+        },
+      ],
+    },
+    '/open/v1/projects/test/definition-releases/1/workflow-upgrade': {
+      state: 'finished',
+      upgraded: 2,
+      needsConfirmation: 1,
+    },
+    '/open/v1/projects/test/definition-releases:compare': {
+      changes: [
+        { kind: 'field', id: 'size', name: mark('title'), action: 'added' },
+      ],
+    },
+    '/open/v1/projects/test/definition-releases/2': {
+      revision: 2,
+      configuration: {
+        types: [],
+        fields: [],
+        roles: [],
+        relations: [],
+        workflows: [],
+        forms: [],
+      },
+    },
+    '/open/v1/projects/test/configuration': {
+      revision: 1,
+      modules: [
+        {
+          id: 'story',
+          typeId: 'story',
+          name: mark('modules'),
+          hidden: true,
+          visibleGroupIds: ['leads'],
+        },
+      ],
+    },
+    '/open/v1/projects/test/definition-draft': {
+      revision: 1,
+      baseProjectRevision: 1,
+      configuration: {
+        types: [
+          {
+            id: 'story',
+            key: 'story',
+            name: mark('modules'),
+            fieldBindings: [{ fieldId: 'size' }],
+            roleIds: [],
+            workflowIds: ['flow'],
+          },
+        ],
+        fields: [
+          {
+            id: 'size',
+            key: 'size',
+            name: mark('title'),
+            kind: 'select',
+            options: [{ id: 'small', label: mark('brand') }],
+          },
+        ],
+        workflows: [
+          {
+            id: 'flow',
+            key: 'flow',
+            name: mark('brand'),
+            initialStatusId: 'open',
+            statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
+            transitions: [],
+          },
+          {
+            id: 'steps',
+            key: 'steps',
+            name: mark('modules'),
+            initialStatusId: 'open',
+            statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
+            transitions: [],
+            nodeFlow: {
+              startNodeId: 'one',
+              inProgressStatusId: 'open',
+              completedStatusId: 'open',
+              nodes: ['one', 'two', 'three', 'four'].map((id) => ({
+                id,
+                name: mark('title'),
+                // The first one ends with a review that rules decide.
+                ...(id === 'one' && {
+                  completion: 'all',
+                  roleIds: ['owner'],
+                  conclusion: {
+                    options: ['passed', 'failed'].map((outcome) => ({
+                      id: outcome,
+                      name: mark(outcome === 'passed' ? 'title' : 'brand'),
+                      outcome,
+                    })),
+                    overall: 'rule',
+                    rules: [
+                      {
+                        comparison: 'veto',
+                        whenOptionIds: ['passed'],
+                        optionId: 'passed',
+                      },
+                    ],
+                    fallbackOptionId: 'failed',
+                  },
+                }),
+              })),
+              edges: [
+                {
+                  from: 'one',
+                  to: 'two',
+                  condition: { fieldId: 'gone', equals: true },
+                },
+                { from: 'one', to: 'three', conclusionIds: ['passed'] },
+                { from: 'one', to: 'four', otherwise: true },
+              ],
+            },
+          },
+        ],
+        roles: [
+          { id: 'owner', key: 'owner', name: mark('brand'), multiple: true },
+        ],
+        relations: [],
+        forms: [],
+      },
+    },
+    '/open/v1/projects/test/definition-draft:preview': {
+      draftRevision: 1,
+      baseProjectRevision: 1,
+      canPublish: false,
+      changes: [
+        { kind: 'field', id: 'size', name: mark('title'), action: 'added' },
+      ],
+      affectedTypes: [
+        { typeId: 'story', activeRecordCount: 2, archivedRecordCount: 0 },
+      ],
+      issues: [{ code: 'unknown' }],
     },
     [recordPath]: {
       id: recordId,
-      displayCode: mark('shellProjects'),
+      hasNewWorkflowVersion: false,
       typeId: 'story',
-      title: mark('modules'),
+      title: [mark('shellProjects'), mark('modules')].join(' '),
       status: 'open',
       values: { reviewer: 'maya' },
       assigneeIds: [],
+      roleDefinitions: [{ id: 'owner', name: mark('brand') }],
       hasNodeFlow: true,
       workflow,
       revision: '1'.repeat(64),
     },
     [recordPath + '/detail-form']: {
       typeId: 'story',
+      canAssignRoles: true,
       fields: ['reviewer', 'deputy'].map((id) => ({
         id,
         name: mark('brand'),
         kind: 'member',
         readOnly: false,
       })),
+      detailLayout: {
+        tabs: [
+          {
+            id: 'plan',
+            name: mark('modules'),
+            groups: [
+              { id: 'who', name: mark('title'), fieldIds: ['reviewer'] },
+            ],
+          },
+          {
+            id: 'more',
+            name: mark('brand'),
+            groups: [{ id: 'who', name: mark('title'), fieldIds: ['deputy'] }],
+          },
+        ],
+      },
     },
     [recordPath + '/comments']: { items: [] },
     [recordPath + '/history']: { items: [] },
@@ -644,6 +896,11 @@ try {
     if (url.origin !== origin) return route.abort()
     if (url.pathname === '/runtime-config.json')
       return route.fulfill({ json: { locale, deployment: 'private' } })
+    if (url.pathname === '/open/v1/me/password')
+      return route.fulfill({
+        status: 403,
+        json: { code: 'account_password_required', message: '' },
+      })
     if (url.pathname === '/open/v1/auth/session')
       return route.fulfill({
         status: session,
@@ -653,11 +910,13 @@ try {
                 tenantId: 'north',
                 memberId: 'maya',
                 name: mark('brand'),
+                login: 'maya.patel',
                 tenantAdmin: true,
                 expiresAt: '2027-01-01T00:00:00Z',
+                renewableUntil: '2027-01-07T00:00:00Z',
                 csrfToken: 'token',
               }
-            : { code: 'refused', message: 'refused' },
+            : { code: 'unauthenticated', message: '' },
       })
     if (
       url.pathname === '/open/v1/tenant/members' &&
@@ -797,6 +1056,10 @@ try {
       '/s/demo/p/test/members',
       'membersOf',
     ],
+    '/member/s/$spaceId/p/$projectId/settings': [
+      '/s/demo/p/test/settings',
+      'settingsOf',
+    ],
     '/member/s/$spaceId/p/$projectId': ['/s/demo/p/test', 'shellProjects'],
     '/member/s/$spaceId/p/$projectId/m/$moduleId': [
       '/s/demo/p/test/m/story',
@@ -874,6 +1137,8 @@ try {
           .waitFor()
       } else if (keys.includes('inbox')) {
         await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
+      } else if (path.endsWith('/test/settings')) {
+        await page.getByRole('button', { name: mark('fieldEdit') }).waitFor()
       } else if (keys.includes('settingsOf')) {
         await page.getByRole('radiogroup').waitFor()
       } else if (!keys.includes('notFound'))
@@ -916,6 +1181,15 @@ try {
     const passwordDialog = page.getByRole('dialog')
     await passwordDialog.waitFor()
     await check('change password dialog')
+    const current = passwordDialog.getByLabel(mark('passwordChangeCurrent'))
+    const next = passwordDialog.getByLabel(mark('passwordNew'))
+    await current.fill(mark('passwordChangeCurrent'))
+    await next.fill(mark('passwordNew'))
+    await next.press('Enter')
+    await passwordDialog.getByText(mark('passwordChangeNone')).waitFor()
+    await current.fill('')
+    await next.fill('')
+    await check('personal password')
     await page.keyboard.press('Escape')
     await passwordDialog.waitFor({ state: 'hidden' })
     await page
@@ -1000,6 +1274,200 @@ try {
     await check('recycle space dialog')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings')
+    await page
+      .getByRole('button', { name: mark('typeNew'), exact: true })
+      .click()
+    await page.getByRole('radiogroup').waitFor()
+    await check('new type')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=workflows')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('switch').click()
+    await check('edit a workflow')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=roles')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('switch').waitFor()
+    await check('edit a role')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=new-items')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('switch').click()
+    await check('edit the form of a new item')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=defaults')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    const defaultChoice = page.getByRole('combobox', { name: mark('title') })
+    await defaultChoice.click()
+    await page.getByRole('option', { name: mark('brand') }).click()
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await check('edit default values for new items')
+    await defaultChoice.click()
+    await page.getByRole('button', { name: mark('gridClearSelection') }).click()
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await check('clear a default choice')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=access')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('combobox', { name: mark('accessFields') }).click()
+    await page.getByRole('option').first().click()
+    await page.keyboard.press('Escape')
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('composerSave'), exact: true })
+      .click()
+    await check('access to a type')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=actions')
+    const editActions = page.getByRole('button', {
+      name: mark('fieldEdit'),
+      exact: true,
+    })
+    await editActions.waitFor()
+    await check('actions of the types')
+    await editActions.click()
+    await page
+      .getByRole('combobox', { name: mark('actionUpdate'), exact: true })
+      .click()
+    await page
+      .getByRole('option', { name: mark('actionPeople'), exact: true })
+      .click()
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('composerSave'), exact: true })
+      .click()
+    await check('actions on a type')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=step-forms')
+    await page
+      .getByRole('button', { name: mark('stepFormNew'), exact: true })
+      .click()
+    await page.getByRole('combobox', { name: mark('stepFormType') }).click()
+    await page.getByRole('option').first().click()
+    await page
+      .getByRole('button', { name: mark('composerSave'), exact: true })
+      .click()
+    await check('new form of a step')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=item-page')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('switch').click()
+    await page
+      .getByRole('button', { name: mark('pageGroupAdd'), exact: true })
+      .click()
+    await check('edit the page of an item')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=workflows')
+    await page
+      .getByRole('button', { name: mark('flowNodesOf'), exact: true })
+      .click()
+    await page.getByRole('tab').last().click()
+    await check('nodes of a workflow')
+    await page
+      .getByRole('tabpanel')
+      .last()
+      .getByRole('button', { name: mark('fieldChange'), exact: true })
+      .click()
+    await page.getByRole('switch').first().waitFor()
+    await check('edit a node')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    // The first node decides about its ways.
+    await page.getByRole('tab').nth(-4).click()
+    await page
+      .getByRole('tabpanel')
+      .last()
+      .getByRole('button', { name: mark('fieldChange'), exact: true })
+      .click()
+    await page
+      .getByRole('group', { name: mark('flowRuleNumber'), exact: true })
+      .waitFor()
+    await check('review of a node, decided by rules')
+    await page
+      .getByRole('button', { name: mark('composerSave'), exact: true })
+      .click()
+    await check('ways of a node')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=relations')
+    await page
+      .getByRole('button', { name: mark('relationNew'), exact: true })
+      .click()
+    await page.getByRole('switch').waitFor()
+    await page
+      .getByRole('button', { name: mark('composerSave'), exact: true })
+      .click()
+    await check('new relation')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=versions')
+    await page
+      .getByRole('button', { name: mark('versionShowOf'), exact: true })
+      .last()
+      .click()
+    await page.getByText(mark('versionMoved_other')).waitFor()
+    await check('versions')
+    await visit('/s/demo/p/test/settings?section=navigation')
+    await page
+      .getByRole('button', { name: mark('entryNew'), exact: true })
+      .click()
+    await page.getByRole('switch').waitFor()
+    await check('new entry')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('optionRemove'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('remove an entry')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=fields')
+    for (const [name, role, waitFor] of [
+      ['fieldEdit', 'dialog', 'optionAdd'],
+      ['fieldNew', 'dialog', 'fieldKind'],
+      ['draftReview', 'dialog', 'issueOther'],
+      ['draftDiscard', 'alertdialog', 'draftDiscardDetail'],
+    ]) {
+      await page.getByRole('button', { name: mark(name), exact: true }).click()
+      const dialog = page.getByRole(role)
+      await dialog.getByText(mark(waitFor), { exact: true }).first().waitFor()
+      await check('project settings ' + name)
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+    }
+    await page
+      .getByRole('button', { name: mark('fieldMore'), exact: true })
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('panelRemoveItem'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('remove a field')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/audit')
     await page.locator('[data-action-list] button').first().click()
     await page.locator('dl').waitFor()
@@ -1028,6 +1496,7 @@ try {
     await check('empty search')
     await page.getByRole('combobox').fill(mark('title'))
     await page.getByText(mark('searchPartial'), { exact: true }).waitFor()
+    await page.getByText(mark('timelineLinkSummary'), { exact: true }).waitFor()
     await check('search')
     await visit('/s/other')
     await page.getByText(mark('placeGone'), { exact: true }).waitFor()
@@ -1049,6 +1518,15 @@ try {
       // The title follows the page a moment later.
       await page.waitForFunction((name) => document.title === name, mark(title))
       await check(title)
+      if (title === 'signInTitle') {
+        const password = page.getByLabel(mark('signInPassword'))
+        await page.getByLabel(mark('signInLogin')).fill(mark('signInLogin'))
+        await password.fill(mark('signInPassword'))
+        await password.press('Enter')
+        await page.getByText(mark('signInNoOrganization')).waitFor()
+        await password.fill('')
+        await check('sign-in address')
+      }
     }
     session = 200
   }

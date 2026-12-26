@@ -30,6 +30,18 @@ async function rename(page: Page, text: string) {
   await field.press('Enter')
 }
 
+// Every text that a part of the page shows from now on, also for a moment only.
+async function record(target: Locator) {
+  const texts = await target.evaluateHandle((node) => {
+    const seen = [node.textContent]
+    new MutationObserver(() => {
+      seen.push(node.textContent)
+    }).observe(node, { childList: true, characterData: true, subtree: true })
+    return seen
+  })
+  return async () => [...new Set(await texts.jsonValue())]
+}
+
 async function saves(page: Page) {
   const { state, holdChanges } = await open(page)
   await expect(page).toHaveTitle('STORY-42 Export the plan as a spreadsheet')
@@ -56,8 +68,13 @@ async function saves(page: Page) {
   await expect(button(page, /^Edit Effort/)).toContainText('12.5')
   await expect(title(page)).toHaveText('Export the roadmap')
   expect(state.seen).toHaveLength(1)
+  // The old value does not come back when the answers arrive.
+  const titles = await record(title(page))
+  const efforts = await record(button(page, /^Edit Effort/))
   answer()
   await settled(page)
+  expect(await titles()).toHaveLength(1)
+  expect(await efforts()).toHaveLength(1)
   await button(page, /^Edit Status/).click()
   await expect(page.getByRole('option')).toHaveText(['Open', 'In progress'])
   await page.getByRole('option', { name: 'In progress' }).click()
@@ -576,6 +593,77 @@ async function limits(page: Page) {
   await expect(full).toBeVisible()
 }
 
+async function roles(page: Page) {
+  const { state } = await open(page)
+  // Everybody sees who has a role, but this person cannot change it.
+  await expect(page.locator('dd', { hasText: 'Maya Patel' })).toBeVisible()
+  await expect(button(page, /^Edit Tester/)).toHaveCount(0)
+  state.canAssignRoles = true
+  await page.reload({ waitUntil: 'commit' })
+  await button(page, /^Edit Tester/).click(firstPage)
+  await page.getByRole('option', { name: 'Liam Chen' }).click()
+  await page.keyboard.press('Escape')
+  await expect(button(page, /^Edit Tester/)).toContainText('Liam Chen')
+  await settled(page)
+  // The server replaces all roles at once.
+  expect(state.record.roleAssignments).toEqual({
+    lead: ['maya'],
+    tester: ['liam'],
+  })
+}
+
+async function layout(page: Page) {
+  const { state } = await open(page)
+  await expect(page.getByRole('tab', { name: 'Details' })).toBeVisible()
+  state.detailLayout = {
+    tabs: [
+      {
+        id: 'plan',
+        name: 'Plan',
+        groups: [
+          { id: 'why', name: 'Why', fieldIds: ['goal', 'notes'] },
+          { id: 'when', name: 'When', fieldIds: ['due', 'effort'] },
+        ],
+      },
+      // The project may call it like another tab.
+      {
+        id: 'comments',
+        name: 'Extra',
+        groups: [
+          { id: 'more', name: 'More', fieldIds: ['area', 'reviewers'] },
+          // The page has nothing for its only field yet.
+          { id: 'none', name: 'Parts list', fieldIds: ['parts'] },
+        ],
+      },
+      // Only for views that the page does not have yet.
+      { id: 'views', name: 'Views', groups: [] },
+    ],
+  }
+  await page.reload({ waitUntil: 'commit' })
+  const plan = page.getByRole('tab', { name: 'Plan' })
+  await expect(plan).toHaveAttribute('aria-selected', 'true', firstPage)
+  await expect(page.getByRole('tab')).toContainText(['Plan', 'Extra'])
+  await expect(page.getByRole('tab', { name: 'Views' })).toHaveCount(0)
+  const panel = page.getByRole('tabpanel')
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText([
+    'Overview',
+    'Why',
+    'Notes',
+    'When',
+  ])
+  await expect(button(page, /^Edit Status/)).toBeVisible()
+  await expect(button(page, /^Edit Area/)).toHaveCount(0)
+
+  await page.getByRole('tab', { name: 'Extra' }).click()
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['More'])
+  await expect(button(page, /^Edit Area/)).toContainText('Web')
+  await button(page, /^Edit Area/).click()
+  await page.getByRole('option', { name: 'App' }).click()
+  await settled(page)
+  expect(state.record.values.area).toBe('app')
+  await expect(button(page, /^Edit Area/)).toContainText('App')
+}
+
 export const recordFlows = [
   ['a work item saves its fields one after the other', 'editor', saves],
   ['a value that is cut shows in full', 'editor', cut],
@@ -587,5 +675,7 @@ export const recordFlows = [
   ['a longer text and tags have limits', 'editor', limits],
   ['a step asks for what it needs', 'editor', step],
   ['a step keeps the changes of somebody else', 'editor', overtaken],
+  ['an administrator gives people a role', 'admin', roles],
+  ['an item follows the layout of its project', 'editor', layout],
   ['a viewer reads a work item', 'viewer', reads],
 ] as const

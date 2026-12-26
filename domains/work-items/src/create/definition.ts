@@ -1,13 +1,16 @@
+import type { CalendarDate } from '@aster/ui'
 import type { NewRecord, RecordCreateForm, RecordType } from '../record/api'
 import {
   describeField,
   fieldPrefix,
+  task,
   taskFields,
   toRecordChange,
   type TaskFieldNames,
 } from '../record/definition'
+import { roleField } from '../record/roles'
 import type { WorkItemField, WorkItemValue } from '../types'
-import { textOf, type FieldValues } from '../values'
+import { datesValue, textOf, type FieldValues } from '../values'
 
 type FormField = RecordCreateForm['fields'][number]
 type Conditional = Pick<FormField, 'requiredWhen'>
@@ -36,6 +39,31 @@ function conditionValue(value: WorkItemValue | undefined) {
     case 'dates':
     case undefined:
       return undefined
+  }
+}
+
+// Which roles somebody can fill at once. Whether a new item has one of the others depends on
+// its values, so people choose those later.
+function rolesOf({
+  canAssignRoles,
+  roleDefinitions = [],
+  requiredRoleIds,
+  roleDefaultRules = [],
+  roleAppearancePolicies = {},
+}: RecordCreateForm) {
+  const policies = new Map(Object.entries(roleAppearancePolicies))
+  const always = (id: string) =>
+    (policies.get(id)?.mode ?? 'always') === 'always'
+  const found = new Set(roleDefaultRules.map(({ roleId }) => roleId))
+  const needed = requiredRoleIds.filter((id) => always(id) && !found.has(id))
+  const open = canAssignRoles
+    ? roleDefinitions.filter(({ id }) => always(id))
+    : []
+  return {
+    open,
+    needed,
+    // Without the right to choose, this person does not even see which roles there are.
+    lacking: needed.some((id) => !open.some((role) => role.id === id)),
   }
 }
 
@@ -68,6 +96,7 @@ export function describeCreateForm(
   }
   const { crossSpaceFields = [], businessLine: line } = form
   const kept = new Map(Object.entries(form.conditionValues ?? {}))
+  const roles = rolesOf(form)
   function isMet({ requiredWhen }: Conditional, current: FieldValues) {
     if (!requiredWhen) return false
     const { fieldId, equals } = requiredWhen
@@ -82,6 +111,19 @@ export function describeCreateForm(
   }
   return {
     suggested,
+    // The calendar supplies an edit. The project's suggestion stays the comparison value.
+    startOn: (day: CalendarDate) => {
+      const id = type.isTask
+        ? task.schedule
+        : known.find(
+            ({ field }) =>
+              field.id === type.overallSchedule?.dateRangeFieldId &&
+              field.kind === 'date_range',
+          )?.shown.id
+      if (id !== undefined)
+        return { id, value: datesValue({ start: day, end: day }) }
+      return
+    },
     // One field can be required because of what another one holds.
     fieldsFor: (current: FieldValues): readonly WorkItemField[] => [
       ...known.map(({ field, shown }) => ({
@@ -89,6 +131,12 @@ export function describeCreateForm(
         required: isRequired(field, current),
       })),
       ...(type.isTask ? taskFields(names, false) : []),
+      ...roles.open.map((role) =>
+        roleField(role, {
+          readOnly: false,
+          required: roles.needed.includes(role.id),
+        }),
+      ),
     ],
     // What the project asks for and nobody can enter here.
     missingFor: (current: FieldValues): readonly string[] => [
@@ -99,6 +147,7 @@ export function describeCreateForm(
         .filter(({ required }) => required)
         .map(({ name }) => name),
     ],
+    lacksRole: roles.lacking,
     lacksBusinessLine: (current: FieldValues) =>
       line !== undefined &&
       line.defaultBusinessLineId === undefined &&
@@ -108,16 +157,18 @@ export function describeCreateForm(
 
 // The request for a new item. `undefined`: a range of dates lacks one of its days.
 export function toNewRecord(
-  { configRevision, fields }: RecordCreateForm,
+  { configRevision, fields, roleDefinitions = [] }: RecordCreateForm,
   type: RecordType,
   // Only what differs from the suggestions. The project fills in the rest.
   changed: FieldValues,
 ): NewRecord | undefined {
-  const change = toRecordChange({ record: { status: '' }, fields }, type, {
-    values: changed,
-  })
+  const change = toRecordChange(
+    { record: { status: '', roleDefinitions }, fields },
+    type,
+    { values: changed },
+  )
   if (change === undefined || change === 'moved') return
-  const { values, schedule, assigneeIds } = change
+  const { values, schedule, assigneeIds, roleAssignments } = change
   return {
     typeId: type.id,
     configRevision,
@@ -126,6 +177,7 @@ export function toNewRecord(
       ...(values && { values }),
       ...(schedule && { schedule }),
       ...(assigneeIds && { assigneeIds }),
+      ...(roleAssignments && { roleAssignments }),
     },
   }
 }

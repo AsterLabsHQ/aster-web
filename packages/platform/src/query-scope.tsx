@@ -211,7 +211,11 @@ export function usePages<Value extends Page>({
   const busy = asked || isFetchingNextPage
   async function next() {
     await kept.settled()
-    if (kept.shown()) await pages.fetchNextPage()
+    if (!kept.shown()) return
+    const page = pages.fetchNextPage()
+    // From here on the reading says itself that it is busy, and stops with its answer.
+    setAsked(false)
+    await page
   }
   function retry() {
     void pages.refetch()

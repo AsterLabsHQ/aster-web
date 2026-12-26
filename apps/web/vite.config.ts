@@ -72,6 +72,25 @@ export default defineConfig({
       '/open': { target: 'http://localhost:18080', changeOrigin: true },
     },
   },
-  build: { manifest: true },
+  build: {
+    manifest: true,
+    rolldownOptions: {
+      output: {
+        // Without these groups the bundler guesses which parts to join. An import in one
+        // page then splits the first load into dozens of files.
+        codeSplitting: {
+          groups: [
+            { name: 'start', tags: ['$initial'], priority: 2 },
+            // The frame of all pages, with everything that it needs.
+            {
+              name: 'frame',
+              test: /[\\/]apps[\\/]web[\\/]src[\\/]frame\.tsx$/,
+              priority: 1,
+            },
+          ],
+        },
+      },
+    },
+  },
   worker: { plugins: () => [ownership(true)] },
 })

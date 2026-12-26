@@ -5,8 +5,7 @@ import { useSubmit } from './use-submit'
 
 export type Credentials = { readonly login: string; readonly password: string }
 
-// `notMember`: the account has no active place in this organization. `failed`: no usable answer.
-export type SignInFailure = 'rejected' | 'notMember' | 'limited' | 'failed'
+export type SignInFailure = 'rejected' | 'noOrganization' | 'limited' | 'failed'
 
 export type SignInPageProps = {
   // The name of the organization, when the address belongs to one.
@@ -46,8 +45,8 @@ export function SignInPage({ organization, onSignIn }: SignInPageProps) {
     switch (reason) {
       case 'rejected':
         return t('signInRejected')
-      case 'notMember':
-        return t('signInNotMember')
+      case 'noOrganization':
+        return t('signInNoOrganization')
       case 'limited':
         return t('signInLimited')
       case 'failed':

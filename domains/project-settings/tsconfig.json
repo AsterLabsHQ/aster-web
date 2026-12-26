@@ -1,0 +1,23 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": ".types",
+    "rootDir": ".",
+    "lib": ["ES2023"]
+  },
+  "include": ["src", "src/**/*.json"],
+  "references": [
+    {
+      "path": "../../packages/i18n"
+    },
+    {
+      "path": "../../packages/node-flow"
+    },
+    {
+      "path": "../../packages/platform"
+    },
+    {
+      "path": "../../packages/ui"
+    }
+  ]
+}

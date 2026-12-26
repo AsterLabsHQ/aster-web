@@ -33,7 +33,7 @@ export const createForms = {
       field('area', 'Area', 'select', {
         required: true,
         options: [
-          { id: 'web', label: 'Web' },
+          { id: 'web', label: 'Web', color: 'purple' },
           { id: 'api', label: 'API' },
         ],
         defaultValue: 'web',
@@ -61,8 +61,13 @@ type Body = {
   expectedConfigRevision: number
   values?: Record<string, unknown>
 }
-type CreateForm = Omit<typeof createForms.story, 'fields'> & {
+type CreateForm = Omit<
+  typeof createForms.story,
+  'fields' | 'requiredRoleIds'
+> & {
   fields: readonly FormField[]
+  requiredRoleIds: readonly string[]
+  roleDefinitions?: readonly { id: string; key: string; name: string }[]
 }
 
 // The part of the server that makes an item.

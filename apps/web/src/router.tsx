@@ -27,6 +27,7 @@ import {
   reportError,
   validateDrawer,
   validateEmpty,
+  validateSection,
   validPlace,
 } from './policy'
 
@@ -133,6 +134,13 @@ function pageWithDrawer<const Path extends string>(path: Path) {
     component: Page,
   })
 }
+const settings = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/s/$spaceId/p/$projectId/settings',
+  validateSearch: validateSection,
+  component: Page,
+})
 const pages = member.addChildren([
   page('/'),
   page('/inbox'),
@@ -145,6 +153,7 @@ const pages = member.addChildren([
   page('/s/$spaceId/audit'),
   page('/s/$spaceId/p/$projectId'),
   page('/s/$spaceId/p/$projectId/members'),
+  settings,
   pageWithDrawer('/s/$spaceId/p/$projectId/m/$moduleId'),
   pageWithDrawer('/s/$spaceId/p/$projectId/v/$viewId'),
   page('/s/$spaceId/p/$projectId/r/$recordId'),

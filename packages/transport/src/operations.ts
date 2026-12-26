@@ -15,6 +15,8 @@ export type Body<Id extends keyof operations> = operations[Id] extends {
   : never
 export const id = z.string().check(z.regex(/^[a-zA-Z0-9_.-]{1,128}$/))
 export const moment = z.iso.datetime({ offset: true })
+// Display-only classifications can grow independently of the calls we send.
+export const displayKind = z.string().check(z.minLength(1))
 export const positiveRevision = z.int().check(z.positive())
 export const spaceIconKey = z.enum([
   '',
@@ -27,20 +29,32 @@ export const spaceIconKey = z.enum([
 ])
 export const projectRole = z.enum(['admin', 'editor', 'viewer'])
 export const spaceRole = z.enum(['admin', 'member'])
-export const projectMember: z.ZodMiniType<
-  Pick<Schemas['ProjectMember'], 'id' | 'name' | 'role'>
-> = z.object({
+export const moduleIcons = [
+  'layers',
+  'list',
+  'board',
+  'box',
+  'bookmark',
+  'clipboard',
+] as const
+const member = {
   id,
   name: z.string(),
+  kind: displayKind,
+  disabled: z.boolean(),
+}
+type Membership<T> = Omit<T, 'kind'> & { kind: string }
+export const projectMember: z.ZodMiniType<
+  Membership<Schemas['ProjectMember']>
+> = z.object({
+  ...member,
   role: projectRole,
 })
-export const spaceMember: z.ZodMiniType<
-  Pick<Schemas['SpaceMember'], 'id' | 'name' | 'role'>
-> = z.object({
-  id,
-  name: z.string(),
-  role: spaceRole,
-})
+export const spaceMember: z.ZodMiniType<Membership<Schemas['SpaceMember']>> =
+  z.object({
+    ...member,
+    role: spaceRole,
+  })
 export const recordId = z.uuidv7()
 export const unreadCount = z.int().check(z.nonnegative())
 export const placeName = z

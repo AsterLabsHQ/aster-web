@@ -26,6 +26,9 @@
       "path": "../../domains/inbox"
     },
     {
+      "path": "../../domains/project-settings"
+    },
+    {
       "path": "../../domains/search"
     },
     {

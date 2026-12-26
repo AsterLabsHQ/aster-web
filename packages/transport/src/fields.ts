@@ -1,49 +1,82 @@
 import * as z from 'zod/mini'
-import { id, type Schemas } from './operations'
+import { displayKind, id, moment, recordId, type Schemas } from './operations'
+
+export function distinct(values: readonly string[]) {
+  return new Set(values).size === values.length
+}
 
 export const scalar = z.union([
   z.string(),
   z.boolean(),
   z.number(),
-  z.array(z.string()),
-  z.strictObject({ startDate: z.iso.date(), endDate: z.iso.date() }),
+  z
+    .array(z.string().check(z.minLength(1), z.maxLength(128)))
+    .check(z.maxLength(100), z.refine(distinct)),
+  z
+    .strictObject({ startDate: z.iso.date(), endDate: z.iso.date() })
+    .check(z.refine(({ startDate, endDate }) => startDate <= endDate)),
 ])
 export const fieldValue: z.ZodMiniType<Schemas['FieldValue']> = z.union([
   scalar,
-  z.array(z.record(id, scalar)),
+  z
+    .array(
+      z.record(id, scalar).check(
+        z.refine((group) => {
+          const count = Object.keys(group).length
+          return count > 0 && count <= 16
+        }),
+      ),
+    )
+    .check(z.maxLength(50)),
 ])
 export const changedValues = z.record(id, z.nullable(fieldValue))
 
+export const fieldKind: z.ZodMiniType<Schemas['FieldKind']> = z.enum([
+  'text',
+  'rich_text',
+  'number',
+  'select',
+  'boolean',
+  'multi_select',
+  'tags',
+  'percentage',
+  'date',
+  'date_range',
+  'url',
+  'member',
+  'multi_member',
+  'attachment',
+  'compound',
+  'formula',
+])
+// A project can choose a color that the client's palette does not have.
+export const optionColor = z.exactOptional(displayKind)
+// A default of false does not require the server to send the flag.
+type Option = Schemas['FieldOption']
+export type FieldOption = Pick<Option, 'id' | 'label' | 'parentId'> &
+  Partial<Pick<Option, 'disabled'>> & { color?: string }
+export const option = {
+  id,
+  label: z.string(),
+  color: optionColor,
+  disabled: z.exactOptional(z.boolean()),
+  parentId: z.exactOptional(id),
+}
+
 export type FormField = Pick<
   Schemas['Field'],
-  'id' | 'name' | 'helpText' | 'kind' | 'required' | 'options'
+  'id' | 'name' | 'helpText' | 'kind' | 'required'
 > & {
+  options?: FieldOption[]
   formula?: Pick<Schemas['FieldFormula'], 'resultKind'>
 }
 export const field = z.object({
   id,
   name: z.string().check(z.minLength(1)),
   helpText: z.exactOptional(z.string()),
-  kind: z.enum([
-    'text',
-    'rich_text',
-    'number',
-    'select',
-    'boolean',
-    'multi_select',
-    'tags',
-    'percentage',
-    'date',
-    'date_range',
-    'url',
-    'member',
-    'multi_member',
-    'attachment',
-    'compound',
-    'formula',
-  ]),
+  kind: fieldKind,
   required: z.exactOptional(z.boolean()),
-  options: z.exactOptional(z.array(z.object({ id, label: z.string() }))),
+  options: z.exactOptional(z.array(z.object(option))),
   formula: z.exactOptional(
     z.object({ resultKind: z.enum(['number', 'text', 'boolean', 'date']) }),
   ),
@@ -60,18 +93,48 @@ export const schedule = z.strictObject({
 export const changedTitle = z.string().check(z.minLength(1), z.maxLength(200))
 export const owners = z.array(id).check(z.maxLength(50))
 
-export const transition = z.object({ from: id, to: id })
+const stopped = {
+  at: moment,
+  memberId: z.exactOptional(id),
+  note: z.exactOptional(z.string().check(z.maxLength(1000))),
+}
+export const recordFields = {
+  id: recordId,
+  displayCode: z.exactOptional(
+    z.string().check(z.regex(/^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$/)),
+  ),
+  typeId: id,
+  status: id,
+  values: z.record(id, fieldValue),
+  schedule: z.exactOptional(schedule),
+  assigneeIds: z.array(id),
+  revision: recordRevision,
+  sprintId: z.exactOptional(recordId),
+  freeze: z.exactOptional(z.object(stopped)),
+  termination: z.exactOptional(
+    z.object({ ...stopped, reasonId: z.exactOptional(id) }),
+  ),
+}
+export const statusCategory = z.enum(['todo', 'in_progress', 'done'])
+export const transition = { from: id, to: id }
 export type Workflow = {
-  statuses: Pick<Schemas['WorkflowStatus'], 'id' | 'name' | 'category'>[]
+  statuses: (Pick<Schemas['WorkflowStatus'], 'id' | 'name' | 'category'> & {
+    color?: string
+  })[]
   transitions: Schemas['WorkflowTransition'][]
 }
-export const workflow: z.ZodMiniType<Workflow> = z.object({
-  statuses: z.array(
-    z.object({
-      id,
-      name: z.string().check(z.minLength(1)),
-      category: z.enum(['todo', 'in_progress', 'done']),
-    }),
-  ),
-  transitions: z.array(transition),
+export const workflow: z.ZodMiniType<Workflow> = z.strictObject({
+  initialStatusId: id,
+  statuses: z
+    .array(
+      z.strictObject({
+        id,
+        name: z.string().check(z.minLength(1), z.maxLength(120)),
+        category: statusCategory,
+        color: optionColor,
+        archiveOnEnter: z.exactOptional(z.boolean()),
+      }),
+    )
+    .check(z.minLength(1), z.maxLength(50)),
+  transitions: z.array(z.strictObject(transition)).check(z.maxLength(500)),
 })

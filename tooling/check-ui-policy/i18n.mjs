@@ -14,7 +14,7 @@ import {
   languages,
   misplaced,
   textFolders,
-  unjoined,
+  wrongJoins,
   valuesOf,
 } from '../texts.mjs'
 import { scope, unwrap, fields } from '../conflicts/scope.mjs'
@@ -116,6 +116,7 @@ const privateProps = new Map([
 ])
 // Props that take one of a few values, which nobody reads.
 const closedProps = new Map([
+  ['packages/ui/src/ordered-list.tsx', { 'IconButton.icon': ['X'] }],
   ['packages/ui/src/calendar-bar.tsx', { 'TypeIcon.size': ['sm'] }],
   [
     'packages/ui/src/calendar-day.tsx',
@@ -157,6 +158,54 @@ const closedProps = new Map([
   ['domains/work-items/src/fields/number.tsx', { 'Input.size': ['md'] }],
   ['domains/work-items/src/fields/text.tsx', { 'Input.size': ['md'] }],
   ['domains/work-items/src/create/dialog.tsx', { 'Input.size': ['md'] }],
+  ['domains/project-settings/src/fields/options.tsx', { 'Input.size': ['md'] }],
+  [
+    'domains/project-settings/src/defaults/editors.tsx',
+    { 'Input.size': ['md'] },
+  ],
+  [
+    'domains/project-settings/src/nodes/review-editor.tsx',
+    { 'Input.size': ['md'] },
+  ],
+  [
+    'domains/project-settings/src/nodes/review-rules-editor.tsx',
+    { 'Input.size': ['md'] },
+  ],
+  [
+    'domains/project-settings/src/workflows/statuses.tsx',
+    { 'Input.size': ['md'], 'Select.size': ['md'] },
+  ],
+  [
+    'domains/project-settings/src/item-page/lines.tsx',
+    { 'Input.size': ['md'], 'Tag.hue': ['gray'] },
+  ],
+  [
+    'domains/project-settings/src/forms/asked-row.tsx',
+    { 'Select.size': ['md'] },
+  ],
+  [
+    'domains/project-settings/src/forms/condition.tsx',
+    { 'Select.size': ['md'] },
+  ],
+  [
+    'domains/project-settings/src/versions/section.tsx',
+    { 'ConfirmDialog.tone': ['destructive', 'primary'] },
+  ],
+  [
+    'domains/project-settings/src/use-removal.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
+  [
+    'domains/project-settings/src/navigation/section.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
+  [
+    'domains/project-settings/src/publish/draft-bar.tsx',
+    {
+      'NoticeBar.icon': ['Pencil'],
+      'ConfirmDialog.tone': ['destructive'],
+    },
+  ],
   [
     'domains/spaces/src/create/project-dialog.tsx',
     { 'RadioGroup.layout': ['cards'] },
@@ -1120,12 +1169,47 @@ assert.deepEqual(
   [],
   'I18N-OWNER Move the text to the part that uses it, or delete it',
 )
-assert.deepEqual(unjoined('', '', ''), areas)
-for (const [file, ending] of [
-  ...languages.map((name) => [name + '.ts', '/' + name + '.json']),
-  ['stories.ts', ''],
+const joinText = (file) => read('packages/i18n/src/' + file)
+assert.deepEqual(
+  wrongJoins(joinText),
+  [],
+  'I18N-JOIN Join each area once in both languages and wait for its group',
+)
+for (const [file, from, to, found] of [
+  ['en.ts', './texts/web/', './web/', ['en']],
+  ['en.ts', '...web,', '', ['en']],
+  ['zh-CN-items.ts', './texts/search/', './search/', ['zh-CN', 'zh-CN-items']],
+  ['zh-CN-items.ts', '...search,', '...inbox,', ['zh-CN', 'zh-CN-items']],
+  ['en.ts', '...web,', '...web, ...web,', ['en']],
+  [
+    'en.ts',
+    'export default {',
+    "import extra from './texts/inbox/en.json'\nexport default { ...extra,",
+    ['en'],
+  ],
+  ['stories.ts', './texts/inbox', './inbox', ['stories']],
+  ['texts/inbox/index.ts', 'createLaterMessages<', 'other<', ['inbox']],
+  ['texts/web/index.ts', 'createMessages<', 'createLaterMessages<', ['web']],
+  ['texts/inbox/index.ts', "'items'", "'settings'", ['inbox']],
 ])
-  assert.deepEqual(unjoined(file, ending), [], 'I18N-JOIN ' + file)
+  assert.deepEqual(
+    wrongJoins((name) =>
+      name === file ? joinText(name).replace(from, to) : joinText(name),
+    ),
+    found,
+  )
+// Every folder is still joined once, but two are in the wrong file.
+assert.deepEqual(
+  wrongJoins((file) => {
+    const text = joinText(file)
+    if (file === 'zh-CN-items.ts')
+      return text.replace('./texts/search/', './texts/project-settings/')
+    if (file === 'zh-CN-settings.ts')
+      return text.replace('./texts/project-settings/', './texts/search/')
+    return text
+  }),
+  ['zh-CN-items', 'zh-CN-settings'],
+)
 
 // The names in a type such as `Variables`, as valuesOf writes them.
 function declared(file, name, text) {

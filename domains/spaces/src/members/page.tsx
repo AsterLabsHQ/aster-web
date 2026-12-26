@@ -57,10 +57,12 @@ function Members<Some extends Role>({
     name.toLocaleLowerCase().includes(part),
   )
   const you = t('memberYou')
-  const rows = found.map(({ id, name, role }) => ({
+  const rows = found.map(({ id, name, role, kind, disabled }) => ({
     id,
     name,
     role,
+    agent: kind === 'agent',
+    detail: disabled ? t('memberDisabled') : undefined,
     note: id === me ? you : undefined,
     // What happens to the member goes first.
     ...noteOf(id),

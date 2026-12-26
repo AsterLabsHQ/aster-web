@@ -2,7 +2,7 @@ import type { CancellationSignal, Reading } from '@aster/platform'
 import type { Member, SpaceRole } from './members'
 
 export type SpaceAuditActor = {
-  readonly kind: 'member' | 'system' | 'cross_space'
+  readonly kind: string
   readonly memberId?: string
   readonly name?: string
 }
@@ -10,6 +10,7 @@ export type SpaceAuditActor = {
 type SpaceAuditResource = {
   readonly type: string
   readonly id: string
+  readonly name?: string
 }
 
 export type SpaceAuditEntry = {

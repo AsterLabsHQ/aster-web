@@ -86,5 +86,10 @@
   "search": "搜索",
   "searchFailed": "搜索失败",
   "recordProject": "前往项目",
-  "createDone": "已创建“{{item}}”"
+  "createDone": "已创建“{{item}}”",
+  "reorderMove": "移动{{name}}",
+  "reorderPosition": "{{name}}，第 {{position, number}} 项，共 {{total, number}} 项",
+  "reorderUp": "上移",
+  "reorderDown": "下移",
+  "settingsOf": "{{name}}的设置"
 }

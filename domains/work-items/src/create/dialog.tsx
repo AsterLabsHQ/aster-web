@@ -9,6 +9,7 @@ import {
   Input,
   Select,
   isWeekend,
+  type CalendarDate,
   type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
@@ -36,6 +37,8 @@ export type NewItemProps = {
   readonly me: string
   // What a person wrote is still there when it opens again.
   readonly open: boolean
+  // The day where a person asked for this item in the calendar.
+  readonly day?: CalendarDate | undefined
   readonly onClose: () => void
   // `stays`: the dialog is there for the next one, and names this one itself.
   readonly onCreated: (record: RecordSnapshot, stays: boolean) => void
@@ -92,6 +95,7 @@ export function NewItemDialog({
   types,
   me,
   open,
+  day,
   onClose,
   onCreated,
   returnFocus,
@@ -123,6 +127,7 @@ export function NewItemDialog({
   >('idle')
   const [another, setAnother] = useState(false)
   const [made, setMade] = useState<string>()
+  const [canStart, setCanStart] = useState(true)
   // The same item keeps its key, so trying again never makes two of them.
   const { keyFor, forget } = useSendKey(api.newKey)
   if (open && request === 'done') {
@@ -130,6 +135,12 @@ export function NewItemDialog({
     entry.clear()
     forget()
     setRequest('idle')
+    setCanStart(true)
+  } else if (open && canStart && day && described) {
+    // Wait for the form, then let the person change or clear these dates.
+    const dates = described.startOn(day)
+    if (dates) entry.change(dates.id, dates.value)
+    setCanStart(false)
   }
   const lacking = [
     ...(described?.missingFor(entry.values) ?? []),
@@ -137,14 +148,17 @@ export function NewItemDialog({
       ? [t('createLine')]
       : []),
   ]
+  // Nobody can make this item here, whatever they write.
+  function unfitText() {
+    if (described?.lacksRole === true) return t('createRoles')
+    if (lacking.length === 0) return undefined
+    return t('createMissing', {
+      fields: new Intl.ListFormat(locale).format(lacking),
+    })
+  }
+  const unfit = unfitText()
   const problem =
-    lacking.length > 0
-      ? t('createMissing', {
-          fields: new Intl.ListFormat(locale).format(lacking),
-        })
-      : typeof request === 'object'
-        ? request.refusal
-        : undefined
+    unfit ?? (typeof request === 'object' ? request.refusal : undefined)
   function forgetRefusal() {
     if (typeof request === 'object') setRequest('idle')
   }
@@ -182,6 +196,8 @@ export function NewItemDialog({
     <FormDialog
       open={open}
       onOpenChange={() => {
+        // Reopening a draft on another day keeps what the person wrote.
+        setCanStart(entry.edits.size === 0)
         forgetRefusal()
         setMade(undefined)
         onClose()
@@ -200,7 +216,7 @@ export function NewItemDialog({
         />
       }
       pending={request === 'pending' ? t('createPending') : undefined}
-      blocked={!needed || lacking.length > 0}
+      blocked={!needed || unfit !== undefined}
       error={request === 'pending' ? undefined : problem}
       done={made === undefined ? undefined : t('createDone', { item: made })}
       onSubmit={() => {

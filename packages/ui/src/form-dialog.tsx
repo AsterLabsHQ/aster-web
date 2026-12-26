@@ -86,8 +86,9 @@ export function FormDialog({
         <form onSubmit={submit} className="flex min-h-0 flex-col gap-4">
           <div
             data-aster-scroll=""
-            // The space inside keeps the focus rings of the fields whole.
-            className="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4 py-1"
+            // The space inside keeps the focus rings of the fields whole. Each row is as
+            // high as its content: what does not fit scrolls, and nothing gets smaller.
+            className="-mx-4 grid min-h-0 auto-rows-max grid-cols-1 gap-4 overflow-y-auto px-4 py-1"
           >
             <FormBusyContext value={busy}>{children}</FormBusyContext>
           </div>

@@ -75,6 +75,10 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `MetricCard`                                       | Label plus metric value, optional risk tone                                                    | done   |
 | `ActionList`                                       | Bordered row list with a link, a trailing action, busy/error state and focus recovery          | done   |
 | `LoadMore`                                         | Brings the next part of a list. After the last part a short text takes its place and the focus | done   |
+| `OrderedList`                                      | Things in an order that people set by hand, each with an action and a way to remove it         | done   |
+| `EntryIcon`                                        | The symbol of an entry in the navigation of a project                                          | done   |
+| `NoticeBar`                                        | Says that something on the page waits for a decision, and offers it                            | done   |
+| `FormGroup`                                        | Controls of a form that belong together, below one label                                       | done   |
 | `Block`                                            | Card with title, actions and body, for workbenches and space home                              | done   |
 | `ViewToolbar` (`@aster/view-query`)                | [Filter panel, groups, chips and search](view-query.md)                                        | done   |
 | `FilterChip`, `SearchField`                        | Removable filter button and debounced search input                                             | done   |
@@ -109,6 +113,8 @@ Use `FilterChip` with `field`, `text`, `removeLabel` and `onRemove`. Set `invali
 ### ReorderList
 
 `ReorderList` takes `items` with a stable `id` and a localized `name`. It calls `renderRow` for each item and reports the new array through `onReorder`. Set `disabled` on an item to disable its grip. Supply the grip name, menu actions and position announcement through `labels`.
+
+Set `tall` for items that take several lines. The row aligns at the top. The grip sits in the center of a box as tall as a small control, so it lines up with a `FormGroup` label and its action. Each row includes 8 px of padding above and below its content. This leaves 16 px between items and includes that space in the height measured for dragging. See the `Tall` story in `UI/ReorderList`.
 
 The grip follows the APG menu button pattern. Click, Enter or Space opens Move up and Move down. ArrowUp and ArrowDown move the row directly so repeated moves keep focus on the grip. Dragging near an edge scrolls the list. Escape cancels a drag.
 
@@ -174,6 +180,10 @@ The last button confirms. It gets focus for the default primary tone. For `tone=
 
 Close in `onConfirm` for an immediate action. When the action takes the opener away, close in `onConfirm` and act in `onClosed`, because the focus is back by then and can move on with the content. For a delayed reply, set `pending` to the busy label. Both buttons and Escape are blocked. Clear it on refusal and pass `error` for an alert above the buttons. See UI/Confirm dialog.
 
+### FormGroup
+
+`FormGroup` gives related controls a shared `label` and an optional `error` below them. Pass an `action` as a React node to place a control at the right of the label. The line takes the height of the control and centers both vertically. Only the label names the group. The fields below use the full width, including the space under the action.
+
 ### FormDialog
 
 Use it for a few fields that a step needs before it goes on. The children are the fields, and the caller keeps their values. Set `tone="destructive"` for a destructive confirmation form. Show what is wrong with a field only after the first `onSubmit`, and move the focus to it with `focusRequest`. `Enter` in a field of one line sends the form. `beside` stands next to the buttons, such as a checkbox for making several in a row. The caller then keeps the dialog open, empties what differs, moves the focus to the first field and says in `done` what came of the last one.
@@ -188,7 +198,7 @@ Place `AgentRunPanel` above the activity in the detail drawer. Set `level={3}` u
 - `AgentQuestion` takes plain text and either a note or a controlled answer. Keep the draft until the server accepts it. While sending, set `pending`. Return an error in `answer.error`. The optional `answer.hint` describes the field and shows the shortcut beside the button. For a viewer who cannot answer, name the person who can in the state and note.
 - `AgentLog` is a controlled APG disclosure. Start with `open={false}`. Supply entries in time order and keep their ids when prepending history. The named scroll region accepts keyboard focus. Longer entries have their own disclosures. Unchanged entries skip rendering on append. Latest returns focus to the region and resumes following.
 
-For cancellation, use a destructive `ConfirmDialog`. Pass the menu trigger ref to `returnFocus`.
+For cancellation, use a destructive `ConfirmDialog`. Pass the menu trigger ref to `returnFocus`. If the button that opened a dialog is gone when it closes, the page takes the focus.
 
 See [the run contract](agent-run.md) for props and keys. UI/Agent run shows all eight states and a live example.
 
@@ -646,7 +656,9 @@ Batch 3 contains the form parts and two containers that every workbench and draw
 - `Field` and `FieldList`
 - `Block` and `EmptyState`
 
-Input accepts `labelHidden`, `disabled` and `size` (sm, md or lg, default lg). Use md and a hidden label for inline editors.
+Input accepts `labelHidden`, `disabled` and `size` (sm, md or lg, default lg). Use md and a hidden label for inline editors. `onEnter` takes the place of sending the form, such as going on to the next line of a list. It does not run while an input method is composing.
+
+`@aster/ui` shares two checks for text fields. `bytes(text)` counts UTF-8 bytes. `isWebAddress(text)` checks the basic shape of an HTTP or HTTPS link. The server decides whether to accept it.
 
 ### Textarea (`textarea.tsx`)
 

@@ -144,6 +144,8 @@ export function ActionTrigger({
 
 export type ButtonProps = {
   focusRequest?: object | undefined
+  // Where a dialog can put the focus when it closes.
+  triggerRef?: RefObject<HTMLButtonElement | null> | undefined
   children: string
   variant?: ButtonVariant
   size?: ButtonSize
@@ -205,6 +207,7 @@ export function ToolbarAction({
 
 export function Button({
   focusRequest,
+  triggerRef,
   children,
   variant = 'secondary',
   size = 'md',
@@ -216,7 +219,7 @@ export function Button({
   onClick,
   testId,
 }: ButtonProps) {
-  const target = useRequestedFocus<HTMLButtonElement>(focusRequest)
+  const target = useRequestedFocus(focusRequest, triggerRef)
   return (
     <BaseButton
       ref={target}
@@ -282,7 +285,7 @@ export function RowActionButton({
   readonly quiet?: boolean
   readonly onFocus: () => void
   readonly onBlur: () => void
-  readonly onClick: () => void
+  readonly onClick: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
   return (
     <BaseButton
@@ -342,6 +345,8 @@ type InputProps = {
   size?: 'sm' | 'md' | 'lg'
   disabled?: boolean
   focusRequest?: object | undefined
+  // What Enter does instead of sending the form, such as going on to the next line of a list.
+  onEnter?: (() => void) | undefined
 }
 
 export function Input(
@@ -395,7 +400,12 @@ function InputControl({
     disabled,
   } = input
   function key(event: KeyboardEvent<HTMLInputElement>) {
-    if (keepComposition(event) || !edit) return
+    if (keepComposition(event)) return
+    if (event.key === 'Enter' && input.onEnter) {
+      event.preventDefault()
+      input.onEnter()
+    }
+    if (!edit) return
     // The delayed value still waits for the end of the composition.
     if (edit.composing) event.stopPropagation()
     else if (event.key === 'Enter') edit.flush()

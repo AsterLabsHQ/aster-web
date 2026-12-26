@@ -5,6 +5,9 @@ import type en from './en.json'
 // The values that a text takes.
 export type Variables = {
   createDone: { item: string }
+  reorderMove: { name: string }
+  reorderPosition: { name: string; position: number; total: number }
+  settingsOf: { name: string }
   textMost: { most: number }
   gridMore: { count: number }
   gridMoreLabel: { count: number }

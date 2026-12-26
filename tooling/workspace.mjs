@@ -97,9 +97,9 @@ function verifyPins(path, pkg) {
   }
 }
 // Without this the bundler keeps a whole package for one small function of it.
-// A domain has an entry for each page instead.
+// The apps and the tools are nobody's dependency.
 function verifyEffects(path, { sideEffects }) {
-  if (!path.startsWith('packages/')) return
+  if (!/^(?:packages|domains)\//.test(path)) return
   assert(
     sideEffects === false ||
       (Array.isArray(sideEffects) &&
@@ -138,6 +138,10 @@ for (const sideEffects of [undefined, true, [], ['./src/gone.ts']])
     () => verifyEffects('packages/grid', { sideEffects }),
     /WORKSPACE_SIDE_EFFECTS packages\/grid/,
   )
+assert.throws(
+  () => verifyEffects('domains/spaces', {}),
+  /WORKSPACE_SIDE_EFFECTS domains\/spaces/,
+)
 for (const section of sections.all) {
   verifyPins('.', { [section]: { react: 'catalog:' } })
   assert.throws(

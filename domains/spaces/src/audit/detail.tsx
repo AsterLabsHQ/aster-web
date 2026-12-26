@@ -27,7 +27,7 @@ function sameIds(one: readonly string[], other: readonly string[]) {
 }
 
 function DetailFields({
-  detail: { type, details },
+  detail: { type, resource, details },
   nameOf,
 }: {
   readonly detail: SpaceAuditDetail
@@ -93,7 +93,7 @@ function DetailFields({
     }
     case 'space.membership_updated': {
       if (details.memberId !== undefined)
-        add(t('spaceAuditMember'), people([details.memberId]))
+        add(t('spaceAuditMember'), resource?.name ?? people([details.memberId]))
       if (details.action === 'added') {
         add(t('spaceAuditAction'), t('spaceAuditActionAdded'))
         add(t('memberRole'), roleText(details.role))

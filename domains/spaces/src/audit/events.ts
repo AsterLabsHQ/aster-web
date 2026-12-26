@@ -2,7 +2,6 @@ import type { Answer } from '@aster/platform'
 import type { Message, useMessages } from '@aster/i18n/spaces'
 import type { Choice } from '@aster/ui'
 import type { SpaceAuditEntry } from '../data/audit'
-import type { Member, SpaceRole } from '../data/members'
 
 // Ordered by group: settings & permissions, projects & templates, views & charts.
 export const auditEventTypes = [
@@ -128,13 +127,14 @@ export function namesOf(
   return new Map(known.map(({ id, name }) => [id, name]))
 }
 
-// Whom or what an entry is about, where this space knows the name.
+// The name at the time of the event can differ from today's directory.
 export function subjectOf(
   { resource }: SpaceAuditEntry,
   members: ReadonlyMap<string, string>,
   projects: ReadonlyMap<string, string>,
 ): string | undefined {
   if (!resource) return undefined
+  if (resource.name !== undefined) return resource.name
   switch (resource.type) {
     case 'space_member':
       return members.get(resource.id)
@@ -152,16 +152,6 @@ export function eventChoices(t: Translate): readonly Choice[] {
     kind: 'option' as const,
     id,
     label: t(eventMessage(id)),
-  }))
-}
-
-export function actorChoices(
-  members: readonly Member<SpaceRole>[],
-): readonly Choice[] {
-  return members.map(({ id, name }) => ({
-    kind: 'person' as const,
-    id,
-    label: name,
   }))
 }
 

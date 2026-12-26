@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { build, normalizePath } from 'vite'
 import { posix, relative, resolve } from 'node:path'
 import { json as load } from './run.mjs'
+import { areas, laterAreas } from './texts.mjs'
 import { isDeepStrictEqual } from 'node:util'
 
 const dist = 'apps/web/dist/'
@@ -21,6 +22,21 @@ const fields = new Set(
     ' ',
   ),
 )
+const textPath = (area, file) =>
+  '../../packages/i18n/src/texts/' + area + '/' + file
+const grouped = Object.values(laterAreas).flat()
+const firstAreas = areas.filter((area) => !grouped.includes(area))
+const laterTexts = new Set([
+  ...Object.values(shell.later).flatMap(({ languages }) =>
+    Object.values(languages),
+  ),
+  ...grouped.flatMap((area) => [
+    textPath(area, 'index.ts'),
+    ...Object.keys(shell.languages).map((name) =>
+      textPath(area, name + '.json'),
+    ),
+  ]),
+])
 const virtual = new Set([
   '\0rolldown/runtime.js',
   '\0vite/modulepreload-polyfill.js',
@@ -136,6 +152,39 @@ function gzipped(files) {
   }, 0)
 }
 
+// The build puts the frame into a group of its own, so the manifest calls its file after
+// the group and not after the entry. This gives the entry its name back.
+export function nameEntries(manifest, owners, keys = shell.onReady) {
+  let named = manifest
+  for (const key of keys) {
+    if (Object.hasOwn(named, key)) continue
+    const group = Object.keys(named).filter(
+      (name) => name.startsWith('_') && owners[named[name].file]?.includes(key),
+    )
+    assert(group.length === 1, 'CHUNK_GROUP ' + key)
+    const rename = (name) => (name === group[0] ? key : name)
+    named = Object.fromEntries(
+      Object.entries(named).map(([name, item]) => [
+        rename(name),
+        {
+          ...item,
+          ...(name === group[0] && { src: key, isDynamicEntry: true }),
+          ...(item.imports && { imports: item.imports.map(rename) }),
+          ...(item.dynamicImports && {
+            dynamicImports: item.dynamicImports.map(rename),
+          }),
+        },
+      ]),
+    )
+  }
+  return named
+}
+const loadManifest = () =>
+  nameEntries(
+    load(dist + '.vite/manifest.json'),
+    load(dist + '.vite/owners.json'),
+  )
+
 export function inspect(
   manifest,
   owners,
@@ -148,12 +197,35 @@ export function inspect(
       strings(budget.onReady) &&
       budget.onReady.length > 0 &&
       record(budget.languages) &&
-      strings(Object.values(budget.languages)),
+      Object.keys(budget.languages).length > 0 &&
+      strings(Object.values(budget.languages)) &&
+      record(budget.later) &&
+      Object.keys(budget.later).length > 0 &&
+      isDeepStrictEqual(
+        Object.keys(budget.later).sort(),
+        Object.keys(laterAreas).sort(),
+      ),
     'CHUNK_CONFIG tooling/budgets.json',
   )
+  for (const [group, part] of Object.entries(budget.later))
+    assert(
+      record(part) &&
+        record(part.languages) &&
+        isDeepStrictEqual(
+          Object.keys(part.languages).sort(),
+          Object.keys(budget.languages).sort(),
+        ) &&
+        strings(Object.values(part.languages)) &&
+        Number.isSafeInteger(part.jsKiB) &&
+        part.jsKiB >= 0,
+      'CHUNK_CONFIG later.' + group,
+    )
   const later = new Set([
     ...budget.onReady,
     ...Object.values(budget.languages),
+    ...Object.values(budget.later).flatMap(({ languages }) =>
+      Object.values(languages),
+    ),
     ...Object.keys(budget.parts),
   ])
   const visited = new Set(),
@@ -236,15 +308,41 @@ export function inspect(
     visit(key)
   }
   const shellFiles = [...files]
-  // A person loads one of them. Each is a file of its own that brings nothing else.
-  const languages = {}
-  for (const [name, key] of Object.entries(budget.languages)) {
-    assert(dynamic.has(key) && !seen.has(key), 'ASYNC_ENTRY ' + key)
-    const before = files.size
-    visit(key)
-    languages[name] = manifest[key].file
-    assert(files.size === before + 1, 'LANGUAGE_FILE ' + key)
+  // Neither the frame nor the first page can wait for the texts of a part.
+  function checkFirst(file) {
+    for (const id of owners[file] ?? [])
+      assert(!laterTexts.has(id), 'LATER_TEXTS ' + file + ' ' + id)
   }
+  shellFiles.forEach(checkFirst)
+  // A person loads the files of one language. Each brings nothing else.
+  function textFiles(keys, group) {
+    const folders = group === undefined ? firstAreas : laterAreas[group]
+    const found = {}
+    for (const [name, key] of Object.entries(keys)) {
+      assert(dynamic.has(key) && !seen.has(key), 'ASYNC_ENTRY ' + key)
+      visit(key)
+      const item = manifest[key]
+      if (group === undefined) checkFirst(item.file)
+      const expected = [
+        key,
+        ...folders.map((area) => textPath(area, name + '.json')),
+      ]
+      assert(
+        !item.imports?.length &&
+          !item.dynamicImports?.length &&
+          !item.css?.length &&
+          !item.assets?.length &&
+          isDeepStrictEqual(new Set(owners[item.file]), new Set(expected)),
+        'LANGUAGE_FILE ' + key,
+      )
+      found[name] = item.file
+    }
+    return found
+  }
+  const languages = textFiles(budget.languages)
+  const laterFiles = {}
+  for (const [group, part] of Object.entries(budget.later))
+    laterFiles[group] = textFiles(part.languages, group)
   // What is there already when a part starts to load.
   const loaded = new Map([[undefined, new Set(seen)]])
   const sizes = {}
@@ -328,19 +426,31 @@ export function inspect(
       )
     }
   }
+  const largest = (found) =>
+    Math.max(...Object.values(found).map((file) => gzipped([file])))
   const js =
     gzipped(shellFiles.filter((file) => /\.m?js$/.test(file))) +
-    Math.max(...Object.values(languages).map((file) => gzipped([file])))
+    largest(languages)
   const css = gzipped(shellFiles.filter((file) => file.endsWith('.css')))
   assert(js > 0 && js <= budget.jsKiB * 1024, 'JS_BUDGET ' + js)
+  const texts = {}
+  for (const [group, files] of Object.entries(laterFiles)) {
+    texts[group] = largest(files)
+    assert(
+      texts[group] <= budget.later[group].jsKiB * 1024,
+      'TEXTS_BUDGET ' + group + ' ' + texts[group],
+    )
+  }
   assert(css > 0 && css <= budget.cssKiB * 1024, 'CSS_BUDGET ' + css)
   return {
     initial,
     deferred: shellFiles.filter((file) => !initial.includes(file)),
     languages,
+    later: laterFiles,
     files: [...files],
     js,
     css,
+    texts,
     parts: sizes,
     // What each part loads that the shell has not.
     added,
@@ -361,7 +471,7 @@ export function checkWorker({ src, file }, owners) {
 }
 
 export function production() {
-  const manifest = load(dist + '.vite/manifest.json')
+  const manifest = loadManifest()
   const result = inspect(manifest, load(dist + '.vite/owners.json'))
   const workers = Object.values(manifest).filter((item) => item.isWorkerEntry)
   const expected = new Set([
@@ -388,7 +498,7 @@ export function production() {
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const result = production()
-  const m = load(dist + '.vite/manifest.json'),
+  const m = loadManifest(),
     o = load(dist + '.vite/owners.json')
   assert(
     Object.values(o)
@@ -406,6 +516,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const withEntry = (patch) => ({ ...m, [shell.entry]: { ...entry, ...patch } })
   const withModules = (ids) => ({ ...o, [entry.file]: ids })
   bad('CHUNK_MISSING src/frame.tsx', { ...m, 'src/frame.tsx': undefined })
+  // Without the group, the frame would be spread over many files.
+  assert.throws(
+    () => nameEntries({ [shell.entry]: entry }, o),
+    (e) => e.message === 'CHUNK_GROUP src/frame.tsx',
+  )
   bad('CHUNK_LIST index.html.css', withEntry({ css: entry.css[0] }))
   bad('CHUNK_ENTRY index.html', withEntry({ isEntry: false }))
   bad('UNKNOWN_MANIFEST ignored', { ...m, ignored: entry })
@@ -490,6 +605,47 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ...m,
     [language]: { ...m[language], css: entry.css.map(() => 'assets/x.css') },
   })
+  for (const [group, part] of Object.entries(shell.later)) {
+    const change = (patch) => ({
+      ...complete,
+      later: { ...shell.later, [group]: { ...part, ...patch } },
+    })
+    bad('CHUNK_CONFIG later.' + group, m, o, change({ languages: {} }))
+    const area = laterAreas[group][0]
+    for (const file of [entry.file, route.file, m[language].file])
+      for (const early of [
+        textPath(area, 'index.ts'),
+        textPath(area, 'en.json'),
+      ])
+        bad('LATER_TEXTS ' + file + ' ' + early, m, {
+          ...o,
+          [file]: [...o[file], early],
+        })
+    for (const key of Object.values(part.languages)) {
+      const { file } = m[key]
+      bad(
+        'LATER_TEXTS ' + file + ' ' + o[file][0],
+        withEntry({ imports: [key] }),
+      )
+      bad('LANGUAGE_FILE ' + key, {
+        ...m,
+        [key]: { ...m[key], css: ['assets/x.css'] },
+      })
+      bad('LANGUAGE_FILE ' + key, {
+        ...m,
+        [key]: { ...m[key], imports: [language] },
+      })
+      bad('LANGUAGE_FILE ' + key, m, {
+        ...o,
+        [file]: [...o[file], '../../packages/i18n/src/catalog.tsx'],
+      })
+    }
+    const bytes = Math.max(
+      ...Object.values(part.languages).map((key) => gzipped([m[key].file])),
+    )
+    assert.equal(result.texts[group], bytes)
+    bad('TEXTS_BUDGET ' + group + ' ' + bytes, m, o, change({ jsKiB: 0 }))
+  }
   for (const file of [
     'assets/worker.js',
     'assets/opaque.wasm',

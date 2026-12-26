@@ -23,7 +23,7 @@ function useLaneBar({ today, lanes }: PeopleChartContext) {
   const hues = projectHues(
     lanes.flatMap(({ bars }) => bars.map(({ item }) => item)),
   )
-  return ({ id, name }: Lane, bar: LaneBar): TimelineBar => {
+  return ({ id, name, agent }: Lane, bar: LaneBar): TimelineBar => {
     const { item, start, end, minutes } = bar
     const { recordTitle: title, projectName, projectId } = item
     const hue = hues.get(projectId) ?? 'gray'
@@ -51,7 +51,7 @@ function useLaneBar({ today, lanes }: PeopleChartContext) {
       typeFieldLabel: t('peopleProject'),
       nodeFieldLabel: t('timelineCardNode'),
       ownerLabel: t('timelineCardOwner'),
-      owner: { memberId: id, name },
+      owner: { memberId: id, name, agent },
       estimateLabel: t('timelineCardEstimate'),
       estimate: estimate ?? t('gridBlank'),
       scheduleLabel: t('timelineCardSchedule'),
@@ -108,6 +108,7 @@ export default function PeopleChart({
       header: {
         memberId: id,
         name,
+        agent: lane.agent,
         stats: texts,
         statsSummary: texts.join(' '),
       },

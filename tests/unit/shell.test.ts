@@ -25,10 +25,16 @@ it('limits the initial URL to the route-specific allowlist', () => {
     hash: '',
   }
   expect(validAddress(valid)).toBe(true)
-  expect(validAddress({ ...valid, pathname: '/s/a/p/b/m/c' })).toBe(true)
+  const list = { ...valid, pathname: '/s/a/p/b/m/c' }
+  expect(validAddress(list)).toBe(true)
+  expect(validAddress({ ...list, search: '?section=types' })).toBe(false)
+  expect(validAddress({ ...list, search: '?record=001' })).toBe(false)
   expect(validAddress({ ...valid, pathname: '/' })).toBe(false)
   expect(validAddress({ ...valid, hash: '#draft' })).toBe(false)
   expect(validAddress({ ...valid, search: '?ticket=x' })).toBe(false)
+  const settings = { ...valid, pathname: '/s/a/p/b/settings' }
+  expect(validAddress({ ...settings, search: '?section=types' })).toBe(true)
+  expect(validAddress(settings)).toBe(false)
 })
 
 it('reads the token only from an exact invitation link', () => {

@@ -1,7 +1,16 @@
-import type { NavTarget } from '@aster/ui'
+import type { Choice, NavTarget } from '@aster/ui'
 import type { IconName } from '@aster/ui/icons'
 import type { ReactNode } from 'react'
+import type { Person } from './data/members'
 import type { ItemType, Space, SpaceIconKey, SpacesApi } from './data/places'
+
+export function personChoice({
+  id,
+  name,
+  kind,
+}: Person): Extract<Choice, { kind: 'person' }> {
+  return { kind: 'person', id, label: name, agent: kind === 'agent' }
+}
 
 // What the shell gives to every page. The pages know no addresses.
 export type Places<Type extends ItemType = ItemType> = {
@@ -40,7 +49,7 @@ export const spaceIcons: readonly {
   { key: 'shapes', icon: 'Shapes' },
 ]
 
-const icons = new Map<SpaceIconKey, IconName>(
+const icons = new Map<string, IconName>(
   spaceIcons.map(({ key, icon }) => [key, icon]),
 )
 // A space without a symbol of its own shows the house.

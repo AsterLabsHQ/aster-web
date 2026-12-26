@@ -21,5 +21,7 @@
   "linksTab": "Links",
   "partFailed": "Couldn’t load this part",
   "workTimeTab": "Work time",
-  "invitationPage": "Invitation"
+  "invitationPage": "Invitation",
+  "projectSettingsAdminOnly": "Only project administrators can change settings",
+  "projectSettingsAdminOnlyDetail": "Ask an administrator of this project to change them."
 }

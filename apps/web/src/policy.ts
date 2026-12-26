@@ -16,8 +16,15 @@ const place = z.strictObject({
   viewId: z.optional(id),
   recordId,
 })
+const section = z.strictObject({ section: z.optional(id) })
 const empty = z.strictObject({})
+// The addresses that say more than which page they show.
+const searches = [
+  [/^\/s\/[^/]+\/p\/[^/]+\/[mv]\/[^/]+\/?$/, drawer],
+  [/^\/s\/[^/]+\/p\/[^/]+\/settings\/?$/, section],
+] as const
 export const validateDrawer = (value: unknown) => drawer.parse(value)
+export const validateSection = (value: unknown) => section.parse(value)
 export const validPlace = (params: unknown) => place.safeParse(params).success
 export const validateEmpty = (value: unknown) => empty.parse(value)
 
@@ -28,9 +35,8 @@ export function validAddress({
 }: ReturnType<typeof address>) {
   if (hash) return false
   const query = parseSearch(search)
-  return /^\/s\/[^/]+\/p\/[^/]+\/[mv]\/[^/]+\/?$/.test(pathname)
-    ? drawer.safeParse(query).success
-    : Object.keys(query).length === 0
+  const [, known] = searches.find(([path]) => path.test(pathname)) ?? []
+  return (known ?? empty).safeParse(query).success
 }
 
 // An invitation is the address of the organization with its token in the fragment.

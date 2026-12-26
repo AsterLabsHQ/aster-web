@@ -44,6 +44,8 @@
   "removeSpaceMember",
   "querySpaceWorkloadTimeline",
   "queryRecords",
+  "listRecordCapabilities",
+  "listRecordTransitionTargets",
   "previewRecordBatchUpdate",
   "applyRecordBatchUpdate",
   "previewRecordBatchTransition",
@@ -68,5 +70,16 @@
   "getRecordNodeFlow",
   "actOnRecordNode",
   "listSpaceAudit",
-  "getSpaceAuditEvent"
+  "getSpaceAuditEvent",
+  "getProjectDefinitionDraft",
+  "saveProjectDefinitionDraft",
+  "previewProjectDefinitionDraft",
+  "publishProjectDefinitionDraft",
+  "listProjectDefinitionReleases",
+  "getProjectDefinitionRelease",
+  "compareProjectDefinitionReleases",
+  "getProjectWorkflowUpgrade",
+  "restoreProjectDefinitionDraft",
+  "getProjectConfiguration",
+  "publishProjectConfiguration"
 ]

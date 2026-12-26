@@ -12,6 +12,7 @@ export {
 export { Dialog } from './dialog'
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog'
 export { FormControl } from './form-control'
+export { bytes, isWebAddress } from './text-checks'
 export { CopyField, type CopyFieldProps } from './copy-field'
 export { FormDialog, FormSkeleton, type FormDialogProps } from './form-dialog'
 export {
@@ -49,6 +50,12 @@ export {
   type PlaceProps,
 } from './place-list'
 export {
+  PageSections,
+  type PageSection,
+  type PageSectionGroup,
+  type PageSectionsProps,
+} from './page-sections'
+export {
   Notice,
   NoticeGroup,
   NoticeList,
@@ -67,6 +74,7 @@ export {
   type ActionRow,
   type ActionRowBody,
   type ActionRowMenu,
+  type ActionRowMenuItem,
 } from './action-list'
 export { SpaceSwitcher, type SpaceSwitcherProps } from './space-switcher'
 export { PageHeader, type PageHeaderProps } from './page-header'
@@ -142,6 +150,13 @@ export {
   type ReorderLabels,
   type ReorderListProps,
 } from './reorder-list'
+export { useOpening, type ReturnFocus } from './opening'
+export {
+  OrderedList,
+  type OrderedListProps,
+  type OrderedRow,
+} from './ordered-list'
+export { EntryIcon, entryIconName, type EntryIconKey } from './entry-icon'
 export { SearchField, type SearchFieldProps } from './search-field'
 export {
   SearchDialog,
@@ -188,6 +203,8 @@ export {
   type ButtonProps,
 } from './controls'
 export { Page, Heading, Description, Stack, Inline, Grid, Box } from './layout'
+export { FormGroup } from './form-group'
+export { NoticeBar } from './notice-bar'
 export { LoadMore, type LoadMoreProps } from './load-more'
 export { useDensity } from './scope'
 export {
@@ -443,6 +460,7 @@ export {
 } from './text-edit'
 export {
   CredentialField,
+  KnownLogin,
   EntryForm,
   EntryPage,
   type CredentialFieldProps,

@@ -424,6 +424,12 @@ function cleanupStatements(statement) {
     return fn.body.statements
 }
 
+// Links that come into view when they lead to the current place.
+const currentLinks = new Map([
+  ['packages/ui/src/sidebar.tsx', 'SidebarItem'],
+  ['packages/ui/src/page-sections.tsx', 'SectionLink'],
+])
+
 function gridMembers(file, source, checker) {
   const approved = new Map()
   const matches = (node, id) =>
@@ -431,7 +437,8 @@ function gridMembers(file, source, checker) {
     ts.isIdentifier(id) &&
     checker.getSymbolAtLocation(node)?.valueDeclaration === id.parent
   const header = file === 'packages/ui/src/page-header.tsx'
-  if (header || file === 'packages/ui/src/sidebar.tsx') {
+  const link = currentLinks.get(file)
+  if (header || link !== undefined) {
     function visitShell(attr) {
       ts.forEachChild(attr, visitShell)
       if (
@@ -448,7 +455,7 @@ function gridMembers(file, source, checker) {
       const reveal =
         !header &&
         tag === 'a' &&
-        owner.name?.text === 'SidebarItem' &&
+        owner.name?.text === link &&
         attr.name.getText() === 'ref' &&
         ts.isConditionalExpression(value)
       const tabs =

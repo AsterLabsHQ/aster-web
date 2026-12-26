@@ -16,11 +16,11 @@ export function useViewFields({
   const all: readonly ViewField[] = [
     {
       ...ungrouped,
-      filterable: false,
+      filterable: abilities !== undefined,
       id: 'key',
       label: t('gridId'),
       icon: 'Hash',
-      type: { kind: 'text' },
+      type: { kind: 'number' },
     },
     {
       ...ungrouped,

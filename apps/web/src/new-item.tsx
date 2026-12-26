@@ -39,6 +39,7 @@ export function NewItemPart({
           types={item.types}
           me={item.me}
           open={item.open}
+          day={item.day}
           returnFocus={item.returnFocus}
           onClose={item.onClose}
           onCreated={({ id, displayCode, title }, stays) => {

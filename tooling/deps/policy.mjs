@@ -2,6 +2,7 @@ import { capabilities } from './capabilities.mjs'
 import { posix } from 'node:path'
 import { key } from '../conflicts/scope.mjs'
 import { parse, visit } from './source.mjs'
+import { languageFiles } from '../texts.mjs'
 
 const ui = [
   '@aster/ui',
@@ -42,6 +43,7 @@ const matrix = {
     '@aster/identity/directory',
     '@aster/identity/password',
     '@aster/inbox',
+    '@aster/project-settings',
     '@aster/search',
     '@aster/spaces',
     '@aster/spaces/audit',
@@ -145,6 +147,7 @@ const loaders = new Map([
       './inbox',
       './list',
       './members',
+      './project-settings',
       './record',
       './recycle-bin',
       './schedule',
@@ -153,15 +156,38 @@ const loaders = new Map([
   ],
   ['apps/web/src/account.tsx', ['./password']],
   ['apps/web/src/inbox.tsx', ['./work']],
+  ['apps/web/src/list.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
   ['apps/web/src/new-place.tsx', ['./create-place']],
   ['apps/web/src/place-routes.tsx', ['./recycle-bin']],
   ['apps/web/src/record-parts.tsx', ['./links', './nodes', './work-time']],
   ['apps/web/src/schedule.tsx', ['./work']],
-  ['apps/web/src/list.tsx', ['./work']],
   ['apps/web/src/search-layer.tsx', ['./search']],
+  ['domains/project-settings/src/nodes/later-panel.ts', ['./panel']],
+  [
+    'domains/project-settings/src/sections.ts',
+    [
+      './navigation/section',
+      './item-page/section',
+      './new-items/section',
+      './defaults/section',
+      './versions/section',
+      './relations/section',
+      './step-forms/section',
+      './access/section',
+      './actions/section',
+      './roles/section',
+      './workflows/section',
+    ],
+  ],
   ['packages/editor/src/composer.tsx', ['./composer-editor']],
-  ['packages/i18n/src/index.ts', ['./en', './zh-CN']],
+  [
+    'packages/i18n/src/index.ts',
+    Array.from(
+      languageFiles.keys(),
+      (file) => './' + posix.basename(file, '.ts'),
+    ),
+  ],
   [
     'domains/work-items/src/view-list.tsx',
     [
@@ -186,10 +212,6 @@ const deferred = new Set(
     ),
   ),
 )
-// The examples show the texts of every language at once.
-const isDeferred = (path, file) =>
-  file !== 'packages/i18n/src/stories.ts' &&
-  deferred.has(path.replace(moduleEnd, ''))
 const exceptions = {
   date: ['react-aria-components', '@internationalized/date'],
   tree: ['react-aria-components'],
@@ -247,16 +269,17 @@ export function edge(file, spec, dynamic = false, types = false) {
       !types
     )
       return 'ARCH-HEAVY'
-    // Only the file of a language brings its texts, so nobody loads another language.
+    // Only the files of a language bring its texts, so nobody loads another language.
     const language = to.match(
       /^packages\/i18n\/src\/texts\/.*\/(.+)\.json$/,
     )?.[1]
-    if (language && !types && file !== 'packages/i18n/src/' + language + '.ts')
+    if (language && !types && languageFiles.get(file) !== language)
       return 'ARCH-HEAVY'
     if (
       !dynamic &&
       !types &&
-      (isDeferred(to, file) || (owner !== 'view' && layer(to) === 'view'))
+      (deferred.has(to.replace(moduleEnd, '')) ||
+        (owner !== 'view' && layer(to) === 'view'))
     )
       return 'ARCH-HEAVY'
     if (['worker', 'model'].includes(owner) && layer(to) !== owner)

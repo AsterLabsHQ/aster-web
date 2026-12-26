@@ -8,6 +8,7 @@ import {
   ComposerPeople,
   IconButton,
   afterPause,
+  bytes,
   type ComposerPerson,
 } from '@aster/ui'
 import type { Slice } from '@tiptap/pm/model'
@@ -34,7 +35,6 @@ import {
   useState,
 } from 'react'
 import { toAddress } from './address'
-import { bytes } from './bytes'
 import {
   maxBytes,
   maxPeople,

@@ -1,4 +1,4 @@
-import { formatCalendarDate } from '@aster/ui'
+import { formatCalendarDate, type CalendarDate } from '@aster/ui'
 import type {
   FilterCondition,
   FilterDay,
@@ -14,6 +14,7 @@ import type {
   RecordCondition,
   RecordFilter,
   RecordQuestion,
+  RecordSelector,
   RecordSortKey,
   RecordType,
 } from '../record/api'
@@ -23,7 +24,7 @@ type Field = RecordType['fields'][number]
 type Test = Omit<RecordCondition, 'fieldId'>
 type Kinds = ReadonlySet<Field['kind']>
 
-// The kinds that the server cannot put in order, and those that it cannot look for.
+// Formula sorts are a different operation from the three keys of the toolbar.
 const unordered: Kinds = new Set([
   'formula',
   'tags',
@@ -33,18 +34,7 @@ const unordered: Kinds = new Set([
   'attachment',
   'compound',
 ])
-const unsearched: Kinds = new Set([
-  'formula',
-  'date_range',
-  'attachment',
-  'compound',
-])
-
 const flipped = { ascending: 'asc', descending: 'desc' } as const
-
-function fieldOf({ fields }: RecordType, id: string) {
-  return fields.find((field) => fieldPrefix + field.id === id)
-}
 
 // What the server can put the items in order by.
 export function sortKey(
@@ -59,9 +49,9 @@ export function sortKey(
     case 'key':
       return { property: 'number' }
     case days.start:
-      return { property: 'start_date' }
+      return type.isTask ? { property: 'start_date' } : undefined
     case days.end:
-      return { property: 'due_date' }
+      return type.isTask ? { property: 'due_date' } : undefined
   }
   // A range goes by its start, and by its end when two begin on one day.
   const field = type.fields.find(
@@ -75,10 +65,41 @@ export function sortKey(
   return unordered.has(field.kind) ? undefined : { fieldId: field.id }
 }
 
-// What the server can look for.
+function selectorOf(type: RecordType, id: string): RecordSelector | undefined {
+  if (id === 'title' || id === 'status') return { property: id }
+  if (id === 'key') return { property: 'number' }
+  if (type.isTask) {
+    const dates = rangeFields(task.schedule)
+    switch (id) {
+      case task.owner:
+        return { property: 'assignee' }
+      case task.estimate:
+        return { property: 'estimate_minutes' }
+      case dates.start:
+        return { property: 'start_date' }
+      case dates.end:
+        return { property: 'due_date' }
+    }
+  }
+  for (const field of type.fields) {
+    const name = fieldPrefix + field.id
+    if (field.kind === 'date_range') {
+      const dates = rangeFields(name)
+      if (id === dates.start) return { fieldId: field.id, part: 'start' }
+      if (id === dates.end) return { fieldId: field.id, part: 'end' }
+    } else if (
+      name === id &&
+      field.kind !== 'attachment' &&
+      field.kind !== 'compound' &&
+      field.kind !== 'tags'
+    )
+      return { fieldId: field.id }
+  }
+  return
+}
+
 export function canFilter(type: RecordType, id: string) {
-  const field = fieldOf(type, id)
-  return field !== undefined && !unsearched.has(field.kind)
+  return selectorOf(type, id) !== undefined
 }
 
 function relative(period: FilterPeriod): Test {
@@ -146,7 +167,7 @@ function listTest(
 // One of these has to hold. An item without a value differs from every value.
 function testsOf(
   condition: FilterCondition,
-  field: Field,
+  field: Field | undefined,
   estimate: boolean,
 ): readonly Test[] {
   switch (condition.operator) {
@@ -177,7 +198,8 @@ function testsOf(
     case 'anyOf':
     case 'noneOf':
     case 'allOf':
-      return field.kind === 'boolean'
+      return field?.kind === 'boolean' ||
+        field?.formula?.resultKind === 'boolean'
         ? flagTests(condition.operator, condition.values)
         : [listTest(condition.operator, condition.values)]
     case 'on':
@@ -207,12 +229,19 @@ function conditionOf(
   condition: FilterCondition,
   type: RecordType,
 ): RecordFilter[] {
-  const field = fieldOf(type, condition.fieldId)
+  const selector = selectorOf(type, condition.fieldId)
   // The field is gone since the query was saved.
-  if (!field) return []
+  if (!selector) return []
+  const field =
+    'fieldId' in selector
+      ? type.fields.find(({ id }) => id === selector.fieldId)
+      : undefined
+  const estimate = field
+    ? isEstimate(type, field)
+    : condition.fieldId === task.estimate
   return anyOf(
-    testsOf(condition, field, isEstimate(type, field)).map((test) => ({
-      fieldId: field.id,
+    testsOf(condition, field, estimate).map((test) => ({
+      ...selector,
       ...test,
     })),
   )
@@ -223,7 +252,19 @@ function joined(
   filters: RecordFilter[],
 ): RecordFilter[] {
   if (filters.length < 2) return filters
-  return [match === 'all' ? { all: filters } : { any: filters }]
+  return [
+    match === 'all'
+      ? {
+          all: filters.flatMap((filter) =>
+            'all' in filter ? filter.all : [filter],
+          ),
+        }
+      : {
+          any: filters.flatMap((filter) =>
+            'any' in filter ? filter.any : [filter],
+          ),
+        },
+  ]
 }
 
 function filterOf({ match, items }: ViewFilter, type: RecordType) {
@@ -258,5 +299,68 @@ export function toQuestion(
     search: text.trim().slice(0, mostText),
     filter: filterOf(filter, type),
     sorts: sort.flatMap((one) => sortOf(one, type)),
+  }
+}
+
+export type CalendarRange = {
+  readonly first: CalendarDate
+  readonly last: CalendarDate
+}
+
+// A single task date counts as a day. An interval can also span the entire calendar.
+export function forDays(
+  question: RecordQuestion,
+  type: RecordType,
+  { first, last }: CalendarRange,
+): RecordQuestion | undefined {
+  const fieldId = type.overallSchedule?.dateRangeFieldId
+  if (!type.isTask && fieldId === undefined) return
+  const startDate = formatCalendarDate(first)
+  const endDate = formatCalendarDate(last)
+  const within = { operator: 'within', value: { startDate, endDate } } as const
+  const starts = { property: 'start_date', ...within } as const
+  const ends = { property: 'due_date', ...within } as const
+  const before = {
+    property: 'start_date',
+    operator: 'lte',
+    value: endDate,
+  } as const
+  const after = {
+    property: 'due_date',
+    operator: 'gte',
+    value: startDate,
+  } as const
+  const filter = question.filter
+  // An OR of ANDs can already have four levels after an "is not" includes empty
+  // values. Put the range inside each branch to avoid a fifth level.
+  if (
+    filter &&
+    'any' in filter &&
+    filter.any.some(
+      (branch) => 'all' in branch && branch.all.some((part) => 'any' in part),
+    )
+  ) {
+    const overlap: RecordFilter[] =
+      fieldId !== undefined
+        ? [{ fieldId, ...within }]
+        : [{ any: [before, ends] }, { any: [after, starts] }]
+    return {
+      ...question,
+      filter: {
+        any: filter.any.map((branch) => ({
+          all: [...('all' in branch ? branch.all : [branch]), ...overlap],
+        })),
+      },
+    }
+  }
+  const dates: RecordFilter =
+    fieldId !== undefined
+      ? { fieldId, ...within }
+      : { any: [starts, ends, { all: [before, after] }] }
+  return {
+    ...question,
+    filter: filter
+      ? { all: [...('all' in filter ? filter.all : [filter]), dates] }
+      : dates,
   }
 }

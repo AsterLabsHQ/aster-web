@@ -8,33 +8,53 @@ type Content = {
     readonly value: string
   }[]
   readonly link?: { readonly archived?: true; readonly recycleBin?: true }
+  readonly workItem?: { readonly title: string; readonly displayCode?: string }
+  readonly statusChange?: {
+    readonly previousStatus: string
+    readonly previousStatusName?: string
+    readonly status: string
+    readonly statusName?: string
+  }
+  readonly importResult?: {
+    readonly fileName?: string
+    readonly totalRows: number
+    readonly createdRows: number
+    readonly failedRows: number
+    readonly skippedRows: number
+  }
+  readonly node?: { readonly nodeName?: string }
+  readonly due?: { readonly phase: string; readonly dueDate: string }
 }
 type Subject =
   | {
       readonly kind: 'space_access_review' | 'space_access_result'
       readonly spaceId: string
       // The decision about the request for access.
-      readonly status: 'pending' | 'approved' | 'rejected' | 'superseded'
+      readonly status: string
+    }
+  | { readonly kind: 'node_consent_revoked' }
+  | {
+      readonly kind: 'followed_work_item'
+      readonly eventType: string
+      readonly content: Content
+    }
+  | {
+      readonly kind: 'record_import_completed'
+      readonly status: string
+      readonly content: Content
     }
   | {
       readonly kind:
         | 'agent_question'
         | 'agent_completed'
         | 'agent_failed'
-        | 'node_consent_revoked'
-    }
-  | {
-      readonly kind:
         | 'automation_work_item'
-        | 'followed_work_item'
         | 'comment_mention'
         | 'metric_digest'
         | 'review_issue'
-        | 'record_import_completed'
         | 'work_item_assigned'
         | 'work_item_node_assigned'
         | 'work_item_due'
-      // The server words these.
       readonly content: Content
     }
 
@@ -44,7 +64,7 @@ export type Notification = Subject & {
   readonly projectId?: string
   readonly recordId?: string
   readonly triggerActor?: {
-    readonly kind: 'member' | 'application' | 'system'
+    readonly kind: string
     readonly id?: string
     readonly name?: string
   }

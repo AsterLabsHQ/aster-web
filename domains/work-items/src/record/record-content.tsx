@@ -104,6 +104,7 @@ export function RecordContent({
         kind={type.name}
         flow={detail.record.hasNodeFlow === true && flowOf?.(detail, type)}
         tabs={tabsOf?.(type.id)}
+        layout={described.layout}
         detail={{
           item,
           mentions,

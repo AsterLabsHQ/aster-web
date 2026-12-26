@@ -21,7 +21,7 @@ import type { RecordListApi, RecordsApi, RecordType } from '../record/api'
 import { describeType } from '../record/definition'
 import { peopleOf } from '../record/members'
 import type { OpenedWork } from '../record/opened'
-import type { WorkItemSchema, WorkItemView } from '../types'
+import type { WorkItemSchema, WorkItemStart, WorkItemView } from '../types'
 import { useSaves } from '../use-saves'
 import { canFilter, sortKey, toQuestion } from './question'
 import { useRecordList } from './use-list'
@@ -48,6 +48,7 @@ export type RecordListPageProps = {
   // The dialog for a new item of this type.
   readonly renderNewItem: (state: {
     open: boolean
+    day: WorkItemStart['day']
     onClose: () => void
     onCreated: () => void
     returnFocus: FormDialogProps['returnFocus']
@@ -87,6 +88,7 @@ export function RecordListPage({
   const [view, setView] = useState<WorkItemView>('table')
   const [query, setQuery] = useState(everything)
   const [creating, setCreating] = useState(false)
+  const [day, setDay] = useState<WorkItemStart['day']>()
   const [opener, setOpener] = useState<FormDialogProps['returnFocus']>()
   const [focusRequest, setFocusRequest] = useState<object>()
   // The drawer still shows its item while it slides out.
@@ -110,6 +112,7 @@ export function RecordListPage({
     question: toQuestion(projectId, type, query),
     opened,
     readOnly,
+    calendar: view === 'calendar',
   })
   const outdated = (list.configRevision ?? 0) > configRevision
   const tellOutdated = useEffectEvent(onOutdated)
@@ -143,7 +146,11 @@ export function RecordListPage({
     for (const again of failed) again()
   }
   const ready = list.answered && members.state === 'ready'
-  function create(_list: object, button: FormDialogProps['returnFocus']) {
+  function create(
+    start: WorkItemStart,
+    button: FormDialogProps['returnFocus'],
+  ) {
+    setDay(start.day)
     setOpener(button)
     setCreating(true)
   }
@@ -179,6 +186,8 @@ export function RecordListPage({
           busy: list.busy,
           onRetry: ready ? list.onRetry : undefined,
           rows: list.rows,
+          days: list.days,
+          rules: list.rules,
           onBulkChange: readOnly ? undefined : list.changeAll,
           onCreate: readOnly ? undefined : create,
         }}
@@ -194,6 +203,7 @@ export function RecordListPage({
       {!readOnly &&
         renderNewItem({
           open: creating,
+          day,
           returnFocus: opener,
           onClose: () => {
             setCreating(false)

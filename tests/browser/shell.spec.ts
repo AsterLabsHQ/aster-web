@@ -11,6 +11,7 @@ import { memberFlows } from './member-flows'
 import { passwordFlows } from './password-flows'
 import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
+import { projectSettingsFlows } from './project-settings-flows'
 import { recordFlows } from './record-flows'
 import { recycleFlows } from './recycle-flows'
 import { searchFlows } from './search-flows'
@@ -272,6 +273,7 @@ for (const [name, role, run] of [
   ...placeFlows,
   ...memberFlows,
   ...settingsFlows,
+  ...projectSettingsFlows,
   ...auditFlows,
   ...directoryFlows,
   ...linkFlows,
@@ -561,6 +563,44 @@ test('a language that cannot load says so in its own words', async ({
   await expect(page.getByRole('heading', { name: '空间' })).toBeVisible()
   // Nobody loads a language that they do not read.
   expect(others).toEqual([])
+})
+
+test('a page waits for its texts, and the ones before do not', async ({
+  page,
+}) => {
+  const { later } = JSON.parse(
+    readFileSync('artifacts/shell.json', 'utf8'),
+  ) as {
+    later: { items: { en: string } }
+  }
+  const texts = '**/' + later.items.en
+  let answer!: () => void
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  await prepare(page)
+  await page.route(texts, async (route) => {
+    await held
+    await route.continue()
+  })
+  await open(page)
+  await page.getByRole('link', { name: 'Inbox' }).click()
+  await expect(page.getByRole('main')).toContainText('Loading…')
+  answer()
+  await expect(heading(page)).toHaveAccessibleName('Inbox')
+  await expect(page.getByRole('tab', { name: 'Unread' })).toBeVisible()
+
+  // When they do not come, the page says so and the frame stays.
+  await page.unroute(texts)
+  await page.route(texts, (route) => route.abort())
+  await page.goto('/inbox')
+  await expect(page.getByRole('alert')).toHaveText(
+    'The workspace could not load. Save your drafts before reloading.',
+  )
+  await expect(page.getByRole('link', { name: 'Spaces' })).toBeVisible()
+  await page.unroute(texts)
+  await page.getByRole('button', { name: 'Reload page' }).click()
+  await expect(heading(page)).toHaveAccessibleName('Inbox')
 })
 
 for (const failure of [

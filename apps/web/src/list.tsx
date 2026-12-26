@@ -1,6 +1,6 @@
 import { useMessages } from '@aster/i18n/web'
-import { ProjectGate, moduleIcon, useWorkspaceRefresh } from '@aster/spaces'
-import { EmptyState, PageHeader } from '@aster/ui'
+import { ProjectGate, useWorkspaceRefresh } from '@aster/spaces'
+import { EmptyState, EntryIcon, PageHeader } from '@aster/ui'
 import { RecordListPage } from '@aster/work-items'
 import {
   useLocation,
@@ -129,7 +129,7 @@ function ModuleItems({
       readOnly={role === 'viewer'}
       me={me}
       title={module.name}
-      mark={moduleIcon(module.icon)}
+      mark={<EntryIcon icon={module.icon} />}
       sidebarButton={places.sidebarButton}
       onTitle={places.onTitle}
       opened={opened}
@@ -141,6 +141,7 @@ function ModuleItems({
           types={[type]}
           me={me}
           open={state.open}
+          day={state.day}
           returnFocus={state.returnFocus}
           onClose={state.onClose}
           onCreated={state.onCreated}

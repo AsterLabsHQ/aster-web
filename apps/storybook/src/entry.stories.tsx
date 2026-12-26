@@ -20,7 +20,8 @@ type Args = FormArgs & {
 // Passwords that make the simulated server refuse.
 const signInRefusals: ReadonlyMap<string, SignInFailure> = new Map([
   ['wrong', 'rejected'],
-  ['stranger', 'notMember'],
+  ['stranger', 'rejected'],
+  ['address', 'noOrganization'],
   ['limit', 'limited'],
   ['offline', 'failed'],
 ])

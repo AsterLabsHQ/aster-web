@@ -7,12 +7,13 @@ test('production shell requests only its closure', async ({
   context,
   baseURL,
 }) => {
-  const { initial, deferred, languages, added } = JSON.parse(
+  const { initial, deferred, languages, later, added } = JSON.parse(
     readFileSync('artifacts/shell.json', 'utf8'),
   ) as {
     initial: string[]
     deferred: string[]
     languages: { en: string }
+    later: { items: { en: string } }
     added: Record<string, string[]>
   }
   // The keys of the search work at once, so its part follows the frame.
@@ -28,7 +29,7 @@ test('production shell requests only its closure', async ({
     session,
     spaces,
     unread,
-    ...[languages.en, ...deferred, ...soon].map(absolute),
+    ...[languages.en, later.items.en, ...deferred, ...soon].map(absolute),
   ])
   const requests = new Map<string, number>()
   const pendingEarly = new Set(early)
