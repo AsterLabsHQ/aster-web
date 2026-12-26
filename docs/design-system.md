@@ -338,6 +338,10 @@ Use the [app shell](app-shell.md) around the page. Keep the frame mounted. Only 
 
 ## 10. Patterns
 
+### Empty states
+
+`EmptyState` pairs an explanation with one optional action. Supply a pending label to keep focus on that button while the request runs. A separate navigation link can lead to a related page, even when the action is unavailable. The link keeps a real address for opening in another tab.
+
 ### Toolbar and views
 
 - Ghost text buttons with an `sm` icon: 筛选, 排序, 分组, 查找, then the view switcher (表格 ▾).

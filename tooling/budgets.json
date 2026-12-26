@@ -295,7 +295,7 @@
       }
     },
     "src/archive.tsx": {
-      "jsKiB": 34,
+      "jsKiB": 30,
       "owners": ["domains/spaces"],
       "entries": {}
     },

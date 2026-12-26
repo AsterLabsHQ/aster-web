@@ -187,8 +187,6 @@ export function WorkItemContent({
     tabs: [first, ...others],
   } = arrange(page.schema.fields, layout)
   const { mentions } = detail
-  if (section === 'links' && !tabs.some(({ id }) => id === section))
-    setSection('details')
   function textsOf(fields: FieldGroup['fields']) {
     return (
       <WorkItemTexts

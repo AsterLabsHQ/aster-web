@@ -50,17 +50,17 @@ export function RecordActions({
   item,
   detail,
   href,
-  onDeleted,
+  onLeave,
 }: {
   item: ItemActions
   detail: RecordDetail
   href: string
-  onDeleted: () => void
+  onLeave: () => void
 }) {
   const t = useMessages()
   const { count, followed, pending, toggle } = useFollowing(item, detail)
   const follow = followed ? lifecycle.unfollow : lifecycle.follow
-  const { act, submit, copy } = useLifecycle(item, onDeleted)
+  const { act, submit, copy } = useLifecycle(item, onLeave)
   const { start, now } = useOpening<Question>()
   const more = useRef<NonNullable<MenuProps['triggerRef']>['current']>(null)
   const number = useRef<NonNullable<ButtonProps['triggerRef']>['current']>(null)
@@ -145,16 +145,17 @@ export function RecordBars({
   item,
   detail,
   today,
+  act,
 }: {
   item: ItemActions
   detail: RecordDetail
   today: CalendarDate
+  act: ReturnType<typeof useLifecycle>['act']
 }) {
   const t = useMessages()
   const moment = useMomentTexts(today)
-  const { act } = useLifecycle(item)
   const {
-    record: { archivedAt, freeze, termination, typeId },
+    record: { freeze, termination, typeId },
     members,
     lifecycleActions,
   } = detail
@@ -202,11 +203,6 @@ export function RecordBars({
   }
   function notice(end: Command) {
     switch (end.ends) {
-      case 'archivedAt':
-        return (
-          archivedAt !== undefined &&
-          bar(end, t('itemArchivedOn', { date: date(archivedAt) }))
-        )
       case 'freeze':
         return freeze && bar(end, t('itemFrozenBy', by(freeze)), freeze.note)
       case 'termination':
@@ -231,7 +227,6 @@ export function RecordBars({
   }
   return (
     <>
-      {notice(lifecycle.unarchive)}
       {notice(lifecycle.unfreeze)}
       {notice(lifecycle.resume)}
     </>

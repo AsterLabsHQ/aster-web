@@ -166,6 +166,9 @@ export async function serveList(page: Page, role = 'editor') {
     failing: false,
   }
   const byId = new Map(state.rows.map((row) => [row.id, row]))
+  function archived(id: string) {
+    return id === record.id && item.record.archivedAt !== undefined
+  }
   // Make the other person's change after the client has chosen its revision.
   function changeBehind() {
     state.beforeSave?.()
@@ -174,7 +177,7 @@ export async function serveList(page: Page, role = 'editor') {
   function rights(id: string): Api['RecordCapabilityItem'] {
     const row = byId.get(id)
     const none = { id, actions: [], writableFieldIds: [] }
-    if (!row) return { ...none, code: 'record_not_found' }
+    if (!row || archived(id)) return { ...none, code: 'record_not_found' }
     if (
       role === 'viewer' ||
       state.blocked.has(id) ||
@@ -203,7 +206,7 @@ export async function serveList(page: Page, role = 'editor') {
   }
   function moves(id: string): Api['RecordTransitionTargetItem'] {
     const row = byId.get(id)
-    if (!row)
+    if (!row || archived(id))
       return { id, batchAllowed: false, targets: [], code: 'record_not_found' }
     const { actions } = rights(id)
     return {
@@ -259,6 +262,7 @@ export async function serveList(page: Page, role = 'editor') {
     }
     const rows = state.rows.filter(
       (row) =>
+        !archived(row.id) &&
         question.typeIds?.includes(row.typeId) === true &&
         row.title.toLowerCase().includes(search.toLowerCase()) &&
         (!filter || matches(row, filter)),

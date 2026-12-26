@@ -28,10 +28,8 @@ type Command<Kind extends Right> = Look & {
     ? 'confirmation'
     : 'nothing' | 'note' | 'reason'
   readonly tone: Kind extends 'delete' ? 'destructive' : 'default'
-  readonly ends?: 'freeze' | 'termination' | 'archivedAt'
-  readonly call: (
-    request: Write,
-  ) => Promise<RecordSnapshot | LifecycleRefusal | undefined>
+  readonly ends?: 'freeze' | 'termination'
+  readonly call: (request: Write) => ReturnType<LifecycleApi[Kind]>
 }
 type Copy = Look & {
   readonly kind: 'copy'
@@ -150,7 +148,6 @@ export const lifecycle: Registry = {
     text: 'itemUnarchive',
     order: 4,
     ask: 'nothing',
-    ends: 'archivedAt',
     call: ({ api, place, revision }) => api.unarchive(place, { revision }),
   },
   delete: {
@@ -193,10 +190,10 @@ export function availableReasons(reasons: readonly TerminationReason[]) {
 }
 
 export function itemAccess(
-  record: Pick<RecordSnapshot, 'freeze' | 'termination' | 'archivedAt'>,
+  record: Pick<RecordSnapshot, 'freeze' | 'termination'>,
   viewer: boolean,
 ) {
-  const comments = !viewer && record.archivedAt === undefined
+  const comments = !viewer
   return {
     comments,
     edit:

@@ -17,6 +17,27 @@ export function reasonProblem(reasons: readonly TerminationReason[]) {
   return undefined
 }
 
+// Merge membership by ID so the dialog cannot undo a concurrent addition or removal.
+export function mergeReasons(
+  opened: ItemType,
+  current: ItemType,
+  reasons: readonly TerminationReason[],
+) {
+  const original = opened.terminationReasons ?? []
+  const latest = current.terminationReasons ?? []
+  const kept = reasons.filter(
+    ({ id }) =>
+      !original.some((one) => one.id === id) ||
+      latest.some((one) => one.id === id),
+  )
+  const added = latest.filter(
+    ({ id }) =>
+      !original.some((one) => one.id === id) &&
+      !reasons.some((one) => one.id === id),
+  )
+  return [...kept, ...added]
+}
+
 // Reordering a reason keeps its identity. Old items still refer to a disabled reason.
 export function editReasons(
   opened: ItemType,
@@ -26,10 +47,10 @@ export function editReasons(
     opened,
     (now: Definition) => now.types,
     (now, current) => {
-      if (!current || reasonProblem(reasons) !== undefined) return undefined
+      if (!current) return undefined
       if (same(reasons, opened.terminationReasons ?? [])) return now
       const { terminationReasons: previous, ...rest } = current
-      const next = reasons.map(({ id, name, disabled }) => {
+      const edited = reasons.map(({ id, name, disabled }) => {
         const before = previous?.find((one) => one.id === id)
         const original = opened.terminationReasons?.find((one) => one.id === id)
         const off =
@@ -46,6 +67,8 @@ export function editReasons(
           ...(off !== undefined && { disabled: off }),
         }
       })
+      const next = mergeReasons(opened, current, edited)
+      if (reasonProblem(next) !== undefined) return undefined
       return {
         ...now,
         types: now.types.map((type) =>

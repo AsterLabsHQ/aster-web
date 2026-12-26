@@ -9,7 +9,7 @@ import {
   type FormField,
   type Workflow,
 } from './fields'
-import { displayKind, id, moment, type Schemas } from './operations'
+import { id, moment, type Schemas } from './operations'
 
 export const projectPath = '/open/v1/projects/{projectId}'
 export const recordPath = projectPath + '/records/{recordId}'
@@ -75,26 +75,3 @@ export function requestedRecord({ recordId }: RecordParams, value: unknown) {
   if (item.id !== recordId) throw new Error('RECORD_ID')
   return item
 }
-
-export const historyEntry = z.object({
-  id,
-  type: displayKind,
-  occurredAt: moment,
-  actor: z.object({
-    id: z.string(),
-    name: z.string(),
-    kind: z.exactOptional(displayKind),
-  }),
-  data: z.record(z.string(), z.unknown()),
-  changes: z.exactOptional(
-    z.array(
-      z.object({
-        field: z.string().check(z.minLength(1)),
-        fieldId: z.exactOptional(id),
-        // The opinion of a review is an object of its own.
-        before: z.unknown(),
-        after: z.unknown(),
-      }),
-    ),
-  ),
-})

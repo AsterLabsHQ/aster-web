@@ -82,3 +82,50 @@ it('allows the last reason to be removed and a first one to be added', () => {
   const added = editReasons(empty, [retired])({ ...definition, types: [empty] })
   expect(added?.types).toEqual([{ ...empty, terminationReasons: [retired] }])
 })
+
+it('keeps reasons added while the dialog was open, after the edited list', () => {
+  const local = { id: 'local', name: 'Deferred' }
+  const renamed = { ...duplicate, name: 'Repeated' }
+  const save = editReasons(story, [local, renamed])
+  const first = { id: 'first', name: 'Invalid', disabled: true, extra: 'kept' }
+  const second = { id: 'second', name: 'Cancelled' }
+  const latest = {
+    ...story,
+    terminationReasons: [first, duplicate, second, retired],
+  }
+  const now = { ...definition, types: [latest, task] }
+  expect(save(now)?.types).toStrictEqual([
+    { ...story, terminationReasons: [local, renamed, first, second] },
+    task,
+  ])
+  expect(editReasons(story, [])(now)?.types).toStrictEqual([
+    { ...story, terminationReasons: [first, second] },
+    task,
+  ])
+})
+
+it('keeps a concurrent replacement when another reason is renamed', () => {
+  const added = { id: 'added', name: 'Changed plans' }
+  const latest = { ...story, terminationReasons: [duplicate, added] }
+  const renamed = { ...duplicate, name: 'Repeat' }
+  const save = editReasons(story, [renamed, retired])
+  expect(save({ ...definition, types: [latest] })?.types).toStrictEqual([
+    { ...latest, terminationReasons: [renamed, added] },
+  ])
+})
+
+it('refuses a merged list over the limit without dropping a concurrent reason', () => {
+  const entered = Array.from({ length: 30 }, (_, index) => ({
+    id: String(index),
+    name: String(index),
+  }))
+  const latest = {
+    ...story,
+    terminationReasons: [duplicate, retired, { id: 'later', name: 'Deferred' }],
+  }
+  const now = { ...definition, types: [latest] }
+  expect(editReasons(story, entered)(now)).toBeUndefined()
+  expect(
+    editReasons(story, entered.slice(1))(now)?.types.at(0)?.terminationReasons,
+  ).toStrictEqual([...entered.slice(1), { id: 'later', name: 'Deferred' }])
+})

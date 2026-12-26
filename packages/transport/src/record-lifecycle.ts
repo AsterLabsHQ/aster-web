@@ -20,7 +20,6 @@ import {
   type Schemas,
 } from './operations'
 import {
-  historyEntry,
   projectPath,
   record,
   recordPath,
@@ -57,6 +56,7 @@ const recordSchema = z.strictObject({
 })
 
 const cursorValue = z.string().check(z.maxLength(512))
+const pageLimit = z.int().check(z.gte(1), z.lte(100))
 const followerCursor = cursorValue.check(z.minLength(1))
 const followers: z.ZodMiniType<Schemas['RecordFollowerPage']> = z.strictObject({
   items: z
@@ -83,20 +83,6 @@ const recycled: z.ZodMiniType<Schemas['RecordRecycleBinEntry']> = z.object({
 const recycleBin: z.ZodMiniType<Schemas['RecordRecycleBinPage']> = z.object({
   items: z.array(recycled).check(z.maxLength(100)),
   nextCursor: z.exactOptional(cursorValue),
-})
-
-const archiveHistory = z.object({
-  items: z.array(z.extend(historyEntry, { recordId })).check(z.maxLength(100)),
-  nextCursor: z.exactOptional(cursorValue),
-})
-const archiveSearch: z.ZodMiniType<
-  Pick<Body<'queryRecordHistory'>, 'recordIds' | 'eventTypes' | 'cursor'>
-> = z.strictObject({
-  recordIds: z
-    .array(recordId)
-    .check(z.minLength(1), z.maxLength(50), z.refine(distinct)),
-  eventTypes: z.array(z.literal('work_item.archived')).check(z.length(1)),
-  cursor: z.exactOptional(cursorValue),
 })
 
 const followerPath = recordPath + '/followers/{memberId}'
@@ -154,14 +140,10 @@ const registry: Registry = [
     'listArchivedRecords',
     { ...read(projectPath + '/records/archived'), query: ['cursor'] },
   ],
-  ['listRecordRecycleBin', { ...read(binPath), query: ['cursor'] }],
+  ['listRecordRecycleBin', { ...read(binPath), query: ['limit', 'cursor'] }],
   [
     'restoreRecordFromRecycleBin',
     lifecycle(binPath + '/{recordId}:restore', revisionOnly),
-  ],
-  [
-    'queryRecordHistory',
-    send('POST', projectPath + '/records:query-history', archiveSearch),
   ],
 ]
 
@@ -239,10 +221,14 @@ export function connectLifecycle(token: Token) {
       projectId: string,
       cursor: string | undefined,
       signal: Cancellation,
+      limit?: number,
     ) => {
       const { value } = await request('listRecordRecycleBin', {
         params: { projectId },
-        query: pageQuery(cursor),
+        query: {
+          ...(limit !== undefined && { limit: String(pageLimit.parse(limit)) }),
+          ...pageQuery(cursor),
+        },
         signal,
       })
       return recycleBin.parse(value)
@@ -258,23 +244,6 @@ export function connectLifecycle(token: Token) {
       const entry = recycled.parse(value)
       if (entry.id !== params.recordId) throw new Error('RECORD_ID')
       return entry
-    },
-    queryArchiveHistory: async (
-      projectId: string,
-      recordIds: readonly string[],
-      cursor: string | undefined,
-      signal: Cancellation,
-    ) => {
-      const { value } = await request('queryRecordHistory', {
-        params: { projectId },
-        body: {
-          recordIds,
-          eventTypes: ['work_item.archived'],
-          ...(cursor !== undefined && { cursor }),
-        },
-        signal,
-      })
-      return archiveHistory.parse(value)
     },
   }
 }

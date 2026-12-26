@@ -3194,38 +3194,6 @@ export interface components {
       items: components['schemas']['RecordHistoryEntry'][]
       nextCursor?: string
     }
-    RecordHistoryQueryEntry: components['schemas']['RecordHistoryEntry'] & {
-      /** @description The work item that this entry belongs to. A link between two of the items gives one entry for each. */
-      recordId: components['schemas']['WorkItemId']
-    }
-    RecordHistoryQueryInput: {
-      /** @description nextCursor of the previous page of the same query. */
-      cursor?: string
-      /** @description Only these event types, as in RecordHistoryEntry.type. */
-      eventTypes?: string[]
-      /**
-       * Format: date-time
-       * @description Earliest time, inclusive.
-       */
-      from?: string
-      /** @default 50 */
-      limit: number
-      /** @description Only changes that these members made. */
-      memberIds?: components['schemas']['Id'][]
-      /** @description Omit for all work items of the project that the caller can read. An item that the caller cannot read is left out without a hint. */
-      recordIds?: components['schemas']['WorkItemId'][]
-      /**
-       * Format: date-time
-       * @description Latest time, inclusive. At most 366 days after from.
-       */
-      to?: string
-    }
-    RecordHistoryQueryPage: {
-      /** @description Newest first. A page can have fewer entries than the limit, or none, although more follow. */
-      items: components['schemas']['RecordHistoryQueryEntry'][]
-      /** @description Present while older entries may exist. */
-      nextCursor?: string
-    }
     RecordHistoryReviewOpinion: {
       comment?: string
       conclusionId: components['schemas']['Id']
@@ -6232,37 +6200,6 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
-      default: components['responses']['Error']
-    }
-  }
-  queryRecordHistory: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        projectId: components['parameters']['ProjectId']
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['RecordHistoryQueryInput']
-      }
-    }
-    responses: {
-      /** @description A page of changes. */
-      200: {
-        headers: Record<string, unknown>
-        content: {
-          'application/json': components['schemas']['RecordHistoryQueryPage']
-        }
-      }
-      400: components['responses']['Error']
-      401: components['responses']['Unauthorized']
-      403: components['responses']['Error']
-      404: components['responses']['Error']
-      413: components['responses']['Error']
-      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

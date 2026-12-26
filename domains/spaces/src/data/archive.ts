@@ -15,8 +15,8 @@ export type ArchiveItem = {
   readonly typeId: string
   readonly displayCode: string | undefined
   readonly at: string
-  readonly actor: string | undefined
-  readonly canRestore: boolean
+  // Only a deleted item identifies the person who acted.
+  readonly actor?: string | undefined
   // The item revision in the archive, the deletion revision in the recycle bin.
   readonly revision: string
 }
@@ -70,18 +70,17 @@ export function useArchive(
   function restore(item: ArchiveItem) {
     return enqueue(async () => {
       const result = await api.restore(projectId, tab, item)
-      if (
-        typeof result !== 'string' ||
-        result === 'gone' ||
-        result === 'forbidden'
-      )
+      // The archive checks the type's restore permission at write time.
+      // A refusal leaves that item visible. The bin lists only recoverable items.
+      const hidden =
+        result === 'gone' || (tab === 'deleted' && result === 'forbidden')
+      if (typeof result !== 'string' || hidden)
         pages.change((page) => ({
           ...page,
           items: page.items.filter((one) => one.id !== item.id),
         }))
-      if (result === 'forbidden' || result === 'gone') void refreshWorkspace()
-      if (result === 'stale' || result === 'gone' || result === 'forbidden')
-        await pages.refresh()
+      if (hidden) void refreshWorkspace()
+      if (result === 'stale' || hidden) await pages.refresh()
       if (typeof result !== 'string' && result.archivedAt !== undefined)
         void refreshOf(archiveName(projectId, 'archived'))
       return result

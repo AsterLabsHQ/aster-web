@@ -17,14 +17,6 @@ const frozen = { at, memberId, note }
 const terminated = { ...frozen, reasonId: reason.id }
 const archived = { ...record, archivedAt: at }
 const follower = { memberId, name: 'Maya Patel', followedAt: at }
-const event = {
-  id: 'e6',
-  recordId,
-  type: 'work_item.archived',
-  occurredAt: at,
-  actor: { id: memberId, name: follower.name, kind: 'member' },
-  data: { archivedAt: at },
-}
 const deleted = {
   id: recordId,
   typeId,
@@ -66,7 +58,6 @@ export const lifecycleAnswers: [string, unknown][] = [
   ['archiveRecord', archived],
   ['restoreRecord', record],
   ['listArchivedRecords', page(archived)],
-  ['queryRecordHistory', page(event)],
   ['listRecordRecycleBin', page(deleted)],
   ['restoreRecordFromRecycleBin', restored],
 ]
@@ -99,13 +90,6 @@ export function lifecycleRequest(
     case 'archiveRecord':
     case 'restoreRecord':
       expect(body, id).toStrictEqual({ revision })
-      break
-    case 'queryRecordHistory':
-      expect(body).toStrictEqual({
-        recordIds: [recordId],
-        eventTypes: ['work_item.archived'],
-        cursor,
-      })
       break
     case 'restoreRecordFromRecycleBin':
       expect(body).toStrictEqual({ revision: deleted.revision })
@@ -145,9 +129,6 @@ export async function exerciseLifecycle(
     items: [{ id: recordId, archivedAt: at, revision }],
     nextCursor: 'next',
   })
-  expect(
-    await api.queryArchiveHistory(projectId, [recordId], cursor, signal),
-  ).toEqual(page(event))
   expect(
     (await api.restoreRecord(place, { revision })).archivedAt,
   ).toBeUndefined()

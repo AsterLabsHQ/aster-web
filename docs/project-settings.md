@@ -107,6 +107,7 @@ Under **Termination reasons**, edit a type to choose the reasons people see when
 
 - Add up to 30 reasons, including disabled ones. Give each a name of 1 to 120 characters. Enter adds another row. Use the grip or its menu to put the choices in order.
 - Clear **Enabled** to stop offering a reason while keeping it on earlier items. Renaming or moving a reason keeps its ID. The editor saves only the reasons on the chosen type in the current draft.
+- Reasons another administrator adds while the dialog is open stay at the end of the list and count toward the limit. Saving another change leaves removed reasons out.
 
 ## Step forms
 

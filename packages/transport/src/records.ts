@@ -14,7 +14,9 @@ import {
 } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
+  displayKind,
   id,
+  moment,
   read,
   recordId,
   send,
@@ -23,7 +25,6 @@ import {
   type Schemas,
 } from './operations'
 import {
-  historyEntry,
   record,
   recordPath,
   requestedRecord,
@@ -51,6 +52,7 @@ const lifecycleActions: z.ZodMiniType<
 > = z.array(z.enum(lifecycleGrants)).check(z.refine(distinct))
 const recordForm = z.object({
   typeId: id,
+  recordRevision,
   fields: z.array(formField),
   canAssignRoles: z.boolean(),
   // Always supplied on detail forms for member sessions.
@@ -133,6 +135,28 @@ const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
 const commentPage = z.object({
   items: z.array(comment),
   nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
+})
+const historyEntry = z.object({
+  id,
+  type: displayKind,
+  occurredAt: moment,
+  actor: z.object({
+    id: z.string(),
+    name: z.string(),
+    kind: z.exactOptional(displayKind),
+  }),
+  data: z.record(z.string(), z.unknown()),
+  changes: z.exactOptional(
+    z.array(
+      z.object({
+        field: z.string().check(z.minLength(1)),
+        fieldId: z.exactOptional(id),
+        // The opinion of a review is an object of its own.
+        before: z.unknown(),
+        after: z.unknown(),
+      }),
+    ),
+  ),
 })
 const historyPage = z.object({
   items: z.array(historyEntry),

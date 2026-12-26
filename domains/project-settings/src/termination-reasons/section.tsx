@@ -7,7 +7,7 @@ import { longestName } from '../limits'
 import { OrderedEditor } from '../ordered-editor'
 import type { SectionProps } from '../section-props'
 import { TypeList, type TypeDialog } from '../type-list'
-import { editReasons, mostReasons, reasonProblem } from './edit'
+import { editReasons, mergeReasons, mostReasons, reasonProblem } from './edit'
 
 export function ReasonsSection({ api, settings, save }: SectionProps) {
   const t = useMessages()
@@ -47,7 +47,8 @@ function ReasonsDialog({
   const t = useMessages()
   const [opened] = useState(type)
   const [reasons, setReasons] = useState(opened.terminationReasons ?? [])
-  const problem = reasonProblem(reasons)
+  const merged = mergeReasons(opened, type, reasons)
+  const problem = reasonProblem(merged)
   const error =
     problem === 'name'
       ? t('typeReasonNames', { most: longestName })
@@ -76,7 +77,7 @@ function ReasonsDialog({
             adds={[
               {
                 label: t('typeReasonAdd'),
-                full: reasons.length >= mostReasons,
+                full: merged.length >= mostReasons,
                 newItem: () => ({ id: newId(), name: '' }),
               },
             ]}

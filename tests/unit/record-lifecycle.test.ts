@@ -74,7 +74,7 @@ it('takes only granted menu actions in product order and prompts before writes t
   ).toEqual([
     ['freeze', 'nothing'],
     ['termination', 'nothing'],
-    ['archivedAt', 'nothing'],
+    [undefined, 'nothing'],
   ])
 })
 
@@ -182,13 +182,7 @@ it('locks title, status, task fields, roles, plain and formatted text independen
   check({ termination: { at } }, false, false, true)
   check({ freeze: { at }, termination: { at } }, false, false, true)
   check({ freeze: { at } }, true, false, false)
-  check({ archivedAt: at }, false, false, false)
-  check(
-    { archivedAt: at, termination: { at }, freeze: { at } },
-    false,
-    false,
-    false,
-  )
+  check({ termination: { at }, freeze: { at } }, true, false, false)
 })
 
 async function words(locale: 'en' | 'zh-CN') {

@@ -66,15 +66,12 @@ export function useRecordParts(recordId: string) {
         )}
       </LaterNodes>
     ),
-    tabsOf: (typeId: string, readOnly: boolean, archived: boolean) =>
+    tabsOf: (typeId: string, readOnly: boolean) =>
       workspace.types
         .filter(({ id }) => id === typeId)
         .flatMap((type) =>
           tabs
-            .filter(
-              ({ id, shown }) =>
-                !(archived && id === 'links') && (!shown || shown(type)),
-            )
+            .filter(({ shown }) => !shown || shown(type))
             .map(({ id, text, Content }) => ({
               id,
               label: text(t),

@@ -118,7 +118,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **Comments** stand in the order of time. The newest page loads first, and a button brings the earlier ones. A comment that is on its way, or that the server refused, stands at the end of the list. A refused one offers "Try again" and "Discard". Another try has the key of the first one, so the comment is never there twice.
 - **Activity** puts what happened among the comments, in the order of time. An event names the field with its old and new value. Of a formatted text it gives only the name. A field that is gone from the type, or a value that the page cannot show, leaves only the name or "changed the item". Both lists come in pages, and the feed reaches back only as far as both were read, so nothing is missing between two entries. An event with values of its own, such as the end of a node, opens to show them.
 - **A viewer of the project** sees no editors and no composer.
-- **An item that is missing or hidden** leads to "Work item not available". A member can still open a visible archived item. Its detail form supplies the rights and the archived list supplies the snapshot when the active item endpoint has no result.
+- **An item that is missing or hidden** leads to "Work item not available". When the active item is missing but the member can read its detail form, the page or drawer shows "This item is in the archive" with a link to the project archive. Restore appears only when the form grants `unarchive`. It uses the form revision and opens the restored item in place. No archive pages are searched.
 
 ## Actions on the whole item
 
@@ -127,12 +127,12 @@ The drawer and the page share `RecordActions`. Follow changes the star and count
 The registry in `record/lifecycle.ts` orders the More menu, binds each command to its request and names the action that ends each state. Everyone can copy the link to the item page. The other commands come from the latest detail form's `lifecycleActions`. Changing type is outside this menu.
 
 - **Freeze** takes an optional note. **Terminate** also asks for a reason if the published type has any enabled reasons. The reason stays on an old item after it is disabled. Termination leaves the item out of completed work. Resume returns it to its previous step.
-- **Archive** acts immediately. The toast offers Undo when the fresh form grants Unarchive. Each active state has a bar above the title with its time, the available details and the permitted action to end it.
-- **Move to recycle bin** needs confirmation. The drawer closes or the page returns to the project. The underlying list reads again. The deletion returns no revision. Only a matching entry in the permission-filtered project bin supplies the revision for Undo. [The project archive and recycle bin](app-shell.md#project-archive-and-recycle-bin) also offer restoration.
+- **Archive** closes the drawer or returns to the project and refreshes the underlying list. A workflow step that archives the item does the same. Undo uses the revision returned by the write. A stale revision asks for a fresh decision.
+- **Move to recycle bin** needs confirmation and leaves the item in the same way. Deletion returns no revision. The app asks for the newest 100 entries of the permission-filtered project bin once. Only a matching entry supplies the revision for Undo. [The project archive and recycle bin](app-shell.md#project-archive-and-recycle-bin) also offer restoration.
 
 The header and the body queue writes together. Each command checks the current grant and uses the revision left by the preceding save. The item and its history are read again after a change. A conflict ends that sequence, shows the new state and leaves the next decision to the person. The activity feed describes archiving, unarchiving, deletion, recovery, termination, resumption, freezing and unfreezing. Its renderer and the action dialogs load when opened.
 
-Frozen, terminated and archived items have read-only fields, formatted text, workflow, links and work time. Editors can still comment on frozen and terminated items. Archived items have no composer or Links tab because the links endpoint serves active items only. Members with read access can still follow. The project list shows frozen and terminated tags in the existing status cell. My work relies on the server to remove finished and terminated items.
+Frozen and terminated items have read-only fields, formatted text, workflow, links and work time. Each state has a bar above the title with its time, available details and the permitted action to end it. Editors can still comment and members with read access can still follow. The project list shows frozen and terminated tags in the existing status cell. My work relies on the server to remove finished and terminated items.
 
 ## The list of a project
 
@@ -241,7 +241,7 @@ Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPag
 
 ## Stories and tests
 
-- **Lifecycle browser flows** cover following, refused changes, follower pages, freezing, termination and resumption, archive and Undo, recovery from the project bin, stale revisions and restricted rights.
+- **Lifecycle browser flows** cover following, refused changes, follower pages, freezing, termination and resumption, archive and Undo, stale Undo, reopening archived links in place, denied restoration on a project row, deletion with and without recovery rights, and recovery from the project bin.
 - **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt`, `Board` and `Calendar` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".
 - **Unit tests:** the formats of numbers and web addresses, timeline rows without a bar, the way from the public API to the schema and back, the query in the words of the server, the form for a new item, and the lanes of the people.
 - **Browser tests** of the app open the page of one item over a simulated server: saves in order, a change by somebody else, a comment that is sent twice, and a viewer. They make new items: the fields of two types, a refusal of each kind, and a form that changed meanwhile. They also open the schedule of the people: the lanes and the drawer, each question of the toolbar, and an answer that breaks off. The project list opens at its end, filters and sorts, opens a drawer, saves a cell, handles a lost permission, changes several items together and preserves task dates when hours change.

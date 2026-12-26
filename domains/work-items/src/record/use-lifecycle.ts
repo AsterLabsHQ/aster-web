@@ -3,6 +3,7 @@ import { useAnswer, useKept, useOnScreen, useRefreshOf } from '@aster/platform'
 import { useToast, type ReturnFocus } from '@aster/ui'
 import { useState } from 'react'
 import type {
+  ArchivedRecord,
   ItemApi,
   LifecycleRefusal,
   RecordDetail,
@@ -66,15 +67,12 @@ export function useFollowing(
       const refusal = await action.call({ api, place })
       if (refusal === undefined) {
         // Following never advances the item revision.
-        queue.kept.change(
-          (now) =>
-            now && {
-              ...now,
-              followed: !followed,
-              followerCount:
-                now.followerCount + Number(!followed) - Number(now.followed),
-            },
-        )
+        queue.update((now) => ({
+          ...now,
+          followed: !followed,
+          followerCount:
+            now.followerCount + Number(!followed) - Number(now.followed),
+        }))
         void refresh({
           kind: 'detail',
           name: ['followers', place.projectId, place.recordId],
@@ -96,7 +94,7 @@ export function useFollowing(
 type Command = Exclude<MenuAction, { kind: 'copy' }>
 export function useLifecycle(
   { api, place, queue, onChanged }: ItemActions,
-  onDeleted?: () => void,
+  onLeave: () => void,
 ) {
   const { kept, row } = queue
   const { projectId, recordId } = place
@@ -124,23 +122,49 @@ export function useLifecycle(
       detail: t(lifecycleMessage(reason)),
     })
   }
-  function recover(revision: string) {
+  function undo(
+    action: typeof lifecycle.unarchive | typeof lifecycle.recover,
+    revision: string,
+  ) {
+    // The toast outlives the route. A later revision must never replace
+    // the receipt that this person decided to undo.
     void queue.enqueue(async () => {
-      const result = await lifecycle.recover.call({ api, place, revision })
+      const result = await action.call({ api, place, revision })
       if (kept.get() === undefined) return
       if (typeof result === 'string') refused(result)
-      else toast.show({ tone: 'success', title: t('itemRecovered') })
+      else if (action.kind === 'recover')
+        toast.show({ tone: 'success', title: t('itemRecovered') })
       changed()
       await kept.refresh()
     })
   }
-  async function deleted() {
-    if (shown()) onDeleted?.()
+  function leave() {
     row.move(undefined)
-    kept.change(() => null)
+    if (shown()) onLeave()
     onChanged?.()
-    // The DELETE has no body. Visibility in the bin grants recovery, and
-    // only that entry has the tombstone revision needed to undo this deletion.
+  }
+  function archived(revision: string) {
+    leave()
+    // Stop showing the old fields immediately. Only a new form can
+    // grant actions on the archived item.
+    kept.change(() => ({ archived: true, revision, lifecycleActions: [] }))
+    void kept.refresh()
+    toast.show({
+      id: subject,
+      title: t('itemArchived'),
+      action: {
+        label: t('recycleUndo'),
+        onSelect: () => {
+          undo(lifecycle.unarchive, revision)
+        },
+      },
+    })
+  }
+  async function deleted() {
+    leave()
+    kept.change(() => null)
+    // DELETE has no body. Only a matching row on the first page of the
+    // permission-filtered bin grants undo and supplies its revision.
     const entry = await tombstone.read()
     if (kept.get() === undefined) return
     toast.show({
@@ -150,7 +174,7 @@ export function useLifecycle(
         action: {
           label: t(lifecycle.recover.text),
           onSelect: () => {
-            recover(entry.revision)
+            undo(lifecycle.recover, entry.revision)
           },
         },
       }),
@@ -186,10 +210,12 @@ export function useLifecycle(
       await deleted()
       return
     }
+    if (action.kind === 'archive') {
+      archived(result.revision)
+      return
+    }
     row.move(result.revision)
-    kept.change(
-      (now) => now && { ...now, record: result, lifecycleActions: [] },
-    )
+    queue.update((now) => ({ ...now, record: result, lifecycleActions: [] }))
     changed()
     const latest = await kept.read()
     if (latest === undefined && kept.get() !== undefined) {
@@ -210,30 +236,9 @@ export function useLifecycle(
   function submit(action: Command, input: ActionInput) {
     return queue.submit((now) => send(now, action, input))
   }
-  function afterRestore(reason: LifecycleRefusal | undefined) {
-    if (reason !== undefined) refused(reason)
-    else toast.close(subject)
-  }
   function act(action: Command) {
     void submit(action, {}).then((reason) => {
-      if (action.kind === 'unarchive') afterRestore(reason)
-      else if (reason !== undefined) refused(reason)
-      else if (action.kind === 'archive') {
-        const latest = kept.get()
-        if (!latest) return
-        toast.show({
-          id: subject,
-          title: t('itemArchived'),
-          ...(latest.lifecycleActions.includes('unarchive') && {
-            action: {
-              label: t(lifecycle.recover.text),
-              onSelect: () => {
-                void submit(lifecycle.unarchive, {}).then(afterRestore)
-              },
-            },
-          }),
-        })
-      }
+      if (reason !== undefined) refused(reason)
     })
   }
   function copy(href: string) {
@@ -246,5 +251,78 @@ export function useLifecycle(
         )
     })
   }
-  return { act, submit, copy }
+  return { act, submit, copy, archived }
+}
+
+// Restoring from a shared link leaves the route and drawer in place.
+// If only the fresh read failed, retrying must not repeat the write.
+export function useArchivedItem(
+  { api, place, queue, onChanged }: ItemActions,
+  record: ArchivedRecord,
+) {
+  const t = useMessages()
+  const [pending, setPending] = useState(false)
+  const [problem, setProblem] = useState<LifecycleRefusal | 'read'>()
+  const restore = lifecycle.unarchive
+  const retry = problem === 'read'
+  const allowed = record.lifecycleActions.includes(restore.kind)
+  const { kept } = queue
+  async function run() {
+    if (!retry) {
+      const current = kept.get()
+      if (
+        !current ||
+        !('archived' in current) ||
+        current.revision !== record.revision ||
+        !current.lifecycleActions.includes(restore.kind)
+      ) {
+        setProblem('stale')
+        return
+      }
+      const result = await restore.call({
+        api,
+        place,
+        revision: record.revision,
+      })
+      if (typeof result === 'string') {
+        setProblem(result)
+        if (result === 'stale' || result === 'gone' || result === 'forbidden')
+          await kept.refresh()
+        return
+      }
+      // Retire any read started before Restore and wait for a fresh form
+      // before offering another action.
+      kept.change(() => ({
+        archived: true,
+        revision: result.revision,
+        lifecycleActions: [],
+      }))
+      onChanged?.()
+    }
+    const latest = await kept.read()
+    setProblem(latest === undefined ? 'read' : undefined)
+  }
+  function start() {
+    if (pending) return
+    setPending(true)
+    void queue.enqueue(run).finally(() => {
+      setPending(false)
+    })
+  }
+  return {
+    error:
+      problem === undefined
+        ? undefined
+        : retry
+          ? t('recordNotLoaded')
+          : t(lifecycleMessage(problem)),
+    action:
+      allowed || retry
+        ? {
+            label: retry ? t('drawerRetry') : t(restore.text),
+            pending: pending ? t('gridSaving') : undefined,
+            onClick: start,
+          }
+        : undefined,
+  }
 }

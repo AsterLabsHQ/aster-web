@@ -3460,44 +3460,6 @@
         }
       }
     },
-    "/open/v1/projects/{projectId}/records:query-history": {
-      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
-      "post": {
-        "operationId": "queryRecordHistory",
-        "tags": ["Records"],
-        "summary": "Read the change history of several work items",
-        "description": "The entries of listRecordHistory for up to 50 items or for the whole project, newest first, with the same rules for hidden fields, links and comments. A page looks through a limited number of changes, so continue with nextCursor until it is absent. When using a member session cookie, send its CSRF header.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordHistoryQueryInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A page of changes.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordHistoryQueryPage"
-                }
-              }
-            }
-          },
-          "400": { "$ref": "#/components/responses/Error" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Error" },
-          "404": { "$ref": "#/components/responses/Error" },
-          "413": { "$ref": "#/components/responses/Error" },
-          "415": { "$ref": "#/components/responses/Error" },
-          "default": { "$ref": "#/components/responses/Error" }
-        }
-      }
-    },
     "/open/v1/projects/{projectId}/records/{recordId}:archive": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -14761,88 +14723,16 @@
         },
         "additionalProperties": false
       },
-      "RecordHistoryQueryInput": {
-        "type": "object",
-        "properties": {
-          "recordIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/WorkItemId" },
-            "description": "Omit for all work items of the project that the caller can read. An item that the caller cannot read is left out without a hint.",
-            "minItems": 1,
-            "maxItems": 50,
-            "uniqueItems": true
-          },
-          "memberIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Id" },
-            "description": "Only changes that these members made.",
-            "minItems": 1,
-            "maxItems": 20,
-            "uniqueItems": true
-          },
-          "eventTypes": {
-            "type": "array",
-            "items": { "type": "string" },
-            "description": "Only these event types, as in RecordHistoryEntry.type.",
-            "minItems": 1,
-            "maxItems": 50,
-            "uniqueItems": true
-          },
-          "from": {
-            "type": "string",
-            "description": "Earliest time, inclusive.",
-            "format": "date-time"
-          },
-          "to": {
-            "type": "string",
-            "description": "Latest time, inclusive. At most 366 days after from.",
-            "format": "date-time"
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100,
-            "default": 50
-          },
-          "cursor": {
-            "type": "string",
-            "description": "nextCursor of the previous page of the same query.",
-            "maxLength": 512
-          }
-        },
-        "additionalProperties": false
-      },
-      "RecordHistoryQueryPage": {
+      "RecordHistoryPage": {
         "type": "object",
         "required": ["items"],
         "properties": {
           "items": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/RecordHistoryQueryEntry" },
-            "description": "Newest first. A page can have fewer entries than the limit, or none, although more follow.",
-            "maxItems": 100
+            "items": { "$ref": "#/components/schemas/RecordHistoryEntry" }
           },
-          "nextCursor": {
-            "type": "string",
-            "description": "Present while older entries may exist.",
-            "maxLength": 512
-          }
+          "nextCursor": { "type": "string", "maxLength": 512 }
         }
-      },
-      "RecordHistoryQueryEntry": {
-        "allOf": [
-          { "$ref": "#/components/schemas/RecordHistoryEntry" },
-          {
-            "type": "object",
-            "required": ["recordId"],
-            "properties": {
-              "recordId": {
-                "$ref": "#/components/schemas/WorkItemId",
-                "description": "The work item that this entry belongs to. A link between two of the items gives one entry for each."
-              }
-            }
-          }
-        ]
       },
       "RecordHistoryEntry": {
         "type": "object",
@@ -14943,17 +14833,6 @@
           "comment": { "type": "string", "minLength": 1, "maxLength": 1000 }
         },
         "additionalProperties": false
-      },
-      "RecordHistoryPage": {
-        "type": "object",
-        "required": ["items"],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/RecordHistoryEntry" }
-          },
-          "nextCursor": { "type": "string", "maxLength": 512 }
-        }
       },
       "RecordLinkPage": {
         "type": "object",

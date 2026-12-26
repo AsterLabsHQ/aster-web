@@ -5,14 +5,26 @@ import {
   EmptyState,
   isWeekend,
   type EmptyStateProps,
+  type NavTarget,
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
 import { WorkItemContent, type ItemTab } from '../content'
 import { useSaves } from '../use-saves'
 import { RecordBars } from './actions'
-import type { ItemApi, RecordDetail, RecordPlace, RecordType } from './api'
-import { itemAccess } from './lifecycle'
+import type {
+  ArchivedRecord,
+  ItemApi,
+  RecordDetail,
+  RecordPlace,
+  RecordType,
+} from './api'
+import { itemAccess, lifecycle } from './lifecycle'
+import {
+  useArchivedItem,
+  useLifecycle,
+  type ItemActions,
+} from './use-lifecycle'
 import { applyPatch, describeRecord } from './definition'
 import { peopleOf, toMention } from './members'
 import {
@@ -31,17 +43,13 @@ export type RecordContext = {
   readonly me: string
   // The item has another value now.
   readonly onChanged?: (() => void) | undefined
+  readonly onLeave: () => void
   // What loads only for an item with nodes.
   readonly flowOf?:
     | ((detail: RecordDetail, type: RecordType, readOnly: boolean) => ReactNode)
     | undefined
   readonly tabsOf?:
-    | ((
-        typeId: string,
-        readOnly: boolean,
-        archived: boolean,
-      ) => readonly ItemTab[])
-    | undefined
+    ((typeId: string, readOnly: boolean) => readonly ItemTab[]) | undefined
 }
 
 // What a page and a drawer show of one item. Give it the item as its key.
@@ -49,7 +57,7 @@ export function RecordContent({
   detail,
   type,
   queue,
-  context: { api, place, readOnly, me, onChanged, flowOf, tabsOf },
+  context: { api, place, readOnly, me, onChanged, onLeave, flowOf, tabsOf },
   children,
 }: {
   detail: RecordDetail
@@ -74,7 +82,16 @@ export function RecordContent({
     void history.refresh()
     onChanged?.()
   }
-  const changes = useRecordChanges(api, place, type, queue, refreshHistory)
+  const actions = { api, place, queue, onChanged }
+  const { act, archived } = useLifecycle(actions, onLeave)
+  const changes = useRecordChanges(
+    api,
+    place,
+    type,
+    queue,
+    refreshHistory,
+    archived,
+  )
   const saves = useSaves(changes.save)
   const described = describeRecord(
     detail,
@@ -111,22 +128,14 @@ export function RecordContent({
     content: (
       <WorkItemContent
         notices={
-          <RecordBars
-            item={{ api, place, queue, onChanged }}
-            detail={detail}
-            today={today}
-          />
+          <RecordBars item={actions} act={act} detail={detail} today={today} />
         }
         kind={type.name}
         flow={
           detail.record.hasNodeFlow === true &&
           flowOf?.(detail, type, !access.edit)
         }
-        tabs={tabsOf?.(
-          type.id,
-          !access.edit,
-          detail.record.archivedAt !== undefined,
-        )}
+        tabs={tabsOf?.(type.id, !access.edit)}
         layout={described.layout}
         detail={{
           item,
@@ -160,6 +169,30 @@ export function RecordContent({
       />
     ),
   })
+}
+
+export function RecordArchived({
+  item,
+  record,
+  archive,
+}: {
+  item: ItemActions
+  record: ArchivedRecord
+  archive: NavTarget
+}) {
+  const t = useMessages()
+  const { error, action } = useArchivedItem(item, record)
+  return (
+    <EmptyState
+      level={2}
+      icon={lifecycle.archive.icon}
+      title={t('recordInArchive')}
+      description={error ?? t('recordInArchiveDetail')}
+      alert={error !== undefined}
+      action={action}
+      link={{ to: archive, label: t('projectArchive') }}
+    />
+  )
 }
 
 export function RecordFailed({ onRetry }: { onRetry: () => void }) {

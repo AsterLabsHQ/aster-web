@@ -224,10 +224,10 @@ type PageHeaderProps = {
 
 ## Project archive and recycle bin
 
-Open **More → Archive and recycle bin** in a project header. This page loads on demand. Each tab lists the newest entries first and has its own cursor. Rows show the title, code when assigned, type, time and actor.
+Open **More → Archive and recycle bin** in a project header. This page loads on demand. Each tab lists the newest entries first and has its own cursor. Rows show the title, code when assigned, type and time.
 
-- **Archived** lists both manually and automatically archived items. The app asks for the rights of the page in one batch and offers **Restore** where the server grants `unarchive`. It reads archive events for the same items together and matches each by item and archive time, so an older archive cannot supply the wrong name.
-- **Recycle bin** lists all deleted items for project administrators. The server shows editors only items they may see and recover. Viewers see the access requirement. The project member list supplies each available name.
+- **Archived** lists both manually and automatically archived items. Each page comes from one archive request and shows when each item was archived. Project editors and administrators see **Restore**. The server checks the type’s restore rule when they select it. If the rule denies access, the item stays in the list with an explanation beside it.
+- **Recycle bin** lists all deleted items for project administrators. The server shows editors only items they may see and recover. Viewers see the access requirement. The project member list supplies the name of the person who deleted each item when available.
 - **Restore** sends the revision shown in that list. A changed item brings a fresh reading and requires a new decision. Recovering a deleted item keeps its former archive state. The result points to the archive or offers **Open** for an active item.
 
 ## Motion

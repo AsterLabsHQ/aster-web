@@ -7,6 +7,7 @@ import { useRefusalToast } from '../use-saves'
 import type {
   RecordDetail,
   RecordPlace,
+  RecordRead,
   RecordRefusal,
   RecordsApi,
   RecordType,
@@ -25,7 +26,7 @@ export function recordKey(place: RecordPlace) {
 export function recordReading(
   api: RecordsApi,
   place: RecordPlace,
-): Reading<RecordDetail | null> {
+): Reading<RecordRead> {
   return {
     ...recordKey(place),
     staleTime: 0,
@@ -72,17 +73,24 @@ export function useRecordQueue(api: RecordsApi, place: RecordPlace) {
     setCurrent({ projectId, recordId, row: createRow() })
   const { row } = current
   function submit<Value>(send: (detail: RecordDetail) => Promise<Value>) {
-    row.join(kept.get()?.record.revision)
+    const seen = kept.get()
+    row.join(seen && 'record' in seen ? seen.record.revision : undefined)
     return enqueue<Value | 'gone' | 'stale'>(async () => {
       const detail = kept.get()
       if (!detail) return 'gone'
-      if (row.read() !== detail.record.revision) return 'stale'
+      if ('archived' in detail || row.read() !== detail.record.revision)
+        return 'stale'
       return send(detail)
     }).finally(() => {
       row.leave()
     })
   }
-  return { kept, row, submit, enqueue }
+  function update(change: (detail: RecordDetail) => RecordDetail) {
+    kept.change((current) =>
+      current && 'record' in current ? change(current) : current,
+    )
+  }
+  return { kept, update, row, submit, enqueue }
 }
 
 // Saves one change after the other, because each needs the revision of the one before.
@@ -90,9 +98,10 @@ export function useRecordChanges(
   api: RecordsApi,
   place: RecordPlace,
   type: RecordType,
-  { kept, row, submit }: RecordQueue,
+  { kept, update, row, submit }: RecordQueue,
   // The history has something new.
   onHistory: () => void,
+  onArchive: (revision: string) => void,
 ) {
   const t = useMessages()
   const refusalText = useRefusals()
@@ -112,8 +121,12 @@ export function useRecordChanges(
       }
       return refusalText(result)
     }
+    if (result.archivedAt !== undefined) {
+      onArchive(result.revision)
+      return
+    }
     row.move(result.revision)
-    kept.change((current) => current && { ...current, record: result })
+    update((current) => ({ ...current, record: result }))
     // The rights and the computed fields can depend on the new value.
     void kept.refresh()
     onHistory()

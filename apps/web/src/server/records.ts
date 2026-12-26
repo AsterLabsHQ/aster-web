@@ -1,4 +1,3 @@
-import type { CancellationSignal } from '@aster/platform'
 import { copyLink, newKey } from '@aster/platform/browser'
 import { HttpError } from '@aster/transport'
 import { connectPeople } from '@aster/transport/people'
@@ -105,25 +104,6 @@ export function lifecycleRefusal(error: unknown): LifecycleRefusal {
   return restoreRefusal(error)
 }
 
-// Both the archive and the bin are ordered, permission-filtered collections.
-async function entryFor<Item extends { id: string }>(
-  recordId: string,
-  read: (cursor: string | undefined) => Promise<{
-    items: readonly Item[]
-    nextCursor?: string
-  }>,
-  signal: CancellationSignal,
-) {
-  let cursor: string | undefined
-  do {
-    const page = await read(cursor)
-    const item = page.items.find(({ id }) => id === recordId)
-    if (item) return item
-    cursor = page.nextCursor
-  } while (cursor !== undefined && !signal.aborted)
-  return null
-}
-
 export function openEdits({
   token,
   guard,
@@ -169,19 +149,16 @@ export function openRecords(server: Server): ItemApi {
           Promise.all([
             orNull(api.readRecord(place, signal)),
             api.readRecordForm(place, signal),
-            edits.members(place.projectId, signal),
-          ]).then(async ([active, form, members]) => {
-            // getRecord addresses active items. A visible form with no active
-            // item belongs to the archive, whose rows are full snapshots.
-            const record =
-              active ??
-              (await entryFor(
-                place.recordId,
-                (cursor) =>
-                  commands.listArchivedRecords(place.projectId, cursor, signal),
-                signal,
-              ))
-            if (!record) return null
+          ]).then(async ([record, form]) => {
+            // A member can see an archived form even though only active
+            // items have a record at this address.
+            if (record === null)
+              return {
+                archived: true as const,
+                revision: form.recordRevision,
+                lifecycleActions: form.lifecycleActions,
+              }
+            const members = await edits.members(place.projectId, signal)
             const {
               fields,
               canAssignRoles,
@@ -211,14 +188,12 @@ export function openRecords(server: Server): ItemApi {
     terminate: (place, input) => run(commands.terminateRecord(place, input)),
     resume: (place, input) => run(commands.resumeRecord(place, input)),
     delete: (place, revision) => run(commands.deleteRecord(place, revision)),
-    tombstone: ({ projectId, recordId }, signal) =>
-      guard(
-        entryFor(
-          recordId,
-          (cursor) => commands.listRecordRecycleBin(projectId, cursor, signal),
-          signal,
-        ),
-      ),
+    tombstone: async ({ projectId, recordId }, signal) => {
+      const page = await guard(
+        commands.listRecordRecycleBin(projectId, undefined, signal, 100),
+      )
+      return page.items.find(({ id }) => id === recordId) ?? null
+    },
     recover: (place, revision) =>
       run(commands.restoreRecordFromRecycleBin(place, { revision })),
     follow: (place, followed) =>

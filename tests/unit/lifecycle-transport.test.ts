@@ -61,17 +61,22 @@ afterEach(() => {
 it('requires the member detail fields and recognizes only distinct lifecycle rights', async () => {
   const form = {
     ...recordForm,
+    recordRevision: revision,
     followed: true,
     followerCount: 2,
     lifecycleActions: ['changeType', 'archive'],
   }
   answer(form)
   expect(await records.readRecordForm(place, signal)).toMatchObject({
+    recordRevision: revision,
     followed: true,
     followerCount: 2,
     lifecycleActions: ['changeType', 'archive'],
   })
   for (const invalid of [
+    { recordRevision: undefined },
+    { recordRevision: 'A'.repeat(64) },
+    { recordRevision: '1' },
     { followed: undefined },
     { followed: 0 },
     { followerCount: undefined },
@@ -113,7 +118,7 @@ it('checks the same ordered reasons in the draft and in the readable schema', as
   }
 })
 
-it('rejects extra or invalid inputs without attempting a write or a history query', async () => {
+it('rejects extra or invalid inputs before sending the request', async () => {
   const fetch = answer(record)
   const extra = { revision, note: 'Unwanted' }
   const wrong = { revision: '1' }
@@ -133,12 +138,10 @@ it('rejects extra or invalid inputs without attempting a write or a history quer
     'TRANSPORT_BODY',
   )
   await expect(api.deleteRecord(place, wrong.revision)).rejects.toThrow()
-  await expect(
-    api.queryArchiveHistory(projectId, [], undefined, signal),
-  ).rejects.toThrow('TRANSPORT_BODY')
-  await expect(
-    api.queryArchiveHistory(projectId, [recordId, recordId], undefined, signal),
-  ).rejects.toThrow('TRANSPORT_BODY')
+  for (const limit of [0, 1.5, 101])
+    await expect(
+      api.listRecordRecycleBin(projectId, undefined, signal, limit),
+    ).rejects.toThrow()
   await expect(api.listRecordFollowers(place, '', signal)).rejects.toThrow()
   expect(fetch).not.toHaveBeenCalled()
 })
@@ -164,20 +167,19 @@ it('refuses incomplete or unrelated snapshots and recycle bin entries', async ()
   ).rejects.toThrow('RECORD_ID')
 })
 
-it('accepts new kinds of archive actors and rejects malformed follower pages', async () => {
-  const actor = { id: 'bot', name: 'Assistant', kind: 'new_kind' }
-  const entry = {
-    id: 'event',
-    recordId,
-    type: 'work_item.archived',
-    actor,
-    occurredAt: at,
-    data: { archivedAt: at },
-  }
-  answer({ items: [entry] })
+it('loads the largest first recycle bin page for undo without a cursor', async () => {
+  const page = { items: [], nextCursor: 'next' }
+  const fetch = answer(page)
   expect(
-    await api.queryArchiveHistory(projectId, [recordId], undefined, signal),
-  ).toEqual({ items: [entry] })
+    await api.listRecordRecycleBin(projectId, undefined, signal, 100),
+  ).toEqual(page)
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    '/open/v1/projects/apollo/record-recycle-bin?limit=100',
+    expect.objectContaining({ method: 'GET' }),
+  )
+})
+
+it('rejects malformed follower pages', async () => {
   const follower = { memberId: 'maya', name: 'Maya', followedAt: at }
   for (const invalid of [
     { items: [follower], nextCursor: '' },

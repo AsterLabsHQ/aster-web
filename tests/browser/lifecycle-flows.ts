@@ -52,11 +52,11 @@ const reasons = [
 // One live revision at a time. The DELETE response carries no tombstone or permission.
 async function serveLifecycle(page: Page, mode: 'page' | 'drawer' | 'viewer') {
   const list = mode === 'drawer' ? await serveList(page, 'admin') : undefined
+  const rows = list?.state.rows
   const source = list?.item ?? (await serveRecord(page)).state
   const item: typeof source.record & {
     termination?: Api['RecordTermination']
     freeze?: Api['RecordFreeze']
-    archivedAt?: string
   } = source.record
   const state = {
     followed: false,
@@ -64,6 +64,12 @@ async function serveLifecycle(page: Page, mode: 'page' | 'drawer' | 'viewer') {
     following: [] as string[],
     changes: [] as string[],
     deleted: false,
+    archiveReads: 0,
+    capabilityReads: 0,
+    refuseRestore: false,
+    recoverable: true,
+    binQueries: [] as string[],
+    restoreRevisions: [] as string[],
     item,
   }
   const actor = {
@@ -89,7 +95,8 @@ async function serveLifecycle(page: Page, mode: 'page' | 'drawer' | 'viewer') {
   }
   function rights() {
     if (mode === 'viewer') return []
-    if (item.archivedAt !== undefined) return ['delete', 'unarchive']
+    if (item.archivedAt !== undefined)
+      return state.refuseRestore ? [] : ['delete', 'unarchive']
     return [
       'delete',
       'archive',
@@ -177,10 +184,18 @@ async function serveLifecycle(page: Page, mode: 'page' | 'drawer' | 'viewer') {
     const action = new URL(request.url()).pathname.slice(path.length + 1)
     const body = request.postDataJSON() as Api['RecordTerminationInput']
     state.changes.push(action)
+    if (action === 'restore') state.restoreRevisions.push(body.revision)
     if (body.revision !== item.revision) {
       await route.fulfill({
         status: 409,
         json: { code: 'stale_revision', message: 'Item changed' },
+      })
+      return
+    }
+    if (action === 'restore' && state.refuseRestore) {
+      await route.fulfill({
+        status: 403,
+        json: { code: 'forbidden', message: 'Restore denied' },
       })
       return
     }
@@ -253,13 +268,34 @@ async function serveLifecycle(page: Page, mode: 'page' | 'drawer' | 'viewer') {
       await noContent(route)
     },
   )
-  await page.route(project + '/records/archived*', (route) =>
-    route.fulfill({
+  if (!list) {
+    await page.route(project + '/records:capabilities', (route) => {
+      const request = checkWrite(route, 'POST')
+      const { recordIds } = request.postDataJSON() as { recordIds: string[] }
+      state.capabilityReads += 1
+      return route.fulfill({
+        json: {
+          configRevision: 1,
+          items: recordIds.map((id) => ({
+            id,
+            actions: [],
+            writableFieldIds: [],
+            ...(id !== item.id || item.archivedAt !== undefined || state.deleted
+              ? { code: 'record_not_found' }
+              : {}),
+          })),
+        },
+      })
+    })
+  }
+  await page.route(project + '/records/archived*', (route) => {
+    state.archiveReads += 1
+    return route.fulfill({
       json: {
         items: item.archivedAt !== undefined && !state.deleted ? [item] : [],
       },
-    }),
-  )
+    })
+  })
   function entry() {
     return {
       id: recordId,
@@ -274,14 +310,19 @@ async function serveLifecycle(page: Page, mode: 'page' | 'drawer' | 'viewer') {
   }
   await page.route(
     (url) => url.pathname === bin,
-    (route) =>
-      route.fulfill({ json: { items: state.deleted ? [entry()] : [] } }),
+    (route) => {
+      const url = new URL(route.request().url())
+      state.binQueries.push(url.search)
+      if (!state.recoverable) return route.fulfill({ json: { items: [] } })
+      return route.fulfill({ json: { items: state.deleted ? [entry()] : [] } })
+    },
   )
   await page.route(bin + '/' + recordId + ':restore', async (route) => {
     const request = checkWrite(route, 'POST')
     expect(state.deleted).toBe(true)
     expect(request.postDataJSON()).toEqual({ revision: item.revision })
     state.deleted = false
+    if (list && rows) list.state.rows = rows
     state.changes.push('recover')
     event('recovered', { previousDeletedAt: at })
     await route.fulfill({ json: entry() })
@@ -390,18 +431,96 @@ async function freezes(page: Page) {
   expect(state.changes).toEqual(['freeze', 'unfreeze'])
 }
 
+const projectAddress = '/s/design/p/apollo'
+const archiveAddress = projectAddress + '/archive'
+const noticeTitle = 'This item is in the archive'
+
 async function archives(page: Page) {
   const { state } = await open(page)
   await choose(page, 'Archive')
-  await expect(toast(page)).toContainText('Item archived')
-  await expect(main(page)).toContainText('Archived on')
-  await expect(button(page, 'Unarchive')).toBeVisible()
-  await expect(button(page, 'Edit title')).toHaveCount(0)
-  await expect(page.getByRole('textbox', { name: 'Comment' })).toHaveCount(0)
+  await expect(page).toHaveURL(projectAddress)
+  await expect(toast(page)).toContainText('Archived')
+  const receipt = state.item.revision
   await button(toast(page), 'Undo').click()
-  await expect(main(page)).not.toContainText('Archived on')
-  await expect(button(page, 'Edit title')).toBeEnabled()
+  await expect.poll(() => state.item.archivedAt).toBeUndefined()
+  expect(state.restoreRevisions).toEqual([receipt])
+  expect(state.archiveReads).toBe(0)
   expect(state.changes).toEqual(['archive', 'restore'])
+  await page.goto(recordPath, { waitUntil: 'commit' })
+  await expect(button(page, 'Edit title')).toBeEnabled()
+}
+
+async function archivedItem(page: Page) {
+  const { state, advance } = await serveLifecycle(page, 'page')
+  state.item.archivedAt = at
+  advance()
+  const revision = state.item.revision
+  await page.goto(recordPath, { waitUntil: 'commit' })
+  const notice = main(page)
+  await expect(
+    notice.getByRole('heading', { name: noticeTitle, level: 2 }),
+  ).toBeVisible(firstPage)
+  await expect(button(notice, 'Follow')).toHaveCount(0)
+  await expect(
+    notice.getByRole('link', { name: 'Archive and recycle bin' }),
+  ).toHaveAttribute('href', archiveAddress)
+  await button(notice, 'Restore').click()
+  await expect(button(notice, 'Edit title')).toBeEnabled()
+  await expect(page).toHaveURL(recordPath)
+  expect(state.restoreRevisions).toEqual([revision])
+  expect(state.archiveReads).toBe(0)
+}
+
+async function archiveDrawer(page: Page) {
+  const { state, list, advance } = await serveLifecycle(page, 'drawer')
+  if (!list) throw Error('EXPECTED_LIST')
+  state.item.archivedAt = at
+  advance()
+  const address = projectAddress + '/m/story'
+  const shared = address + '?record=' + recordId
+  await page.goto(shared, { waitUntil: 'commit' })
+  const notice = page.getByRole('dialog', { name: noticeTitle })
+  await button(notice, 'Restore').click(firstPage)
+  const drawer = page.getByRole('dialog', {
+    name: record.displayCode + ' ' + record.title,
+  })
+  await expect(button(drawer, 'Edit title')).toBeEnabled()
+  await expect(page).toHaveURL(shared)
+  expect(state.archiveReads).toBe(0)
+  const reads = list.state.questions.length
+  await choose(page, 'Archive', drawer)
+  await expect(page).toHaveURL(address)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => list.state.questions.length).toBeGreaterThan(reads)
+  const row = button(
+    page.getByRole('grid', { name: 'Work items' }),
+    record.title,
+  )
+  await expect(row).toHaveCount(0)
+  await button(toast(page), 'Undo').click()
+  await expect(row).toBeVisible()
+  expect(state.changes).toEqual(['restore', 'archive', 'restore'])
+}
+
+async function refusedRestore(page: Page) {
+  const { state } = await serveLifecycle(page, 'page')
+  state.item.archivedAt = at
+  state.refuseRestore = true
+  await page.goto(archiveAddress, { waitUntil: 'commit' })
+  const row = main(page).getByRole('listitem').filter({ hasText: record.title })
+  const restore = button(row, 'Restore ' + record.title)
+  await restore.click(firstPage)
+  await expect(row).toContainText(
+    'You don’t have permission to restore this item.',
+  )
+  await expect(row.getByRole('link', { name: record.title })).toBeVisible()
+  await expect(restore).toBeEnabled()
+  expect(state.archiveReads).toBe(1)
+  expect(state.capabilityReads).toBe(0)
+  state.refuseRestore = false
+  await restore.click()
+  await expect(row).toHaveCount(0)
+  expect(state.changes).toEqual(['restore', 'restore'])
 }
 
 async function recycles(page: Page) {
@@ -436,6 +555,7 @@ async function recycles(page: Page) {
   await expect.poll(() => list.state.questions.length).toBeGreaterThan(reads)
   await expect(row).toHaveCount(0)
   await expect(button(toast(page), 'Undo')).toBeVisible()
+  expect(state.binQueries).toEqual(['?limit=100'])
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
   await choose(page, 'Archive and recycle bin')
   await expect(page).toHaveURL('/s/design/p/apollo/archive')
@@ -450,6 +570,8 @@ async function recycles(page: Page) {
   await expect.poll(() => state.deleted).toBe(false)
   await expect(entry).toHaveCount(0)
   expect(state.changes).toEqual(['delete', 'recover'])
+  await page.goto(address, { waitUntil: 'commit' })
+  await expect(row).toBeVisible()
   await page.goto(recordPath, { waitUntil: 'commit' })
   await expect(button(page, 'Edit title')).toBeEnabled()
 }
@@ -466,8 +588,15 @@ async function stale(page: Page) {
   await expect(button(page, 'Edit title')).toBeEnabled()
   expect(state.changes).toEqual(['archive'])
   await choose(page, 'Archive')
-  await expect(main(page)).toContainText('Archived on')
-  expect(state.changes).toEqual(['archive', 'archive'])
+  await expect(page).toHaveURL(projectAddress)
+  await expect(toast(page)).toContainText('Archived')
+  const archivedRevision = state.item.revision
+  advance()
+  await button(toast(page), 'Undo').click()
+  await expect(toast(page)).toContainText('Somebody else changed this item')
+  expect(state.restoreRevisions).toEqual([archivedRevision])
+  expect(state.changes).toEqual(['archive', 'archive', 'restore'])
+  expect(state.item.archivedAt).toBe(at)
 }
 
 async function reads(page: Page) {
@@ -478,44 +607,36 @@ async function reads(page: Page) {
   await page.keyboard.press('Escape')
   await expect(button(page, 'Follow')).toBeEnabled()
   state.item.archivedAt = at
-  await page.route(project + '/records:capabilities', (route) => {
-    expect(checkWrite(route, 'POST').postDataJSON()).toEqual({
-      recordIds: [recordId],
-    })
-    return route.fulfill({
-      json: {
-        configRevision: 1,
-        items: [{ id: recordId, actions: [], writableFieldIds: [] }],
-      },
-    })
-  })
-  await page.route(project + '/records:query-history', (route) => {
-    expect(checkWrite(route, 'POST').postDataJSON()).toMatchObject({
-      recordIds: [recordId],
-      eventTypes: ['work_item.archived'],
-    })
-    return route.fulfill({
-      json: {
-        items: [
-          {
-            id: 'history',
-            type: 'work_item.archived',
-            recordId,
-            occurredAt: at,
-            actor: { id: 'liam', name: 'Liam Chen', kind: 'member' },
-            data: { archivedAt: at },
-          },
-        ],
-      },
-    })
-  })
-  await page.goto('/s/design/p/apollo/archive', { waitUntil: 'commit' })
+  await page.goto(recordPath, { waitUntil: 'commit' })
+  await expect(
+    main(page).getByRole('heading', { name: noticeTitle, level: 2 }),
+  ).toBeVisible()
+  await expect(button(main(page), 'Restore')).toHaveCount(0)
+  expect(state.archiveReads).toBe(0)
+  await main(page)
+    .getByRole('link', { name: 'Archive and recycle bin' })
+    .click()
+  await expect(page).toHaveURL(archiveAddress)
   const entry = main(page)
     .getByRole('listitem')
     .filter({ hasText: record.title })
-  await expect(entry).toContainText('Liam Chen')
+  await expect(entry).toContainText('Archived on')
+  await expect(entry).not.toContainText(member.name)
   await expect(entry.getByRole('button', { name: /Restore/ })).toHaveCount(0)
+  expect(state.capabilityReads).toBe(0)
   expect(state.changes).toHaveLength(0)
+}
+
+async function noRecovery(page: Page) {
+  const { state } = await open(page)
+  state.recoverable = false
+  await choose(page, 'Move to recycle bin')
+  await button(page.getByRole('alertdialog'), 'Move to recycle bin').click()
+  await expect(page).toHaveURL(projectAddress)
+  await expect(toast(page)).toContainText('Item moved to the recycle bin')
+  await expect(button(toast(page), 'Undo')).toHaveCount(0)
+  expect(state.binQueries).toEqual(['?limit=100'])
+  expect(state.changes).toEqual(['delete'])
 }
 
 async function editsReasons(page: Page) {
@@ -562,6 +683,22 @@ export const lifecycleFlows = [
   ],
   ['a frozen item allows comments and can be unfrozen', 'editor', freezes],
   ['an archive can be undone with the new revision', 'admin', archives],
+  [
+    'an archived item restores in place from its detail form',
+    'admin',
+    archivedItem,
+  ],
+  [
+    'an archived drawer restores in place and closes on archive',
+    'admin',
+    archiveDrawer,
+  ],
+  ['a refused archive restore stays on its row', 'editor', refusedRestore],
+  [
+    'deletion without a matching first page entry has no undo',
+    'editor',
+    noRecovery,
+  ],
   [
     'a drawer closes on delete and the project recycle bin restores the item',
     'admin',

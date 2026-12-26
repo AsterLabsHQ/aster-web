@@ -28,7 +28,6 @@
   "listRecordRecycleBin",
   "restoreRecordFromRecycleBin",
   "listArchivedRecords",
-  "queryRecordHistory",
   "listRecordHistory",
   "listRecordComments",
   "createRecordComment",

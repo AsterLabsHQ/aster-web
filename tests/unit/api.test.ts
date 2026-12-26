@@ -900,6 +900,7 @@ it('sends every listed operation as the contract describes it', async () => {
     values: record.values,
   })
   const form = await api.readRecordForm(place, signal)
+  expect(form.recordRevision).toBe(record.revision)
   expect(form.fields.map(({ id }) => id)).toEqual(
     recordForm.fields.map(({ id }) => id),
   )

@@ -106,6 +106,7 @@ export type RecordSnapshot = {
   readonly values: Readonly<Record<string, unknown>>
   readonly schedule?: RecordSchedule
   readonly sprintId?: string
+  // A successful step can archive the item in the same write.
   readonly archivedAt?: string
   readonly freeze?: RecordPause
   readonly termination?: RecordPause & { readonly reasonId?: string }
@@ -280,6 +281,14 @@ export type RecordDetail = {
   readonly layout?: readonly RecordTab[]
 }
 
+export type ArchivedRecord = {
+  readonly archived: true
+  readonly revision: string
+  readonly lifecycleActions: RecordDetail['lifecycleActions']
+}
+
+export type RecordRead = RecordDetail | ArchivedRecord | null
+
 // Another field asks for something once it has the value.
 type RequiredWhen = {
   readonly fieldId: string
@@ -439,7 +448,7 @@ export type RecordsApi = {
   readonly read: (
     place: RecordPlace,
     signal: CancellationSignal,
-  ) => Promise<RecordDetail | null>
+  ) => Promise<RecordRead>
   readonly change: (
     place: RecordPlace,
     revision: string,

@@ -10,16 +10,7 @@ const archive = project + '/records/archived'
 const bin = project + '/record-recycle-bin'
 const when = '2026-12-26T09:00:00Z'
 const item = { ...record, archivedAt: when }
-const grant = { id: recordId, actions: ['unarchive'], writableFieldIds: [] }
 const other = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e92'
-const event = {
-  id: 'first',
-  recordId,
-  type: 'work_item.archived',
-  occurredAt: when,
-  actor: { id: 'liam', name: 'Liam Chen', kind: 'member' },
-  data: { archivedAt: when },
-}
 const deleted = {
   id: recordId,
   title: item.title,
@@ -59,33 +50,65 @@ const missing = () =>
     { status: 404 },
   )
 
-it('reads an archived snapshot by cursor only when the detail form is visible', async () => {
+it('distinguishes archived and inaccessible items from their forms without listing the archive', async () => {
+  const revision = 'b'.repeat(64)
   const { records, sent } = serve(
     missing(),
-    Response.json({ ...recordForm, lifecycleActions: ['unarchive'] }),
-    Response.json({ items: members }),
-    Response.json({ items: [{ ...item, id: other }], nextCursor: 'older' }),
-    Response.json({ items: [item] }),
+    Response.json({
+      ...recordForm,
+      recordRevision: revision,
+      lifecycleActions: ['unarchive'],
+    }),
+    missing(),
+    Response.json({ ...recordForm, lifecycleActions: [] }),
     missing(),
     missing(),
+  )
+  expect(await records.read(place, signal)).toStrictEqual({
+    archived: true,
+    revision,
+    lifecycleActions: ['unarchive'],
+  })
+  expect(await records.read(place, signal)).toStrictEqual({
+    archived: true,
+    revision: recordForm.recordRevision,
+    lifecycleActions: [],
+  })
+  expect(await records.read(place, signal)).toBeNull()
+  const path = project + '/records/' + recordId
+  expect(sent.map((one) => one.path)).toEqual([
+    path,
+    path + '/detail-form',
+    path,
+    path + '/detail-form',
+    path,
+    path + '/detail-form',
+  ])
+})
+
+it('reads the full active item with its form and members', async () => {
+  const { records, sent } = serve(
+    Response.json(record),
+    Response.json({ ...recordForm, lifecycleActions: ['archive'] }),
     Response.json({ items: members }),
   )
   expect(await records.read(place, signal)).toMatchObject({
-    record: { id: recordId, archivedAt: when, revision: item.revision },
-    lifecycleActions: ['unarchive'],
+    record: { id: recordId, revision: record.revision },
+    lifecycleActions: ['archive'],
+    followed: false,
+    members: members.map(({ id }) => ({ id })),
   })
-  expect(await records.read(place, signal)).toBeNull()
-  expect(sent.filter(({ path }) => path.startsWith(archive))).toEqual([
-    { path: archive },
-    { path: archive + '?cursor=older' },
+  expect(sent.map(({ path }) => path)).toEqual([
+    project + '/records/' + recordId,
+    project + '/records/' + recordId + '/detail-form',
+    project + '/members',
   ])
 })
 
 it('offers undo only from a matching recoverable entry and uses the deletion revision', async () => {
   const { records, sent } = serve(
-    Response.json({ items: [{ ...deleted, id: other }] }),
-    Response.json({ items: [], nextCursor: 'next' }),
-    Response.json({ items: [deleted] }),
+    Response.json({ items: [{ ...deleted, id: other }], nextCursor: 'older' }),
+    Response.json({ items: [deleted], nextCursor: 'older' }),
     Response.json({ ...deleted, revision: item.revision }),
   )
   expect(await records.tombstone(place, signal)).toBeNull()
@@ -95,9 +118,8 @@ it('offers undo only from a matching recoverable entry and uses the deletion rev
     revision: item.revision,
   })
   expect(sent).toEqual([
-    { path: bin },
-    { path: bin },
-    { path: bin + '?cursor=next' },
+    { path: bin + '?limit=100' },
+    { path: bin + '?limit=100' },
     {
       path: bin + '/' + recordId + ':restore',
       body: { revision: deleted.revision },
@@ -105,76 +127,42 @@ it('offers undo only from a matching recoverable entry and uses the deletion rev
   ])
 })
 
-it('joins each page to its rights and finds the actor of this archive across history pages', async () => {
+it('lists every archived item with its date and revision in one request per page', async () => {
   const page = { items: [item, { ...item, id: other }], nextCursor: 'later' }
-  const rights = {
-    configRevision: 2,
-    items: [grant, { ...grant, id: other, actions: [] }],
-  }
-  const { api, sent } = serve(
-    Response.json(page),
-    Response.json(rights),
-    Response.json({ items: [], nextCursor: 'events' }),
-    Response.json({
-      items: [
-        event,
-        {
-          ...event,
-          id: 'second',
-          recordId: other,
-          actor: { id: 'bot', name: 'Review bot', kind: 'application' },
-        },
-        {
-          ...event,
-          id: 'old',
-          actor: { id: 'bot', name: 'Review bot' },
-          data: { archivedAt: '2025-11-28T11:30:00Z' },
-        },
-      ],
-    }),
-  )
+  const { api, sent } = serve(Response.json(page))
   const result = await api.list('apollo', 'archived', 'start', signal)
-  expect(result).toMatchObject({
+  const row = {
+    id: recordId,
+    title: item.title,
+    displayCode: item.displayCode,
+    typeId: item.typeId,
+    at: when,
+    revision: item.revision,
+  }
+  expect(result).toStrictEqual({
     nextCursor: 'later',
-    items: [
-      {
-        id: recordId,
-        canRestore: true,
-        actor: 'Liam Chen',
-        at: when,
-        revision: item.revision,
-      },
-      { id: other, canRestore: false, actor: 'Review bot', at: when },
-    ],
+    items: [row, { ...row, id: other }],
   })
-  const ids = { recordIds: [recordId, other] }
-  const search = { ...ids, eventTypes: ['work_item.archived'] }
-  const history = project + '/records:query-history'
-  expect(sent).toEqual([
-    { path: archive + '?cursor=start' },
-    { path: project + '/records:capabilities', body: ids },
-    { path: history, body: search },
-    { path: history, body: { ...search, cursor: 'events' } },
-  ])
+  expect(sent).toEqual([{ path: archive + '?cursor=start' }])
 })
 
-it('hides an item that is no longer visible and a bin the reader cannot open', async () => {
-  const { api } = serve(
-    Response.json({ items: [item] }),
-    Response.json({
-      configRevision: 1,
-      items: [{ ...grant, actions: [], code: 'record_not_found' }],
-    }),
-    Response.json({ items: [] }),
+it('reports a forbidden restore for the item and hides an inaccessible bin', async () => {
+  const { api, sent } = serve(
+    Response.json({ code: 'forbidden', message: '' }, { status: 403 }),
     Response.json(
       { code: 'project_admin_required', message: '' },
       { status: 403 },
     ),
   )
-  expect(await api.list('apollo', 'archived', undefined, signal)).toEqual({
-    items: [],
-  })
+  expect(await api.restore('apollo', 'archived', item)).toBe('forbidden')
   expect(await api.list('apollo', 'deleted', undefined, signal)).toBeNull()
+  expect(sent).toEqual([
+    {
+      path: project + '/records/' + recordId + ':restore',
+      body: { revision: item.revision },
+    },
+    { path: bin },
+  ])
 })
 
 it('recovers with the tombstone revision and keeps the prior archive state', async () => {
@@ -185,8 +173,16 @@ it('recovers with the tombstone revision and keeps the prior archive state', asy
     Response.json({ ...entry, revision: item.revision }),
   )
   const page = await api.list('apollo', 'deleted', undefined, signal)
-  expect(page?.items).toMatchObject([
-    { actor: 'Liam Chen', canRestore: true, revision: deleted.revision },
+  expect(page?.items).toStrictEqual([
+    {
+      id: recordId,
+      title: deleted.title,
+      displayCode: deleted.displayCode,
+      typeId: deleted.typeId,
+      at: deleted.deletedAt,
+      actor: 'Liam Chen',
+      revision: deleted.revision,
+    },
   ])
   const row = page?.items.at(0)
   if (!row) throw new Error('ARCHIVE_ITEM')

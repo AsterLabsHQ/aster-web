@@ -294,6 +294,8 @@ try {
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
+  const archivedId = recordId.replace(/.$/, '3')
+  const archivedPath = '/open/v1/projects/test/records/' + archivedId
   const workflow = {
     initialStatusId: 'open',
     statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
@@ -879,6 +881,7 @@ try {
     },
     [recordPath + '/detail-form']: {
       typeId: 'story',
+      recordRevision: '1'.repeat(64),
       context: 'detail',
       configRevision: 1,
       requiredRoleIds: [],
@@ -908,6 +911,18 @@ try {
           },
         ],
       },
+    },
+    [archivedPath + '/detail-form']: {
+      typeId: 'story',
+      context: 'detail',
+      recordRevision: '2'.repeat(64),
+      configRevision: 1,
+      requiredRoleIds: [],
+      followed: false,
+      followerCount: 0,
+      lifecycleActions: ['unarchive'],
+      canAssignRoles: false,
+      fields: [],
     },
     [recordPath + '/followers']: {
       items: [{ memberId: 'maya', name: mark('brand'), followedAt: moment }],
@@ -1060,6 +1075,11 @@ try {
       await waitForWork
       return route.fulfill(myWorkAnswer(url.searchParams))
     }
+    if (url.pathname === archivedPath)
+      return route.fulfill({
+        status: 404,
+        json: { code: 'record_not_found', message: 'Missing' },
+      })
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
@@ -1316,6 +1336,14 @@ try {
         await page.getByRole('list').last().waitFor()
       await check(path)
     }
+    await visit('/s/demo/p/test/r/' + archivedId)
+    await page
+      .getByRole('button', { name: mark('itemUnarchive'), exact: true })
+      .waitFor()
+    await page
+      .getByRole('link', { name: mark('projectArchive'), exact: true })
+      .waitFor()
+    await check('archived item')
     await visit('/s/demo/p/test/r/' + recordId)
     await page
       .getByRole('button', { name: /itemFollowers_(one|other)/ })

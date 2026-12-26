@@ -38,6 +38,7 @@ type Note = Pick<ActionRow, 'pending' | 'error'>
 
 function refusalText(
   t: ReturnType<typeof useMessages>,
+  tab: ArchiveTab,
   reason: RestoreRefusal,
 ) {
   switch (reason) {
@@ -45,8 +46,11 @@ function refusalText(
       return t('lifecycleUnarchiveBlocked')
     case 'restoreBlocked':
       return t('lifecycleRestoreBlocked')
-    case 'stale':
     case 'forbidden':
+      return tab === 'archived'
+        ? t('archiveRestoreForbidden')
+        : recycleRefusalText(t, reason)
+    case 'stale':
     case 'gone':
     case 'failed':
       return recycleRefusalText(t, reason)
@@ -55,7 +59,7 @@ function refusalText(
 
 function Items({
   places,
-  workspace: { project, types, modules },
+  workspace: { project, types, modules, role },
   api,
   tab,
 }: ArchiveProps & { readonly tab: ArchiveTab }) {
@@ -88,7 +92,7 @@ function Items({
     const result = await restore(item)
     if (!isOnScreen()) return
     if (typeof result === 'string') {
-      const error = refusalText(t, result)
+      const error = refusalText(t, tab, result)
       if (pages.get().some((part) => part.items.some((one) => one.id === id)))
         note(id, { error })
       else {
@@ -120,10 +124,7 @@ function Items({
     const type =
       types.find((one) => one.id === item.typeId)?.name ?? item.typeId
     const icon = modules.find((one) => one.typeId === item.typeId)?.icon
-    const when = {
-      date: moment(new Date(item.at)).full,
-      actor: item.actor ?? t('spaceAuditActorUnknown'),
-    }
+    const date = moment(new Date(item.at)).full
     return {
       id: item.id,
       name: item.title,
@@ -138,9 +139,14 @@ function Items({
               value: item.displayCode,
               summary: type,
             }),
-      detail: archived ? t('archiveWhen', when) : t('archiveDeletedWhen', when),
+      detail: archived
+        ? t('archiveWhen', { date })
+        : t('archiveDeletedWhen', {
+            date,
+            actor: item.actor ?? t('spaceAuditActorUnknown'),
+          }),
       ...notes.get(item.id),
-      ...(item.canRestore && {
+      ...(role !== 'viewer' && {
         actionLabel: t('recycleRestore'),
         actionAriaLabel: t('recycleRestoreOne', { name: item.title }),
         onAction: () => {
