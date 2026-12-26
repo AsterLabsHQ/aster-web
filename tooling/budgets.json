@@ -369,6 +369,18 @@
         ]
       }
     },
+    "../../domains/work-items/src/records/view-editor.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 11,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
     "../../domains/work-items/src/views/table-view.tsx": {
       "parent": "src/list.tsx",
       "jsKiB": 90,

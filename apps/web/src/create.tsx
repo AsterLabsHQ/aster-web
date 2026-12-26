@@ -13,6 +13,7 @@ export function NewItemDialog({
   me,
   open,
   day,
+  calendarFields,
   returnFocus,
   onClose,
   onCreated,
@@ -26,6 +27,7 @@ export function NewItemDialog({
       me={me}
       open={open}
       day={day}
+      calendarFields={calendarFields}
       returnFocus={returnFocus}
       onClose={onClose}
       onCreated={onCreated}

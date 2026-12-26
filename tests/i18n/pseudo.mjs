@@ -292,6 +292,35 @@ try {
   let found = true
   // The names of the server are marked as well, so only untranslated text is left.
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
+  const mainView = {
+    id: 'main',
+    name: mark('savedViews'),
+    typeId: 'story',
+    mode: 'list',
+    visibility: 'shared',
+    accessMode: 'project',
+    criteriaAudience: 'view_readers',
+    descending: false,
+    filter: { property: 'status', operator: 'any_of', value: ['open'] },
+    quickFilters: [
+      {
+        id: 'mine',
+        name: mark('brand'),
+        filter: {
+          property: 'assignee',
+          operator: 'any_of',
+          includeCurrentMember: true,
+        },
+      },
+    ],
+    revision: 'a'.repeat(64),
+    lifecycleRevision: 'b'.repeat(64),
+    canQuery: true,
+    canEdit: true,
+    canDelete: true,
+    canReplaceCriteria: true,
+    canManageAccess: true,
+  }
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
   const workflow = {
@@ -672,6 +701,8 @@ try {
         targetTypeId: 'story',
       })),
     },
+    '/open/v1/projects/test/views': { items: [mainView] },
+    '/open/v1/projects/test/views/main': mainView,
     '/open/v1/projects/test/records:query': {
       items: [
         {
@@ -1152,7 +1183,7 @@ try {
     ],
     '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
-      'shellProjects',
+      'requirement',
     ],
     '/member/s/$spaceId/p/$projectId/r/$recordId': [
       '/s/demo/p/test/r/' + recordId,
@@ -1213,6 +1244,54 @@ try {
     await main.getByRole('heading', { name: mark('mineEmpty') }).waitFor()
     await check('my work empty')
     workState = 'ready'
+  }
+  async function viewDialogs(saved) {
+    const button = (key) =>
+      page.getByRole('button', { name: mark(key), exact: true })
+    const dialog = page.getByRole('dialog')
+    async function inspect(title, role = 'dialog') {
+      const modal = page.getByRole(role, { name: mark(title), exact: true })
+      await modal.waitFor()
+      await check(title)
+      await page.keyboard.press('Escape')
+      await modal.waitFor({ state: 'hidden' })
+    }
+    if (!saved) {
+      await button('savedNew').click()
+      await dialog.getByRole('textbox').fill(mark('project'))
+      await dialog.getByRole('radio', { name: mark('savedShared') }).click()
+      await inspect('savedNew')
+      await button('savedAs').click()
+      await inspect('savedAsNew')
+      return
+    }
+    for (const [action, title, role] of [
+      ['savedRename', 'savedRenameTitle', 'dialog'],
+      ['savedCopy', 'savedCopyTitle', 'dialog'],
+      ['savedDelete', 'savedDeleteTitle', 'alertdialog'],
+    ]) {
+      await button('savedActions').click()
+      const item = page.getByRole('menuitem', {
+        name: mark(action),
+        exact: true,
+      })
+      await item.waitFor()
+      await check('view menu')
+      await item.click()
+      await inspect(title, role)
+    }
+    await button('savedQuick').click()
+    await dialog.getByRole('textbox').fill(mark('space'))
+    await button('savedQuickAdd').click()
+    await dialog.getByRole('textbox').last().fill(mark('project'))
+    await check('quick filters')
+    await button('savedDone').click()
+    await dialog.waitFor({ state: 'hidden' })
+    await button('savedAsNew').click()
+    await inspect('savedAsNew')
+    await button('composerSave').click()
+    await inspect('savedShareTitle', 'alertdialog')
+    await button('savedReset').click()
   }
   async function dialogs(path) {
     const triggers = page.getByRole('button', {
@@ -1277,6 +1356,8 @@ try {
       } else if (!keys.includes('notFound'))
         await page.getByRole('list').last().waitFor()
       await check(path)
+      if (keys.includes('requirement'))
+        await viewDialogs(path.endsWith('/v/main'))
     }
     await visit('/s/demo/p/test/r/' + recordId)
     await page

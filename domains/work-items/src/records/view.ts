@@ -1,0 +1,372 @@
+import type { ViewQuery } from '@aster/view-query'
+import type { RecordFilter, RecordQuestion, RecordType } from '../record/api'
+import type { WorkItemView } from '../types'
+import { firstLook, isCalendar, layoutOf } from '../view-looks'
+import { criteriaOf, intersection, toQuestion } from './question'
+import { empty, readFilter, readSort } from './view-criteria'
+import type {
+  NewView,
+  SavedView,
+  ViewEdit,
+  ViewQuickFilter,
+  ViewSchedule,
+} from './view-types'
+
+// The editor owns only this draft. The full original stays in the metadata cache.
+export type ViewState = {
+  readonly query: ViewQuery
+  readonly look: WorkItemView
+  readonly calendar: ViewSchedule['calendar']
+  readonly quickFilters: readonly ViewQuickFilter[]
+  readonly foreign: boolean
+}
+
+function storedFilter({ filter, statusId, assigneeId }: SavedView) {
+  return intersection([
+    filter,
+    statusId === undefined
+      ? undefined
+      : {
+          property: 'status',
+          operator: 'any_of',
+          value: [statusId],
+        },
+    assigneeId === undefined
+      ? undefined
+      : {
+          property: 'assignee',
+          operator: 'any_of',
+          value: [assigneeId],
+        },
+  ])
+}
+
+function protectedCriteria(saved: SavedView) {
+  return saved.criteriaAudience === 'project_administrators'
+}
+
+function calendarOf(type: RecordType, saved: SavedView | undefined) {
+  const calendar = saved?.schedule?.calendar
+  if (saved?.stale !== true || !calendar) return calendar
+  const { startFieldId, endFieldId } = calendar
+  const present = (id: string) => type.fields.some((field) => field.id === id)
+  return present(startFieldId) &&
+    (endFieldId === undefined || present(endFieldId))
+    ? calendar
+    : undefined
+}
+
+export function openView(type: RecordType, saved?: SavedView): ViewState {
+  // Fixed membership and its criteria stay on the server. The panel can only narrow them.
+  const base = saved?.scope === 'fixed' ? undefined : saved
+  const protectedView = base !== undefined && protectedCriteria(base)
+  const filter = protectedView
+    ? undefined
+    : readFilter(type, base && storedFilter(base))
+  const calendar = calendarOf(type, saved)
+  const layout = saved?.schedule?.layout ?? firstLook
+  const hasDates =
+    type.isTask ||
+    type.overallSchedule !== undefined ||
+    (isCalendar(layout) && calendar !== undefined)
+  return {
+    query: {
+      text: protectedView ? '' : (base?.search ?? ''),
+      filter: filter ?? empty,
+      sort: base && !protectedView ? readSort(type, base) : [],
+      group: [],
+    },
+    look: saved?.stale === true && !hasDates ? firstLook : layout,
+    calendar,
+    quickFilters: saved?.quickFilters ?? [],
+    foreign: filter === undefined,
+  }
+}
+
+// Compare the server meanings. Panel row IDs and equivalent decimal spellings don't count.
+function changes(type: RecordType, saved: SavedView, draft: ViewState) {
+  const initial = openView(type, saved)
+  const before = criteriaOf(type, initial.query)
+  const after = criteriaOf(type, draft.query)
+  const filter =
+    initial.foreign !== draft.foreign ||
+    JSON.stringify(before.filter) !== JSON.stringify(after.filter)
+  const search = before.search !== after.search
+  const sort = JSON.stringify(before.sorts) !== JSON.stringify(after.sorts)
+  const quick =
+    JSON.stringify(initial.quickFilters) !== JSON.stringify(draft.quickFilters)
+  const layout =
+    initial.look !== draft.look ||
+    JSON.stringify(initial.calendar) !== JSON.stringify(draft.calendar)
+  return {
+    filter,
+    search,
+    sort,
+    quick,
+    layout,
+    criteria: filter || search || sort,
+  }
+}
+
+export function changedView(
+  type: RecordType,
+  saved: SavedView,
+  draft: ViewState,
+) {
+  const { criteria, quick, layout } = changes(type, saved, draft)
+  return criteria || quick || layout
+}
+
+export function canEditQuickFilters(saved: SavedView) {
+  return saved.canEdit && saved.scope !== 'fixed'
+}
+
+export function canCopyView(saved: SavedView, draft: ViewState) {
+  return saved.scope !== 'fixed' && !(protectedCriteria(saved) && draft.foreign)
+}
+
+export function canSaveView(
+  type: RecordType,
+  saved: SavedView,
+  draft: ViewState,
+) {
+  if (!canEditQuickFilters(saved) || layoutOf(draft.look) === undefined)
+    return false
+  if (!changes(type, saved, draft).criteria) return true
+  return saved.canReplaceCriteria && canCopyView(saved, draft)
+}
+
+export function quickFilter(type: RecordType, draft: ViewState) {
+  return criteriaOf(type, draft.query).filter
+}
+
+function combined(
+  saved: SavedView | undefined,
+  draft: ViewState,
+  filter: RecordFilter | undefined,
+) {
+  return saved && draft.foreign
+    ? intersection([storedFilter(saved), filter])
+    : filter
+}
+
+// Explicit filters only narrow a view. Once a criterion changes we must detach
+// to replace it. An opaque predicate remains on the server until explicitly removed.
+export function viewQuestion(
+  projectId: string,
+  type: RecordType,
+  saved: SavedView | undefined,
+  draft: ViewState,
+  quickFilterIds: readonly string[],
+): RecordQuestion {
+  const query = toQuestion(projectId, type, draft.query)
+  if (!saved) return query
+  const differences = changes(type, saved, draft)
+  const attached =
+    saved.scope === 'fixed' ||
+    (draft.foreign && protectedCriteria(saved)) ||
+    (!differences.search && (!differences.filter || draft.foreign))
+  const selected = draft.quickFilters.filter(({ id }) =>
+    quickFilterIds.includes(id),
+  )
+  if (attached) {
+    const known = (saved.quickFilters ?? []).map(({ id }) => id)
+    const ids = selected
+      .filter(({ id }) => known.includes(id))
+      .map(({ id }) => id)
+    const local = selected.filter(({ id }) => !known.includes(id))
+    return {
+      ...query,
+      viewId: saved.id,
+      ...(saved.columns !== undefined && {
+        fieldIds: type.fields.map(({ id }) => id),
+      }),
+      ...(ids.length > 0 && { quickFilterIds: ids }),
+      search: differences.search ? query.search : '',
+      filter: intersection([
+        differences.filter ? query.filter : undefined,
+        ...local.map(({ filter }) => filter),
+      ]),
+      sorts: differences.sort ? query.sorts : [],
+      ...(differences.sort &&
+        query.sorts.length === 0 && { sort: 'created_desc' }),
+    }
+  }
+  return {
+    ...query,
+    filter: intersection([
+      combined(saved, draft, query.filter),
+      ...selected.map(({ filter }) => filter),
+    ]),
+    ...(!protectedCriteria(saved) &&
+      !differences.sort &&
+      query.sorts.length === 0 &&
+      (saved.formulaSort
+        ? { formulaSort: saved.formulaSort }
+        : saved.fieldSorts && saved.fieldSorts.length > 0
+          ? { sorts: saved.fieldSorts }
+          : { sort: saved.descending ? 'title_desc' : 'title_asc' })),
+  }
+}
+
+function settings(
+  type: RecordType,
+  saved: SavedView | undefined,
+  draft: ViewState,
+  name: string,
+  visibility: NewView['visibility'],
+): NewView | undefined {
+  const layout = layoutOf(draft.look)
+  if (layout === undefined) return
+  const { calendar: _, ...rest } = saved?.schedule ?? {}
+  const calendar = draft.calendar
+  const schedule: ViewSchedule = {
+    ...rest,
+    layout,
+    ...(calendar && { calendar }),
+  }
+  return {
+    name: name.trim(),
+    visibility,
+    typeId: type.id,
+    mode: 'list',
+    ...((layout !== firstLook ||
+      saved?.schedule !== undefined ||
+      calendar !== undefined) && { schedule }),
+    ...(saved?.columns !== undefined && { columns: saved.columns }),
+    ...(saved?.groupFieldId !== undefined && {
+      groupFieldId: saved.groupFieldId,
+    }),
+    ...((draft.quickFilters.length > 0 ||
+      saved?.quickFilters !== undefined) && {
+      quickFilters: draft.quickFilters,
+    }),
+  }
+}
+
+function criteria(
+  type: RecordType,
+  saved: SavedView | undefined,
+  draft: ViewState,
+): Partial<NewView> {
+  const { search, sorts, filter } = criteriaOf(type, draft.query)
+  const differences = saved ? changes(type, saved, draft) : undefined
+  const apply = combined(saved, draft, filter)
+  const text =
+    saved && differences?.search === false && !protectedCriteria(saved)
+      ? saved.search
+      : search
+  return {
+    ...(text !== undefined && text !== '' && { search: text }),
+    ...(saved && differences?.filter === false
+      ? {
+          ...(saved.statusId !== undefined && { statusId: saved.statusId }),
+          ...(saved.assigneeId !== undefined && {
+            assigneeId: saved.assigneeId,
+          }),
+          ...(saved.filter && { filter: saved.filter }),
+        }
+      : apply && { filter: apply }),
+    ...(saved && differences?.sort === false && !protectedCriteria(saved)
+      ? {
+          descending: saved.descending,
+          ...(saved.formulaSort && { formulaSort: saved.formulaSort }),
+          ...(saved.fieldSorts &&
+            saved.fieldSorts.length > 0 && { fieldSorts: saved.fieldSorts }),
+        }
+      : {
+          fieldSorts:
+            sorts.length > 0
+              ? sorts
+              : [{ property: 'created_at', direction: 'desc' }],
+        }),
+  }
+}
+
+// Only remove missing references on an explicit save of a server-marked stale view.
+// Keep operands we cannot edit, including unsupported properties and old statuses.
+function clean(type: RecordType, fields: NewView): NewView {
+  const present = (id: string) => type.fields.some((field) => field.id === id)
+  const column = (id: string) => id.startsWith('__') || present(id)
+  function remaining(node: RecordFilter): RecordFilter[] {
+    if ('operator' in node)
+      return 'fieldId' in node && !present(node.fieldId) ? [] : [node]
+    const children = ('all' in node ? node.all : node.any).flatMap(remaining)
+    if (children.length === 0) return []
+    return ['all' in node ? { all: children } : { any: children }]
+  }
+  const {
+    groupFieldId,
+    filter,
+    formulaSort,
+    fieldSorts,
+    quickFilters,
+    columns,
+    schedule,
+    ...rest
+  } = fields
+  const [kept] = filter ? remaining(filter) : []
+  const sorts = fieldSorts?.filter(
+    (key) => !('fieldId' in key) || present(key.fieldId),
+  )
+  return {
+    ...rest,
+    ...(columns && { columns: columns.filter(column) }),
+    ...(schedule && {
+      schedule: {
+        ...schedule,
+        ...(schedule.columns && { columns: schedule.columns.filter(column) }),
+      },
+    }),
+    ...(groupFieldId !== undefined &&
+      present(groupFieldId) && { groupFieldId }),
+    ...(kept && { filter: kept }),
+    ...(formulaSort && present(formulaSort.fieldId) && { formulaSort }),
+    ...(sorts && sorts.length > 0 && { fieldSorts: sorts }),
+    ...(quickFilters && {
+      quickFilters: quickFilters.flatMap((quick) =>
+        remaining(quick.filter).map((one) => ({ ...quick, filter: one })),
+      ),
+    }),
+  }
+}
+
+export function newView(
+  type: RecordType,
+  saved: SavedView | undefined,
+  draft: ViewState,
+  name: string,
+  visibility: NewView['visibility'],
+): NewView | undefined {
+  if (saved && !canCopyView(saved, draft)) return
+  const fields = settings(type, saved, draft, name, visibility)
+  if (!fields) return
+  const copy = { ...fields, ...criteria(type, saved, draft) }
+  return saved?.stale === true ? clean(type, copy) : copy
+}
+
+export function editView(
+  type: RecordType,
+  saved: SavedView,
+  draft: ViewState,
+  name: string,
+): ViewEdit | undefined {
+  if (!canSaveView(type, saved, draft)) return
+  const fields = settings(type, saved, draft, name, saved.visibility)
+  if (!fields) return
+  const change = changes(type, saved, draft)
+  const replace =
+    change.criteria ||
+    (saved.canReplaceCriteria &&
+      canCopyView(saved, draft) &&
+      (change.quick || saved.stale === true))
+  const input = {
+    ...fields,
+    ...(replace && criteria(type, saved, draft)),
+  }
+  return {
+    ...(replace && saved.stale === true ? clean(type, input) : input),
+    revision: saved.revision,
+    ...(replace && { replaceCriteria: true }),
+  }
+}

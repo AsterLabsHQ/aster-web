@@ -19,6 +19,7 @@ import type {
   RecordType,
 } from '../record/api'
 import { fieldPrefix, isEstimate, minutesOf, task } from '../record/definition'
+import type { ViewSchedule } from './view-types'
 
 type Field = RecordType['fields'][number]
 type Test = Omit<RecordCondition, 'fieldId'>
@@ -267,6 +268,42 @@ function joined(
   ]
 }
 
+// An OR of ANDs can already have four levels after an "is not" includes empty values.
+function fullDepth(filter: RecordFilter) {
+  return (
+    'any' in filter &&
+    filter.any.some(
+      (branch) => 'all' in branch && branch.all.some((part) => 'any' in part),
+    )
+  )
+}
+
+function inEachBranch(group: { any: RecordFilter[] }, extra: RecordFilter[]) {
+  return {
+    any: group.any.map((branch) => ({
+      all: [...('all' in branch ? branch.all : [branch]), ...extra],
+    })),
+  }
+}
+
+// An additional filter intersects every selected quick filter. Put simple extra
+// predicates inside a full-depth disjunction instead of making a fifth level.
+export function intersection(
+  filters: (RecordFilter | undefined)[],
+): RecordFilter | undefined {
+  const [group] = joined(
+    'all',
+    filters.filter((filter) => filter !== undefined),
+  )
+  if (!group || !('all' in group)) return group
+  const deep = group.all.find(fullDepth)
+  if (!deep || !('any' in deep)) return group
+  const extra = group.all.filter((item) => item !== deep)
+  return extra.every((item) => 'operator' in item)
+    ? inEachBranch(deep, extra)
+    : group
+}
+
 function filterOf({ match, items }: ViewFilter, type: RecordType) {
   const [filter] = joined(
     match,
@@ -287,19 +324,24 @@ function sortOf({ fieldId, direction }: ViewSort, type: RecordType) {
   return key ? [{ ...key, direction: flipped[direction] }] : []
 }
 
-// The query of the page in the words of the server.
-export function toQuestion(
-  projectId: string,
+// Settings and transient requests use exactly the same translation.
+export function criteriaOf(
   type: RecordType,
   { text, filter, sort }: Pick<ViewQuery, 'text' | 'filter' | 'sort'>,
-): RecordQuestion {
+) {
   return {
-    projectId,
-    typeId: type.id,
     search: text.trim().slice(0, mostText),
     filter: filterOf(filter, type),
     sorts: sort.flatMap((one) => sortOf(one, type)),
   }
+}
+
+export function toQuestion(
+  projectId: string,
+  type: RecordType,
+  query: Pick<ViewQuery, 'text' | 'filter' | 'sort'>,
+): RecordQuestion {
+  return { projectId, typeId: type.id, ...criteriaOf(type, query) }
 }
 
 export type CalendarRange = {
@@ -312,8 +354,10 @@ export function forDays(
   question: RecordQuestion,
   type: RecordType,
   { first, last }: CalendarRange,
+  calendar?: ViewSchedule['calendar'],
 ): RecordQuestion | undefined {
-  const fieldId = type.overallSchedule?.dateRangeFieldId
+  const fieldId =
+    calendar?.startFieldId ?? type.overallSchedule?.dateRangeFieldId
   if (!type.isTask && fieldId === undefined) return
   const startDate = formatCalendarDate(first)
   const endDate = formatCalendarDate(last)
@@ -331,28 +375,22 @@ export function forDays(
     value: startDate,
   } as const
   const filter = question.filter
-  // An OR of ANDs can already have four levels after an "is not" includes empty
-  // values. Put the range inside each branch to avoid a fifth level.
-  if (
-    filter &&
-    'any' in filter &&
-    filter.any.some(
-      (branch) => 'all' in branch && branch.all.some((part) => 'any' in part),
-    )
-  ) {
+  const custom: RecordFilter[] | undefined =
+    calendar?.endFieldId !== undefined
+      ? [
+          { fieldId: calendar.startFieldId, operator: 'lte', value: endDate },
+          { fieldId: calendar.endFieldId, operator: 'gte', value: startDate },
+        ]
+      : undefined
+  if (filter && 'any' in filter && fullDepth(filter)) {
     const overlap: RecordFilter[] =
-      fieldId !== undefined
+      custom ??
+      (fieldId !== undefined
         ? [{ fieldId, ...within }]
-        : [{ any: [before, ends] }, { any: [after, starts] }]
-    return {
-      ...question,
-      filter: {
-        any: filter.any.map((branch) => ({
-          all: [...('all' in branch ? branch.all : [branch]), ...overlap],
-        })),
-      },
-    }
+        : [{ any: [before, ends] }, { any: [after, starts] }])
+    return { ...question, filter: inEachBranch(filter, overlap) }
   }
+  if (custom) return { ...question, filter: intersection([filter, ...custom]) }
   const dates: RecordFilter =
     fieldId !== undefined
       ? { fieldId, ...within }

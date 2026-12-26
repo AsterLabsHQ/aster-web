@@ -5,6 +5,10 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
+  savedCopyOf: { name: string }
+  savedDeleteTitle: { name: string }
+  savedShareTitle: { name: string }
+  savedQuickRemove: { name: string }
   itemsChanged: { count: number }
   calendarJoined: { first: string; second: string }
   calendarMore: { count: number }

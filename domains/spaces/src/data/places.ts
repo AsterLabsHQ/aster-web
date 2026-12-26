@@ -43,6 +43,7 @@ export type Module = {
   readonly name: string
   readonly icon?: ModuleIconKey
   readonly hidden?: boolean
+  readonly defaultViewId?: string
 }
 // A type of work item. The pages of a space only name it. The application knows more.
 export type ItemType = { readonly id: string; readonly name: string }

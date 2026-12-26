@@ -19,7 +19,7 @@ export default function CalendarView({ context }: { context: DaysContext }) {
   const t = useMessages()
   const labels = useCalendarLabels(locale, today)
   const { weekStartsOn } = useDateLabels(locale)
-  const schedule = scheduleOf(context)
+  const schedule = scheduleOf(context, days.calendar)
   function shown(item: WorkItem): CalendarItem[] {
     const dates = schedule.days(item)
     if (typeof dates === 'string') return []

@@ -153,6 +153,10 @@ export async function serveList(page: Page, role = 'editor') {
   const { state: item } = await serveRecord(page)
   const state = {
     rows: rowsOf(),
+    views: new Map<string, Api['ProjectViewSettings']>(),
+    defaultViewId: undefined as string | undefined,
+    detailUnavailable: false,
+    fixedMembers: new Map<string, ReadonlySet<string>>(),
     questions: [] as Api['RecordQueryInput'][],
     capabilities: [] as string[][],
     targets: [] as string[][],
@@ -238,7 +242,11 @@ export async function serveList(page: Page, role = 'editor') {
         configRevision,
         role,
         types: listTypes,
-        modules,
+        modules: modules.map((entry) =>
+          entry.id === 'story' && state.defaultViewId !== undefined
+            ? { ...entry, defaultViewId: state.defaultViewId }
+            : entry,
+        ),
         relations,
       },
     }),
@@ -251,7 +259,30 @@ export async function serveList(page: Page, role = 'editor') {
       await route.fulfill({ status: 503, json: { code: 'busy', message: '' } })
       return
     }
-    const { search = '', filter, fieldSorts = [], offset = 0 } = question
+    const {
+      search = '',
+      filter,
+      offset = 0,
+      viewId,
+      quickFilterIds = [],
+    } = question
+    const view = viewId === undefined ? undefined : state.views.get(viewId)
+    if (viewId !== undefined && view?.canQuery !== true) {
+      await route.fulfill({
+        status: view ? 403 : 404,
+        json: { code: view ? 'forbidden' : 'view_not_found', message: '' },
+      })
+      return
+    }
+    const active =
+      view?.quickFilters?.filter(({ id }) => quickFilterIds.includes(id)) ?? []
+    if (active.length !== quickFilterIds.length) {
+      await route.fulfill({
+        status: 400,
+        json: { code: 'view_quick_filter_not_found', message: '' },
+      })
+      return
+    }
     const shared = byId.get(record.id)
     if (shared) {
       const { title, status, values, revision } = item.record
@@ -261,14 +292,37 @@ export async function serveList(page: Page, role = 'editor') {
       (row) =>
         question.typeIds?.includes(row.typeId) === true &&
         row.title.toLowerCase().includes(search.toLowerCase()) &&
+        (!view ||
+          ((view.typeId === undefined || view.typeId === row.typeId) &&
+            row.title
+              .toLowerCase()
+              .includes(view.search?.toLowerCase() ?? '') &&
+            (view.statusId === undefined || view.statusId === row.status) &&
+            (!view.filter || matches(row, view.filter)))) &&
+        (view?.scope !== 'fixed' ||
+          state.fixedMembers.get(view.id)?.has(row.id) === true) &&
+        active.every((quick) => matches(row, quick.filter)) &&
         (!filter || matches(row, filter)),
     )
-    const [sort] = fieldSorts
-    if (sort?.property === 'title')
+    const [sort] =
+      question.fieldSorts ??
+      (question.sort === undefined ? view?.fieldSorts : undefined) ??
+      []
+    const titleOrder =
+      question.sort === 'title_asc' || question.sort === 'title_desc'
+        ? question.sort
+        : sort?.property === 'title'
+          ? 'title_' + sort.direction
+          : view && !sort && question.sort === undefined
+            ? view.descending
+              ? 'title_desc'
+              : 'title_asc'
+            : undefined
+    if (titleOrder !== undefined)
       rows.sort(
         (a, b) =>
           a.title.toLowerCase().localeCompare(b.title.toLowerCase(), 'en') *
-          (sort.direction === 'asc' ? 1 : -1),
+          (titleOrder === 'title_asc' ? 1 : -1),
       )
     const position = rows.findIndex(({ id }) => id === question.positionOf)
     await route.fulfill({

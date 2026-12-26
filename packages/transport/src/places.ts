@@ -45,7 +45,10 @@ const spaces = z.object({ items: z.array(space) })
 const projects = z.object({ items: z.array(project) })
 const projectTemplates = z.object({ items: z.array(projectTemplate) })
 // The server leaves out a default value, which the generated type does not say.
-type Module = Pick<Schemas['ProjectModule'], 'id' | 'typeId' | 'name'> &
+type Module = Pick<
+  Schemas['ProjectModule'],
+  'id' | 'typeId' | 'name' | 'defaultViewId'
+> &
   Partial<Pick<Schemas['ProjectModule'], 'hidden'>> & { icon?: string }
 const module: z.ZodMiniType<Module> = z.object({
   id,
@@ -53,6 +56,7 @@ const module: z.ZodMiniType<Module> = z.object({
   name: z.string().check(z.minLength(1)),
   icon: z.exactOptional(displayKind),
   hidden: z.exactOptional(z.boolean()),
+  defaultViewId: z.exactOptional(id),
 })
 const workTimeTracking = z.enum(['disabled', 'work_item', 'node', 'all'])
 const recordType: z.ZodMiniType<

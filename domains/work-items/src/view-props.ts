@@ -8,7 +8,7 @@ import type {
   WorkItemStatus,
 } from './types'
 import type { Saves } from './use-saves'
-import type { ViewLooks } from './view-looks'
+import type { ViewLooks } from './view-preferences'
 
 export type ListRules = {
   readonly current: (item: WorkItem) => WorkItemStatus

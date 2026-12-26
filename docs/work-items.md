@@ -73,14 +73,14 @@ The package also exports the hooks that turn the message catalog into the labels
 
 ## Views
 
-The files in `domains/work-items/src/views/` are the only ones in the domain that may import `@aster/grid`, `@aster/timeline`, `@aster/board` and `@aster/calendar`. Other files use only their types. `view-list.tsx` names each view, says which items it fits and loads it with `import()`, and `people/chart-part.ts` the chart of the people. The architecture check refuses a static import of a file in `views/` from outside of it. `PartLoader` shows a spinner meanwhile. When loading fails, it says so in place of the view and offers to try again. A view that was shown before is there at once.
+The files in `domains/work-items/src/views/` are the only ones in the domain that may import `@aster/grid`, `@aster/timeline`, `@aster/board` and `@aster/calendar`. Other files use only their types. `view-looks.ts` names each view, says which items it fits and loads it with `import()`, and `people/chart-part.ts` the chart of the people. The architecture check refuses a static import of a file in `views/` from outside of it. `PartLoader` shows a spinner meanwhile. When loading fails, it says so in place of the view and offers to try again. A view that was shown before is there at once.
 
 - **Table:** title, status, the fields of the type and the key. The title stays at the start while the table scrolls.
 - **Gantt chart:** the table with title, status, owner and schedule beside the bars. The first view shows today. Another scale goes on around the same days. An item without dates keeps its row and has no bar. A person who may change the schedule draws its first bar there, or presses the day of the start and chooses the end. An item with only one date has a bar of one day. An item that ends before it starts has no bar. A press on a bar opens the item in the drawer, as its title does in the table. A person can choose the dates that the chart shows, move them step by step, zoom from days to years, and color the bars by status. This look stays while the view changes, and ends with the page.
 - **Board:** cards with key, title, priority, the fields of `card`, owner and due date. A yes shows the name of its field, a no shows nothing. A due date in the past says by how many days, unless the item is done.
 - **Calendar:** the items on the days of a month or a week. See [the calendar](calendar.md). The page offers it for a type with a schedule when the caller passes `days`. An item with only one date stands on that day. An item without dates is not here. A new item starts on the day where a person asked for it.
 
-The Gantt chart and the calendar read and save dates through `views/schedule.ts`. What a person chose in a view, such as the scale, stays in `view-looks.ts` until the page closes. A new view with choices adds its own look there.
+The Gantt chart and the calendar read and save dates through `views/schedule.ts`. Local display preferences such as scale stay in `view-preferences.ts` until the page closes. The layout registry lives in `view-looks.ts`.
 
 A selection offers "Mark done", and "Assign to me" for a type with an owner. When the query changes, a selection of all rows ends and a selection of single rows stays. Leaving a view ends its selection.
 
@@ -119,6 +119,17 @@ It stands beside every view and shows the title, the type and status, the [workf
 - **Activity** puts what happened among the comments, in the order of time. An event names the field with its old and new value. Of a formatted text it gives only the name. A field that is gone from the type, or a value that the page cannot show, leaves only the name or "changed the item". Both lists come in pages, and the feed reaches back only as far as both were read, so nothing is missing between two entries. An event with values of its own, such as the end of a node, opens to show them.
 - **A viewer of the project** sees no editors and no composer.
 - **An item that does not exist,** is in the archive or is hidden from the person leads to "Work item not available". The server does not say which of the three it is.
+
+## Saved views
+
+The list reads `listSavedViews` alongside project metadata. For a saved address it also reads `getSavedView` for the current revision and permissions. The bar starts with All, then shared and personal lists of this type. A fixed list opens with its original membership and read-only settings. Views for other types or modes, business lines and views without query rights stay out of the bar. A module uses its readable default on entry. See [list addresses](app-shell.md).
+
+- **Opening a view.** `records/view.ts` maps the saved criteria, sort, quick filters and layout to the editable page state and back. `records/view-criteria.ts` reads the conditions of the server into rows of the panel and answers nothing for those that the panel cannot show exactly. The initial record query carries `viewId`. The server applies its stored criteria, including conditions the reader cannot see. Active `quickFilterIds` are personal and intersect with the view and with each other. Switching them updates the link without changing the saved definition.
+- **Editing locally.** A filter or search passed alongside `viewId` can only narrow the result. To remove or broaden a readable condition the page omits `viewId`, sends the replacement criteria, retains the applicable ordering and intersects active quick filters explicitly. A sort alone can override the order on the attached view. A fixed list always stays attached.
+- **Conditions set elsewhere.** An unrepresentable filter remains one removable chip. Readable conditions survive other edits in their original form. Protected criteria stay on the server while the chip remains, so additional conditions can only narrow them. Removing the chip explicitly starts a replacement. The page never copies undisclosed criteria or silently replaces them with an empty predicate.
+- **Saving.** Members can create personal views and project administrators can create shared ones. New view starts from All. Copy takes the published state. Save as includes local edits. A shared update asks for confirmation. The settings write uses the opaque revision, respects `canEdit` and requests `replaceCriteria` only when allowed and needed. Layout-only saves can leave protected criteria untouched. Saving a stale editable view cleans references to missing fields. The calendar stores its date fields. The contract has no settings for the current Gantt date window, zoom or bar color, so these remain local to the page.
+- **Quick filters.** Editors can move the current filter into a named optional filter and rename or remove definitions. Done changes the draft. Save publishes it. A removed quick filter in an old link is called out and can be cleared.
+- **Concurrent changes.** A draft belongs to its starting revision. After a refusal the page reads the latest settings and keeps the draft until the person opens the new version or saves a separate view. A failed refresh leaves the draft intact. Successful writes refresh the project list and the open view. Deletion requires `canDelete`, confirmation and the lifecycle revision. A module default must be replaced first.
 
 ## The list of a project
 
@@ -215,7 +226,7 @@ Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPag
 
 ## Limits
 
-- The list of a project has no groups and no board yet. A status that asks for fields can only be chosen in the drawer. It does not keep the query after the page is left.
+- The list of a project has no groups and no board yet. A status that asks for fields can only be chosen in the drawer. Only the saved settings and the quick filters in the address survive leaving the page.
 - The grid shares its status choices across the column. A row with no allowed inline transition stays read-only in that column. For other rows the menu can include unavailable targets. The list checks the target against the row before sending a change and explains any refusal.
 - The list uses the record revision for changes to a task's schedule. Editing a plan activity and its dependencies is a separate operation that needs the plan's schedule revision.
 - Attachments and groups of fields have no kind yet. The page of one item leaves them out.

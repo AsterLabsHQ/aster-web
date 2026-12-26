@@ -144,6 +144,7 @@ export {
   ItemSkeleton,
 } from './item-parts'
 export { PageBody, ViewFilter, ViewFilters, ViewFrame } from './view-frame'
+export { QuickFilterChips, ViewBar, type ViewBarProps } from './view-bar'
 export {
   FilterToolbar,
   type FilterToolbarTarget,

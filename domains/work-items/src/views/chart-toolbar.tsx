@@ -11,7 +11,7 @@ import {
   StepSlider,
 } from '@aster/ui'
 import { useDateLabels, useDateTexts } from '../dates'
-import type { ChartLook, Look } from '../view-looks'
+import type { ChartLook, Look } from '../view-preferences'
 import type { ViewContext } from '../view-props'
 import {
   chartPeriods,

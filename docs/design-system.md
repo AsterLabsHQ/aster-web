@@ -342,6 +342,8 @@ Use the [app shell](app-shell.md) around the page. Keep the frame mounted. Only 
 
 - Ghost text buttons with an `sm` icon: 筛选, 排序, 分组, 查找, then the view switcher (表格 ▾).
 - The active view tab is `muted` at weight 500. Mutually exclusive layout modes inside a view (such as Table, Table + Timeline, Timeline) use the `segmented` `Tabs` variant: a `muted` pill track with a sliding `card` indicator (`shadow-raised`).
+- Saved views have one `ViewBar` on `card` below the header. Keep All and the current view visible. Move other names into a searchable More list as room runs out. A person glyph marks personal views, a warning triangle flags stale settings and the plus button stays at the end. The layout switch stays in the header.
+- Put `QuickFilterChips` beside search. Use `muted` for available filters and a `selected` fill with a `selected-foreground` border for active ones. Let the strip scroll inside the toolbar so search remains reachable.
 - A page with more sections than a row of tabs can hold uses `PageSections`: links in groups, 176 wide, that stay beside the section while it scrolls. The current one looks like that of the sidebar. When the page has less room than `toolbar`, the links form one row above the section that scrolls, without the names of the groups.
 - Active filters show as removable chips in the toolbar row. [The view toolbar](view-query.md) specifies the row and its panels.
 

@@ -10,7 +10,10 @@ import { connectDefinition } from '@aster/transport/definition'
 import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
 import { connectPlaces } from '@aster/transport/places'
-import { connectRecordList } from '@aster/transport/record-list'
+import {
+  connectRecordList,
+  connectSavedViews,
+} from '@aster/transport/record-list'
 import { connectRecords } from '@aster/transport/records'
 import { connectRecycleBin } from '@aster/transport/recycle-bin'
 import { connectSearch } from '@aster/transport/search'
@@ -106,6 +109,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const [project] = projects
+const viewInput = {
+  name: 'Stories',
+  typeId: 'story',
+  mode: 'list',
+  visibility: 'private',
+} as const
+const savedView = {
+  ...viewInput,
+  id: 'stories',
+  revision: 'a'.repeat(64),
+  lifecycleRevision: 'b'.repeat(64),
+  descending: false,
+  canQuery: true,
+  canEdit: true,
+  canDelete: true,
+  canManageAccess: false,
+  canReplaceCriteria: true,
+}
 const saved = { id: recordId, revision: record.revision }
 const capability = {
   id: recordId,
@@ -439,6 +460,13 @@ const answers = new Map<string, unknown>([
   ],
   ['getProjectDefinitionRelease', { revision: 3, configuration }],
   ['listProjectMembers', { items: members }],
+  ['listSavedViews', { items: [savedView] }],
+  ['getSavedView', savedView],
+  ['createSavedView', savedView],
+  [
+    'updateSavedView',
+    { ...savedView, name: 'All stories', revision: 'c'.repeat(64) },
+  ],
   [
     'queryRecords',
     {
@@ -521,6 +549,7 @@ function serve() {
         item.path
           .replace('{spaceId}', 'design')
           .replace('{projectId}', 'apollo')
+          .replace('{viewId}', savedView.id)
           .replace('{recordId}', recordId)
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
@@ -592,25 +621,28 @@ function serve() {
               ]
             : id === 'deleteProject' || id === 'voidWorkTimeEntry'
               ? [['revision', '2']]
-              : id === 'listProjectDefinitionReleases' ||
-                  id === 'getProjectWorkflowUpgrade'
-                ? [['limit', '1']]
-                : id === 'workTimeSummary'
-                  ? [['groupBy', 'member']]
-                  : id === 'listRecordLinks'
-                    ? [
-                        ['limit', '50'],
-                        ['cursor', 'a+b'],
-                      ]
-                    : id === 'listRecordComments' || id === 'listRecordHistory'
-                      ? [['cursor', 'a+b']]
-                      : id === 'listMyWork'
-                        ? [
-                            ['limit', '50'],
-                            ['sort', 'dueDate'],
-                            ['includeCompleted', 'false'],
-                          ]
-                        : [],
+              : id === 'deleteSavedView'
+                ? [['revision', savedView.lifecycleRevision]]
+                : id === 'listProjectDefinitionReleases' ||
+                    id === 'getProjectWorkflowUpgrade'
+                  ? [['limit', '1']]
+                  : id === 'workTimeSummary'
+                    ? [['groupBy', 'member']]
+                    : id === 'listRecordLinks'
+                      ? [
+                          ['limit', '50'],
+                          ['cursor', 'a+b'],
+                        ]
+                      : id === 'listRecordComments' ||
+                          id === 'listRecordHistory'
+                        ? [['cursor', 'a+b']]
+                        : id === 'listMyWork'
+                          ? [
+                              ['limit', '50'],
+                              ['sort', 'dueDate'],
+                              ['includeCompleted', 'false'],
+                            ]
+                          : [],
     )
     seen.push(id)
     const answer =
@@ -649,6 +681,7 @@ function createApi() {
     ...connectPeople(token),
     ...connectPlaces(token),
     ...connectRecordList(token),
+    ...connectSavedViews(token),
     ...connectRecords(token),
     ...connectRecycleBin(token),
     ...connectSearch(token),
@@ -832,6 +865,22 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.setProjectMember(inProject, { role: 'editor' })).toEqual(
     members[0],
   )
+  expect(await api.createSavedView('apollo', viewInput)).toEqual(savedView)
+  expect(await api.listSavedViews('apollo', signal)).toEqual([savedView])
+  expect(await api.getSavedView('apollo', savedView.id, signal)).toEqual(
+    savedView,
+  )
+  const updated = await api.updateSavedView('apollo', savedView.id, {
+    ...viewInput,
+    name: 'All stories',
+    revision: savedView.revision,
+  })
+  expect(updated).toEqual({
+    ...savedView,
+    name: 'All stories',
+    revision: 'c'.repeat(64),
+  })
+  await api.deleteSavedView('apollo', savedView.id, savedView.lifecycleRevision)
   const list = await api.queryRecords(
     'apollo',
     {

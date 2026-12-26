@@ -1,6 +1,11 @@
 import type { GridSelection } from '@aster/grid'
 import { useMessages } from '@aster/i18n/work-items'
-import { useQueue, useRefreshOf, useWindows } from '@aster/platform'
+import {
+  useQueue,
+  useRefreshOf,
+  useWindows,
+  type CancellationSignal,
+} from '@aster/platform'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type {
   RecordEdit,
@@ -101,14 +106,22 @@ export function useRecordList({
   projectId,
   type,
   question,
+  revision,
+  onUnavailable,
+  onQuickMissing,
   opened,
   readOnly,
   calendar,
+  calendarFields,
 }: {
   api: RecordsApi & RecordListApi
   projectId: string
   type: RecordType
   question: RecordQuestion
+  revision: string | undefined
+  onUnavailable: () => void
+  onQuickMissing: () => void
+  calendarFields: WorkItemDays['calendar']
   opened: string | undefined
   readOnly: boolean
   calendar: boolean
@@ -125,15 +138,36 @@ export function useRecordList({
   const [waiting, setWaiting] = useState<readonly WorkItemChange[]>([])
   const [range, setRange] = useState<CalendarRange>()
   const daysQuestion =
-    calendar && range ? forDays(question, type, range) : undefined
-  const list = useWindows<RecordRow, RecordQuestion, RecordPart>({
+    calendar && range
+      ? forDays(question, type, range, calendarFields)
+      : undefined
+  // A 403 or 404 must also mask an already displayed window.
+  async function checkView<Value>(
+    request: Promise<Value>,
+    signal: CancellationSignal,
+  ) {
+    try {
+      return await request
+    } catch (error) {
+      if (!signal.aborted && error instanceof Error) {
+        if (error.message === 'VIEW_UNAVAILABLE') onUnavailable()
+        if (error.message === 'VIEW_QUICK_FILTER_GONE') onQuickMissing()
+      }
+      throw error
+    }
+  }
+  const list = useWindows<
+    RecordRow,
+    RecordQuestion & { revision: string | undefined },
+    RecordPart
+  >({
     list: ['records', projectId, type.id],
-    question: daysQuestion ?? question,
+    question: { ...(daysQuestion ?? question), revision },
     size: windowSize,
     read: (of, offset, signal) =>
-      api.query(of, { offset, limit: windowSize }, signal),
+      checkView(api.query(of, { offset, limit: windowSize }, signal), signal),
     opened,
-    place: api.locate,
+    place: (of, id, signal) => checkView(api.locate(of, id, signal), signal),
   })
   const total = list.latest?.total ?? 0
   const statuses = statusOptions(type)
@@ -361,6 +395,12 @@ export function useRecordList({
     if (onDays && !failed && loaded < total) more()
   }, [onDays, failed, loaded, total, list.key])
   const days: WorkItemDays = {
+    calendar: calendarFields && {
+      startFieldId: fieldPrefix + calendarFields.startFieldId,
+      ...(calendarFields.endFieldId !== undefined && {
+        endFieldId: fieldPrefix + calendarFields.endFieldId,
+      }),
+    },
     items: scheduled,
     loading: !failed && (!onDays || loaded < total),
     onRangeChange: (first, last) => {

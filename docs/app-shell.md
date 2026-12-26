@@ -148,24 +148,26 @@ type PageHeaderProps = {
 
 `apps/web/src/frame.tsx` builds the frame, and `pages.tsx` lists what each address shows. See [how to add a page](architecture.md#adding-to-the-app).
 
-| Address                             | Page                                                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `/`                                 | The spaces of the member. It has no sidebar.                                                           |
-| `/inbox`                            | [The messages of the member](inbox.md). It has no sidebar.                                             |
-| `/my-work`                          | [My work](work-items.md#my-work) across projects. It has no sidebar.                                   |
-| `/members`                          | [The members of the organization](#members-of-the-organization). No sidebar.                           |
-| `/recycle-bin`                      | [Recycled spaces and projects](#recycle-bin). No sidebar.                                              |
-| `/s/<space>`                        | The projects of the space                                                                              |
-| `/s/<space>/p/<project>`            | The work item types of the project, without the hidden ones                                            |
-| `/s/<space>/p/<project>/members`    | [The members of the project](#members)                                                                 |
-| `/s/<space>/p/<project>/settings`   | [The settings of the project](project-settings.md)                                                     |
-| `/s/<space>/p/<project>/m/<module>` | [The list of a project](work-items.md#the-list-of-a-project), with an optional `?record=<item>` drawer |
-| `/s/<space>/members`                | [The members of the space](#members)                                                                   |
-| `/s/<space>/settings`               | [The settings of the space](#space-settings)                                                           |
-| `/s/<space>/audit`                  | [The log of a space](#the-log-of-a-space)                                                              |
-| `/s/<space>/p/<project>/v/…`        | The same page until the pages of views exist                                                           |
-| `/s/<space>/p/<project>/r/<item>`   | [One work item](work-items.md#the-page-of-one-item)                                                    |
+| Address                             | Page                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| `/`                                 | The spaces of the member. It has no sidebar.                                                |
+| `/inbox`                            | [The messages of the member](inbox.md). It has no sidebar.                                  |
+| `/my-work`                          | [My work](work-items.md#my-work) across projects. It has no sidebar.                        |
+| `/members`                          | [The members of the organization](#members-of-the-organization). No sidebar.                |
+| `/recycle-bin`                      | [Recycled spaces and projects](#recycle-bin). No sidebar.                                   |
+| `/s/<space>`                        | The projects of the space                                                                   |
+| `/s/<space>/p/<project>`            | The work item types of the project, without the hidden ones                                 |
+| `/s/<space>/p/<project>/members`    | [The members of the project](#members)                                                      |
+| `/s/<space>/p/<project>/settings`   | [The settings of the project](project-settings.md)                                          |
+| `/s/<space>/p/<project>/m/<module>` | [The list of a project](work-items.md#the-list-of-a-project) at its readable default or All |
+| `/s/<space>/members`                | [The members of the space](#members)                                                        |
+| `/s/<space>/settings`               | [The settings of the space](#space-settings)                                                |
+| `/s/<space>/audit`                  | [The log of a space](#the-log-of-a-space)                                                   |
+| `/s/<space>/p/<project>/v/<view>`   | [A saved list](work-items.md#saved-views) with optional quick filters                       |
+| `/s/<space>/p/<project>/r/<item>`   | [One work item](work-items.md#the-page-of-one-item)                                         |
 
+- The module and view routes share the same lazy list page. Both accept `record` for an item drawer. Changing the drawer preserves the list address. A readable default replaces the module address with the saved address. Selecting All in that module uses `?all=1` to bypass the default, including on reload. Other modules use their bare address.
+- A saved link accepts `quickFilterIds`, a comma-separated list of up to ten distinct identifiers. Only the selected IDs travel with the link. The router rejects repeats, malformed IDs, arbitrary query text and parameters from other routes. A missing or unreadable view offers All for its module, or the first available module if the server no longer identifies the type.
 - The rail starts with [search](search.md), the inbox with its unread count, My work and Spaces, in that order. The account menu holds the theme, density, "Change password" and "Sign out".
 - The sidebar shows the current space and its projects. The switcher lists every space.
 - A space or project that is missing or hidden from the member shows "This page isn’t available". The server does not say which of the two it is.

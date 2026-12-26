@@ -297,10 +297,7 @@ export function FilterToolbar({
     )
   }
   return (
-    <div
-      ref={root}
-      className="relative flex h-control-xl min-w-0 items-center gap-2"
-    >
+    <div className="relative flex h-control-xl min-w-0 items-center gap-2">
       <div
         className="invisible absolute inset-0 overflow-hidden"
         aria-hidden="true"
@@ -309,6 +306,7 @@ export function FilterToolbar({
       </div>
       <Popover.Root open={active !== null} onOpenChange={changeOpen}>
         <Toolbar.Root
+          ref={root}
           aria-label={label}
           className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap"
           onKeyDown={key}

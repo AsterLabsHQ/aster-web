@@ -1,46 +1,48 @@
-import type { CalendarScale } from '@aster/calendar'
-import type { TimelineScale } from '@aster/timeline'
-import type { CalendarDate } from '@aster/ui'
-import { useState } from 'react'
-import type { ChartPeriod } from './chart-period'
+import type { ViewSchedule } from './records/view-types'
+import type { WorkItemView } from './types'
+import { view, type View } from './view-list'
+import type { BoardContext, DaysContext } from './view-props'
 
-export type ChartLook = {
-  readonly scale: TimelineScale
-  // Without one the chart reaches from the past into the future.
-  readonly period: ChartPeriod | undefined
-  readonly barColor: 'type' | 'status'
+// Every way to look at the items, in the order of the tabs. The first one always fits.
+const all: { readonly [Id in WorkItemView]: View<Id> } = {
+  table: view(
+    'table',
+    'tabTable',
+    (context) => context,
+    () => import('./views/table-view'),
+  ),
+  gantt: view(
+    'gantt',
+    'itemsGantt',
+    (context) =>
+      context.schema.roles.schedule === undefined ? undefined : context,
+    () => import('./views/gantt-view'),
+  ),
+  board: view(
+    'board',
+    'tabBoard',
+    ({ board, ...context }): BoardContext | undefined =>
+      board && { ...context, board },
+    () => import('./views/board-view'),
+  ),
+  calendar: view(
+    'calendar',
+    'tabCalendar',
+    ({ days, ...context }): DaysContext | undefined =>
+      days &&
+      (days.calendar !== undefined ||
+        context.schema.roles.schedule !== undefined)
+        ? { ...context, days }
+        : undefined,
+    () => import('./views/calendar-view'),
+  ),
 }
 
-export type CalendarLook = {
-  readonly scale: CalendarScale
-  readonly day: CalendarDate
-}
+export const views: readonly View[] = Object.values(all)
+export const firstLook = all.table.id
+export const isCalendar = (look: WorkItemView) => look === all.calendar.id
 
-export type Look<Value> = {
-  readonly value: Value
-  readonly change: (part: Partial<Value>) => void
+// A board is a mode of its own. Only list layouts go into schedule.
+export function layoutOf(look: WorkItemView): ViewSchedule['layout'] {
+  return look === all.board.id ? undefined : look
 }
-
-function useLook<Value extends object>(first: Value): Look<Value> {
-  const [value, setValue] = useState(first)
-  return {
-    value,
-    change: (part) => {
-      setValue((old) => ({ ...old, ...part }))
-    },
-  }
-}
-
-// How a person looks at the items in the views that offer a choice. It stays when the view changes.
-export function useLooks(today: CalendarDate) {
-  return {
-    chart: useLook<ChartLook>({
-      scale: 'day',
-      period: undefined,
-      barColor: 'type',
-    }),
-    days: useLook<CalendarLook>({ scale: 'month', day: today }),
-  }
-}
-
-export type ViewLooks = ReturnType<typeof useLooks>

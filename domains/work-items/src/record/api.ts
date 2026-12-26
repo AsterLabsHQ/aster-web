@@ -165,11 +165,16 @@ export type RecordSelector =
       readonly property:
         | 'title'
         | 'number'
+        | 'type'
         | 'status'
         | 'assignee'
+        | 'created_at'
+        | 'updated_at'
         | 'start_date'
         | 'due_date'
         | 'estimate_minutes'
+        | 'state'
+        | 'sprint'
     }
 
 export type RecordCondition = RecordSelector & {
@@ -205,14 +210,29 @@ export type RecordSortKey =
   | { readonly fieldId: string }
   | {
       readonly property:
-        'title' | 'number' | 'status' | 'start_date' | 'due_date'
+        | 'title'
+        | 'number'
+        | 'status'
+        | 'created_at'
+        | 'updated_at'
+        | 'start_date'
+        | 'due_date'
+        | 'manual'
     }
-type RecordSort = RecordSortKey & { readonly direction: 'asc' | 'desc' }
+export type RecordSort = RecordSortKey & { readonly direction: 'asc' | 'desc' }
 
 // The items of a type that a list shows, and their order.
 export type RecordQuestion = {
   readonly projectId: string
   readonly typeId: string
+  readonly viewId?: string
+  readonly quickFilterIds?: string[]
+  readonly fieldIds?: string[]
+  readonly formulaSort?: {
+    readonly fieldId: string
+    readonly direction: 'asc' | 'desc'
+  }
+  readonly sort?: 'created_desc' | 'created_asc' | 'title_asc' | 'title_desc'
   // `''`: every item.
   readonly search: string
   readonly filter: RecordFilter | undefined

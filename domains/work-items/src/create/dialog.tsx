@@ -25,7 +25,8 @@ import type {
 } from '../record/api'
 import { peopleOf, toMention } from '../record/members'
 import { useFieldForm } from '../use-field-form'
-import { textOf, textValue } from '../values'
+import { datesValue, textOf, textValue } from '../values'
+import type { WorkItemDays } from '../types'
 import { describeCreateForm, titleField, toNewRecord } from './definition'
 
 export type NewItemProps = {
@@ -39,6 +40,7 @@ export type NewItemProps = {
   readonly open: boolean
   // The day where a person asked for this item in the calendar.
   readonly day?: CalendarDate | undefined
+  readonly calendarFields?: WorkItemDays['calendar']
   readonly onClose: () => void
   // `stays`: the dialog is there for the next one, and names this one itself.
   readonly onCreated: (record: RecordSnapshot, stays: boolean) => void
@@ -96,6 +98,7 @@ export function NewItemDialog({
   me,
   open,
   day,
+  calendarFields,
   onClose,
   onCreated,
   returnFocus,
@@ -138,8 +141,15 @@ export function NewItemDialog({
     setCanStart(true)
   } else if (open && canStart && day && described) {
     // Wait for the form, then let the person change or clear these dates.
-    const dates = described.startOn(day)
-    if (dates) entry.change(dates.id, dates.value)
+    if (calendarFields) {
+      const { startFieldId, endFieldId } = calendarFields
+      for (const field of entry.fields)
+        if (field.id === startFieldId || field.id === endFieldId)
+          entry.change(field.id, datesValue({ start: day, end: day }))
+    } else {
+      const dates = described.startOn(day)
+      if (dates) entry.change(dates.id, dates.value)
+    }
     setCanStart(false)
   }
   const lacking = [
