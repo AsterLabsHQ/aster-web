@@ -7,7 +7,7 @@ type Configuration = {
   types: (Bag & { id: string; fieldBindings: { fieldId: string }[] })[]
   forms: (Bag & { fields: { fieldId: string }[] })[]
   relations: Bag[]
-  workflows: (Bag & { id: string; name: string })[]
+  workflows: (Bag & { id: string; name: string; nodeFlow?: Bag })[]
 } & Bag
 
 type Release = Bag & { revision: number }

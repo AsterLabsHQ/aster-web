@@ -161,11 +161,69 @@ const status: z.ZodMiniType<
   category: z.enum(['todo', 'in_progress', 'done']),
   archiveOnEnter: z.exactOptional(z.boolean()),
 })
+const nodeFlow: z.ZodMiniType<
+  Pick<
+    Schemas['ProjectNodeFlow'],
+    'startNodeId' | 'inProgressStatusId' | 'completedStatusId'
+  > & {
+    nodes: {
+      id: string
+      name: string
+      completion?: 'any' | 'all' | 'automatic'
+      assigneeMode?: '' | 'role_linked' | 'direct' | 'role_scope'
+      roleIds?: string[]
+      milestone?: boolean
+      resourceId?: string
+      returnToNodeIds?: string[]
+    }[]
+    edges: Pick<
+      Schemas['ProjectNodeEdge'],
+      'from' | 'to' | 'condition' | 'conclusionIds' | 'otherwise'
+    >[]
+  }
+> = z.looseObject({
+  // Empty while somebody still works on it.
+  startNodeId: z.string(),
+  inProgressStatusId: z.string(),
+  completedStatusId: z.string(),
+  nodes: z
+    .array(
+      z.looseObject({
+        id,
+        name,
+        completion: z.exactOptional(z.enum(['any', 'all', 'automatic'])),
+        assigneeMode: z.exactOptional(
+          z.enum(['', 'role_linked', 'direct', 'role_scope']),
+        ),
+        roleIds: z.exactOptional(z.array(id)),
+        milestone: z.exactOptional(z.boolean()),
+        resourceId: z.exactOptional(id),
+        returnToNodeIds: z.exactOptional(z.array(id)),
+      }),
+    )
+    .check(z.maxLength(50)),
+  edges: z
+    .array(
+      z.looseObject({
+        from: id,
+        to: id,
+        condition: z.exactOptional(
+          z.looseObject({
+            fieldId: id,
+            equals: z.union([z.string(), z.boolean()]),
+          }),
+        ),
+        conclusionIds: z.exactOptional(z.array(id)),
+        otherwise: z.exactOptional(z.boolean()),
+      }),
+    )
+    .check(z.maxLength(250)),
+})
 const workflow: z.ZodMiniType<
   Pick<WorkflowSchema, 'id' | 'key' | 'name' | 'initialStatusId'> & {
     statuses: z.output<typeof status>[]
     transitions: Pick<WorkflowSchema['transitions'][number], 'from' | 'to'>[]
-    nodeFlow?: object
+    nodeFlow?: z.output<typeof nodeFlow>
   }
 > = z.looseObject({
   id,
@@ -177,7 +235,7 @@ const workflow: z.ZodMiniType<
   transitions: z
     .array(z.looseObject({ from: id, to: id }))
     .check(z.maxLength(500)),
-  nodeFlow: z.exactOptional(z.looseObject({})),
+  nodeFlow: z.exactOptional(nodeFlow),
 })
 const relation: z.ZodMiniType<
   Pick<

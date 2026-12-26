@@ -1,5 +1,6 @@
 import type { Definition, Move, Status, Workflow } from '../api'
 import { nameProblem } from '../limits'
+import { firstFlow } from '../nodes/form'
 import { keyOf } from '../new-key'
 import { typesWith } from './edit'
 import { freeMoves, isFree, mostMoves, movesAmong, unreachable } from './moves'
@@ -13,6 +14,8 @@ export type WorkflowValues = {
   // Every status can follow every other, also those that come later.
   readonly free: boolean
   readonly moves: readonly Move[]
+  // People finish its nodes, and that moves the status on.
+  readonly nodes: boolean
 }
 
 export function valuesOf(
@@ -29,8 +32,9 @@ export function valuesOf(
       initialId: fresh.at(0)?.id ?? '',
       free: true,
       moves: [],
+      nodes: false,
     }
-  const { name, statuses, transitions, initialStatusId } = workflow
+  const { name, statuses, transitions, initialStatusId, nodeFlow } = workflow
   return {
     name,
     typeIds: typesWith(definition, workflow.id).map(({ id }) => id),
@@ -38,6 +42,7 @@ export function valuesOf(
     initialId: initialStatusId,
     free: isFree(statuses, transitions),
     moves: transitions,
+    nodes: nodeFlow !== undefined,
   }
 }
 
@@ -69,7 +74,9 @@ export type WorkflowProblem = 'status' | 'unreachable' | 'moves'
 export function problemsOf(
   values: WorkflowValues,
 ): ReadonlySet<WorkflowProblem> {
-  const { statuses, initialId } = values
+  const { statuses, initialId, nodes } = values
+  // There is nothing about them in the form.
+  if (nodes) return new Set()
   const moves = movesOf(values)
   const problems = new Set<WorkflowProblem>()
   if (statuses.some((status) => nameProblem(status.name)))
@@ -99,13 +106,25 @@ export function workflowOf(
   values: WorkflowValues,
   before: Workflow | undefined,
   newId: () => string,
+  // Of the first node.
+  firstNode: string,
 ): Workflow {
   const name = values.name.trim()
   // The nodes say everything else.
   if (before?.nodeFlow) return { ...before, name }
   const id = before?.id ?? newId()
+  const start = before ?? { id, key: keyOf('workflow', id) }
+  if (values.nodes)
+    return {
+      ...start,
+      name,
+      initialStatusId: values.initialId,
+      statuses: values.statuses,
+      transitions: [],
+      nodeFlow: firstFlow(values.statuses, firstNode, newId),
+    }
   return {
-    ...(before ?? { id, key: keyOf('workflow', id) }),
+    ...start,
     name,
     initialStatusId: values.initialId,
     statuses: values.statuses.map((status) =>

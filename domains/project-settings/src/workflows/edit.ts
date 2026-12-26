@@ -28,6 +28,10 @@ const giveTo = (
   typeIds: ReadonlySet<string>,
 ) => types.map((type) => bind(type, workflowId, typeIds.has(type.id)))
 
+// Its nodes may have changed since the person opened the form, which only names it.
+const renewed = (before: Workflow, next: Workflow) =>
+  before.nodeFlow ? { ...before, name: next.name } : next
+
 // Adds the workflow or takes the place of the one with its id, for exactly these types.
 export function putWorkflow(
   definition: Definition,
@@ -38,7 +42,9 @@ export function putWorkflow(
   return {
     ...definition,
     workflows: workflows.some(({ id }) => id === workflow.id)
-      ? workflows.map((one) => (one.id === workflow.id ? workflow : one))
+      ? workflows.map((one) =>
+          one.id === workflow.id ? renewed(one, workflow) : one,
+        )
       : [...workflows, workflow],
     types: giveTo(types, workflow.id, typeIds),
   }

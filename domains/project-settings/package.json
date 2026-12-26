@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@aster/i18n": "workspace:*",
+    "@aster/node-flow": "workspace:*",
     "@aster/platform": "workspace:*",
     "@aster/ui": "workspace:*",
     "react": "catalog:"

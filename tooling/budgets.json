@@ -10,7 +10,7 @@
       "en": "../../packages/i18n/src/en-later.ts",
       "zh-CN": "../../packages/i18n/src/zh-CN-later.ts"
     },
-    "laterKiB": 12,
+    "laterKiB": 14,
     "jsKiB": 271,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
@@ -131,7 +131,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 82,
+      "jsKiB": 84,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -193,10 +193,22 @@
     },
     "../../domains/project-settings/src/workflows/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 14,
+      "jsKiB": 16,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
+      }
+    },
+    "../../domains/project-settings/src/nodes/panel.tsx": {
+      "parent": "../../domains/project-settings/src/workflows/section.tsx",
+      "jsKiB": 20,
+      "owners": ["domains/project-settings", "packages/node-flow"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/select",
+          "@base-ui/react/switch"
+        ]
       }
     },
     "src/settings.tsx": {

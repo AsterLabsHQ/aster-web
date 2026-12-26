@@ -1,7 +1,6 @@
-import { useMessages } from '@aster/i18n/project-settings'
-import { defer, useDeferred } from '@aster/platform'
-import { EmptyState, PlaceSkeleton } from '@aster/ui'
+import { defer } from '@aster/platform'
 import type { ComponentType } from 'react'
+import { Later } from './later'
 import type { SectionProps } from './section-props'
 
 // A section that loads when somebody opens it, so another one adds nothing to the page.
@@ -10,12 +9,9 @@ export function laterSection(
 ): ComponentType<SectionProps> {
   const deferred = defer(bring)
   return function LaterSection({ api, projectId, settings, save, restore }) {
-    const t = useMessages()
-    const answer = useDeferred(deferred)
-    switch (answer.state) {
-      case 'ready': {
-        const { value: Content } = answer
-        return (
+    return (
+      <Later deferred={deferred}>
+        {(Content) => (
           <Content
             api={api}
             projectId={projectId}
@@ -23,20 +19,8 @@ export function laterSection(
             save={save}
             restore={restore}
           />
-        )
-      }
-      case 'loading':
-        return <PlaceSkeleton label={t('placesLoading')} />
-      case 'failed':
-        return (
-          <EmptyState
-            level={2}
-            icon="CircleAlert"
-            title={t('placesFailed')}
-            description={t('invitationFailedDetail')}
-            action={{ label: t('drawerRetry'), onClick: answer.onRetry }}
-          />
-        )
-    }
+        )}
+      </Later>
+    )
   }
 }

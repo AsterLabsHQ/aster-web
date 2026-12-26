@@ -66,14 +66,20 @@ const values = valuesOf(definition, strict, [])
 
 it('changes nothing when somebody only opens and saves a workflow', () => {
   expect(values).toMatchObject({ free: false, typeIds: ['story', 'bug'] })
-  expect(workflowOf(values, strict, ids.newId)).toEqual(strict)
+  expect(workflowOf(values, strict, ids.newId, 'Start')).toEqual(strict)
   const nodes: Workflow = {
     ...strict,
     transitions: [],
-    nodeFlow: { nodes: [] },
+    nodeFlow: {
+      startNodeId: 'plan',
+      inProgressStatusId: 'doing',
+      completedStatusId: 'closed',
+      nodes: [{ id: 'plan', name: 'Plan' }],
+      edges: [],
+    },
   }
   const renamed = { ...valuesOf(definition, nodes, []), name: ' Nodes ' }
-  expect(workflowOf(renamed, nodes, ids.newId)).toEqual({
+  expect(workflowOf(renamed, nodes, ids.newId, 'Start')).toEqual({
     ...nodes,
     name: 'Nodes',
   })
@@ -81,7 +87,12 @@ it('changes nothing when somebody only opens and saves a workflow', () => {
 
 it('starts a workflow with free moves and gives it to types', () => {
   const fresh = valuesOf(definition, undefined, [open, closed])
-  const made = workflowOf({ ...fresh, name: 'Quick' }, undefined, ids.newId)
+  const made = workflowOf(
+    { ...fresh, name: 'Quick' },
+    undefined,
+    ids.newId,
+    'Start',
+  )
   expect(made).toMatchObject({
     id: 'new',
     initialStatusId: 'open',
@@ -128,6 +139,7 @@ it('drops what belongs to a status that goes', () => {
     { ...next, initialId: 'closed' },
     strict,
     ids.newId,
+    'Start',
   )
   expect(swapped.statuses).toEqual([doing, status('closed', 'done')])
 })
@@ -145,4 +157,51 @@ it('says what the server would refuse', () => {
   expect(problemsOf({ ...withStatuses(values, many), free: true })).toEqual(
     new Set(['moves']),
   )
+})
+
+it('starts a workflow of nodes with one that anybody can own', () => {
+  const values = {
+    ...valuesOf(definition, undefined, [open, doing, closed]),
+    name: 'Steps',
+    nodes: true,
+  }
+  const made = workflowOf(values, undefined, ids.newId, 'Start')
+  expect(made).toEqual({
+    id: 'new',
+    key: 'workflow_new',
+    name: 'Steps',
+    initialStatusId: 'open',
+    statuses: [open, doing, closed],
+    transitions: [],
+    nodeFlow: {
+      startNodeId: 'new',
+      inProgressStatusId: 'doing',
+      completedStatusId: 'closed',
+      nodes: [
+        {
+          id: 'new',
+          name: 'Start',
+          completion: 'any',
+          assigneeMode: 'direct',
+          roleIds: [],
+        },
+      ],
+      edges: [],
+    },
+  })
+  // Somebody else may have added a node while the form was open.
+  const [node] = made.nodeFlow?.nodes ?? []
+  const newer = {
+    ...made,
+    ...(made.nodeFlow &&
+      node && {
+        nodeFlow: { ...made.nodeFlow, nodes: [node, { ...node, id: 'two' }] },
+      }),
+  }
+  const next = putWorkflow(
+    { ...definition, workflows: [newer] },
+    { ...made, name: 'Phases' },
+    new Set(),
+  )
+  expect(next.workflows).toEqual([{ ...newer, name: 'Phases' }])
 })

@@ -2,7 +2,6 @@ import { useMessages } from '@aster/i18n/project-settings'
 import {
   ActionList,
   Button,
-  ConfirmDialog,
   EmptyState,
   MenuItem,
   SearchField,
@@ -11,10 +10,9 @@ import {
 } from '@aster/ui'
 import type { IconName } from '@aster/ui/icons'
 import { useState, type ReactNode } from 'react'
-import type { Definition, Refusal } from './api'
 import { changesOf } from './changes'
-import { refusalText } from './refusal-text'
 import type { SectionProps } from './section-props'
+import { useRemoval, type Removal } from './use-removal'
 
 type Part = { readonly id: string; readonly name: string }
 
@@ -25,6 +23,14 @@ export type PartDialogProps<Item> = {
   readonly published: boolean
   readonly onClose: () => void
 } & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>
+
+type Inside = {
+  readonly show: string
+  readonly hide: string
+  // The name of the button, which stays when the row opens.
+  readonly label: string
+  readonly content: ReactNode
+}
 
 type Opened<Item> = Pick<FormDialogProps, 'open' | 'returnFocus'> & {
   readonly item: Item | undefined
@@ -40,6 +46,7 @@ export function PartList<Item extends Part>({
   items,
   published,
   lookOf,
+  insideOf,
   removal,
   save,
   renderDialog,
@@ -56,37 +63,37 @@ export function PartList<Item extends Part>({
     readonly kind: string
     readonly detail: string
   }
-  readonly removal: {
-    readonly drop: (definition: Definition, id: string) => Definition
-    readonly detail: string
-    // Something else in the project needs it.
-    readonly refused: string
-  }
+  readonly removal: Removal
+  // What some parts are made of, such as the nodes of a workflow. It opens below the row.
+  readonly insideOf?: (item: Item) => Inside | undefined
   readonly renderDialog: (dialog: PartDialogProps<Item>) => ReactNode
 } & Pick<SectionProps, 'save'>) {
   const t = useMessages()
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState<Opened<Item>>()
-  const [removed, setRemoved] = useState<{ item: Item; open: boolean }>()
-  const [removing, setRemoving] = useState(false)
-  const [refusal, setRefusal] = useState<Refusal>()
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const changes = changesOf(published, items)
   const part = query.trim().toLocaleLowerCase()
   const found = items.filter(({ name }) =>
     name.toLocaleLowerCase().includes(part),
   )
-  async function remove(item: Item) {
-    setRemoving(true)
-    setRefusal(undefined)
-    const result = await save((now) => removal.drop(now, item.id))
-    setRemoving(false)
-    if (typeof result === 'string') setRefusal(result)
-    else setRemoved({ item, open: false })
+  const { ask, dialog: asking } = useRemoval(removal, save)
+  function toggle(id: string) {
+    setOpened((now) => {
+      const next = new Set(now)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
   }
   function rowOf(item: Item) {
     const { id, name } = item
     const { icon, kind, detail } = lookOf(item)
     const change = changes.get(id)
+    const inside = insideOf?.(item)
+    const open = opened.has(id)
+    function edit() {
+      setDialog({ open: true, item })
+    }
     return {
       id,
       name,
@@ -96,23 +103,35 @@ export function PartList<Item extends Part>({
           ? kind
           : t(change === 'added' ? 'fieldAdded' : 'fieldUpdated', { kind }),
       detail,
-      actionLabel: t('fieldChange'),
-      actionAriaLabel: t('fieldEdit', { name }),
-      onAction: () => {
-        setDialog({ open: true, item })
-      },
+      ...(inside
+        ? {
+            actionLabel: open ? inside.hide : inside.show,
+            actionAriaLabel: inside.label,
+            actionExpanded: open,
+            onAction: () => {
+              toggle(id)
+            },
+            panel: open && inside.content,
+          }
+        : {
+            actionLabel: t('fieldChange'),
+            actionAriaLabel: t('fieldEdit', { name }),
+            onAction: edit,
+          }),
       menu: {
         label: t('fieldMore', { name }),
         items: (
-          <MenuItem
-            tone="destructive"
-            onSelect={() => {
-              setRefusal(undefined)
-              setRemoved({ item, open: true })
-            }}
-          >
-            {t('panelRemoveItem')}
-          </MenuItem>
+          <>
+            {inside && <MenuItem onSelect={edit}>{t('fieldChange')}</MenuItem>}
+            <MenuItem
+              tone="destructive"
+              onSelect={() => {
+                ask(item)
+              }}
+            >
+              {t('panelRemoveItem')}
+            </MenuItem>
+          </>
         ),
       },
     }
@@ -166,30 +185,7 @@ export function PartList<Item extends Part>({
             setDialog(undefined)
           },
         })}
-      {removed && (
-        <ConfirmDialog
-          tone="destructive"
-          open={removed.open}
-          onOpenChange={() => {
-            setRemoved({ ...removed, open: false })
-          }}
-          title={t('fieldRemove', { name: removed.item.name })}
-          description={removal.detail}
-          confirmLabel={t('panelRemoveItem')}
-          cancelLabel={t('stepCancel')}
-          pending={removing ? t('memberSaving') : undefined}
-          error={
-            refusal &&
-            (refusal === 'refused' ? removal.refused : refusalText(t, refusal))
-          }
-          onConfirm={() => {
-            void remove(removed.item)
-          }}
-          onClosed={() => {
-            setRemoved(undefined)
-          }}
-        />
-      )}
+      {asking}
     </>
   )
 }

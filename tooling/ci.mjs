@@ -301,7 +301,7 @@ const dependencies = {
   timeline: ['grid', 'tokens', 'ui'],
   identity: ['i18n', 'platform', 'ui'],
   inbox: ['i18n', 'platform', 'ui'],
-  'project-settings': ['i18n', 'platform', 'ui'],
+  'project-settings': ['i18n', 'node-flow', 'platform', 'ui'],
   search: ['i18n', 'platform', 'ui'],
   spaces: ['i18n', 'platform', 'ui'],
   ui: ['tokens'],
