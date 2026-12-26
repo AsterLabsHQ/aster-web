@@ -11,7 +11,7 @@ import { hoursOf } from '../fields/numbers'
 import { mostDays } from '../people/api'
 import type { PeopleChartContext } from '../people/chart-context'
 import { projectHues, type Lane, type LaneBar } from '../people/lanes'
-import { PeriodControl, ZoomSlider } from './chart-toolbar'
+import { PeriodControl, ZoomSlider } from './chart-controls'
 import { useTicks } from './ticks'
 import { useCount } from './use-count'
 

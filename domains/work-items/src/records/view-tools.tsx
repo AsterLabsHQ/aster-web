@@ -19,7 +19,7 @@ import { useViewWrites, type ViewCommand } from './use-views'
 import {
   canCopyView,
   canEditQuickFilters,
-  canSaveGrouping,
+  canSaveScale,
   canSaveView,
   changedView,
   editView,
@@ -114,9 +114,10 @@ export function useViewTools(
   const base = edit?.base ?? current
   const draft = edit?.draft ?? openView(type, base)
   const dirty = base !== undefined && changedView(type, base, draft)
+  // Also a list without a view has a filter or a scale to keep.
+  const touched = JSON.stringify(draft) !== JSON.stringify(openView(type, base))
   const conflict = failure === 'stale' || base?.revision !== current?.revision
-  const canStoreGroup = canSaveGrouping(type, draft)
-  const groupHint = canStoreGroup ? undefined : t('savedGroupUnsupported')
+  const scaleHint = canSaveScale(draft) ? undefined : t('savedScaleUnsupported')
   const editable = base?.scope !== 'fixed'
   const canSave =
     current !== undefined &&
@@ -124,8 +125,7 @@ export function useViewTools(
     current.canEdit &&
     !conflict &&
     canSaveView(type, base, draft)
-  const canCopy =
-    canStoreGroup && base !== undefined && canCopyView(base, draft)
+  const canCopy = base !== undefined && canCopyView(base, draft)
   const showMenu =
     current !== undefined &&
     editable &&
@@ -192,7 +192,7 @@ export function useViewTools(
         next === 'save')
     )
       setEdit({ base: current, draft })
-    if (next === undefined && !dirty && !conflict && panel !== 'menu')
+    if (next === undefined && !touched && !conflict && panel !== 'menu')
       setEdit((latest) => (latest === edit ? undefined : latest))
     if (panel === 'menu' && next === undefined) {
       setPanel((shown) => (shown === 'menu' ? undefined : shown))
@@ -327,7 +327,6 @@ export function useViewTools(
     change,
     bar,
     question: viewQuestion(projectId, type, base, draft, chosen),
-    groupHint,
     onQuickMissing: lostQuick,
     dialog: panel !== 'menu' && editing,
     trailing: (
@@ -362,7 +361,7 @@ export function useViewTools(
             }}
           />
         )}
-        {!base && canStoreGroup && (
+        {!base && (
           <Button
             size="sm"
             variant="ghost"
@@ -399,7 +398,7 @@ export function useViewTools(
             label={t('savedViews')}
             icon={notice.icon}
             text={dirty && !conflict ? messages.dirty.text : notice.text}
-            detail={notice.detail ?? groupHint}
+            detail={notice.detail ?? scaleHint}
             error={
               conflict && readFailed ? (
                 <ErrorMessage>{t('recordFailed')}</ErrorMessage>

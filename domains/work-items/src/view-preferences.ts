@@ -1,45 +1,22 @@
-import type { CalendarScale } from '@aster/calendar'
-import type { TimelineScale } from '@aster/timeline'
 import type { CalendarDate } from '@aster/ui'
 import { useState } from 'react'
 import type { ChartPeriod } from './chart-period'
 
-export type ChartLook = {
-  readonly scale: TimelineScale
-  // Without one the chart reaches from the past into the future.
+type Looks = {
+  // The dates of the chart. Without them it reaches from the past into the future.
   readonly period: ChartPeriod | undefined
-  readonly barColor: 'type' | 'status'
-}
-
-type CalendarLook = {
-  readonly scale: CalendarScale
+  // The day around which the calendar stands.
   readonly day: CalendarDate
 }
 
-export type Look<Value> = {
-  readonly value: Value
-  readonly change: (part: Partial<Value>) => void
-}
-
-function useLook<Value extends object>(first: Value): Look<Value> {
-  const [value, setValue] = useState(first)
+// Where a person looks. It stays when the view changes, and no view saves it.
+export function useLooks(today: CalendarDate) {
+  const [value, setValue] = useState<Looks>({ period: undefined, day: today })
   return {
-    value,
-    change: (part) => {
+    ...value,
+    change: (part: Partial<Looks>) => {
       setValue((old) => ({ ...old, ...part }))
     },
-  }
-}
-
-// How a person looks at the items in the views that offer a choice. It stays when the view changes.
-export function useLooks(today: CalendarDate) {
-  return {
-    chart: useLook<ChartLook>({
-      scale: 'day',
-      period: undefined,
-      barColor: 'type',
-    }),
-    days: useLook<CalendarLook>({ scale: 'month', day: today }),
   }
 }
 

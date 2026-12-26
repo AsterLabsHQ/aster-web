@@ -55,8 +55,6 @@ export type ViewToolbarProps = {
   readonly dates: ViewDates
   readonly maxConditions: number
   readonly singleGroup?: boolean | undefined
-  // Stands below the grouping.
-  readonly groupHint?: string | undefined
   readonly busy?: boolean | undefined
   readonly trailing?: ReactNode
 }
@@ -151,7 +149,6 @@ export function ViewToolbar({
   dates,
   maxConditions,
   singleGroup,
-  groupHint,
   busy,
   labels,
   trailing,
@@ -295,7 +292,6 @@ export function ViewToolbar({
             key={session.generation}
             mode={mode}
             singleGroup={singleGroup}
-            groupHint={groupHint}
             fields={fields}
             labels={labels}
             query={current}

@@ -1,5 +1,10 @@
 import type { CancellationSignal } from '@aster/platform'
-import type { RecordFilter, RecordQuestion, RecordSort } from '../record/api'
+import type {
+  RecordFilter,
+  RecordGroupBy,
+  RecordQuestion,
+  RecordSort,
+} from '../record/api'
 
 export type ViewQuickFilter = {
   readonly id: string
@@ -25,6 +30,8 @@ export type ViewSchedule = {
     readonly assigneeIds?: readonly string[]
     readonly scheduled?: boolean
   }
+  readonly zoom?: 'day' | 'week' | 'month' | 'quarter' | 'year'
+  readonly colorBy?: RecordGroupBy
 }
 
 type ViewFields = Pick<RecordQuestion, 'formulaSort'> & {
@@ -34,7 +41,9 @@ type ViewFields = Pick<RecordQuestion, 'formulaSort'> & {
   readonly search?: string
   readonly statusId?: string
   readonly assigneeId?: string
+  // Another way to group a board, by a select field. A view has only one of the two.
   readonly groupFieldId?: string
+  readonly groupBy?: RecordGroupBy
   readonly columns?: readonly string[]
   readonly filter?: RecordFilter
   readonly fieldSorts?: RecordSort[]

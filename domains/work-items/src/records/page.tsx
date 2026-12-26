@@ -218,6 +218,10 @@ export function RecordListPage({
           onViewChange: (look) => {
             change({ ...draft, look })
           },
+          display: draft.display,
+          onDisplayChange: (display) => {
+            change({ ...draft, display })
+          },
           query,
           onQueryChange: (next) => {
             change({ ...draft, query: next })
@@ -228,7 +232,6 @@ export function RecordListPage({
           board: list.board,
           days: list.days,
           rules: list.rules,
-          groupHint: tools.groupHint,
           onBulkChange: readOnly ? undefined : list.changeAll,
           onCreate: readOnly ? undefined : create,
         }}

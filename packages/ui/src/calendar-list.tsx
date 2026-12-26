@@ -18,7 +18,7 @@ export type CalendarListItem = {
   readonly title: string
   readonly type: WorkItemType
   readonly dates: string
-  readonly status?:
+  readonly color?:
     { readonly label: string; readonly hue: OptionHue } | undefined
 }
 
@@ -56,7 +56,7 @@ export function CalendarDayList<Payload>({
         {all.length === 0 && (
           <p className="text-body text-muted-foreground">{emptyText}</p>
         )}
-        {all.map(({ id, title, type, dates, status }) => (
+        {all.map(({ id, title, type, dates, color }) => (
           <BaseButton
             key={id}
             type="button"
@@ -71,10 +71,10 @@ export function CalendarDayList<Payload>({
               <span className="truncate text-body">{title}</span>
               <span className="flex items-center gap-1.5 text-caption text-muted-foreground">
                 {dates}
-                {status && (
+                {color && (
                   <>
-                    <StatusDot hue={status.hue} />
-                    <span className="min-w-0 truncate">{status.label}</span>
+                    <StatusDot hue={color.hue} />
+                    <span className="min-w-0 truncate">{color.label}</span>
                   </>
                 )}
               </span>

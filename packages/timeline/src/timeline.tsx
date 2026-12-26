@@ -126,7 +126,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     scheduling,
     calendar,
     onOpen: openItem,
-    barColor,
   } = props
   const proposal = scheduling?.proposal
   const prefix = useId()
@@ -500,7 +499,6 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         formatCount,
         selectBar: onSelect,
         openItem: openItem && onOpenRow,
-        barColor,
       }
       return {
         marker:

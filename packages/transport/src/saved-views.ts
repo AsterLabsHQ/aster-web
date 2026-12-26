@@ -18,6 +18,7 @@ import {
   recordFilter,
   type Filter,
 } from './record-criteria'
+import { recordGroupBy } from './record-query'
 
 const columns = z.array(id).check(z.maxLength(84), z.refine(distinct))
 const nodeFilter = z.strictObject({
@@ -54,6 +55,8 @@ const schedule = z.strictObject({
   nodeFilter: z.exactOptional(nodeFilter),
   showTasks: z.exactOptional(z.boolean()),
   showDependencies: z.exactOptional(z.boolean()),
+  zoom: z.exactOptional(z.enum(['day', 'week', 'month', 'quarter', 'year'])),
+  colorBy: z.exactOptional(recordGroupBy),
 }) satisfies z.ZodMiniType<Schedule>
 
 type QuickFilter = Omit<Schemas['ViewQuickFilter'], 'filter'> & {
@@ -79,6 +82,7 @@ const settings = {
   statusId: z.exactOptional(id),
   assigneeId: z.exactOptional(id),
   groupFieldId: z.exactOptional(id),
+  groupBy: z.exactOptional(recordGroupBy),
   columns: z.exactOptional(z.array(id)),
   schedule: z.exactOptional(schedule),
   filter: z.exactOptional(recordFilter),
@@ -128,7 +132,8 @@ const view = z
         (item.mode !== 'list' || (item.schedule?.levels?.length ?? 0) === 0) &&
         (item.mode !== 'board' || item.schedule === undefined) &&
         (item.formulaSort === undefined ||
-          (item.fieldSorts?.length ?? 0) === 0),
+          (item.fieldSorts?.length ?? 0) === 0) &&
+        (item.groupBy === undefined || item.groupFieldId === undefined),
     ),
   ) satisfies z.ZodMiniType<Projection>
 const views = z.object({
@@ -149,6 +154,7 @@ type Fields<Value> = Omit<Value, 'schedule'> & { schedule?: Schedule }
 function validList(input: Fields<Schemas['SavedViewWritableFields']>) {
   return (
     (input.fieldSorts === undefined || input.formulaSort === undefined) &&
+    (input.groupBy === undefined || input.groupFieldId === undefined) &&
     (input.mode !== 'board' || input.schedule === undefined) &&
     (input.schedule?.levels?.length ?? 0) === 0
   )

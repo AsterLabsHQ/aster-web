@@ -181,6 +181,19 @@ export function TimelineFrame({
                       </span>
                     </div>
                   )}
+                {activePayload.colorFieldLabel !== undefined &&
+                  activePayload.colorLabel !== undefined &&
+                  activePayload.colorHue !== undefined && (
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="shrink-0 text-muted-foreground">
+                        {activePayload.colorFieldLabel}
+                      </span>
+                      <span className="inline-flex min-w-0 items-center justify-end gap-1.5 text-end wrap-anywhere text-foreground">
+                        <StatusDot hue={activePayload.colorHue} />
+                        <span>{activePayload.colorLabel}</span>
+                      </span>
+                    </div>
+                  )}
                 {activePayload.countFieldLabel !== undefined &&
                   activePayload.countValue !== undefined && (
                     <div className="flex items-start justify-between gap-2">

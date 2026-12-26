@@ -73,6 +73,12 @@ export function groupBy(
   return field && groupable(field.kind) ? { fieldId: field.id } : undefined
 }
 
+// The field in the toolbar for a grouping of the server.
+export function groupedField(by: RecordGroupBy) {
+  if ('fieldId' in by) return fieldPrefix + by.fieldId
+  return by.property === 'assignee' ? task.owner : by.property
+}
+
 // One bucket narrows the original question, including a saved view and its quick filters.
 export function inGroup(
   question: RecordQuestion,

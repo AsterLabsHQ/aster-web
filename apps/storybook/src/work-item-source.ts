@@ -200,6 +200,7 @@ export function useWorkItemSource(
   const { schema, people } = useSchema(type)
   const [items, setItems] = useItems(type, schema, people, today)
   const [view, setView] = useState(initial.view)
+  const [display, setDisplay] = useState<WorkItemsSource['display']>({})
   const [query, setQuery] = useState<ViewQuery>({
     text: '',
     filter: { match: 'all', items: [] },
@@ -520,6 +521,8 @@ export function useWorkItemSource(
     schema,
     view,
     onViewChange: setView,
+    display,
+    onDisplayChange: setDisplay,
     query,
     onQueryChange: setQuery,
     busy: query !== answer.query,

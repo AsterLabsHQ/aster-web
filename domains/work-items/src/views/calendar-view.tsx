@@ -8,14 +8,18 @@ import { Tab, TabList, Tabs } from '@aster/ui'
 import { useCalendarLabels } from '../calendar-labels'
 import { useDateLabels } from '../dates'
 import type { WorkItem } from '../types'
-import { currentStatus, type DaysContext } from '../view-props'
+import { calendarScale, itemColor, statusColor } from '../view-display'
+import type { DaysContext } from '../view-props'
+import { ColorMenu } from './color-menu'
 import { scheduleOf } from './schedule'
 
 type Create = NonNullable<CalendarProps['onCreate']>
 
 export default function CalendarView({ context }: { context: DaysContext }) {
-  const { days, looks, locale, today, onCreate } = context
-  const { scale, day } = looks.days.value
+  const { days, looks, locale, today, onCreate, schema } = context
+  const { display, onDisplayChange } = context
+  const scale = calendarScale(display)
+  const color = display.color ?? statusColor
   const t = useMessages()
   const labels = useCalendarLabels(locale, today)
   const { weekStartsOn } = useDateLabels(locale)
@@ -30,7 +34,7 @@ export default function CalendarView({ context }: { context: DaysContext }) {
         id,
         title,
         type,
-        status: currentStatus(item, context),
+        color: itemColor(item, context, color),
         editable: schedule.editable(item),
         pending: schedule.pending(item),
       },
@@ -47,9 +51,9 @@ export default function CalendarView({ context }: { context: DaysContext }) {
       calendar={context.calendar}
       labels={labels}
       scale={scale}
-      day={day}
+      day={looks.day}
       onDayChange={(next) => {
-        looks.days.change({ day: next })
+        looks.change({ day: next })
       }}
       items={days.items.flatMap(shown)}
       loading={days.loading}
@@ -59,19 +63,28 @@ export default function CalendarView({ context }: { context: DaysContext }) {
       onReschedule={schedule.save}
       onCreate={onCreate && create}
       toolbar={
-        <Tabs
-          variant="segmented"
-          value={scale}
-          onValueChange={(next) => {
-            if (next === 'month' || next === 'week')
-              looks.days.change({ scale: next })
-          }}
-        >
-          <TabList label={t('itemsScale')}>
-            <Tab value="month">{t('timelineScaleMonth')}</Tab>
-            <Tab value="week">{t('timelineScaleWeek')}</Tab>
-          </TabList>
-        </Tabs>
+        <>
+          <Tabs
+            variant="segmented"
+            value={scale}
+            onValueChange={(next) => {
+              if (next === 'month' || next === 'week')
+                onDisplayChange({ ...display, scale: next })
+            }}
+          >
+            <TabList label={t('itemsScale')}>
+              <Tab value="month">{t('timelineScaleMonth')}</Tab>
+              <Tab value="week">{t('timelineScaleWeek')}</Tab>
+            </TabList>
+          </Tabs>
+          <ColorMenu
+            schema={schema}
+            color={color}
+            onChange={(next) => {
+              onDisplayChange({ ...display, color: next })
+            }}
+          />
+        </>
       }
       focusRef={context.focusRef}
     />

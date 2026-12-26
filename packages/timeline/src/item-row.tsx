@@ -91,7 +91,6 @@ type Props = {
   formatCount: TimelineItemProps<never>['formatCount']
   selectBar: (index: number, bar: LayoutBar) => void
   openItem: ((id: string) => void) | undefined
-  barColor: TimelineItemProps<never>['barColor']
   rangeStart: CalendarDate
   rangeEnd: CalendarDate
   dayWidth: number
@@ -141,7 +140,6 @@ export const ItemRow = memo(function ItemRow({
   formatCount,
   selectBar,
   openItem,
-  barColor,
   rangeStart,
   rangeEnd,
   dayWidth,
@@ -349,7 +347,7 @@ export const ItemRow = memo(function ItemRow({
           typeHue={bar.typeHue}
           nodeLabel={bar.node?.label}
           nodeHue={bar.node?.hue}
-          fill={barColor === 'status' ? bar.node?.hue : undefined}
+          fill={bar.color?.hue}
           trailingCount={bar.trailingCount}
           formatCount={formatCount}
           tier={tier}

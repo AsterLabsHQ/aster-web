@@ -7,7 +7,7 @@ import { task } from '../../domains/work-items/src/record/definition'
 import { forDays } from '../../domains/work-items/src/records/question'
 import {
   canCopyView,
-  canSaveGrouping,
+  canSaveScale,
   canEditQuickFilters,
   canSaveView,
   changedView,
@@ -608,7 +608,7 @@ test('a board saves its select field and project order without list schedule set
   const saved = savedDraft(draft)
   expect(saved).toMatchObject({
     mode: 'board',
-    groupFieldId: 'priority',
+    groupBy: { fieldId: 'priority' },
     fieldSorts: [{ property: 'manual', direction: 'asc' }],
   })
   expect(saved).not.toHaveProperty('schedule')
@@ -627,6 +627,10 @@ test('a board saves its select field and project order without list schedule set
     visibility: 'private',
     typeId: type.id,
     revision: saved.revision,
+    replaceCriteria: true,
+    descending: false,
+    groupBy: { property: 'status' },
+    fieldSorts: [{ property: 'manual', direction: 'asc' }],
   })
   const sorted: ViewState = {
     ...draft,
@@ -636,27 +640,131 @@ test('a board saves its select field and project order without list schedule set
     },
   }
   expect(editView(type, saved, sorted, 'Sorted')).toMatchObject({
-    groupFieldId: 'priority',
+    groupBy: { fieldId: 'priority' },
     fieldSorts: [{ property: 'title', direction: 'asc' }],
     replaceCriteria: true,
   })
   expect(isSorted(type, saved, sorted)).toBe(true)
 })
 
-test('unsupported saved groupings cannot drop their field or masquerade as status', () => {
-  const first = openView(type)
-  for (const [look, field] of [
-    ['board', 'type'],
-    ['board', 'field/flag'],
-    ['board', 'field/color'],
-    ['board', 'field/team'],
-    ['board', 'field/topics'],
-    ['table', 'field/priority'],
-  ] as const) {
-    const draft = { ...first, look, query: { ...first.query, group: [field] } }
-    expect(canSaveGrouping(type, draft)).toBe(false)
-    expect(newView(type, undefined, draft, 'Test', 'shared')).toBeUndefined()
+test('lists and boards keep every grouping of the toolbar', () => {
+  const tasks = { ...type, isTask: true }
+  for (const look of ['table', 'gantt', 'board'] as const)
+    for (const [field, groupBy] of [
+      ['status', { property: 'status' }],
+      ['type', { property: 'type' }],
+      [task.owner, { property: 'assignee' }],
+      ['field/priority', { fieldId: 'priority' }],
+      ['field/color', { fieldId: 'color' }],
+      ['field/team', { fieldId: 'team' }],
+      ['field/topics', { fieldId: 'topics' }],
+      ['field/flag', { fieldId: 'flag' }],
+    ] as const) {
+      const first = openView(tasks)
+      const draft = {
+        ...first,
+        look,
+        query: { ...first.query, group: [field] },
+      }
+      const saved = savedDraft(draft, tasks)
+      expect(saved).toMatchObject({ groupBy })
+      expect(openView(tasks, saved)).toEqual(draft)
+      expect(changedView(tasks, saved, draft)).toBe(false)
+      const plain = { ...draft, query: { ...draft.query, group: [] } }
+      if (look === 'board' && field === 'status') {
+        expect(changedView(tasks, saved, plain)).toBe(false)
+        continue
+      }
+      // The server only forgets a grouping when an edit replaces the view.
+      const cleared = editView(tasks, saved, plain, saved.name)
+      expect(cleared).toMatchObject({ replaceCriteria: true })
+      expect(cleared).not.toHaveProperty('groupBy')
+      const reader = { ...saved, canReplaceCriteria: false }
+      expect(canSaveView(tasks, reader, plain)).toBe(false)
+    }
+})
+
+test('a view keeps its scale and its color', () => {
+  const first = { ...openView(type), look: 'gantt' as const }
+  const draft = {
+    ...first,
+    display: { scale: 'quarter' as const, color: 'field/priority' },
   }
+  const saved = savedDraft(draft)
+  expect(saved.schedule).toEqual({
+    layout: 'gantt',
+    zoom: 'quarter',
+    colorBy: { fieldId: 'priority' },
+  })
+  expect(openView(type, saved)).toEqual(draft)
+  const plain = { ...draft, display: { scale: 'week' as const } }
+  expect(changedView(type, saved, plain)).toBe(true)
+  const cleared = editView(type, saved, plain, saved.name)
+  expect(cleared).toMatchObject({ replaceCriteria: true })
+  expect(cleared?.schedule).toEqual({ layout: 'gantt', zoom: 'week' })
+  // Another scale or color needs no right to replace the criteria.
+  const reader = { ...saved, canReplaceCriteria: false }
+  expect(canSaveView(type, reader, plain)).toBe(false)
+  const status = {
+    ...draft,
+    display: { scale: 'day' as const, color: 'status' },
+  }
+  const edit = editView(type, reader, status, saved.name)
+  expect(edit).not.toHaveProperty('replaceCriteria')
+  expect(edit?.schedule).toEqual({
+    layout: 'gantt',
+    zoom: 'day',
+    colorBy: { property: 'status' },
+  })
+  // A list without days has no scale. Its first one needs the right to replace.
+  const list = savedDraft(openView(type))
+  expect(canSaveView(type, { ...list, canReplaceCriteria: false }, draft)).toBe(
+    false,
+  )
+  expect(editView(type, list, draft, 'Plan')).toMatchObject({
+    replaceCriteria: true,
+  })
+})
+
+test('a scale that no view can keep leaves the saved one alone', () => {
+  const saved = savedDraft({
+    ...openView(type),
+    look: 'gantt',
+    display: { scale: 'month' },
+  })
+  const read = openView(type, saved)
+  const draft = { ...read, display: { scale: 'half-year' as const } }
+  expect(canSaveScale(read)).toBe(true)
+  expect(canSaveScale(draft)).toBe(false)
+  expect(canSaveScale({ ...draft, look: 'board' })).toBe(true)
+  expect(changedView(type, saved, draft)).toBe(false)
+  expect(
+    editView(type, saved, { ...draft, look: 'calendar' }, 'Days')?.schedule,
+  ).toEqual({ layout: 'calendar', zoom: 'month' })
+})
+
+test('settings that this page cannot show go back as they came', () => {
+  const saved: SavedView = {
+    ...base,
+    groupBy: { property: 'assignee' },
+    schedule: { layout: 'gantt', colorBy: { property: 'assignee' } },
+  }
+  const read = openView(type, saved)
+  expect(read.query.group).toEqual([])
+  expect(read.display.color).toBeUndefined()
+  expect(editView(type, saved, read, 'Renamed')).toMatchObject({
+    groupBy: saved.groupBy,
+    schedule: saved.schedule,
+  })
+  const stale: SavedView = {
+    ...base,
+    stale: true,
+    groupBy: { fieldId: 'gone' },
+    schedule: { layout: 'gantt', colorBy: { fieldId: 'gone' } },
+  }
+  const cleaned = editView(type, stale, openView(type, stale), 'Cleaned')
+  expect(cleaned).not.toHaveProperty('groupBy')
+  expect(cleaned?.schedule).toEqual({ layout: 'gantt' })
 })
 
 test('unrepresented orders stay on the server and do not allow manual ranking', () => {

@@ -27,8 +27,6 @@ export type ItemViewsProps = {
   readonly mark: ReactNode
   readonly sidebarButton?: ReactNode
   readonly source: Omit<WorkItemsSource, 'detail' | 'onOpen' | 'onChange'> & {
-    // What the person should know about the present grouping.
-    readonly groupHint?: string | undefined
     readonly rules?: ListRules
   }
   readonly saves: Saves
@@ -88,7 +86,6 @@ export function ItemViews({
             dates={{ ...dates, today, calendar }}
             maxConditions={20}
             singleGroup={source.rules !== undefined}
-            groupHint={source.groupHint}
             busy={source.busy}
             trailing={
               <>

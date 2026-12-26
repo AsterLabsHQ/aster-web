@@ -103,12 +103,13 @@ export const recordQuery: z.ZodMiniType<Query> = z
 // A count takes precisely the conditions of the windows, without their field projection or paging.
 // The generated allOf keeps RecordQueryInput's paging defaults. RecordSetQuery forbids them.
 type GroupInput = Pick<Body<'groupRecords'>, 'groupBy'> & { query: RecordSet }
+export const recordGroupBy = z.union([
+  z.strictObject({ fieldId: id }),
+  z.strictObject({ property: z.enum(['status', 'type', 'assignee']) }),
+])
 export const recordGrouping = z.strictObject({
   query: z.strictObject(criteria).check(z.refine(validSet)),
-  groupBy: z.union([
-    z.strictObject({ fieldId: id }),
-    z.strictObject({ property: z.enum(['status', 'type', 'assignee']) }),
-  ]),
+  groupBy: recordGroupBy,
 }) satisfies z.ZodMiniType<GroupInput>
 
 // A new color is still a readable group. Its category and key carry the meaning.

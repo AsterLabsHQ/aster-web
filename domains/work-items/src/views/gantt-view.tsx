@@ -12,6 +12,7 @@ import { useDateLabels, useDateTexts } from '../dates'
 import { fieldOf, kindOf, useDisplayText, useFieldReading } from '../fields'
 import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem } from '../types'
+import { chartScale, itemColor } from '../view-display'
 import { currentStatus, type ViewContext, type ViewProps } from '../view-props'
 import { monthsLater, periodAt, showsDay } from '../chart-period'
 import { ChartToolbar } from './chart-toolbar'
@@ -41,7 +42,7 @@ function reach(scale: TimelineScale): readonly [number, number] {
 }
 
 function useBar(context: ViewContext) {
-  const { schema, today } = context
+  const { schema, today, display } = context
   const t = useMessages()
   const texts = useDateTexts(today)
   const { editable } = scheduleOf(context)
@@ -62,7 +63,12 @@ function useBar(context: ViewContext) {
     const status = currentStatus(item, context)
     const [from, to] = [texts.date(start), texts.date(due)]
     const node = status && { label: status.label, hue: status.hue }
-    const description = t('timelineLinkSummary', {
+    const painted = itemColor(item, context, display.color)
+    const field = painted?.field && {
+      name: painted.field.name,
+      value: painted.label,
+    }
+    const summary = t('timelineLinkSummary', {
       value: schema.kind,
       summary: status?.label ?? t('panelUnknownValue'),
     })
@@ -87,7 +93,13 @@ function useBar(context: ViewContext) {
       end: due,
       editable: editable(item),
       accessibleName: t('timelineBarName', { title, start: from, end: to }),
-      accessibleDescription: description,
+      accessibleDescription: field
+        ? t('timelineLinkSummary', {
+            value: summary,
+            summary: t('chartColorValue', field),
+          })
+        : summary,
+      color: painted && { hue: painted.hue, field },
       detail,
     }
     return node ? { ...bar, node } : bar
@@ -96,7 +108,8 @@ function useBar(context: ViewContext) {
 
 export default function GanttView({ context: props }: ViewProps) {
   const { rows, opened, focusRef, locale, today, calendar, looks } = props
-  const { scale, period, barColor } = looks.chart.value
+  const { period } = looks
+  const scale = chartScale(props.display)
   const t = useMessages()
   const columns = useColumns(props)
   const shared = useGridProps(props)
@@ -113,7 +126,7 @@ export default function GanttView({ context: props }: ViewProps) {
   const index = opened === undefined ? undefined : rows.locate(opened)
   const pane = t('gridItemsTitle')
   function showToday() {
-    if (period) looks.chart.change({ period: periodAt(period, today) })
+    if (period) looks.change({ period: periodAt(period, today) })
   }
   function row(at: number): TimelineItemRow | undefined {
     const found = rows.row(at)
@@ -147,15 +160,7 @@ export default function GanttView({ context: props }: ViewProps) {
       rowKind="item"
       mode="split"
       label={t('timelinePlanTitle')}
-      toolbar={
-        <ChartToolbar
-          locale={locale}
-          today={today}
-          calendar={calendar}
-          look={looks.chart}
-        />
-      }
-      barColor={barColor}
+      toolbar={<ChartToolbar context={props} scale={scale} />}
       scale={scale}
       rangeId={period ? undefined : 'all'}
       rangeStart={period?.start ?? monthsLater(first, before)}

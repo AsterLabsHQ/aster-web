@@ -122,7 +122,6 @@ export const LaneRow = memo(function LaneRow({
   selectBar,
   selectCluster,
   openItem,
-  barColor,
 }: LaneProps & {
   size: TimelineRow['kind']
   prefix: string
@@ -136,7 +135,6 @@ export const LaneRow = memo(function LaneRow({
   selectBar: (index: number, bar: LayoutBar) => void
   selectCluster: (index: number, bar: LayoutBar) => void
   openItem: TimelineLaneProps['onOpen']
-  barColor: TimelineLaneProps['barColor']
 }) {
   const { barHeight } = laneMetrics
   function clusterTriggerDomId(row: number, clusterId: string) {
@@ -216,7 +214,7 @@ export const LaneRow = memo(function LaneRow({
           typeHue={bar.typeHue}
           nodeLabel={bar.node?.label}
           nodeHue={bar.node?.hue}
-          fill={barColor === 'status' ? bar.node?.hue : undefined}
+          fill={bar.color?.hue}
           trailingCount={bar.trailingCount}
           formatCount={formatCount}
           tier={tier}

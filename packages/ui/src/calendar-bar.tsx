@@ -58,7 +58,7 @@ export function CalendarBar({
   title,
   name,
   type,
-  status,
+  color,
   onPress,
   onTake,
   onDrag,
@@ -73,10 +73,10 @@ export function CalendarBar({
   through: boolean
   movable: boolean
   title: string
-  // The title with the dates and the status.
+  // The title with the dates and what the color stands for.
   name: string
   type: WorkItemType
-  status?: OptionHue | undefined
+  color?: OptionHue | undefined
   onPress: () => void
   // The pointer took the bar at the day of this column.
   onTake: (part: CalendarBarPart, column: number) => void
@@ -129,7 +129,7 @@ export function CalendarBar({
         >
           <TypeIcon type={type} size="sm" />
           <span className="min-w-0 grow truncate">{title}</span>
-          {status && <StatusDot hue={status} />}
+          {color && <StatusDot hue={color} />}
           {movable && (
             <span
               aria-hidden="true"
