@@ -140,7 +140,9 @@ function Items({
               summary: type,
             }),
       detail: archived
-        ? t('archiveWhen', { date })
+        ? item.actor === undefined
+          ? t('archiveWhen', { date })
+          : t('archiveBy', { date, actor: item.actor })
         : t('archiveDeletedWhen', {
             date,
             actor: item.actor ?? t('spaceAuditActorUnknown'),

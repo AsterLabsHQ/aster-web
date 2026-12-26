@@ -15,7 +15,7 @@ export type ArchiveItem = {
   readonly typeId: string
   readonly displayCode: string | undefined
   readonly at: string
-  // Only a deleted item identifies the person who acted.
+  // Not there for an automation, an application or a person who has left.
   readonly actor?: string | undefined
   // The item revision in the archive, the deletion revision in the recycle bin.
   readonly revision: string

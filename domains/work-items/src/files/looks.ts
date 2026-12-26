@@ -9,6 +9,18 @@ const looks: readonly { readonly type: RegExp; readonly icon: IconName }[] = [
   { type: /json|javascript|typescript|xml|x-(?:sh|python)|html/, icon: 'Code' },
 ]
 
+// What the server lets the browser show, and how. It leaves out SVG and HTML, which can run code.
+const views: readonly {
+  readonly type: RegExp
+  readonly view: 'image' | 'document'
+}[] = [
+  { type: /^image\/(?:png|jpeg|gif|webp|avif|bmp)$/, view: 'image' },
+  { type: /^application\/pdf$/, view: 'document' },
+]
+
+export const viewOf = (contentType: string) =>
+  views.find(({ type }) => type.test(contentType))?.view
+
 export function fileIcon(contentType: string): IconName {
   // An Office document has `xml` in its name, but nobody reads it as code.
   const name = contentType.replace('openxmlformats', '')

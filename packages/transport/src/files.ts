@@ -51,7 +51,10 @@ const signedRequest: z.ZodMiniType<
 const signedParts = z.object({
   parts: z.array(z.object({ number, upload: signedRequest })),
 })
-const downloadable = z.object({ download: signedRequest })
+const downloadable = z.object({
+  download: signedRequest,
+  preview: z.exactOptional(signedRequest),
+})
 const attachments = z.object({
   items: z.array(
     z.object({
@@ -230,7 +233,8 @@ export function connectFiles(token: Token) {
       const { value } = await request('getWorkItemAttachmentDownload', {
         params: { projectId, recordId, attachmentId },
       })
-      return { url: downloadable.parse(value).download.url }
+      const { download, preview } = downloadable.parse(value)
+      return { url: download.url, previewUrl: preview?.url }
     },
     listAttachments: async (
       { projectId, recordId }: RecordParams,

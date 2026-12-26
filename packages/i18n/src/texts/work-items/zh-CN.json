@@ -822,5 +822,12 @@
   "fileNotAdded": "部分文件未添加",
   "fileMost_one": "这里最多添加 {{count}} 个文件。",
   "fileMost_other": "这里最多添加 {{count}} 个文件。",
-  "fileNotOpened": "文件下载失败"
+  "fileNotOpened": "文件下载失败",
+  "fileNotShown": "无法显示文件",
+  "fileOnlySaved": "这个文件只能下载后查看。",
+  "fileOpening": "正在打开文件",
+  "fileDownload": "下载",
+  "filePrevious": "上一个文件",
+  "fileNext": "下一个文件",
+  "filePlace": "{{index}} / {{count}}"
 }

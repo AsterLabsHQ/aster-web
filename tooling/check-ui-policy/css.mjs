@@ -682,6 +682,8 @@ const defaults = {
   'max-h-11/12': 'max-height:91.6667%',
   'w-2/3': 'width:66.666667%',
   'max-w-full': 'max-width:100%',
+  'max-h-full': 'max-height:100%',
+  'object-contain': 'object-fit:contain',
   'max-w-1/2': 'max-width:50%',
   'size-full': 'width:100%;height:100%',
   'h-px': 'height:1px',

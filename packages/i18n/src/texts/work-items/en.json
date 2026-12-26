@@ -822,5 +822,12 @@
   "fileNotAdded": "Some files weren’t added",
   "fileMost_one": "Only {{count}} file fits here.",
   "fileMost_other": "Only {{count}} files fit here.",
-  "fileNotOpened": "Couldn’t download the file"
+  "fileNotOpened": "Couldn’t download the file",
+  "fileNotShown": "Couldn’t show the file",
+  "fileOnlySaved": "This file can only be downloaded.",
+  "fileOpening": "Opening the file",
+  "fileDownload": "Download",
+  "filePrevious": "Previous file",
+  "fileNext": "Next file",
+  "filePlace": "{{index}} of {{count}}"
 }

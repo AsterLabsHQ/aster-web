@@ -164,6 +164,7 @@ export type Variables = {
   fileMost: { count: number }
   fileCount: { count: number }
   fileAddTo: { field: string }
+  filePlace: { index: number; count: number }
   workTimeActionsOf: { date: string; duration: string }
 }
 

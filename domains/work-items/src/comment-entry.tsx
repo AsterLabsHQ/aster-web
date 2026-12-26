@@ -11,6 +11,7 @@ import {
 } from '@aster/ui'
 import type { ReactNode } from 'react'
 import { CommentForm, type useCorrections } from './comments'
+import type { RecordFile } from './files/api'
 import { CommentFiles } from './files/comment-files'
 import { useComposerLabels } from './composer-labels'
 import type { WorkItemComment, WorkItemDetail, WorkItemPeople } from './types'
@@ -21,7 +22,7 @@ export type Talk = {
   readonly onReact?:
     ((comment: string, reaction: string, on: boolean) => void) | undefined
   readonly onAnswer?: ((comment: string) => void) | undefined
-  readonly onOpenFile: (id: string) => void
+  readonly onOpenFile: (files: readonly RecordFile[], id: string) => void
   readonly onDelete: (comment: WorkItemComment) => (() => void) | undefined
   readonly thread?: ((comment: WorkItemComment) => ReactNode) | undefined
 }

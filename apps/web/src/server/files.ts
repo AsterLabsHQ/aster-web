@@ -80,6 +80,11 @@ export function openFiles({ token, guard }: Server): FilesApi {
         contentType,
       }))
     },
+    preview: async (place, id) => {
+      const answer = await settled(files.readDownload(place, id))
+      if (typeof answer === 'string') return answer
+      return answer.previewUrl === undefined ? {} : { url: answer.previewUrl }
+    },
     download: async (place, id) => {
       const answer = await settled(files.readDownload(place, id))
       if (typeof answer === 'string') return answer

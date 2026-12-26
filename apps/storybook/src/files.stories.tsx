@@ -1,18 +1,24 @@
 import { useMessages } from '@aster/i18n/stories'
 import {
+  Button,
   FileField,
   FileSection,
+  FileViewer,
   ItemBody,
   Scope,
   type FileItem,
+  type FileView,
 } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import { expect, fn, within } from 'storybook/test'
+import { expect, fn, screen, waitFor, within } from 'storybook/test'
 import { formArgs, type FormArgs } from './form-examples'
+import { picture } from './picture-example'
 import { StoryLocale } from './story-locale'
 
 const onOpen = fn()
+const onDownload = fn()
+const onBroken = fn()
 
 // Every state of a file, in an item and in a form.
 function FilesDemo() {
@@ -109,6 +115,74 @@ function FilesDemo() {
   )
 }
 
+// The picture is part of the page that shows it, so nothing has to load.
+const views = ['image', 'failed', 'loading'] as const
+
+function ViewerDemo() {
+  const t = useMessages()
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState(0)
+  function viewOf(kind: (typeof views)[number]): FileView {
+    switch (kind) {
+      case 'image':
+        return { kind, url: picture }
+      case 'failed':
+        return {
+          kind,
+          title: t('fileNotShown'),
+          detail: t('fileGone'),
+          retry: {
+            label: t('drawerRetry'),
+            onSelect: () => {
+              setAt(0)
+            },
+          },
+        }
+      case 'loading':
+        return { kind }
+    }
+  }
+  function goTo(index: number) {
+    return index < 0 || index >= views.length
+      ? undefined
+      : () => {
+          setAt(index)
+        }
+  }
+  function close() {
+    setOpen(false)
+  }
+  function start() {
+    setOpen(true)
+  }
+  return (
+    <ItemBody>
+      <Button onClick={start}>{t('filesCover')}</Button>
+      <FileViewer
+        open={open}
+        onClose={close}
+        onClosed={onBroken}
+        name={t('filesCover')}
+        view={viewOf(views.at(at) ?? 'loading')}
+        onBroken={onBroken}
+        onDownload={onDownload}
+        others={{
+          place: t('filePlace', { index: at + 1, count: views.length }),
+          onPrevious: goTo(at - 1),
+          onNext: goTo(at + 1),
+        }}
+        labels={{
+          close: t('close'),
+          download: t('fileDownload'),
+          previous: t('filePrevious'),
+          next: t('fileNext'),
+          loading: t('fileOpening'),
+        }}
+      />
+    </ItemBody>
+  )
+}
+
 const meta = {
   title: 'UI/Files',
   parameters: { layout: 'fullscreen' },
@@ -142,5 +216,22 @@ export const States: Story = {
     })
     await userEvent.click(remove)
     await expect(list.getAllByRole('listitem')).toHaveLength(3)
+  },
+}
+
+export const Viewer: Story = {
+  render: () => <ViewerDemo />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button'))
+    const image = await screen.findByRole('img')
+    await waitFor(() => expect(image).toBeVisible())
+    await userEvent.keyboard('{ArrowRight}')
+    await expect(await screen.findByRole('alert')).toBeVisible()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect(
+      screen.getByRole('status', { name: /^(Opening|正在打开)/ }),
+    ).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
+    await waitFor(() => expect(screen.getByRole('img')).toBeVisible())
   },
 }

@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n/work-items'
 import { ConfirmDialog } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
 import type { CommentContext, Talk } from '../comment-entry'
+import { OpenedFile } from '../files/opened-file'
 import type { WorkItemComment } from '../types'
 import type { ReactionKey } from './api'
 import { reactionKeys } from './comment-pages'
@@ -64,7 +65,7 @@ export function RecordEntries({
     onReact: readOnly ? undefined : react,
     onAnswer: undefined,
     onDelete: removerOf,
-    onOpenFile: comments.download,
+    onOpenFile: comments.viewer.open,
   }
   return (
     <>
@@ -104,6 +105,7 @@ export function RecordEntries({
           }}
         />
       )}
+      <OpenedFile viewer={comments.viewer} />
     </>
   )
 }

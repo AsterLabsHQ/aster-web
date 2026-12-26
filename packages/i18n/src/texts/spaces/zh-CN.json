@@ -81,6 +81,7 @@
   "archiveReturned": "“{{name}}”已恢复到归档列表",
   "archiveRestoreForbidden": "你没有权限恢复此工作项。请联系项目管理员。",
   "archiveWhen": "归档于 {{date}}",
+  "archiveBy": "{{actor}}于 {{date}} 归档",
   "archiveDeletedWhen": "{{actor}} 于 {{date}} 删除",
   "recycleRestoreOne": "恢复“{{name}}”",
   "recycleRestoring": "正在恢复…",

@@ -83,6 +83,7 @@ A comment, a reply and a field with files take them in the same way. The parts o
 | `packages/transport`: `send-file.ts`                              | Sends one file: starts the upload, sends its parts to the storage, checks them and finishes it    |
 | `packages/platform`: `createUploads`                              | The files of each place in their order, two at a time, with progress, another try and taking back |
 | `packages/ui`: `FileList`, `FileSection`, `FileField`, `FileDrop` | Shows files and takes them from the chooser or from a drop. It sends nothing                      |
+| `packages/ui`: `FileViewer`                                       | Shows one file over the page, from an address that it is given                                    |
 | `domains/work-items/src/files/`                                   | Puts these together for an item. `FilesScope` gives the item to the fields inside of it           |
 
 - **Files go straight to the storage**, in parts, at addresses that the server signs. A part that fails is sent again, and only that part.
@@ -90,7 +91,7 @@ A comment, a reply and a field with files take them in the same way. The parts o
 - **A form** sends its files with everything else. Until they are all there it says so and cannot be sent. What a person chose stays while the dialog is closed.
 - **A comment** can have up to 10 files and a field up to 20. The page says so before it sends one too many.
 - **Leaving the page** ends what is on its way. The server throws away files that nothing uses.
-- **A press on a file** downloads it. The server gives an address for this one time, and it never shows a file inside the page.
+- **A press on a file** opens it in the page when it is a picture or a PDF, and downloads it otherwise. `viewOf` in `looks.ts` lists the types, which are the ones that the server lets a browser show. SVG and HTML are not among them, because they can run code. The server gives an address that is good for a minute, so each look asks for a new one. The arrow keys go to the other files of the same field or comment.
 
 ## Views
 
@@ -289,7 +290,7 @@ The pages of [the sprints](sprints.md) of a project come from `@aster/work-items
 - The grid shares its status choices across the column. A row with no allowed inline transition stays read-only in that column. For other rows the menu can include unavailable targets. The list checks the target against the row before sending a change and explains any refusal.
 - The list uses the record revision for changes to a task's schedule. Editing a plan activity and its dependencies is a separate operation that needs the plan's schedule revision.
 - Groups of fields have no kind yet. The page of one item leaves them out.
-- Pictures have no preview. The files of a comment cannot change after it was sent, and no filter asks for files.
+- The files of a comment cannot change after it was sent, and no filter asks for files.
 - Tags have no filter, and the table does not change them. The editor suggests no tags of other items, because the server has no list of them.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
 - The calendar of the page of one item knows no holidays.
@@ -298,7 +299,7 @@ The pages of [the sprints](sprints.md) of a project come from `@aster/work-items
 
 ## Stories and tests
 
-- **File browser flows** cover a comment that waits for its files, dropping, another try and removing, a field that keeps a file which somebody else added, and a new item with a required file.
+- **File browser flows** cover a comment that waits for its files, dropping, another try and removing, a field that keeps a file which somebody else added, a picture and a PDF that open in the page, and a new item with a required file.
 - **Board browser flows** read long columns in windows, move a card from the keyboard and by dragging, return a refused one, fill in the form of a step, confirm a move that archives, start an item with the value of its column or its lane, move a card to another column and lane at once, fold and edit in a grouped table, order rows by hand, and show a board that a viewer cannot change.
 - **Lifecycle browser flows** cover following, refused changes, follower pages, freezing, termination and resumption, archive and Undo, stale Undo, reading and restoring archived items in place, denied restoration on a project row, deletion with and without recovery rights, and recovery from the project bin.
 - **Story `Pages/Work items`:** `Table`, `Grouped`, `Gantt`, `Board` and `Calendar` inside the workspace frame. Bugs have other fields than requirements, and no schedule. A simulated server answers after 400 ms and refuses the title "fail".

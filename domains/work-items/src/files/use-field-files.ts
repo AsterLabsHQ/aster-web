@@ -6,6 +6,7 @@ import { mostFiles } from './limits'
 import { useFilesScope } from './scope'
 import { useCollected } from './use-desk'
 import { useSavedFiles } from './use-saved'
+import { useFileViewer } from './use-viewer'
 
 // The files of one field of an item. Each one is saved as soon as the server has it.
 export function useFieldFiles(
@@ -13,7 +14,9 @@ export function useFieldFiles(
   item: Pick<WorkItem, 'id' | 'values'>,
   saves: Saves,
 ) {
-  const { desk } = useFilesScope()
+  const scope = useFilesScope()
+  const { desk } = scope
+  const viewer = useFileViewer(scope.api, scope)
   const ids = idsOf(item, field)
   const saved = useSavedFiles(ids)
   const own = [{ id: item.id, field }]
@@ -48,7 +51,8 @@ export function useFieldFiles(
     ],
     add: collected.add,
     onOpen: (id: string) => {
-      if (ids.includes(id)) saved.onOpen(id)
+      if (ids.includes(id)) viewer.open(saved.files, id)
     },
+    viewer,
   }
 }

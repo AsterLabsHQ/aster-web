@@ -30,10 +30,14 @@ export function CommentFiles({
   onOpen,
 }: {
   readonly files: readonly RecordFile[]
-  readonly onOpen: ((id: string) => void) | undefined
+  readonly onOpen:
+    ((files: readonly RecordFile[], id: string) => void) | undefined
 }) {
   const t = useMessages()
   const words = useFileWords()
+  function open(id: string) {
+    onOpen?.(files, id)
+  }
   return (
     <FileList
       label={t('fileList')}
@@ -44,7 +48,7 @@ export function CommentFiles({
         detail: words.size(file.size),
         actions: [],
       }))}
-      onOpen={onOpen}
+      onOpen={onOpen && open}
     />
   )
 }

@@ -110,9 +110,15 @@ it('offers undo only from a matching recoverable entry and uses the deletion rev
   ])
 })
 
-it('lists every archived item with its date and revision in one request per page', async () => {
-  const page = { items: [item, { ...item, id: other }], nextCursor: 'later' }
-  const { api, sent } = serve(Response.json(page))
+it('lists every archived item with its date and who archived it', async () => {
+  const page = {
+    items: [item, { ...item, id: other, archivedByMemberId: 'liam' }],
+    nextCursor: 'later',
+  }
+  const { api, sent } = serve(
+    Response.json(page),
+    Response.json({ items: members }),
+  )
   const result = await api.list('apollo', 'archived', 'start', signal)
   const row = {
     id: recordId,
@@ -120,13 +126,25 @@ it('lists every archived item with its date and revision in one request per page
     displayCode: item.displayCode,
     typeId: item.typeId,
     at: when,
+    // An automation archived the first one.
+    actor: undefined,
     revision: item.revision,
   }
   expect(result).toStrictEqual({
     nextCursor: 'later',
-    items: [row, { ...row, id: other }],
+    items: [
+      row,
+      {
+        ...row,
+        id: other,
+        actor: members.find(({ id }) => id === 'liam')?.name,
+      },
+    ],
   })
-  expect(sent).toEqual([{ path: archive + '?cursor=start' }])
+  expect(sent).toEqual([
+    { path: archive + '?cursor=start' },
+    { path: project + '/members' },
+  ])
 })
 
 it('reports a forbidden restore for the item and hides an inaccessible bin', async () => {

@@ -29,6 +29,11 @@ export type FilesApi = {
     signal: CancellationSignal,
   ) => Promise<readonly RecordFile[]>
   readonly uploads: (projectId: string) => UploadApi<FileRefusal>
+  // Where the browser can show it, for a minute. Without an address, it can only be saved.
+  readonly preview: (
+    place: { readonly projectId: string; readonly recordId: string },
+    id: string,
+  ) => Promise<FileRefusal | { readonly url?: string }>
   // The browser saves the file.
   readonly download: (
     place: { readonly projectId: string; readonly recordId: string },

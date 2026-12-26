@@ -2,8 +2,7 @@ import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer, useKept, type Reading } from '@aster/platform'
 import type { FileItem } from '@aster/ui'
 import { useEffect, useEffectEvent } from 'react'
-import { useRefusalToast } from '../use-saves'
-import type { FilesApi, RecordFile } from './api'
+import type { RecordFile } from './api'
 import { fileIcon } from './looks'
 import { useFilesScope, useOptionalScope, type Scope } from './scope'
 import { formPlace } from './use-desk'
@@ -40,20 +39,10 @@ function namesReading(
   }
 }
 
-export function useDownload() {
-  const t = useMessages()
-  const words = useFileWords()
-  const answer = useRefusalToast(t('fileNotOpened'))
-  return (request: ReturnType<FilesApi['download']>) => {
-    void answer(request.then((refusal) => refusal && words.refusal(refusal)))
-  }
-}
-
 // The files that the server keeps for these ids, in their order.
 export function useSavedFiles(ids: readonly string[]) {
   const t = useMessages()
   const words = useFileWords()
-  const download = useDownload()
   const scope = useFilesScope()
   const reading = namesReading(scope, ids)
   const answer = useAnswer({ ...reading, select: (files) => files })
@@ -71,7 +60,6 @@ export function useSavedFiles(ids: readonly string[]) {
   useEffect(() => {
     if (unknown !== '') readAgain()
   }, [unknown])
-  const { api, projectId, recordId } = scope
   const nameOf = (id: string) => known.get(id)?.name ?? t('fileUnnamed')
   return {
     // Without `onRemove`, the file stays.
@@ -102,9 +90,7 @@ export function useSavedFiles(ids: readonly string[]) {
     remember: (file: RecordFile) => {
       change((files) => [...files.filter(({ id }) => id !== file.id), file])
     },
-    onOpen: (id: string) => {
-      if (recordId !== undefined)
-        download(api.download({ projectId, recordId }, id))
-    },
+    // Those whose names are there.
+    files: ids.flatMap((id) => known.get(id) ?? []),
   }
 }

@@ -10,7 +10,7 @@ import {
 import { useState } from 'react'
 import type { FilesApi, RecordFile } from '../files/api'
 import { readyFiles, useFileDesk } from '../files/use-desk'
-import { useDownload } from '../files/use-saved'
+import { useFileViewer } from '../files/use-viewer'
 import { useRefusalToast } from '../use-saves'
 import type {
   ReactionKey,
@@ -71,7 +71,7 @@ export function useRecordComments(
   const t = useMessages()
   const refusalText = useRefusals()
   const answer = useRefusalToast(t('recordCommentNotSent'))
-  const download = useDownload()
+  const viewer = useFileViewer(api.files, place)
   const answerReaction = useRefusalToast(t('recordReactionNotSaved'))
   const [draft, setDraft] = useState('')
   const [unsent, setUnsent] = useState<readonly UnsentComment[]>([])
@@ -217,9 +217,7 @@ export function useRecordComments(
     setDraft,
     unsent,
     desk,
-    download: (id: string) => {
-      download(api.files.download(place, id))
-    },
+    viewer,
     discard: ({ key, message }: UnsentComment) => {
       forget(key)
       for (const { id } of message.files) desk.discard(id)
