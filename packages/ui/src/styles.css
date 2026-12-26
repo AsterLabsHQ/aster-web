@@ -410,6 +410,63 @@
     padding-inline-end: var(--spacing);
   }
 
+  [data-page-sections] {
+    container-type: inline-size;
+  }
+  [data-sections-frame] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-sections-nav] {
+    display: flex;
+    gap: calc(2 * var(--spacing));
+    padding-block-end: calc(2 * var(--spacing));
+    border-block-end: 1px solid var(--border);
+    overflow-x: auto;
+    /* The next link shows that there is more. */
+    scroll-padding-inline: calc(8 * var(--spacing));
+    scrollbar-width: none;
+  }
+  [data-sections-nav] :focus-visible {
+    outline-offset: -2px;
+  }
+  [data-section-group] {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  [data-section-links] {
+    display: flex;
+    gap: calc(0.5 * var(--spacing));
+  }
+  [data-section-title] {
+    display: none;
+  }
+  @container (width >= theme(--container-toolbar)) {
+    [data-sections-frame] {
+      grid-template-columns: calc(44 * var(--spacing)) minmax(0, 1fr);
+      gap: calc(6 * var(--spacing));
+    }
+    [data-sections-nav] {
+      position: sticky;
+      inset-block-start: calc(4 * var(--spacing));
+      align-self: start;
+      flex-direction: column;
+      gap: calc(3 * var(--spacing));
+      padding-block: calc(4 * var(--spacing));
+      border-block-end: 0;
+      overflow-x: visible;
+    }
+    [data-section-group] {
+      white-space: normal;
+    }
+    [data-section-links] {
+      flex-direction: column;
+    }
+    [data-section-title] {
+      display: flex;
+    }
+  }
+
   [data-app-main] > [data-activation-direction] {
     display: flex;
     flex-direction: column;

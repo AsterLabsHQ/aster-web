@@ -4,6 +4,10 @@ import { serveDefinition, start, stories } from './project-definitions'
 const firstPage = { timeout: 20_000 }
 const button = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', { name, exact: true })
+const section = (page: Page, name: string) =>
+  page
+    .getByRole('navigation', { name: 'Sections of the settings' })
+    .getByRole('link', { name, exact: true })
 const row = (page: Page, name: string, list = 'Fields') =>
   page
     .getByRole('list', { name: list })
@@ -21,7 +25,7 @@ async function open(page: Page) {
 
 async function openFields(page: Page) {
   await open(page)
-  await page.getByRole('tab', { name: 'Fields' }).click()
+  await section(page, 'Fields').click()
   await expect(page).toHaveURL('/s/design/p/apollo/settings?section=fields')
 }
 
@@ -159,10 +163,7 @@ async function recover(page: Page) {
 async function kinds(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
-  await expect(page.getByRole('tab', { name: 'Types' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await expect(section(page, 'Types')).toHaveAttribute('aria-current', 'page')
   await expect(row(page, 'Task', 'Types')).toContainText('1 field')
 
   await button(page, 'New type').click()
@@ -200,7 +201,7 @@ async function kinds(page: Page) {
   expect(state.draft.types[0]).toEqual({ ...start.types[0], disabled: true })
 
   // The address names the section, so it can be shared, and Back leads to the one before.
-  await page.getByRole('tab', { name: 'Fields' }).click()
+  await section(page, 'Fields').click()
   await expect(row(page, 'Size')).toContainText('Used by Task, Bug')
   await page.reload({ waitUntil: 'commit' })
   await expect(row(page, 'Size')).toBeVisible(firstPage)
@@ -222,7 +223,7 @@ async function kinds(page: Page) {
 async function navigation(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
-  await page.getByRole('tab', { name: 'Navigation' }).click()
+  await section(page, 'Navigation').click()
   const entries = page.getByRole('region', { name: 'Entries' })
   await expect(entries).toContainText('Stories')
   const names = () => state.modules.map(({ name }) => name)
@@ -277,12 +278,12 @@ async function navigation(page: Page) {
   await expect(page.getByText('Types without an entry')).toBeVisible()
 
   // The draft builds on the new version of the project, so nothing is outdated.
-  await page.getByRole('tab', { name: 'Types' }).click()
+  await section(page, 'Types').click()
   await button(page, 'New type').click()
   await name.fill('Bug')
   await button(dialog, 'Save').click()
   await expect(dialog).toHaveCount(0)
-  await page.getByRole('tab', { name: 'Navigation' }).click()
+  await section(page, 'Navigation').click()
   await expect(
     page.getByText('Publish first, then you can add an entry: Bug'),
   ).toBeVisible()
@@ -291,7 +292,7 @@ async function navigation(page: Page) {
 async function workflows(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
-  await page.getByRole('tab', { name: 'Workflows' }).click()
+  await section(page, 'Workflows').click()
   const line = row(page, 'Default', 'Workflows')
   await expect(line).toContainText('2 statuses')
   await expect(line).toContainText('Used by Story')
@@ -361,7 +362,7 @@ async function nodes(page: Page) {
   const state = await serveDefinition(page)
   const flow = () => state.draft.workflows.at(-1)?.nodeFlow
   await open(page)
-  await page.getByRole('tab', { name: 'Workflows' }).click()
+  await section(page, 'Workflows').click()
   await button(page, 'New workflow').click()
   // The list of a field is a dialog too.
   const dialog = page.getByRole('dialog', { name: /^(?:New|Edit) / })
@@ -478,7 +479,7 @@ async function branches(page: Page) {
     workflowIds: ['default', 'delivery'],
     defaultWorkflowId: 'delivery',
   })
-  await page.getByRole('tab', { name: 'Workflows' }).click()
+  await section(page, 'Workflows').click()
   await button(page, 'Nodes of “Delivery”').click()
   const card = row(page, 'Delivery', 'Workflows').getByRole('tabpanel')
   await button(card, 'Edit').click()
@@ -538,7 +539,7 @@ async function stepForms(page: Page) {
   const moves = () => state.draft.workflows[0]?.transitions
   const before = moves()
   await open(page)
-  await page.getByRole('tab', { name: 'Step forms' }).click()
+  await section(page, 'Step forms').click()
   await expect(page.getByText('No step asks for anything yet')).toBeVisible()
   await button(page, 'New step form').click()
   const dialog = page.getByRole('dialog', { name: /^(?:New|Edit) / })
@@ -581,7 +582,16 @@ async function access(page: Page) {
   const state = await serveDefinition(page)
   giveFields(state)
   await open(page)
-  await page.getByRole('tab', { name: 'Access' }).click()
+  // There is no room beside the section here, so the links form one row.
+  const [before, after] = await Promise.all(
+    ['Step forms', 'New items'].map((name) =>
+      section(page, name).boundingBox(),
+    ),
+  )
+  if (!before || !after) throw new Error('No link')
+  expect(after.y).toBe(before.y)
+  expect(after.x).toBeGreaterThanOrEqual(before.x + before.width)
+  await section(page, 'Access').click()
   const line = row(page, 'Story', 'Access')
   await expect(line).toContainText('Everybody in the project')
   await button(page, 'Edit “Story”').click()
@@ -605,7 +615,7 @@ async function access(page: Page) {
 async function relations(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
-  await page.getByRole('tab', { name: 'Relations' }).click()
+  await section(page, 'Relations').click()
   await expect(page.getByText('No relations yet')).toBeVisible()
 
   await button(page, 'New relation').click()
@@ -652,7 +662,7 @@ async function relations(page: Page) {
   expect(state.draft.relations).toEqual([{ ...made, hierarchy: true }])
 
   // A relation without one of its types would lead nowhere.
-  await page.getByRole('tab', { name: 'Types' }).click()
+  await section(page, 'Types').click()
   await button(page, 'More for “Task”').click()
   await page.getByRole('menuitem', { name: 'Remove' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('its relations go')
@@ -664,7 +674,7 @@ async function relations(page: Page) {
 async function roles(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
-  await page.getByRole('tab', { name: 'Roles' }).click()
+  await section(page, 'Roles').click()
   const line = row(page, 'Owner', 'Roles')
   await expect(line).toContainText('One person')
   await expect(line).toContainText('Used by Story')
@@ -721,7 +731,7 @@ async function newItems(page: Page) {
   const state = await serveDefinition(page)
   giveFields(state)
   await open(page)
-  await page.getByRole('tab', { name: 'New items' }).click()
+  await section(page, 'New items').click()
   const line = row(page, 'Story', 'New items')
   await expect(line).toContainText('Shows every field of the type')
 
@@ -767,7 +777,7 @@ async function itemPage(page: Page) {
   const state = await serveDefinition(page)
   giveFields(state)
   await open(page)
-  await page.getByRole('tab', { name: 'Item page' }).click()
+  await section(page, 'Item page').click()
   const line = row(page, 'Story', 'Item page')
   await expect(line).toContainText('Shows every field of the type')
 
@@ -827,7 +837,7 @@ async function versions(page: Page) {
     { revision: 1, publishedAt },
   ]
   await open(page)
-  await page.getByRole('tab', { name: 'Versions' }).click()
+  await section(page, 'Versions').click()
   await expect(row(page, 'Version 3', 'Versions')).toContainText('In use')
   await expect(button(page, 'More for version 3')).toHaveCount(0)
 
