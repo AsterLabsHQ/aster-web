@@ -53,6 +53,15 @@ async function scrolls(page: Page) {
   expect(state.targets.flat()).toContain(first[3])
   expect(state.targets.flat()).not.toContain(first[2])
   await expect(row(page, story(6))).toContainText('Waiting for design')
+  // What holds an item up never hides its status.
+  for (const [number, sign] of [
+    [8, 'Frozen'],
+    [9, 'Terminated'],
+  ] as const) {
+    const status = await cell(page, story(number), 'Status')
+    await expect(status.getByText('Open', { exact: true })).toBeVisible()
+    await expect(status.getByTitle(sign)).toBeVisible()
+  }
   // The far end comes without what lies between.
   await table(page).focus()
   await page.keyboard.press('Control+End')

@@ -43,6 +43,9 @@ import {
   Clock as LucideClock,
   Minus as LucideMinus,
   Pause as LucidePause,
+  Ban as LucideBan,
+  Archive as LucideArchive,
+  Trash2 as LucideTrash,
   ListTodo as LucideListTodo,
   LogOut as LucideLogOut,
   CircleAlert as LucideCircleAlert,
@@ -139,6 +142,9 @@ export const Calendar = icon(LucideCalendar)
 export const Clock = icon(LucideClock)
 export const Minus = icon(LucideMinus)
 export const Pause = icon(LucidePause)
+export const Ban = icon(LucideBan)
+export const Archive = icon(LucideArchive)
+export const Trash = icon(LucideTrash)
 export const ListTodo = icon(LucideListTodo)
 export const LogOut = icon(LucideLogOut)
 export const CircleAlert = icon(LucideCircleAlert)
@@ -210,6 +216,9 @@ export type IconName =
   | 'Clock'
   | 'Minus'
   | 'Pause'
+  | 'Ban'
+  | 'Archive'
+  | 'Trash'
   | 'ListTodo'
   | 'CircleAlert'
   | 'Eye'
