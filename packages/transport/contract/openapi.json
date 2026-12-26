@@ -789,7 +789,7 @@
         "operationId": "globalSearch",
         "tags": ["Search"],
         "summary": "Search work items, saved views, charts, boards and projects",
-        "description": "The work_items group contains work items. The views group contains saved project and\npanorama views. The charts group contains saved charts and metric boards. Contextual\ncharts configured on work item types are read through the work item detail chart endpoint.\nThe projects group contains project names. Catalog categories match names through the\ntitle scope. Space and project filters match the resource's owning scope. Creation and\nupdate time filters apply to all categories. Type, creator, participant, completed and\narchived filters apply to work items.\nCounts, matches and excerpts reflect current read access to the resource and its text.\nMembers can find their own personal views and search readable comments and archives.\nShared views and metric boards apply their sharing rules. Each chart follows access\nto its owning view or board. Deleted resources are excluded.\nApplications need a current installation and applicable project grants. The work_items:read\nscope covers active work items, readable charts and project-wide metric boards. A public\npanorama chart requires the application to have a current grant for every source project in its published configuration.\nThe projects:read scope covers project names. Applications with work_items:read receive\nan empty views group. The response includes category groups covered by the caller's scopes.\nTitle matches rank by exact match, prefix, substring and pinyin, followed by description\nand comment matches. The last update decides the order within each rank. Search normalizes\ncase and character width. A keyword of one or two Unicode characters after normalization\nonly matches title prefixes. Longer keywords can match full pinyin or initials such as jkps.\nIf the deadline expires, the operation returns HTTP 503 search_timeout. When using a\nmember session cookie, send its CSRF header.\n",
+        "description": "The work_items group contains work items. The views group contains saved project and\npanorama views. The charts group contains saved charts and metric boards. Contextual\ncharts configured on work item types are read through the work item detail chart endpoint.\nThe projects group contains project names. Catalog categories match names through the\ntitle scope. Space and project filters match the resource's owning scope. Creation and\nupdate time filters apply to all categories. Type, creator, participant, completed and\narchived filters apply to work items.\nThe description scope of work items includes the names of files in attachment fields, and the\ncomment scope the names of files attached to comments.\nCounts, matches and excerpts reflect current read access to the resource and its text.\nMembers can find their own personal views and search readable comments and archives.\nShared views and metric boards apply their sharing rules. Each chart follows access\nto its owning view or board. Deleted resources are excluded.\nApplications need a current installation and applicable project grants. The work_items:read\nscope covers active work items, readable charts and project-wide metric boards. A public\npanorama chart requires the application to have a current grant for every source project in its published configuration.\nThe projects:read scope covers project names. Applications with work_items:read receive\nan empty views group. The response includes category groups covered by the caller's scopes.\nTitle matches rank by exact match, prefix, substring and pinyin, followed by description\nand comment matches. The last update decides the order within each rank. Search normalizes\ncase and character width. A keyword of one or two Unicode characters after normalization\nonly matches title prefixes. Longer keywords can match full pinyin or initials such as jkps.\nIf the deadline expires, the operation returns HTTP 503 search_timeout. When using a\nmember session cookie, send its CSRF header.\n",
         "security": [
           { "bearerAuth": [] },
           { "memberSessionCookie": [] },
@@ -5728,7 +5728,7 @@
           "matchScopes": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/SearchMatchScope" },
-            "description": "An omitted or empty selection uses title, description and comment where applicable. The title scope includes work item codes: a keyword such as STORY-42 finds the item with this code first, then items whose codes start with it.",
+            "description": "An omitted or empty selection uses title, description and comment where applicable. The title scope includes work item codes: a keyword such as STORY-42 finds the item with this code first, then items whose codes start with it. The names of attached files belong to the description scope, for files of comments to the comment scope.",
             "maxItems": 3,
             "uniqueItems": true
           },
@@ -6096,6 +6096,10 @@
           "board": {
             "$ref": "#/components/schemas/ProjectBoardViewSettings",
             "description": "A lane based on an unreadable field is omitted. For an all-types board, non-administrators only see limits for statuses in their visible workflows. Pass board.swimlaneBy to groupRecords to request the lanes and query.viewId to get the column warnings."
+          },
+          "groupBy": {
+            "$ref": "#/components/schemas/ViewGroupBy",
+            "description": "Omitted if the caller cannot read the field."
           }
         },
         "dependentRequired": {
@@ -6404,6 +6408,15 @@
           "calendar": {
             "$ref": "#/components/schemas/ProjectViewCalendarSettings",
             "description": "Omit to place work items by their schedule dates. An update without replaceCriteria keeps the saved calendar if this is omitted. A response omits it if the caller cannot read one of the fields."
+          },
+          "zoom": {
+            "type": "string",
+            "enum": ["day", "week", "month", "quarter", "year"],
+            "description": "Time scale that opens first in the gantt and calendar layouts. An update without replaceCriteria keeps the saved scale if this is omitted."
+          },
+          "colorBy": {
+            "$ref": "#/components/schemas/ViewGroupBy",
+            "description": "What the color of a bar stands for: a built-in property, or a select field of the view's work item type. An update without replaceCriteria keeps the saved setting if this is omitted. A response omits it if the caller cannot read the field."
           }
         },
         "description": "Enables the schedule projection for a saved list or tree view. Omission on a replaceCriteria update removes it.",
@@ -6467,6 +6480,19 @@
         },
         "description": "Date fields of the view's work item type that place an item on the calendar: one date range field, or one or two date fields. To load a period, filter the start field with within, or combine lte and gte on two date fields.",
         "additionalProperties": false
+      },
+      "ViewGroupBy": {
+        "type": "object",
+        "properties": {
+          "fieldId": { "$ref": "#/components/schemas/Id" },
+          "property": {
+            "type": "string",
+            "enum": ["status", "type", "assignee"]
+          }
+        },
+        "description": "A custom field or a built-in property. A custom field requires typeId on the view.",
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["fieldId"] }, { "required": ["property"] }]
       },
       "BusinessLineFilter": {
         "type": "object",
@@ -6737,6 +6763,10 @@
           "board": {
             "$ref": "#/components/schemas/ProjectBoardViewSettings",
             "description": "Omission on update preserves the saved settings, even with replaceCriteria. Supply the complete object to replace them or {} to clear them. Changing a shared board requires a direct project administrator. Set replaceCriteria to true for an administrator-only audience or when editing your own private board as a non-administrator."
+          },
+          "groupBy": {
+            "$ref": "#/components/schemas/ViewGroupBy",
+            "description": "What the client groups by when the view opens, for list and board views. Pass it to groupRecords. A field has the kind select, multi_select, member, multi_member, boolean or tags. Not combined with groupFieldId. A board with lanes or limits groups by status only. Omission on update follows the rules of groupFieldId."
           }
         },
         "dependentRequired": {

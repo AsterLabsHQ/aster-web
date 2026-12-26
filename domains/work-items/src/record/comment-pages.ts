@@ -17,46 +17,57 @@ export const reactionKeys: readonly ReactionKey[] = [
   'rocket',
 ]
 
-export function withComment(
-  page: RecordComments,
-  comment: RecordComment,
-): RecordComments {
-  return {
-    ...page,
-    items: page.items.map((one) => (one.id === comment.id ? comment : one)),
-  }
-}
+// How many replies the server shows with the comment that they answer.
+const latest = 3
 
-// A thread got a reply, or lost one. Nothing is left of a deleted comment without replies.
-export function withReplies(
-  page: RecordComments,
-  root: string,
-  added: 1 | -1,
-): RecordComments {
-  return {
-    ...page,
-    items: page.items.flatMap((one) => {
-      if (one.id !== root) return one
-      const replyCount = Math.max(0, (one.replyCount ?? 0) + added)
-      return one.deleted && replyCount === 0 ? [] : { ...one, replyCount }
-    }),
-  }
-}
-
-// A deleted comment keeps its place while somebody has answered it.
-export function withoutComment(
+// Changes one comment, or takes it away, wherever it stands on the page.
+export function withChanged(
   page: RecordComments,
   id: string,
+  change: (comment: RecordComment) => RecordComment | undefined,
 ): RecordComments {
+  const changed = (items: readonly RecordComment[]) =>
+    items.flatMap((one) => (one.id === id ? (change(one) ?? []) : one))
   return {
     ...page,
-    items: page.items.flatMap((one) => {
-      if (one.id !== id) return one
-      if ((one.replyCount ?? 0) === 0) return []
-      const { authorMemberId: _, ...rest } = one
-      return { ...rest, body: '', deleted: true, reactions: [], files: [] }
-    }),
+    items: changed(page.items).map((one) =>
+      one.latestReplies === undefined
+        ? one
+        : { ...one, latestReplies: changed(one.latestReplies) },
+    ),
   }
+}
+
+// The thread of a comment got a reply.
+export const withReply = (
+  page: RecordComments,
+  root: string,
+  reply: RecordComment,
+) =>
+  withChanged(page, root, (one) => ({
+    ...one,
+    replyCount: (one.replyCount ?? 0) + 1,
+    latestReplies: [...(one.latestReplies ?? []), reply].slice(-latest),
+  }))
+
+// Nothing is left of a deleted comment without replies.
+export const withoutReply = (page: RecordComments, root: string, id: string) =>
+  withChanged(
+    withChanged(page, id, () => undefined),
+    root,
+    (one) => {
+      const replyCount = Math.max(0, (one.replyCount ?? 0) - 1)
+      return one.deleted && replyCount === 0
+        ? undefined
+        : { ...one, replyCount }
+    },
+  )
+
+// A deleted comment keeps its place while somebody has answered it.
+export function deletedComment(comment: RecordComment) {
+  if ((comment.replyCount ?? 0) === 0) return
+  const { authorMemberId: _, actions: __, ...rest } = comment
+  return { ...rest, body: '', deleted: true, reactions: [], files: [] } as const
 }
 
 // What this person pressed and the server does not know yet, by the key of the reaction.

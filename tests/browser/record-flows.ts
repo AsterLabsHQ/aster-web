@@ -164,7 +164,12 @@ async function comments(page: Page) {
   // The answer to the comment is enough to show it.
   state.unread = true
   await button(page, 'Try again').click()
-  // Only the own comment can be corrected, once the server has it.
+  await expect(feed).not.toContainText('Not sent')
+  await expect(feed.getByText('Done on Friday')).toHaveCount(1)
+  // Only a reading says that the own comment can be corrected.
+  state.unread = false
+  await page.reload({ waitUntil: 'commit' })
+  await tab(page, 'Comments').click()
   await expect(button(page, 'Comment actions')).toHaveCount(1)
   await expect(feed.getByText('Done on Friday')).toHaveCount(1)
   // The second attempt cannot add the comment twice.
@@ -216,6 +221,7 @@ async function comments(page: Page) {
   await expect.poll(() => state.corrections).toBe(3)
   expect(state.comments[0]?.body).toBe('Done on Sunday')
   // The next page fails once.
+  state.unread = true
   await button(page, 'Show earlier comments').click()
   await button(page, 'Couldn’t load more. Try again').waitFor()
   state.unread = false

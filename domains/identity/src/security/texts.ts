@@ -3,11 +3,6 @@ import type { DeviceSession, Removal, SecurityRefusal } from '../data/security'
 
 type Translate = ReturnType<typeof useMessages>
 
-// A login name and an organization-wide policy do not prove a password exists.
-export function passwordSession({ current, method }: DeviceSession) {
-  return current && (method === 'password' || method === 'password_setup')
-}
-
 // The session has a sign-in time and a method. Neither identifies the browser.
 export function deviceName(
   t: Translate,

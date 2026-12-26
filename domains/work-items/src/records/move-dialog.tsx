@@ -17,7 +17,7 @@ import type {
   RecordsApi,
   RecordType,
 } from '../record/api'
-import { statusOptions, stepForm, toRecordChange } from '../record/definition'
+import { statusesIn, stepForm, toRecordChange } from '../record/definition'
 import { toMention } from '../record/members'
 import { StepDialog } from '../step-form'
 import type { WorkItemPeople } from '../types'
@@ -66,7 +66,7 @@ function PinnedStep({
     select: (record) => record,
   })
   const record = detail.state === 'ready' ? detail.value : undefined
-  const status = record && statusOptions(record).find((one) => one.id === to)
+  const status = record && statusesIn(record, type).find((one) => one.id === to)
   const form = record && stepForm(to, record, type)
   function close() {
     answer(undefined)

@@ -250,6 +250,10 @@ export type WorkItemComment = {
   // The comment that it answers.
   readonly parent?: string | undefined
   readonly replies?: number
+  // The newest replies, which show without opening the thread.
+  readonly latest?: readonly WorkItemComment[]
+  // What this person may do with it. Without them: nothing.
+  readonly actions?: readonly ('update' | 'delete')[] | undefined
   readonly files?: readonly RecordFile[]
   // All that a person can choose. Nobody chose one with a count of 0.
   readonly reactions?: readonly (Omit<CommentReaction, 'count'> & {

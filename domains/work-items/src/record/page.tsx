@@ -1,17 +1,10 @@
 import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer, type Answer } from '@aster/platform'
-import {
-  ItemBody,
-  ItemPage,
-  ItemSkeleton,
-  PageHeader,
-  type NavTarget,
-} from '@aster/ui'
+import { ItemBody, ItemPage, ItemSkeleton, PageHeader } from '@aster/ui'
 import { useLayoutEffect, type ReactNode } from 'react'
 import { RecordActions } from './actions'
 import type { ItemApi, RecordRead, RecordPlace, RecordType } from './api'
 import {
-  RecordArchived,
   RecordContent,
   RecordFailed,
   RecordGone,
@@ -22,7 +15,6 @@ import { recordReading, useRecordQueue } from './use-record'
 export type RecordPageProps = {
   readonly api: ItemApi
   readonly href: string
-  readonly archive: NavTarget
   readonly place: RecordPlace
   readonly types: readonly RecordType[]
   // What this person may do there.
@@ -80,17 +72,14 @@ export function RecordPage(props: RecordPageProps) {
     select: (value) => value,
   })
   const value = answer.state === 'ready' ? answer.value : undefined
-  const detail = value && 'record' in value ? value : undefined
-  const archived = value && 'archived' in value ? value : undefined
+  const detail = value ?? undefined
   const type = types.find(({ id }) => id === detail?.record.typeId)
   const title =
     answer.state === 'loading'
       ? t('placesLoading')
       : answer.state === 'failed'
         ? t('recordNotLoaded')
-        : archived
-          ? t('recordInArchive')
-          : t('recordGone')
+        : t('recordGone')
   const shown = detail && type
   useLayoutEffect(() => {
     if (!shown) onTitle(title)
@@ -127,10 +116,7 @@ export function RecordPage(props: RecordPageProps) {
     )
   return (
     <>
-      <PageHeader
-        title={archived ? t('itemArchived') : title}
-        sidebarButton={sidebarButton}
-      />
+      <PageHeader title={title} sidebarButton={sidebarButton} />
       {answer.state === 'loading' ? (
         <ItemPage>
           <ItemBody>
@@ -139,13 +125,6 @@ export function RecordPage(props: RecordPageProps) {
         </ItemPage>
       ) : answer.state === 'failed' ? (
         <RecordFailed onRetry={answer.onRetry} />
-      ) : archived ? (
-        <RecordArchived
-          key={place.recordId}
-          item={{ api, place, queue }}
-          record={archived}
-          archive={props.archive}
-        />
       ) : (
         <RecordGone action={{ label: t('recordProject'), onClick: onLeave }} />
       )}

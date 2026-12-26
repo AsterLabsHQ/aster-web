@@ -79,6 +79,38 @@ function ThreadsDemo() {
       <IconButton icon="Reply" label={t('commentReply')} />
     </>
   )
+  const replies: ActivityComment[] = [
+    {
+      kind: 'comment',
+      id: 'one',
+      actor: agent,
+      time,
+      body: <MarkdownBody text={t('activityReply1')} />,
+      reactions: (
+        <ReactionList label={t('reactions')} reactions={all.slice(0, 1)} />
+      ),
+    },
+    {
+      kind: 'comment',
+      id: 'two',
+      actor: leo,
+      time,
+      edited: t('activityEdited'),
+      body: <MarkdownBody text={t('activityReply3')} />,
+    },
+    {
+      kind: 'comment',
+      id: 'three',
+      actor: leo,
+      time,
+      body: <MarkdownBody text={t('activityRefusedComment')} />,
+      delivery: {
+        state: 'failed',
+        text: t('recordFailed'),
+        actions: [{ label: t('drawerRetry'), onSelect: () => undefined }],
+      },
+    },
+  ]
   const entries: readonly ActivityComment[] = [
     {
       kind: 'comment',
@@ -102,44 +134,12 @@ function ThreadsDemo() {
         >
           <ReplyList
             label={t('commentReplies')}
-            replies={[
-              {
-                kind: 'comment',
-                id: 'one',
-                actor: agent,
-                time,
-                body: <MarkdownBody text={t('activityReply1')} />,
-                reactions: (
-                  <ReactionList
-                    label={t('reactions')}
-                    reactions={all.slice(0, 1)}
-                  />
-                ),
-              },
-              {
-                kind: 'comment',
-                id: 'two',
-                actor: leo,
-                time,
-                edited: t('activityEdited'),
-                body: <MarkdownBody text={t('activityReply3')} />,
-              },
-              {
-                kind: 'comment',
-                id: 'three',
-                actor: leo,
-                time,
-                body: <MarkdownBody text={t('activityRefusedComment')} />,
-                delivery: {
-                  state: 'failed',
-                  text: t('recordFailed'),
-                  actions: [
-                    { label: t('drawerRetry'), onSelect: () => undefined },
-                  ],
-                },
-              },
-            ]}
-            more={{ label: t('commentMore'), onSelect: () => undefined }}
+            replies={open ? replies : replies.slice(-1)}
+            more={
+              open
+                ? { label: t('commentMore'), onSelect: () => undefined }
+                : undefined
+            }
           />
           <Inline>
             <Button variant="ghost" size="sm" icon="Reply">
@@ -158,14 +158,22 @@ function ThreadsDemo() {
       body: <MarkdownBody text={t('activityOwnComment')} />,
       thread: (
         <CommentThread
-          label={t('commentReplyCount', { count: 1 })}
+          label={t('commentReplyCount', { count: 5 })}
           open={closed}
           onOpenChange={setClosed}
         >
           <ReplyList
             label={t('commentReplies')}
-            replies={[]}
-            note={t('placesLoading')}
+            replies={[
+              {
+                kind: 'comment',
+                id: 'newest',
+                actor: maya,
+                time,
+                body: <MarkdownBody text={t('activityReply1')} />,
+              },
+            ]}
+            note={closed ? t('placesLoading') : undefined}
           />
         </CommentThread>
       ),
@@ -177,12 +185,19 @@ function ThreadsDemo() {
       time,
       body: null,
       thread: (
-        <CommentThread
-          label={t('commentReplyCount', { count: 2 })}
-          open={false}
-          onOpenChange={() => undefined}
-        >
-          {null}
+        <CommentThread open={false} onOpenChange={() => undefined}>
+          <ReplyList
+            label={t('commentReplies')}
+            replies={[
+              {
+                kind: 'comment',
+                id: 'left',
+                actor: leo,
+                time,
+                body: <MarkdownBody text={t('activityReply3')} />,
+              },
+            ]}
+          />
         </CommentThread>
       ),
     },
@@ -235,10 +250,10 @@ export const States: Story = {
     await expect(heart).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(heart)
     await expect(heart).not.toBeInTheDocument()
-    // Closing the thread keeps the focus on its button.
+    // A closed thread still shows the newest reply, and the focus stays on its button.
     const toggle = comment.getByRole('button', { name: /3 replies|3 条回复/ })
     await userEvent.click(toggle)
-    await expect(replies).not.toBeInTheDocument()
+    await expect(within(replies).getAllByRole('article')).toHaveLength(1)
     await expect(toggle).toHaveFocus()
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   },

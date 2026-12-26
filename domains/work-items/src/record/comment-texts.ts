@@ -49,19 +49,20 @@ export function useCommentTexts({
       more > 0 ? [...names, t('reactionMore', { count: more })] : names,
     )
   }
-  return {
-    toComment: ({
-      id,
-      body,
-      authorMemberId,
-      createdAt,
-      updatedAt,
-      deleted,
-      reactions,
-      files,
-      replyCount = 0,
-      parentCommentId,
-    }: RecordComment): WorkItemComment => ({
+  function toOne({
+    id,
+    body,
+    authorMemberId,
+    createdAt,
+    updatedAt,
+    deleted,
+    reactions,
+    files,
+    replyCount = 0,
+    parentCommentId,
+    actions,
+  }: RecordComment): WorkItemComment {
+    return {
       id,
       author: person(authorMemberId ?? id),
       text: body,
@@ -70,6 +71,7 @@ export function useCommentTexts({
       time: moment(new Date(createdAt)),
       parent: parentCommentId,
       replies: replyCount,
+      actions,
       files,
       reactions: reactionKeys.map((key) => {
         const found = withWishes(reactions, wishesOf(id), me).find(
@@ -86,6 +88,12 @@ export function useCommentTexts({
           people: namesOf(memberIds, count),
         }
       }),
+    }
+  }
+  return {
+    toComment: (comment: RecordComment): WorkItemComment => ({
+      ...toOne(comment),
+      latest: comment.latestReplies?.map(toOne) ?? [],
     }),
     toUnsent: (one: UnsentComment): WorkItemComment => {
       const { key, message, reason } = one

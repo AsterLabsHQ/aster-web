@@ -5,6 +5,7 @@ import {
   recordFields,
   recordRevision,
   statusCategory,
+  statusColor,
 } from './fields'
 import {
   id,
@@ -16,20 +17,6 @@ import {
 } from './operations'
 import { fieldSorts, formulaSort, recordFilter } from './record-criteria'
 
-const statusColor = z.exactOptional(
-  z.enum([
-    'gray',
-    'red',
-    'orange',
-    'yellow',
-    'green',
-    'teal',
-    'blue',
-    'purple',
-    'pink',
-    'brown',
-  ]),
-)
 const count = z.int().check(z.nonnegative())
 type Snapshot = Schemas['WorkItemQuerySnapshot']
 const recordRow: z.ZodMiniType<

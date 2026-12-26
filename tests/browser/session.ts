@@ -6,6 +6,7 @@ export const member = {
   memberId: 'maya',
   name: 'Maya Patel',
   login: 'maya.patel',
+  canChangePassword: true,
   tenantAdmin: false,
   expiresAt: new Date(Date.now() + 8 * 3_600_000).toISOString(),
   renewableUntil: new Date(Date.now() + 7 * 86_400_000).toISOString(),

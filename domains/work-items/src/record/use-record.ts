@@ -8,6 +8,7 @@ import type {
   RecordRead,
   RecordRefusal,
   RecordsApi,
+  RecordSnapshot,
   RecordType,
 } from './api'
 import { toRecordChange } from './definition'
@@ -73,22 +74,18 @@ export function useRecordQueue(api: RecordsApi, place: RecordPlace) {
     setCurrent({ projectId, recordId, row: createRow() })
   const { row } = current
   function submit<Value>(send: (detail: RecordDetail) => Promise<Value>) {
-    const seen = kept.get()
-    row.join(seen && 'record' in seen ? seen.record.revision : undefined)
+    row.join(kept.get()?.record.revision)
     return enqueue<Value | 'gone' | 'stale'>(async () => {
       const detail = kept.get()
       if (!detail) return 'gone'
-      if ('archived' in detail || row.read() !== detail.record.revision)
-        return 'stale'
+      if (row.read() !== detail.record.revision) return 'stale'
       return send(detail)
     }).finally(() => {
       row.leave()
     })
   }
   function update(change: (detail: RecordDetail) => RecordDetail) {
-    kept.change((current) =>
-      current && 'record' in current ? change(current) : current,
-    )
+    kept.change((current) => current && change(current))
   }
   return { kept, update, row, submit, enqueue }
 }
@@ -101,7 +98,7 @@ export function useRecordChanges(
   { kept, update, row, submit }: RecordQueue,
   // The history has something new.
   onHistory: () => void,
-  onArchive: (revision: string) => void,
+  onArchive: (record: RecordSnapshot) => void,
 ) {
   const t = useMessages()
   const refusalText = useRefusals()
@@ -122,7 +119,7 @@ export function useRecordChanges(
       return refusalText(result)
     }
     if (result.archivedAt !== undefined) {
-      onArchive(result.revision)
+      onArchive(result)
       return
     }
     row.move(result.revision)

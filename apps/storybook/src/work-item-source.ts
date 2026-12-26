@@ -497,6 +497,7 @@ export function useWorkItemSource(
               author,
               text,
               edited: false,
+              actions: ['update'],
               time: { text: t('activityJustNow'), full: t('activityFull12') },
             },
           ],

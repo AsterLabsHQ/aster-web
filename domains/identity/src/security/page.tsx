@@ -21,7 +21,7 @@ import {
   type SecurityRefusal,
 } from '../data/security'
 import { providerFailure } from './callback'
-import { deviceName, passwordSession, questionText, refusalText } from './texts'
+import { deviceName, questionText, refusalText } from './texts'
 
 type Security = ReturnType<typeof useSecurity>
 type Request = Removal & {
@@ -199,10 +199,13 @@ export function SecuritySection({
 }: {
   readonly api: SecurityApi
   readonly openProvider: (url: string) => void
-  readonly openPassword: (
-    trigger: NonNullable<FormDialogProps['returnFocus']>,
-    onChanged: () => void,
-  ) => void
+  // Without it, this account cannot change a password here.
+  readonly openPassword:
+    | ((
+        trigger: NonNullable<FormDialogProps['returnFocus']>,
+        onChanged: () => void,
+      ) => void)
+    | undefined
   readonly signInError: string | undefined
 }) {
   const t = useMessages()
@@ -214,7 +217,7 @@ export function SecuritySection({
       {signInError !== undefined && (
         <ErrorMessage>{providerFailure(t, signInError)}</ErrorMessage>
       )}
-      {signedIn.state === 'ready' && signedIn.value.some(passwordSession) && (
+      {openPassword && (
         <Block
           title={t('signInPassword')}
           description={t('passwordChangeDetail')}

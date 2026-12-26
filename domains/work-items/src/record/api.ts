@@ -116,10 +116,13 @@ export type RecordSnapshot = {
   readonly typeId: string
   readonly title: string
   readonly status: string
+  // Answers to changes do not have it.
+  readonly statusColor?: string
   // By field. A field without a value, or one that this person may not see, has none.
   readonly values: Readonly<Record<string, unknown>>
   readonly schedule?: RecordSchedule
   readonly sprintId?: string
+  // People can still read it, but only restore or delete it.
   // A successful step can archive the item in the same write.
   readonly archivedAt?: string
   readonly freeze?: RecordPause
@@ -345,13 +348,8 @@ export type RecordDetail = {
   readonly layout?: readonly RecordTab[]
 }
 
-export type ArchivedRecord = {
-  readonly archived: true
-  readonly revision: string
-  readonly lifecycleActions: RecordDetail['lifecycleActions']
-}
-
-export type RecordRead = RecordDetail | ArchivedRecord | null
+// `null`: it does not exist, or this person cannot see it.
+export type RecordRead = RecordDetail | null
 
 // What a person fills in for a new item, with what the project suggests.
 export type RecordCreateForm = {
@@ -421,6 +419,10 @@ export type RecordComment = {
   // The comment that this one answers. Only that one counts its replies.
   readonly parentCommentId?: string
   readonly replyCount?: number
+  // The newest of them, the oldest first.
+  readonly latestReplies?: readonly RecordComment[]
+  // What this person may do with it. Without them: nothing.
+  readonly actions?: readonly ('update' | 'delete')[]
   // It is gone, and only its replies are left.
   readonly deleted?: true
   readonly reactions: readonly RecordReaction[]

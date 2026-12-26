@@ -148,6 +148,39 @@ it('shows the fields of the form with their values', () => {
   expect(readOnly).toEqual({ title: false, status: false })
 })
 
+it('paints every status in the color that the project published last', () => {
+  const published = {
+    ...story,
+    workflow: {
+      ...record.workflow,
+      statuses: record.workflow.statuses.map((status) => ({
+        ...status,
+        color: status.id === 'doing' ? 'orange' : 'purple',
+      })),
+    },
+  }
+  const hues = (statusColor?: string) =>
+    describeRecord(
+      {
+        ...detail,
+        record: {
+          ...detail.record,
+          ...(statusColor !== undefined && { statusColor }),
+        },
+      },
+      published,
+      names,
+      false,
+    ).statuses.map(({ hue }) => hue)
+  // The answer to a change says nothing about colors.
+  expect(hues()).toEqual(['purple', 'orange'])
+  expect(hues('teal')).toEqual(['teal', 'orange'])
+  // The type can have another workflow by now.
+  expect(
+    describeRecord(detail, story, names, false).statuses.map(({ hue }) => hue),
+  ).toEqual(['gray', 'blue'])
+})
+
 it('uses available tag colors and keeps the usual hints for other colors', () => {
   const options = [
     { id: 'a', label: 'A', color: 'yellow' },
@@ -162,9 +195,10 @@ it('uses available tag colors and keeps the usual hints for other colors', () =>
     ],
     transitions: [{ from: 'open', to: 'closed' }],
   } as const
+  const type = { ...story, workflow }
   const { fields, statuses, item } = describeRecord(
     { ...form, record: { ...form.record, workflow } },
-    story,
+    type,
     names,
     false,
   )

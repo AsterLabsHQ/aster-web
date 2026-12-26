@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 // A comment with what answers it, as this person sees it at the moment.
 export type Thread = {
+  // All replies show, not only the newest.
   readonly open: boolean
   // What the person writes as an answer.
   readonly draft?: string
@@ -24,8 +25,8 @@ export function useThreads() {
       change(id, (thread) => ({ ...thread, open }))
     },
     answer: (id: string) => {
-      change(id, ({ draft = '' }) => ({
-        open: true,
+      change(id, ({ open, draft = '' }) => ({
+        open,
         draft,
         focusRequest: {},
       }))

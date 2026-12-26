@@ -20,26 +20,28 @@ type ThreadProps = {
   readonly talk: Talk
 }
 
-// The replies load while somebody looks at them.
-function Replies({ root, source, context, talk }: ThreadProps) {
+// All replies. They load while somebody looks at them.
+function AllReplies({ root, source, context, talk }: ThreadProps) {
   const t = useMessages()
   const { comments } = source
   const { toComment, toUnsent } = useCommentTexts(source)
   const entry = useCommentEntry(context, talk)
   const { answer, more } = usePages<RecordComments>(comments.repliesOf(root.id))
+  // The newest ones stay in place while the others are on their way.
   const loaded =
-    answer.state === 'ready' ? answer.value.flatMap(({ items }) => items) : []
+    answer.state === 'ready'
+      ? answer.value.flatMap(({ items }) => items).map(toComment)
+      : (root.latest ?? [])
   const waiting = comments.unsent.filter(({ parent }) => parent === root.id)
-  const missing = (root.replies ?? 0) > 0 && loaded.length === 0
   return (
     <ReplyList
       label={t('commentReplies')}
       replies={[
-        ...loaded.map(toComment),
+        ...loaded,
         ...(source.readOnly ? [] : waiting.map(toUnsent)),
       ].map(entry)}
       note={
-        missing && answer.state === 'loading'
+        answer.state === 'loading'
           ? t('placesLoading')
           : answer.state === 'failed'
             ? t('commentRepliesFailed')
@@ -58,18 +60,40 @@ function Replies({ root, source, context, talk }: ThreadProps) {
   )
 }
 
+// The newest replies came with the comment.
+function LatestReplies({ root, source, context, talk }: ThreadProps) {
+  const t = useMessages()
+  const { toUnsent } = useCommentTexts(source)
+  const entry = useCommentEntry(context, talk)
+  const waiting = source.comments.unsent.filter(
+    ({ parent }) => parent === root.id,
+  )
+  return (
+    <ReplyList
+      label={t('commentReplies')}
+      replies={[
+        ...(root.latest ?? []),
+        ...(source.readOnly ? [] : waiting.map(toUnsent)),
+      ].map(entry)}
+    />
+  )
+}
+
 export function RecordThread({ root, source, context, talk }: ThreadProps) {
   const t = useMessages()
   const { threads, unsent, desk, add } = source.comments
   const files = useComposerFiles(desk, root.id)
   const { open, draft, focusRequest } = threads.of(root.id)
   const count = root.replies ?? 0
+  // A thread that shows everything has nothing to open.
+  const more = count > (root.latest ?? []).length
+  const Replies = more && open ? AllReplies : LatestReplies
   const answered = count > 0 || unsent.some(({ parent }) => parent === root.id)
   const writing = draft !== undefined && !source.readOnly
   if (!answered && !writing) return null
   return (
     <CommentThread
-      label={count > 0 ? t('commentReplyCount', { count }) : undefined}
+      label={more ? t('commentReplyCount', { count }) : undefined}
       open={open}
       onOpenChange={(next) => {
         threads.setOpen(root.id, next)

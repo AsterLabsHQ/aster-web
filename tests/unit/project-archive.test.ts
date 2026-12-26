@@ -50,40 +50,23 @@ const missing = () =>
     { status: 404 },
   )
 
-it('distinguishes archived and inaccessible items from their forms without listing the archive', async () => {
-  const revision = 'b'.repeat(64)
+it('reads an archived item like any other and says when one is missing', async () => {
+  const path = project + '/records/' + recordId
   const { records, sent } = serve(
-    missing(),
-    Response.json({
-      ...recordForm,
-      recordRevision: revision,
-      lifecycleActions: ['unarchive'],
-    }),
-    missing(),
-    Response.json({ ...recordForm, lifecycleActions: [] }),
+    Response.json({ ...item, statusColor: 'purple' }),
+    Response.json({ ...recordForm, lifecycleActions: ['unarchive', 'delete'] }),
+    Response.json({ items: members }),
     missing(),
     missing(),
+    Response.json({ items: members }),
   )
-  expect(await records.read(place, signal)).toStrictEqual({
-    archived: true,
-    revision,
-    lifecycleActions: ['unarchive'],
-  })
-  expect(await records.read(place, signal)).toStrictEqual({
-    archived: true,
-    revision: recordForm.recordRevision,
-    lifecycleActions: [],
+  expect(await records.read(place, signal)).toMatchObject({
+    record: { id: recordId, archivedAt: when, statusColor: 'purple' },
+    lifecycleActions: ['unarchive', 'delete'],
   })
   expect(await records.read(place, signal)).toBeNull()
-  const path = project + '/records/' + recordId
-  expect(sent.map((one) => one.path)).toEqual([
-    path,
-    path + '/detail-form',
-    path,
-    path + '/detail-form',
-    path,
-    path + '/detail-form',
-  ])
+  const paths = [path, path + '/detail-form', project + '/members']
+  expect(sent.map((one) => one.path)).toEqual([...paths, ...paths])
 })
 
 it('reads the full active item with its form and members', async () => {

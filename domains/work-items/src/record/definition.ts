@@ -271,13 +271,35 @@ function taskValues({ assigneeIds, schedule = {} }: RecordSnapshot) {
 
 export function statusOptions({
   workflow,
-}: Pick<RecordSnapshot, 'workflow'>): WorkItemStatus[] {
+}: Pick<RecordType, 'workflow'>): WorkItemStatus[] {
   return (workflow?.statuses ?? []).map(({ id, name, category, color }) => ({
     id,
     label: name,
     hue: statusHue(color, category),
     done: category === 'done',
   }))
+}
+
+// The workflow that an item keeps has no colors. They come from what the project
+// published last, so an item looks the same here as in its list.
+export function statusesIn(
+  { workflow, status, statusColor }: RecordSnapshot,
+  type: Pick<RecordType, 'workflow'>,
+): WorkItemStatus[] {
+  if (!workflow) return []
+  const colors = new Map(
+    type.workflow?.statuses.map(({ id, color }) => [id, color]),
+  )
+  if (statusColor !== undefined) colors.set(status, statusColor)
+  return statusOptions({
+    workflow: {
+      ...workflow,
+      statuses: workflow.statuses.map(({ id, name, category }) => {
+        const color = colors.get(id)
+        return { id, name, category, ...(color !== undefined && { color }) }
+      }),
+    },
+  })
 }
 
 export function isEstimate({ overallSchedule }: RecordType, { id }: StepField) {
@@ -340,7 +362,7 @@ function statusesOf(
       from === record.status ? [to] : [],
     ),
   )
-  return statusOptions(record)
+  return statusesIn(record, type)
     .filter(({ id }) => id === record.status || next.has(id))
     .map((status) => ({
       ...status,

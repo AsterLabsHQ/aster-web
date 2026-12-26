@@ -5,7 +5,6 @@ import {
   EmptyState,
   isWeekend,
   type EmptyStateProps,
-  type NavTarget,
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
@@ -14,19 +13,9 @@ import { FilesScope } from '../files/scope'
 import { WorkItemContent, type ItemTab } from '../content'
 import { useSaves } from '../use-saves'
 import { RecordBars } from './actions'
-import type {
-  ArchivedRecord,
-  ItemApi,
-  RecordDetail,
-  RecordPlace,
-  RecordType,
-} from './api'
-import { itemAccess, lifecycle } from './lifecycle'
-import {
-  useArchivedItem,
-  useLifecycle,
-  type ItemActions,
-} from './use-lifecycle'
+import type { ItemApi, RecordDetail, RecordPlace, RecordType } from './api'
+import { itemAccess } from './lifecycle'
+import { useLifecycle } from './use-lifecycle'
 import { applyPatch, describeRecord } from './definition'
 import { peopleOf, toMention } from './members'
 import { draftPlace, useRecordComments } from './use-comments'
@@ -168,7 +157,6 @@ export function RecordContent({
               comments,
               history,
               readOnly: !access.comments,
-              moderates: role === 'admin',
             },
             onCorrect: access.comments ? comments.correct : undefined,
           }}
@@ -191,30 +179,6 @@ export function RecordContent({
       </FilesScope>
     ),
   })
-}
-
-export function RecordArchived({
-  item,
-  record,
-  archive,
-}: {
-  item: ItemActions
-  record: ArchivedRecord
-  archive: NavTarget
-}) {
-  const t = useMessages()
-  const { error, action } = useArchivedItem(item, record)
-  return (
-    <EmptyState
-      level={2}
-      icon={lifecycle.archive.icon}
-      title={t('recordInArchive')}
-      description={error ?? t('recordInArchiveDetail')}
-      alert={error !== undefined}
-      action={action}
-      link={{ to: archive, label: t('projectArchive') }}
-    />
-  )
 }
 
 export function RecordFailed({ onRetry }: { onRetry: () => void }) {

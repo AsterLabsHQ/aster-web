@@ -90,8 +90,8 @@ function Archived() {
     <EmptyState
       level={2}
       icon="Box"
-      title={t('recordInArchive')}
-      description={t('recordInArchiveDetail')}
+      title={t('itemArchived')}
+      description={t('itemArchivedDetail')}
       link={{ to, label: t('projectArchive') }}
     />
   )

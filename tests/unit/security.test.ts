@@ -3,10 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { openSecurity } from '../../apps/web/src/server/security'
 import { signInServices } from '../../domains/identity/src/data/security'
 import { providerFailure } from '../../domains/identity/src/security/callback'
-import {
-  deviceName,
-  passwordSession,
-} from '../../domains/identity/src/security/texts'
+import { deviceName } from '../../domains/identity/src/security/texts'
 import { speak } from '../../packages/i18n/src/catalog'
 import { loadTexts, type Locale } from '../../packages/i18n/src/index'
 import type { Variables as Identity } from '../../packages/i18n/src/texts/identity'
@@ -198,7 +195,7 @@ async function messages(locale: Locale) {
   return speak<Message, Shared & Identity & Variables>(texts.instance.t)
 }
 
-it('names devices by the supplied sign-in information and trusts only proven password methods', async () => {
+it('names devices by the supplied sign-in information', async () => {
   const t = await messages('en')
   expect(deviceName(t, session, '10:00', '18:00')).toEqual({
     name: 'This device',
@@ -214,10 +211,6 @@ it('names devices by the supplied sign-in information and trusts only proven pas
   const zh = await messages('zh-CN')
   const setup = { ...session, method: 'password_setup' }
   expect(deviceName(zh, setup, '10:00', '18:00').meta).toBe('设置密码后登录')
-  expect(passwordSession(setup)).toBe(true)
-  expect(passwordSession(session)).toBe(true)
-  expect(passwordSession({ ...session, current: false })).toBe(false)
-  expect(passwordSession({ ...session, method: 'future_service' })).toBe(false)
 })
 
 it('explains provider failures without echoing arbitrary callback text', async () => {

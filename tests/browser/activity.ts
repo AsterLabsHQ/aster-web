@@ -125,7 +125,7 @@ export async function activityPicture(
       density,
       locale,
     )
-    await expect(threads.getByRole('article')).toHaveCount(6)
+    await expect(threads.getByRole('article')).toHaveCount(8)
     await ready?.(threads)
     await page.evaluate(() => document.fonts.ready)
     await page.mouse.move(0, 0)

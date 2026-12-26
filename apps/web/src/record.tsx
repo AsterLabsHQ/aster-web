@@ -26,7 +26,6 @@ export function RecordRoute({
         <RecordPage
           api={records}
           href={places.links.record(spaceId, projectId, recordId).href}
-          archive={places.links.projectArchive(spaceId, projectId)}
           place={{ projectId, recordId }}
           types={workspace.types}
           role={workspace.role}

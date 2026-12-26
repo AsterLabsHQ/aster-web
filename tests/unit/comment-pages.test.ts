@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest'
 import {
-  withoutComment,
-  withReplies,
+  deletedComment,
+  withChanged,
+  withoutReply,
+  withReply,
   withWishes,
 } from '../../domains/work-items/src/record/comment-pages'
 
@@ -18,8 +20,22 @@ const comment = {
 }
 const page = { items: [comment, { ...comment, id: 'other', replyCount: 0 }] }
 
+const reply = (id: string) => {
+  const { replyCount: _, ...plain } = comment
+  return { ...plain, id, parentCommentId: 'root' }
+}
+const idsOf = (items: readonly { id: string }[] | undefined) =>
+  items?.map(({ id }) => id)
+
 test('a deleted comment stays until its last reply is gone', () => {
-  const deleted = withoutComment(page, 'root')
+  const withRights = {
+    ...page,
+    items: page.items.map((one) => ({
+      ...one,
+      actions: ['update', 'delete'] as const,
+    })),
+  }
+  const deleted = withChanged(withRights, 'root', deletedComment)
   expect(deleted.items[0]).toEqual({
     id: 'root',
     body: '',
@@ -31,15 +47,30 @@ test('a deleted comment stays until its last reply is gone', () => {
     reactions: [],
     files: [],
   })
-  expect(withReplies(deleted, 'root', 1).items[0]?.replyCount).toBe(2)
-  expect(withReplies(deleted, 'root', -1).items.map(({ id }) => id)).toEqual([
-    'other',
-  ])
-  expect(withoutComment(page, 'other').items.map(({ id }) => id)).toEqual([
+  const more = withReply(deleted, 'root', reply('late'))
+  expect(more.items[0]?.replyCount).toBe(2)
+  expect(idsOf(withoutReply(deleted, 'root', 'late').items)).toEqual(['other'])
+  expect(idsOf(withChanged(page, 'other', deletedComment).items)).toEqual([
     'root',
   ])
   // A comment that nobody deleted stays without replies.
-  expect(withReplies(page, 'root', -1).items[0]?.replyCount).toBe(0)
+  expect(withoutReply(page, 'root', 'late').items[0]?.replyCount).toBe(0)
+})
+
+test('a comment shows its three newest replies and follows their changes', () => {
+  let current: Parameters<typeof withReply>[0] = page
+  for (const id of ['a', 'b', 'c', 'd'])
+    current = withReply(current, 'root', reply(id))
+  const latest = () => current.items[0]?.latestReplies
+  expect(current.items[0]?.replyCount).toBe(5)
+  expect(idsOf(latest())).toEqual(['b', 'c', 'd'])
+  current = withChanged(current, 'c', (one) => ({ ...one, body: 'Because' }))
+  expect(latest()?.map(({ body }) => body)).toEqual(['Why?', 'Because', 'Why?'])
+  current = withoutReply(current, 'root', 'c')
+  expect(current.items[0]?.replyCount).toBe(4)
+  expect(idsOf(latest())).toEqual(['b', 'd'])
+  // The other comment has no replies and gets none.
+  expect(current.items[1]).toEqual(page.items[1])
 })
 
 test('a press on a reaction counts before the server knows it', () => {

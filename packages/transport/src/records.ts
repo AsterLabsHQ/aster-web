@@ -146,7 +146,7 @@ const reaction: z.ZodMiniType<Schemas['RecordCommentReaction']> = z.object({
   memberIds: z.array(id),
 })
 const reactions = z.object({ reactions: z.array(reaction) })
-const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
+const commentParts = {
   id: z.uuid(),
   recordId,
   body: z.string(),
@@ -167,6 +167,12 @@ const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
     }),
   ),
   reactions: z.array(reaction),
+  // What this person may do with it. Only answers to a reading say so.
+  actions: z.exactOptional(z.array(z.enum(['update', 'delete']))),
+}
+const comment: z.ZodMiniType<Schemas['RecordComment']> = z.object({
+  ...commentParts,
+  latestReplies: z.exactOptional(z.array(z.object(commentParts))),
 })
 const commentPage = z.object({
   items: z.array(comment),

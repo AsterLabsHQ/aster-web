@@ -4,6 +4,7 @@ import {
   field,
   owners,
   recordFields,
+  statusColor,
   transition,
   workflow,
   type FormField,
@@ -37,6 +38,8 @@ export const record = z.object({
   ...recordFields,
   title: changedTitle,
   archivedAt: z.exactOptional(moment),
+  // Only a reading has it. Answers to changes do not.
+  statusColor,
   roleDefinitions,
   roleAssignments,
   hasNodeFlow: z.exactOptional(z.boolean()),
@@ -58,6 +61,7 @@ export const record = z.object({
     | keyof typeof recordFields
     | 'title'
     | 'archivedAt'
+    | 'statusColor'
     | 'roleAssignments'
     | 'hasNodeFlow'
     | 'hasNewWorkflowVersion'

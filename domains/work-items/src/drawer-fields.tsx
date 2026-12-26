@@ -205,7 +205,7 @@ export function FieldSection({
     const kind = kindOf(field.type)
     const common = {
       label: name,
-      emptyText: t('formEmpty'),
+      emptyText: readOnly === true ? t('gridBlank') : t('formEmpty'),
       status: progress(id),
       edit:
         readOnly === true

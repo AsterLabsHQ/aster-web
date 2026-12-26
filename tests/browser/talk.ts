@@ -29,6 +29,7 @@ type Talk = {
   // The oldest first.
   replies: SavedComment[]
   unread: boolean
+  moderates: boolean
   older: number
   corrections: number
   keys: (string | undefined)[]
@@ -59,6 +60,23 @@ export async function serveTalk(
       json: { code: 'stale_revision', message: '' },
     })
   const all = () => [...state.comments, ...state.replies]
+  // Only a reading says what this person may do.
+  const shown = (one: SavedComment) => {
+    const own = one.authorMemberId === member.memberId
+    const actions = [
+      ...(own ? ['update'] : []),
+      ...(own || state.moderates ? ['delete'] : []),
+    ]
+    return { ...one, ...(actions.length > 0 && !one.deleted && { actions }) }
+  }
+  const answersTo = (parent: string) =>
+    state.replies
+      .filter(({ parentCommentId }) => parentCommentId === parent)
+      .map(shown)
+  const root = (one: SavedComment) => {
+    const latestReplies = answersTo(one.id).slice(-3)
+    return { ...shown(one), ...(latestReplies.length > 0 && { latestReplies }) }
+  }
   await page.route(base + '/comments?*', async (route) => {
     const query = new URL(route.request().url()).searchParams
     const older = query.has('cursor')
@@ -72,13 +90,11 @@ export async function serveTalk(
       json:
         parent !== null
           ? {
-              items: state.replies.filter(
-                ({ parentCommentId }) => parentCommentId === parent,
-              ),
+              items: answersTo(parent),
             }
           : older
-            ? { items: [oldest] }
-            : { items: state.comments, nextCursor: 'older' },
+            ? { items: [root(oldest)] }
+            : { items: state.comments.map(root), nextCursor: 'older' },
     })
   })
   await page.route(base + '/comments', async (route) => {
@@ -109,10 +125,10 @@ export async function serveTalk(
         ? { replyCount: 0 }
         : { parentCommentId }),
     }
-    const root = state.comments.find(({ id }) => id === parentCommentId)
-    if (root) {
+    const answered = state.comments.find(({ id }) => id === parentCommentId)
+    if (answered) {
       state.replies.push(added)
-      root.replyCount = (root.replyCount ?? 0) + 1
+      answered.replyCount = (answered.replyCount ?? 0) + 1
     } else state.comments.unshift(added)
     await route.fulfill({ status: 201, json: added })
   })
@@ -147,11 +163,13 @@ export async function serveTalk(
       await conflict(route)
       return
     }
-    const root = state.comments.find(({ id }) => id === found.parentCommentId)
-    if (root) root.replyCount = (root.replyCount ?? 1) - 1
+    const answered = state.comments.find(
+      ({ id }) => id === found.parentCommentId,
+    )
+    if (answered) answered.replyCount = (answered.replyCount ?? 1) - 1
     state.replies = state.replies.filter((one) => one !== found)
-    if (root?.deleted && root.replyCount === 0)
-      state.comments = state.comments.filter((one) => one !== root)
+    if (answered?.deleted && answered.replyCount === 0)
+      state.comments = state.comments.filter((one) => one !== answered)
     if ((found.replyCount ?? 0) > 0) {
       delete found.authorMemberId
       Object.assign(found, {

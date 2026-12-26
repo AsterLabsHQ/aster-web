@@ -63,7 +63,8 @@ export function Frame({
     api,
     me: person.memberId,
     login: person.login,
-    changePassword: onChangePassword,
+    changePassword:
+      person.canChangePassword === true ? onChangePassword : undefined,
     signInError,
     tenantAdmin: person.tenantAdmin,
     places: {

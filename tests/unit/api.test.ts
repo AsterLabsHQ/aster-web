@@ -65,6 +65,20 @@ type Schema = {
 }
 type RequestBody = { content: { 'application/json': { schema: Schema } } }
 const methods = ['get', 'post', 'put', 'patch', 'delete'] as const
+const answered = comments.map((comment) => ({
+  ...comment,
+  replyCount: 4,
+  actions: ['delete'],
+  latestReplies: [
+    {
+      ...comment,
+      id: '7a2d3b45-1c6e-4d9f-8b82-3e4f5a6b7c8e',
+      replyCount: undefined,
+      parentCommentId: comment.id,
+      actions: ['update', 'delete'],
+    },
+  ],
+}))
 type Method = (typeof methods)[number]
 type Described = {
   operationId: string
@@ -595,7 +609,7 @@ const answers = new Map<string, unknown>([
   ['getRecordDetailForm', recordForm],
   ['updateRecord', record],
   ['listRecordHistory', { items: history, nextCursor: 'next' }],
-  ['listRecordComments', { items: comments, nextCursor: 'next' }],
+  ['listRecordComments', { items: answered, nextCursor: 'next' }],
   ['createRecordComment', comments[0]],
   [
     'getCreateRecordForm',
@@ -816,6 +830,7 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.readSession(signal)).toEqual({
     tenantId: 'north',
     memberId: 'maya',
+    canChangePassword: true,
     name: 'Maya Patel',
     login: 'maya.patel',
     tenantAdmin: false,
@@ -823,6 +838,7 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.renewSession(signal)).toEqual({
     tenantId: 'north',
     memberId: 'maya',
+    canChangePassword: true,
     name: 'Maya Patel',
     login: 'maya.patel',
     tenantAdmin: false,
@@ -1124,7 +1140,7 @@ it('sends every listed operation as the contract describes it', async () => {
     nextCursor: 'next',
   })
   expect(await api.listComments(place, undefined, 'a+b', signal)).toEqual({
-    items: comments,
+    items: answered,
     nextCursor: 'next',
   })
   await api.addComment(place, 'key', { body: 'Hello' })
@@ -1617,7 +1633,13 @@ it('requires a key before sending a space creation', async () => {
 it('keeps a session without an account login distinct from a named one', async () => {
   const api = connectSession()
   vi.stubGlobal('fetch', () =>
-    Promise.resolve(Response.json({ ...session, login: undefined })),
+    Promise.resolve(
+      Response.json({
+        ...session,
+        login: undefined,
+        canChangePassword: undefined,
+      }),
+    ),
   )
   expect(await api.readSession(signal)).toStrictEqual({
     tenantId: 'north',

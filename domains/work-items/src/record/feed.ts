@@ -27,8 +27,6 @@ export type RecordFeed = {
   readonly people: WorkItemPeople
   readonly today: CalendarDate
   readonly readOnly: boolean
-  // This person may delete what others say.
-  readonly moderates: boolean
 }
 // Only an open comments or activity tab needs to interpret and merge events.
 export function useRecordFeed({
