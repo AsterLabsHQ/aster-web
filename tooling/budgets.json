@@ -68,7 +68,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 187,
+      "jsKiB": 190,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -123,7 +123,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 99,
+      "jsKiB": 104,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -209,7 +209,7 @@
     },
     "../../domains/project-settings/src/item-page/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 9,
+      "jsKiB": 10,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -225,7 +225,7 @@
     },
     "../../domains/project-settings/src/step-forms/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 10,
+      "jsKiB": 11,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -249,7 +249,7 @@
     },
     "../../domains/project-settings/src/new-items/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 8,
+      "jsKiB": 9,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -368,7 +368,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 184,
+      "jsKiB": 186,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -399,7 +399,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 159,
+      "jsKiB": 160,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -428,7 +428,7 @@
     },
     "../../domains/work-items/src/records/move-dialog.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 14,
+      "jsKiB": 18,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [

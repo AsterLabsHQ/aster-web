@@ -7,6 +7,7 @@ import { OrderedEditor } from '../ordered-editor'
 
 // The fields that a form asks for, in their order, and which of them it needs.
 export function AskedFields({
+  hasRules = false,
   type,
   fields,
   asked,
@@ -15,6 +16,8 @@ export function AskedFields({
   error,
   onChange,
 }: {
+  // Other fields can also show or close one.
+  readonly hasRules?: boolean
   readonly type: ItemType
   // Those that a person can fill in.
   readonly fields: readonly Field[]
@@ -49,6 +52,7 @@ export function AskedFields({
       }}
       renderItem={(controls) => (
         <AskedRow
+          hasRules={hasRules}
           controls={controls}
           type={type}
           field={fields.find(({ id }) => id === controls.item.id)}

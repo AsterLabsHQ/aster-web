@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { createForms, serveCreating } from './creates'
-import { serveRecord } from './records'
+import { recordPath, serveRecord } from './records'
 
 const button = (scope: Page | Locator, name: string | RegExp) =>
   scope.getByRole('button', { name, exact: typeof name === 'string' })
@@ -306,6 +306,61 @@ async function assigns(page: Page) {
   await expect(send(page)).toBeDisabled()
 }
 
+async function depends(page: Page) {
+  const state = await open(page)
+  const { story } = state.forms
+  const yes = { fieldId: 'urgent', equals: true }
+  state.forms.story = {
+    ...story,
+    fields: story.fields.map((one) =>
+      one.id === 'effort'
+        ? { ...one, readOnlyWhen: yes }
+        : one.id === 'reason'
+          ? { ...one, visibleWhen: yes }
+          : one,
+    ),
+  }
+  await page.reload({ waitUntil: 'commit' })
+  await button(page, 'New item').click(firstPage)
+  await text(page, 'Title').fill('Plan the launch')
+  await expect(form(page).getByText(/^Reason/)).toHaveCount(0)
+  await text(page, 'Effort (optional)').fill('8')
+  const urgent = pick(page, 'Urgent (optional)')
+  await urgent.click()
+  await page.getByRole('option', { name: 'Yes' }).click()
+  await text(page, 'Reason').fill('The fair is in May')
+  // The project suggests three. Nobody can enter another number now.
+  const effort = form(page).getByRole('group', { name: 'Effort', exact: true })
+  await expect(effort).toContainText('3')
+  await expect(effort.getByRole('textbox')).toHaveCount(0)
+  await send(page).click()
+  await expect(form(page)).toHaveCount(0)
+  expect(state.seen[0]?.body.values).toEqual({
+    urgent: true,
+    reason: 'The fair is in May',
+  })
+}
+
+async function shows(page: Page) {
+  const { state } = await serveRecord(page)
+  const yes = { fieldId: 'urgent', equals: true }
+  const add = (name: string, more: object) => {
+    const id = name.toLowerCase()
+    const known = { id, key: id, name, kind: 'text', readOnly: false }
+    state.moreFields.push({ ...known, ...more })
+  }
+  add('Cause', { visibleWhen: yes })
+  add('Remedy', { readOnlyWhen: yes })
+  await page.goto(recordPath, { waitUntil: 'commit' })
+  await expect(button(page, /^Edit Cause/)).toBeVisible(firstPage)
+  await expect(page.getByText('Remedy', { exact: true })).toBeVisible()
+  await expect(button(page, /^Edit Remedy/)).toHaveCount(0)
+  await button(page, /^Edit Urgent/).click()
+  await page.getByRole('option', { name: 'No' }).click()
+  await expect(button(page, /^Edit Remedy/)).toBeVisible()
+  await expect(page.getByText('Cause', { exact: true })).toHaveCount(0)
+}
+
 async function reads(page: Page) {
   await page.goto('/s/design/p/apollo', { waitUntil: 'commit' })
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(
@@ -323,5 +378,7 @@ export const createFlows = [
   ['a new item asks for the fields of its type', 'editor', chooses],
   ['a new item says what it cannot take', 'editor', lacks],
   ['a new item asks for the people of a role', 'admin', assigns],
+  ['the fields of a new item depend on each other', 'editor', depends],
+  ['the fields of an item depend on each other', 'editor', shows],
   ['a viewer makes no items', 'viewer', reads],
 ] as const

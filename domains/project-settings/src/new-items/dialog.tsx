@@ -5,9 +5,10 @@ import type { Definition, ItemType } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
 import { editOf } from '../edit-of'
 import { EditDialog } from '../edit-dialog'
-import { askable, brokenConditions, isNeeded } from '../forms/asked'
+import { askable, askedProblem, isNeeded } from '../forms/asked'
 import { AskedFields } from '../forms/asked-fields'
 import { newItemSlot, putForm } from '../forms/edit'
+import { askedProblemText } from '../forms/words'
 import type { SectionProps } from '../section-props'
 import type { TypeDialog } from '../type-list'
 import { formOf, valuesOf } from './form'
@@ -30,7 +31,7 @@ export function NewItemDialog({
   const [values, setValues] = useState(() => valuesOf(definition, type))
   const { own, asked, roleIds } = values
   const fields = askable(definition, type)
-  const [broken] = own ? brokenConditions(fields, type, asked) : []
+  const broken = own ? askedProblem(fields, type, asked) : undefined
   const roles = definition.roles
     .filter(({ id }) => type.roleIds.includes(id))
     .map(({ id, name }) => choiceOf(id, name))
@@ -54,9 +55,12 @@ export function NewItemDialog({
       values={values}
       problem={
         broken &&
-        t('conditionBroken', {
-          name: fields.find(({ id }) => id === broken.id)?.name ?? broken.id,
-        })
+        askedProblemText(
+          t,
+          broken.kind,
+          fields.find(({ id }) => id === broken.asked.id)?.name ??
+            broken.asked.id,
+        )
       }
       commit={commit}
       save={save}
@@ -74,6 +78,7 @@ export function NewItemDialog({
           />
           {own && (
             <AskedFields
+              hasRules
               type={type}
               fields={fields}
               asked={asked}

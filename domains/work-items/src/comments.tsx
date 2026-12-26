@@ -4,24 +4,11 @@ import {
   type ComposerMessage,
 } from '@aster/editor'
 import { useMessages } from '@aster/i18n/work-items'
-import { AgentAvatar, Avatar, type Delivery } from '@aster/ui'
-import type { PersonChoice } from '@aster/view-query'
+import type { Delivery } from '@aster/ui'
 import { useState } from 'react'
 import { useComposerLabels } from './composer-labels'
+import { PersonAvatar } from './person-avatar'
 import type { WorkItemDetail, WorkItemPeople } from './types'
-
-export function PersonAvatar({ person }: { person: PersonChoice }) {
-  return person.agent === true ? (
-    <AgentAvatar name={person.label} decorative />
-  ) : (
-    <Avatar
-      memberId={person.id}
-      name={person.label}
-      src={person.src}
-      decorative
-    />
-  )
-}
 
 export function CommentForm({
   mentions,

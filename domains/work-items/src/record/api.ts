@@ -25,6 +25,19 @@ type RecordFieldKind =
   | 'compound'
   | 'formula'
 
+// Another field decides something once it has the value.
+export type FieldCondition = {
+  readonly fieldId: string
+  readonly equals: boolean | string
+}
+export type FieldRules = {
+  readonly requiredWhen?: FieldCondition
+  readonly visibleWhen?: FieldCondition
+  readonly readOnlyWhen?: FieldCondition
+}
+// Values of fields that conditions name, also of those that are not in the form.
+type ConditionValues = Readonly<Record<string, boolean | string>>
+
 // A field as this person may use it on this item.
 export type RecordField = {
   readonly id: string
@@ -323,7 +336,8 @@ export type RecordDetail = {
     | 'freeze'
     | 'unfreeze'
   )[]
-  readonly fields: readonly RecordField[]
+  readonly fields: readonly (RecordField & FieldRules)[]
+  readonly conditionValues?: ConditionValues
   readonly members: readonly RecordMember[]
   // This person decides who has which role.
   readonly canAssignRoles: boolean
@@ -339,22 +353,13 @@ export type ArchivedRecord = {
 
 export type RecordRead = RecordDetail | ArchivedRecord | null
 
-// Another field asks for something once it has the value.
-type RequiredWhen = {
-  readonly fieldId: string
-  readonly equals: boolean | string
-}
-
 // What a person fills in for a new item, with what the project suggests.
 export type RecordCreateForm = {
   // The version of the project's types that the form knows.
   readonly configRevision: number
-  readonly fields: readonly (RecordField & {
-    readonly defaultValue?: unknown
-    readonly requiredWhen?: RequiredWhen
-  })[]
-  // Values of fields that conditions name, also of those that are not in the form.
-  readonly conditionValues?: Readonly<Record<string, boolean | string>>
+  readonly fields: readonly (RecordField &
+    FieldRules & { readonly defaultValue?: unknown })[]
+  readonly conditionValues?: ConditionValues
   readonly crossSpaceFields?: readonly {
     readonly name: string
     readonly required: boolean
@@ -362,7 +367,7 @@ export type RecordCreateForm = {
   readonly businessLine?: {
     readonly createMode: 'optional' | 'required' | 'hidden'
     readonly defaultBusinessLineId?: string
-    readonly requiredWhen?: RequiredWhen
+    readonly requiredWhen?: FieldCondition
   }
   // Only somebody who can assign roles gets to know them.
   readonly canAssignRoles: boolean
@@ -473,6 +478,8 @@ export type RecordRefusal =
   | 'forbidden'
   // It asks for more than the new value.
   | 'incomplete'
+  // Another field of the item decides that nobody can change this one now.
+  | 'closed'
   | 'invalid'
   | 'gone'
   | 'failed'

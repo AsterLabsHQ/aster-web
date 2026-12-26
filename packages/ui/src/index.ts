@@ -222,7 +222,7 @@ export {
   type ButtonProps,
 } from './controls'
 export { Page, Heading, Description, Stack, Inline, Grid, Box } from './layout'
-export { FormGroup } from './form-group'
+export { FormGroup, FormValue } from './form-group'
 export { NoticeBar } from './notice-bar'
 export { LoadMore, type LoadMoreProps } from './load-more'
 export { useDensity } from './scope'

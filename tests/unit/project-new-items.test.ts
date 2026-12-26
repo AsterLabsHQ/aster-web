@@ -9,8 +9,10 @@ import { remainingFields } from '../../domains/project-settings/src/choices'
 import {
   answersOf,
   askable,
-  brokenConditions,
+  askedOf,
+  askedProblem,
   deciders,
+  fieldOf,
   hasNeedChoice,
   type Asked,
 } from '../../domains/project-settings/src/forms/asked'
@@ -193,10 +195,10 @@ it('offers only fields that everybody sees and that have fixed answers', () => {
 it('finds a condition that nobody can meet any more', () => {
   const values = valuesOf(definition, story)
   const broken = (asked: readonly Asked[]) =>
-    brokenConditions(definition.fields, story, asked).map(({ id }) => id)
-  expect(broken(values.asked)).toEqual([])
+    askedProblem(definition.fields, story, asked)?.asked.id
+  expect(broken(values.asked)).toBeUndefined()
   const rest = values.asked.filter(({ id }) => id !== 'urgent')
-  expect(broken(rest)).toEqual(['size'])
+  expect(broken(rest)).toBe('size')
   const gone = { fieldId: 'size', equals: 'huge' }
   expect(
     broken([
@@ -205,5 +207,31 @@ it('finds a condition that nobody can meet any more', () => {
       // Every item needs this one, whatever the condition says.
       { id: 'goal', need: 'condition', condition: gone },
     ]),
-  ).toEqual(['urgent'])
+  ).toBe('urgent')
+})
+
+it('lets one field show or close another one, but not in a circle', () => {
+  const urgent = { fieldId: 'urgent', equals: true } as const
+  const large = { fieldId: 'size', equals: 'large' } as const
+  // What the app does not know about a field survives.
+  const row = { fieldId: 'goal', visibleWhen: urgent, hint: 'why' }
+  const goal = askedOf(row, bug)
+  expect(goal.rules).toEqual(new Map([['visibleWhen', urgent]]))
+  const form = { ...storyForm, fields: [row] }
+  expect(fieldOf(goal, form, bug)).toEqual(row)
+  const { rules: _rules, ...plain } = goal
+  expect(fieldOf(plain, form, bug)).toEqual({ fieldId: 'goal', hint: 'why' })
+  const asked = (fieldId: string, more: Partial<Form['fields'][number]>) =>
+    askedOf({ fieldId, ...more }, story)
+  const problem = (...all: readonly Asked[]) => {
+    const found = askedProblem(definition.fields, story, all)
+    return found && [found.kind, found.asked.id]
+  }
+  const size = asked('size', { readOnlyWhen: urgent })
+  expect(problem(size, asked('urgent', {}))).toBeUndefined()
+  expect(problem(size)).toEqual(['rule', 'size'])
+  const shown = asked('goal', { visibleWhen: large })
+  const round = asked('urgent', { visibleWhen: large })
+  // The goal only hangs on the circle.
+  expect(problem(shown, size, round)).toEqual(['circle', 'size'])
 })

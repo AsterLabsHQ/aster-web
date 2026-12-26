@@ -1,24 +1,13 @@
-import type { GridOptionChoice } from '@aster/grid'
 import { useMessages } from '@aster/i18n/work-items'
-import {
-  Field,
-  FieldList,
-  Inline,
-  ItemSection,
-  Tag,
-  TextLink,
-  type FieldProps,
-} from '@aster/ui'
+import { Field, FieldList, ItemSection, Tag, type FieldProps } from '@aster/ui'
 import { useRef, useState, type ReactNode } from 'react'
-import { PersonAvatar } from './comments'
 import {
   ChoiceEditor,
   kindOf,
-  toTag,
   useFieldReading,
   type EditorPage,
-  type FieldDisplay,
 } from './fields'
+import { drawn } from './fields/drawn'
 import type {
   WorkItem,
   WorkItemDetail,
@@ -49,47 +38,6 @@ function isShort({ type }: WorkItemField) {
 function isWide({ type }: WorkItemField) {
   const { place } = kindOf(type)
   return place === 'row' || place === 'lines'
-}
-
-function Tags({ options }: { options: readonly GridOptionChoice[] }) {
-  return (
-    <Inline className="items-center gap-1">
-      {options.map(({ id, hue, label, variant }) => (
-        <Tag key={id} hue={hue} variant={variant}>
-          {label}
-        </Tag>
-      ))}
-    </Inline>
-  )
-}
-
-// No component: `Field` shows a cut text in full when it gets the plain text.
-function drawn(display: FieldDisplay): ReactNode {
-  switch (display.kind) {
-    case 'text':
-    case 'number':
-    case 'date':
-      return display.text
-    case 'link':
-      return <TextLink href={display.href}>{display.href}</TextLink>
-    case 'options':
-      return <Tags options={display.options} />
-    case 'words':
-      return <Tags options={display.words.map(toTag)} />
-    case 'flag':
-      return display.choice.label
-    case 'people':
-      return (
-        <Inline className="items-center gap-2">
-          {display.people.map((person) => (
-            <Inline key={person.id} className="items-center gap-1">
-              <PersonAvatar person={person} />
-              {person.label}
-            </Inline>
-          ))}
-        </Inline>
-      )
-  }
 }
 
 type Item = Pick<WorkItem, 'id' | 'status' | 'values'>

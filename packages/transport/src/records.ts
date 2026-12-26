@@ -38,10 +38,24 @@ import {
 
 export { connectLifecycle } from './record-lifecycle'
 
-const formField: z.ZodMiniType<FormField & { readOnly: boolean }> = z.extend(
-  field,
-  { readOnly: z.boolean() },
+// Another field decides about this one.
+const condition = z.exactOptional(
+  z.object({ fieldId: id, equals: z.union([z.boolean(), z.string()]) }),
 )
+const conditionValues = z.exactOptional(
+  z.record(id, z.union([z.boolean(), z.string()])),
+)
+const formParts = {
+  readOnly: z.boolean(),
+  requiredWhen: condition,
+  visibleWhen: condition,
+  readOnlyWhen: condition,
+}
+type ServerField = FormField & { readOnly: boolean } & Pick<
+    Schemas['RecordForm']['fields'][number],
+    'requiredWhen' | 'visibleWhen' | 'readOnlyWhen'
+  >
+const formField: z.ZodMiniType<ServerField> = z.extend(field, formParts)
 const detailTab: z.ZodMiniType<
   Pick<Schemas['RecordDetailLayout']['tabs'][number], 'id' | 'name' | 'groups'>
 > = z.object({
@@ -56,6 +70,7 @@ const recordForm = z.object({
   typeId: id,
   recordRevision,
   fields: z.array(formField),
+  conditionValues,
   canAssignRoles: z.boolean(),
   // Always supplied on detail forms for member sessions.
   followed: z.boolean(),
@@ -66,9 +81,6 @@ const recordForm = z.object({
 
 type RoleMode = Schemas['RoleAppearancePolicies'][string]['mode']
 // The form of an item that does not exist yet.
-const requiredWhen = z.exactOptional(
-  z.object({ fieldId: id, equals: z.union([z.boolean(), z.string()]) }),
-)
 const createForm: z.ZodMiniType<
   Pick<
     Schemas['RecordForm'],
@@ -77,11 +89,7 @@ const createForm: z.ZodMiniType<
     Roles & {
       roleDefaultRules?: { roleId: string }[]
       roleAppearancePolicies?: Record<string, { mode: RoleMode }>
-      fields: (FormField & {
-        readOnly: boolean
-        defaultValue?: Schemas['FieldValue']
-        requiredWhen?: Schemas['ProjectFormCondition']
-      })[]
+      fields: (ServerField & { defaultValue?: Schemas['FieldValue'] })[]
       crossSpaceFields?: Pick<
         Schemas['RecordCrossSpaceField'],
         'name' | 'required'
@@ -93,14 +101,11 @@ const createForm: z.ZodMiniType<
     }
 > = z.object({
   configRevision: z.int().check(z.positive()),
-  conditionValues: z.exactOptional(
-    z.record(id, z.union([z.boolean(), z.string()])),
-  ),
+  conditionValues,
   fields: z.array(
     z.extend(field, {
-      readOnly: z.boolean(),
+      ...formParts,
       defaultValue: z.exactOptional(fieldValue),
-      requiredWhen,
     }),
   ),
   crossSpaceFields: z.exactOptional(
@@ -110,7 +115,7 @@ const createForm: z.ZodMiniType<
     z.object({
       createMode: z.enum(['optional', 'required', 'hidden']),
       defaultBusinessLineId: z.exactOptional(id),
-      requiredWhen,
+      requiredWhen: condition,
     }),
   ),
   canAssignRoles: z.boolean(),

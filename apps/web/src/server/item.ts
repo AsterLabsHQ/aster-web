@@ -32,6 +32,7 @@ export function openItem(server: Server): ItemApi {
             const members = await edits.members(place.projectId, signal)
             const {
               fields,
+              conditionValues,
               canAssignRoles,
               detailLayout,
               followed,
@@ -46,6 +47,7 @@ export function openItem(server: Server): ItemApi {
               fields,
               canAssignRoles,
               members,
+              ...(conditionValues && { conditionValues }),
               ...(detailLayout && { layout: detailLayout.tabs }),
             }
           }),

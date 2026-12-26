@@ -357,6 +357,38 @@ it('adds and removes one file, whatever else the field has by then', () => {
   })
 })
 
+it('hides and closes fields by what the item holds now', () => {
+  const see = (values: object, conditionValues = {}) =>
+    describeRecord(
+      {
+        ...detail,
+        conditionValues,
+        record: { ...detail.record, values },
+        fields: [
+          { id: 'on', name: 'On', kind: 'boolean', readOnly: false },
+          {
+            id: 'why',
+            name: 'Why',
+            kind: 'text',
+            readOnly: false,
+            visibleWhen: { fieldId: 'on', equals: true },
+            requiredWhen: { fieldId: 'phase', equals: 'late' },
+            readOnlyWhen: { fieldId: 'phase', equals: 'done' },
+          },
+        ],
+      } as unknown as RecordDetail,
+      story,
+      names,
+      false,
+    ).fields.find(({ id }) => id === 'field/why')
+  // The item is newer than the values that came with its form.
+  expect(see({}, { on: true })).toBeUndefined()
+  expect(see({ on: false })).toBeUndefined()
+  expect(see({ on: true })).toMatchObject({ required: false, readOnly: false })
+  expect(see({ on: true }, { phase: 'late' })).toMatchObject({ required: true })
+  expect(see({ on: true }, { phase: 'done' })).toMatchObject({ readOnly: true })
+})
+
 it('reads and writes formatted texts and tags', () => {
   const texts = withField({ kind: 'rich_text' }, '## Plan\n\n- one')
   const { fields, item } = describeRecord(texts, story, names, false)

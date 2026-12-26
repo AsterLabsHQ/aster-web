@@ -451,6 +451,7 @@
   "itemsConflict": "编辑期间，此字段已被更改。",
   "recordStale": "其他人刚刚修改了此工作项，请确认后重试。",
   "recordForbidden": "你没有修改权限",
+  "recordClosed": "受其他字段的值限制，现在不能修改",
   "recordIncomplete": "此修改需要填写更多信息，暂时无法在这里完成",
   "recordNotLoaded": "工作项加载失败",
   "recordGone": "工作项不可用",

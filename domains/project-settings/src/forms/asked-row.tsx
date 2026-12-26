@@ -1,36 +1,67 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { Select } from '@aster/ui'
-import type { Field, ItemType } from '../api'
+import { FormGroup, Menu, MenuCheckboxItem, Select } from '@aster/ui'
+import type { Condition, Field, ItemType } from '../api'
 import { isComputed } from '../fields/kinds'
 import type { EntryControls } from '../ordered-editor'
-import { answersOf, isNeeded, type Asked } from './asked'
+import { allRules, answersOf, isNeeded, type Asked, type Rule } from './asked'
 import { ConditionEditor } from './condition'
-import { allNeeds, firstCondition, needOf, needText } from './needs'
+import {
+  allNeeds,
+  conditionOn,
+  firstCondition,
+  needOf,
+  needText,
+} from './needs'
+import { ruleWords } from './words'
 
-// A field of a form, and when it is required.
+const noRules: ReadonlyMap<Rule, Condition> = new Map()
+
+// A field of a form: when it is required, and when people see it or can change it.
 export function AskedRow({
   controls: { item, name, focusRequest, onChange },
+  hasRules = false,
   type,
   field,
   fields,
   disabled,
 }: {
   readonly controls: EntryControls<Asked>
+  // Other fields can also show or close it.
+  readonly hasRules?: boolean
   readonly type: ItemType
   readonly field: Field | undefined
-  // Those that can decide whether it is required.
+  // Those that can decide about it.
   readonly fields: readonly Field[]
   readonly disabled: boolean
 }) {
   const t = useMessages()
   const flags = { yes: t('itemsYes'), no: t('itemsNo') }
   const always = isNeeded(type, item.id)
-  const { need, condition } = item
+  const { need, condition, rules = noRules } = item
   const computed = field !== undefined && isComputed(field)
   // Without a field that could decide, there is no condition to choose.
   const needs = allNeeds.filter(
     (one) => one !== 'condition' || one === need || fields.length > 0,
   )
+  // Nobody can change what the project computes.
+  const choices = allRules.filter(
+    (rule) =>
+      rules.has(rule) ||
+      (hasRules && fields.length > 0 && !(computed && rule === 'readOnlyWhen')),
+  )
+  const editor = {
+    name,
+    fields,
+    answersOf: (one: Field) => answersOf(one, flags),
+    disabled,
+  }
+  function setRule(rule: Rule, next: Condition | undefined) {
+    const changed = new Map(rules)
+    if (next) changed.set(rule, next)
+    else changed.delete(rule)
+    const { rules: _before, ...rest } = item
+    onChange({ ...rest, ...(changed.size > 0 && { rules: changed }) })
+  }
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
       <div className="flex w-full min-w-0 items-center gap-2">
@@ -50,30 +81,69 @@ export function AskedRow({
               focusRequest={always ? undefined : focusRequest}
               onValueChange={(value) => {
                 const next = allNeeds.find((one) => one === value)
-                if (next)
+                if (next) {
+                  const { condition: _before, ...rest } = item
                   onChange({
-                    id: item.id,
+                    ...rest,
                     need: next,
                     ...(next === 'condition' &&
                       firstCondition(condition, fields)),
                   })
+                }
               }}
             />
           </div>
         )}
+        {choices.length > 0 && (
+          <Menu
+            align="end"
+            label={t('rulesOf', { name })}
+            trigger={{
+              iconOnly: true,
+              icon: 'Ellipsis',
+              label: t('rulesOf', { name }),
+              disabled,
+            }}
+          >
+            {choices.map((rule) => (
+              <MenuCheckboxItem
+                key={rule}
+                checked={rules.has(rule)}
+                onCheckedChange={(on) => {
+                  setRule(rule, on ? conditionOn(fields.at(0)) : undefined)
+                }}
+              >
+                {ruleWords(t, rule, name).choice}
+              </MenuCheckboxItem>
+            ))}
+          </Menu>
+        )}
       </div>
       {!always && need === 'condition' && (
         <ConditionEditor
-          name={name}
+          {...editor}
           condition={condition}
-          fields={fields}
-          answersOf={(field) => answersOf(field, flags)}
-          disabled={disabled}
           onChange={(next) => {
             onChange({ ...item, condition: next })
           }}
         />
       )}
+      {[...rules].map(([rule, holds]) => {
+        const { title, fieldLabel, answerLabel } = ruleWords(t, rule, name)
+        return (
+          <FormGroup key={rule} label={title}>
+            <ConditionEditor
+              {...editor}
+              fieldLabel={fieldLabel}
+              answerLabel={answerLabel}
+              condition={holds}
+              onChange={(next) => {
+                setRule(rule, next)
+              }}
+            />
+          </FormGroup>
+        )
+      })}
     </div>
   )
 }

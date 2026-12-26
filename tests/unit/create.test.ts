@@ -10,6 +10,7 @@ import type {
 } from '../../domains/work-items/src/record/api'
 import type { WorkItemValue } from '../../domains/work-items/src/types'
 import { changedValues } from '../../domains/work-items/src/fields'
+import { settleEdits } from '../../domains/work-items/src/values'
 import { createForms } from '../browser/creates'
 
 const names = { owner: 'Assignee', schedule: 'Schedule', estimate: 'Estimate' }
@@ -34,6 +35,8 @@ const parts = (more: Partial<Field>): Field => ({
   readOnly: false,
   ...more,
 })
+
+const nameOf = ({ name }: { readonly name: string }) => name
 
 it('shows what a person can fill in, with what the project suggests', () => {
   const { suggested, fieldsFor, missingFor } = describeCreateForm(
@@ -66,6 +69,56 @@ it('asks for a field because of another one', () => {
   expect(isRequired(urgent(false))).toBe(false)
   // The form shows the field, so its first value says nothing any more.
   expect(isRequired(new Map())).toBe(false)
+})
+
+it('hides and closes fields because of others', () => {
+  const yes = (fieldId: string) => ({ fieldId, equals: true })
+  const flag = (id: string, more: Partial<Field> = {}): Field => ({
+    id,
+    name: id,
+    kind: 'boolean',
+    readOnly: false,
+    ...more,
+  })
+  const { suggested, fieldsFor, missingFor } = describeCreateForm(
+    {
+      ...noRoles,
+      configRevision: 1,
+      fields: [
+        flag('a'),
+        flag('b', { visibleWhen: yes('a') }),
+        flag('c', { readOnlyWhen: yes('b'), required: true }),
+        parts({ required: true, visibleWhen: yes('b') }),
+      ],
+    },
+    story,
+    names,
+  )
+  const on = { kind: 'flag', on: true } as const
+  const edits = (...ids: string[]) =>
+    new Map(ids.map((id) => ['field/' + id, on] as const))
+  const look = (...ids: string[]) => {
+    const { values, fields } = settleEdits(suggested, edits(...ids), fieldsFor)
+    return {
+      open: fields.filter(({ readOnly }) => readOnly !== true).map(nameOf),
+      values: [...values.keys()],
+      missing: missingFor(values),
+    }
+  }
+  expect(look()).toEqual({ open: ['a', 'c'], values: [], missing: [] })
+  expect(look('a', 'b')).toEqual({
+    open: ['a', 'b'],
+    values: ['field/a', 'field/b'],
+    missing: ['Parts', 'c'],
+  })
+  // What somebody wrote before the field closed does not count.
+  expect(look('a', 'b', 'c').values).toEqual(['field/a', 'field/b'])
+  // A hidden field decides nothing, so the next one is open again.
+  expect(look('b', 'c')).toEqual({
+    open: ['a', 'c'],
+    values: ['field/c'],
+    missing: [],
+  })
 })
 
 it('knows conditions on options and on fields outside the form', () => {

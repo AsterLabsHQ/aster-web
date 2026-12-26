@@ -133,13 +133,19 @@ const layout: z.ZodMiniType<{
     )
     .check(z.minLength(1), z.maxLength(12)),
 })
+const condition = z.exactOptional(
+  z.looseObject({ fieldId: id, equals: z.union([z.boolean(), z.string()]) }),
+)
 type FormFieldSchema = Schemas['ProjectForm']['fields'][number]
 const form: z.ZodMiniType<
   Pick<
     Schemas['ProjectForm'],
     'id' | 'key' | 'name' | 'typeId' | 'context' | 'requiredRoleIds'
   > & {
-    fields: (Pick<FormFieldSchema, 'fieldId' | 'requiredWhen'> &
+    fields: (Pick<
+      FormFieldSchema,
+      'fieldId' | 'requiredWhen' | 'visibleWhen' | 'readOnlyWhen'
+    > &
       Partial<Pick<FormFieldSchema, 'required'>>)[]
     detailLayout?: z.output<typeof layout>
   }
@@ -155,12 +161,9 @@ const form: z.ZodMiniType<
       z.looseObject({
         fieldId: id,
         required: z.exactOptional(z.boolean()),
-        requiredWhen: z.exactOptional(
-          z.looseObject({
-            fieldId: id,
-            equals: z.union([z.boolean(), z.string()]),
-          }),
-        ),
+        requiredWhen: condition,
+        visibleWhen: condition,
+        readOnlyWhen: condition,
       }),
     )
     .check(z.maxLength(80)),

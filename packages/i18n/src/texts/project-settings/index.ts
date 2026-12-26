@@ -81,6 +81,13 @@ export type Variables = {
   conditionField: { name: string }
   conditionAnswer: { name: string }
   conditionBroken: { name: string }
+  rulesOf: { name: string }
+  ruleShowField: { name: string }
+  ruleShowAnswer: { name: string }
+  ruleCloseField: { name: string }
+  ruleCloseAnswer: { name: string }
+  ruleBroken: { name: string }
+  ruleCircle: { name: string }
   workflowStatuses: { count: number }
   versionName: { version: number }
   versionPublished: { date: string }

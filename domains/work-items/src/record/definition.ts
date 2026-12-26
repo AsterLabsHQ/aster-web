@@ -29,6 +29,7 @@ import type {
   RecordSnapshot,
   RecordType,
 } from './api'
+import { rulesOn } from './conditions'
 import { hueOf, statusHue } from './hues'
 import { assignmentsAfter, roleField, roleValues } from './roles'
 import { itemAccess } from './lifecycle'
@@ -350,9 +351,28 @@ function statusesOf(
     }))
 }
 
+// What conditions compare. The item itself is newer than what came with its form, but it
+// tells nothing about a field that is not in there.
+function storedValues(
+  ids: readonly string[],
+  { values }: Pick<RecordSnapshot, 'values'>,
+  others: RecordDetail['conditionValues'] = {},
+) {
+  const inForm = new Set(ids)
+  const own = new Map(Object.entries(values))
+  const rest = new Map(Object.entries(others))
+  return (id: string) => {
+    if (!inForm.has(id)) return rest.get(id)
+    const value = own.get(id)
+    return typeof value === 'boolean' || typeof value === 'string'
+      ? value
+      : undefined
+  }
+}
+
 // How the page shows a record: its fields, its values and its statuses.
 export function describeRecord(
-  { record, fields, canAssignRoles, layout }: RecordDetail,
+  { record, fields, conditionValues, canAssignRoles, layout }: RecordDetail,
   type: RecordType,
   names: TaskFieldNames,
   // This person may not change anything in the project.
@@ -369,13 +389,27 @@ export function describeRecord(
     shown.push(roleField(role, { readOnly: readOnly || !canAssignRoles }))
   for (const [id, value] of roleValues(roles, roleAssignments))
     values.set(id, value)
+  const rules = rulesOn(
+    storedValues(
+      fields.map(({ id }) => id),
+      record,
+      conditionValues,
+    ),
+  )
   for (const field of fields) {
-    const described = describeField(field, type, record)
+    const described = rules.hidden(field)
+      ? undefined
+      : describeField(field, type, record)
     if (!described) continue
     const { value } = described
     shown.push({
       ...described.shown,
-      readOnly: readOnly || field.readOnly || field.kind === 'formula',
+      required: rules.needed(field),
+      readOnly:
+        readOnly ||
+        field.readOnly ||
+        field.kind === 'formula' ||
+        rules.locked(field),
     })
     if (value) values.set(described.shown.id, value)
   }

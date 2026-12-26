@@ -2,10 +2,11 @@ import type { Definition, Form, FormTab, ItemType } from '../api'
 import { fieldsOf } from '../bindings'
 import {
   askedOf,
-  brokenConditions,
+  askedProblem,
   fieldOf,
   firstAsked,
   type Asked,
+  type AskedProblem,
 } from '../forms/asked'
 import { formIn, itemPageSlot, startForm } from '../forms/edit'
 import { nameProblem } from '../limits'
@@ -212,7 +213,8 @@ export function formOf(
 }
 
 export type PageProblem = {
-  readonly kind: 'loose' | 'empty' | 'unnamed' | 'long' | 'condition' | 'excess'
+  readonly kind:
+    'loose' | 'empty' | 'unnamed' | 'long' | 'excess' | AskedProblem['kind']
   readonly line: PageLine
 }
 
@@ -243,10 +245,6 @@ export function problemOf(
         : (next !== undefined && next.kind !== 'tab') || hasViews(line)
     if (!filled) return { kind: 'empty', line }
   }
-  const [broken] = brokenConditions(
-    fieldsOf(definition, type),
-    type,
-    askedIn(lines),
-  )
-  return broken && { kind: 'condition', line: fieldLine(broken) }
+  const broken = askedProblem(fieldsOf(definition, type), type, askedIn(lines))
+  return broken && { kind: broken.kind, line: fieldLine(broken.asked) }
 }

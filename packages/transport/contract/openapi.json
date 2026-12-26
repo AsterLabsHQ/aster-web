@@ -2941,7 +2941,7 @@
         "operationId": "previewRecordBatchUpdate",
         "tags": ["Records"],
         "summary": "Preflight edits to selected work items",
-        "description": "A read-only check of revisions, visibility, the ordinary edit and batch edit grants, and the requested data. All items take the same changes, or each item brings its own. A blocked item prevents the batch from being confirmed and names the changes that fail on their own.",
+        "description": "A read-only check of revisions, visibility, the ordinary edit and batch edit grants, and the requested data. All items take the same changes, or each item brings its own. Each item evaluates the caller's selected detail form visibleWhen and readOnlyWhen rules against the values after the item's changes; changing a hidden or locked field reports form_field_hidden or form_field_read_only. A blocked item prevents the batch from being confirmed and names the changes that fail on their own.",
         "security": [
           { "bearerAuth": [] },
           { "memberSessionCookie": [] },
@@ -3027,7 +3027,7 @@
         "operationId": "previewRecordBatchTransition",
         "tags": ["Records"],
         "summary": "Preview status transitions for selected work items",
-        "description": "Checks each item against the project's current configuration and the original state of the work items and their dependencies. Each item requires visibility, BatchUpdate permission, and permission for the requested transition on its pinned status workflow. Each transition must change the item's status through a configured edge. Node workflows use their own node commands. The preview checks any transition form and upload references, including archive-on-enter permissions and dependencies where applicable. A transition into an automatic archive status also needs the archive permission. One upload cannot be used on multiple items in the same request. The preview makes no changes, claims no uploads, and returns no form answers. The confirmation hash is available when every item passes. Browser session requests require the current CSRF token.\n",
+        "description": "Checks each item against the project's current configuration and the original state of the work items and their dependencies. Each item requires visibility, BatchUpdate permission, and permission for the requested transition on its pinned status workflow. Each transition must change the item's status through a configured edge. Node workflows use their own node commands. The preview checks any transition form and upload references, including archive-on-enter permissions and dependencies where applicable, and evaluates the caller's selected detail form visibleWhen and readOnlyWhen rules against the proposed values (fields hidden by visibleWhen are not required; changing a hidden or locked field reports form_field_hidden or form_field_read_only). A transition into an automatic archive status also needs the archive permission. One upload cannot be used on multiple items in the same request. The preview makes no changes, claims no uploads, and returns no form answers. The confirmation hash is available when every item passes. Browser session requests require the current CSRF token.\n",
         "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
         "requestBody": {
           "required": true,
@@ -3176,7 +3176,7 @@
         "operationId": "listRecordCapabilities",
         "tags": ["Records"],
         "summary": "List what the caller may do with work items",
-        "description": "Answers for up to 100 items which actions the caller may use and which custom fields they may change, with the rules of the commands themselves. A table can call this for the rows that it shows, to open only editable cells. The answer changes nothing and reserves nothing. A command checks again, and it can still refuse because of values, workflow conditions or newer changes. Browser session requests require the current CSRF token.\n",
+        "description": "Answers for up to 100 items which actions the caller may use and which custom fields they may change, with the rules of the commands themselves. A table can call this for the rows that it shows, to open only editable cells. The writableFieldIds list excludes fields hidden or locked by the caller's selected detail form at current values. Commands reevaluate conditions after the requested changes. The answer changes nothing and reserves nothing. A command checks again, and it can still refuse because of values, workflow conditions or newer changes. Browser session requests require the current CSRF token.\n",
         "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
         "requestBody": {
           "required": true,
@@ -4073,7 +4073,7 @@
           { "applicationOAuth": ["work_items:read", "work_items:write"] }
         ],
         "summary": "Create a work item with optional assignments and task ownership",
-        "description": "Returns the current caller’s scoped work item revision. Retrying the same Idempotency-Key returns the original revision from the creation receipt after current visibility checks.\nAn application installation needs an editor grant and a project-visible work item type.\nNew creation returns 409 work_item_type_disabled when the current project revision disables the record type or a task type in the selected template. The request is atomic. A successful idempotent creation may still be replayed under current read permissions.\nExplicit assignee and role assignments require a member identity. Explicit field values require field read and write permissions.\nA direct human assignment to a configured agent requests an execute run. If the\nagent is ineligible or shares the assignment, the work item is still created\nand the rejected run records trigger_denied.\nRole appearance rules use effective fields and the selected business line. Members can submit permitted appearance overrides. Applications use automatic appearance.\nThe published creation form's required fields and active roles are enforced after defaults are applied.\nCross-project date defaults can initialize the new work item's dates in the creation transaction when the caller can read every required scheduling input. Defaults with unavailable inputs or changes to existing work items remain pending in the administrative plan view. Creation can still succeed and the creation response does not expose the pending entry.\nWhen creating through a related view, the new item must match the anchor's current shared view\nfilter after its links are staged. A mismatch returns 409 related_view_saved_filter_mismatch\nand rolls back the item and its links. Applications need work_items:read to evaluate that filter.\nInitial ordinary links can enforce a maximum on an endpoint created in this transaction.\nIf a maximum instead applies to an existing endpoint, the caller must be a direct project\nadministrator. Otherwise the whole creation returns 403 record_link_capacity_forbidden.\nCreating a hierarchy link to an existing endpoint requires a direct project administrator.\nA denied hierarchy write returns 403 record_hierarchy_write_forbidden.\nAn installation also needs work_items:read for initial hierarchy links.\nA configured business line policy is evaluated against the effective fields before workflow selection and role defaults. Creation returns 400 business_line_required for a missing required line, 403 business_line_create_field_hidden for an explicit choice on a hidden field, or 409 business_line_default_unavailable or business_line_default_ambiguous when a configured default cannot be resolved to one active local line.\nSuppressing the default requires a visible business line field with a default. A request to suppress a nonexistent default returns 400 invalid_business_line_default_choice.\nWhen workflowId is omitted, the first rule that matches the effective field values and any required business line routing key selects the workflow. If no rule matches, creation uses the default workflow. Supply expectedWorkflowId to guard the automatic selection.\nRole default rules resolve active members in project bindings for active roles. Explicit role assignments take precedence, including an empty list for a role. Automatic assignments run after the initial field write authorization check.\nTask templates can create child work items in the same transaction. Automatic selection evaluates the parent's effective single-select values against configured rules the caller can read, then uses the type's fallback template when no rule matches. Use taskTemplate to provide template inputs, select a compatible template explicitly, or skip application.\nTemplates that inherit members from parent workflow roles require a member caller.\nPublished deliverable bindings can generate separate work items for a task or pinned workflow node in the same transaction. The caller needs ordinary create permission for the generated work items. A failure rolls back the source and all generated items, and an idempotent replay does not generate them again.\nSupply crossSpaceRelatedView and Idempotency-Key to create the work item from a cross-space related view in another project. The relation is resolved from the guarded anchor form and binding. The caller needs write access in both projects and update permission on the anchor. The new work item follows ordinary creation authorization and must match the selected source filter. The link must satisfy the approved definition, workflow, candidate scope and capacity. Any failure rolls back creation and link events. A required create field mapped to the same relation is fulfilled by the anchor.\n400 required_field, create_form_required_field and errors about a submitted value list the fields to correct in details.fieldIds. Fields that the caller cannot read are not listed.",
+        "description": "Returns the current caller’s scoped work item revision. Retrying the same Idempotency-Key returns the original revision from the creation receipt after current visibility checks.\nAn application installation needs an editor grant and a project-visible work item type.\nNew creation returns 409 work_item_type_disabled when the current project revision disables the record type or a task type in the selected template. The request is atomic. A successful idempotent creation may still be replayed under current read permissions.\nExplicit assignee and role assignments require a member identity. Explicit field values require field read and write permissions.\nA direct human assignment to a configured agent requests an execute run. If the\nagent is ineligible or shares the assignment, the work item is still created\nand the rejected run records trigger_denied.\nRole appearance rules use effective fields and the selected business line. Members can submit permitted appearance overrides. Applications use automatic appearance.\nThe published creation form checks required fields and active roles after applying defaults. A field hidden by visibleWhen is never required. Changing a hidden field returns 400 form_field_hidden. Changing a field locked by readOnlyWhen returns 400 form_field_read_only. The same request can change the controlling field and provide a value for a field it makes editable. Values carried from a preset count as initial values alongside defaults; explicit request overrides are checked against visibleWhen and readOnlyWhen.\nCross-project date defaults can initialize the new work item's dates in the creation transaction when the caller can read every required scheduling input. Defaults with unavailable inputs or changes to existing work items remain pending in the administrative plan view. Creation can still succeed and the creation response does not expose the pending entry.\nWhen creating through a related view, the new item must match the anchor's current shared view\nfilter after its links are staged. A mismatch returns 409 related_view_saved_filter_mismatch\nand rolls back the item and its links. Applications need work_items:read to evaluate that filter.\nInitial ordinary links can enforce a maximum on an endpoint created in this transaction.\nIf a maximum instead applies to an existing endpoint, the caller must be a direct project\nadministrator. Otherwise the whole creation returns 403 record_link_capacity_forbidden.\nCreating a hierarchy link to an existing endpoint requires a direct project administrator.\nA denied hierarchy write returns 403 record_hierarchy_write_forbidden.\nAn installation also needs work_items:read for initial hierarchy links.\nA configured business line policy is evaluated against the effective fields before workflow selection and role defaults. Creation returns 400 business_line_required for a missing required line, 403 business_line_create_field_hidden for an explicit choice on a hidden field, or 409 business_line_default_unavailable or business_line_default_ambiguous when a configured default cannot be resolved to one active local line.\nSuppressing the default requires a visible business line field with a default. A request to suppress a nonexistent default returns 400 invalid_business_line_default_choice.\nWhen workflowId is omitted, the first rule that matches the effective field values and any required business line routing key selects the workflow. If no rule matches, creation uses the default workflow. Supply expectedWorkflowId to guard the automatic selection.\nRole default rules resolve active members in project bindings for active roles. Explicit role assignments take precedence, including an empty list for a role. Automatic assignments run after the initial field write authorization check.\nTask templates can create child work items in the same transaction. Automatic selection evaluates the parent's effective single-select values against configured rules the caller can read, then uses the type's fallback template when no rule matches. Use taskTemplate to provide template inputs, select a compatible template explicitly, or skip application.\nTemplates that inherit members from parent workflow roles require a member caller.\nPublished deliverable bindings can generate separate work items for a task or pinned workflow node in the same transaction. The caller needs ordinary create permission for the generated work items. A failure rolls back the source and all generated items, and an idempotent replay does not generate them again.\nSupply crossSpaceRelatedView and Idempotency-Key to create the work item from a cross-space related view in another project. The relation is resolved from the guarded anchor form and binding. The caller needs write access in both projects and update permission on the anchor. The new work item follows ordinary creation authorization and must match the selected source filter. The link must satisfy the approved definition, workflow, candidate scope and capacity. Any failure rolls back creation and link events. A required create field mapped to the same relation is fulfilled by the anchor.\n400 required_field, create_form_required_field and errors about a submitted value list the fields to correct in details.fieldIds. Fields that the caller cannot read are not listed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4127,7 +4127,7 @@
         "operationId": "getRecord",
         "tags": ["Records"],
         "summary": "Read one active work item in the accessible project",
-        "description": "A work item outside the caller's visibility is treated as missing. Field values and work item references use the caller's current permissions.",
+        "description": "A work item outside the caller's visibility is treated as missing. Field values and work item references use the caller's current permissions. Form visibleWhen rules do not change access rights; stored values for form-hidden fields are still returned to authorized readers.",
         "security": [
           { "bearerAuth": [] },
           { "memberSessionCookie": [] },
@@ -4151,7 +4151,7 @@
           { "applicationOAuth": ["work_items:read", "work_items:write"] }
         ],
         "summary": "Update a work item using the current revision",
-        "description": "Supply the scoped revision from the current caller’s work item detail or query output.\nVisible conflicts return 409 stale_revision. An edit outside the caller’s readable state does not stale the token.\nStatus changes follow the record's pinned workflow. Explicit role grants and\nsubmitted form values may be required by the selected transition. A role grant\nchange requires a project administrator and a separate request from status changes.\nBoth ordinary and transition field values submitted during a status change must respect the pinned form rules.\nThe current type policy governs ordinary edits and transitions. A request that does both requires both permissions.\nEntering a pinned status with archiveOnEnter also requires the current archive permission: the archive rule of the type or, without one, direct administration of this project. The ordinary archive constraints still apply. An application returns record_lifecycle_topology_authority_required (403).\nThe status and archival timestamp are written in one revision. A successful response includes archivedAt and the item appears in the archived list.\nChanges to inputs referenced by the pinned node assignee defaults can fill eligible empty node rosters in the same revision.\nA configured agent directly added by a human requests an execute run. Rejected\nrequests, including shared assignments, record trigger_denied without undoing the\nassignment. Removing the assignment cancels active execute runs for that agent.\nAn enabled cross-space prerequisite on the selected transition returns 409 cross_space_flow_prerequisite_unmet until its related items satisfy the condition.\nEntering a completed task status returns 409 plan_deliverable_incomplete when a required generated deliverable is missing, archived, or outside its completed status category.\nMembers with ordinary edit permission may change appearance for roles that allow overrides in the pinned definition. Deactivating a role clears its assignments and revokes pending confirmations when a member loses node eligibility. Activating the role starts it without assignments. Submit appearance separately from status changes and member assignment changes.\nAn application with an editor grant can edit the title, permitted fields, schedule and business line of project-visible work items.\n400 required_field, detail_form_required_field, transition_required_field and errors about a submitted value list the fields to correct in details.fieldIds. Fields that the caller cannot read are not listed.",
+        "description": "Supply the scoped revision from the current caller’s work item detail or query output.\nVisible conflicts return 409 stale_revision. An edit outside the caller’s readable state does not stale the token.\nStatus changes follow the record's pinned workflow. Explicit role grants and\nsubmitted form values may be required by the selected transition. A role grant\nchange requires a project administrator and a separate request from status changes.\nBoth ordinary and transition field values submitted during a status change must respect the pinned form rules.\nThe current type policy governs ordinary edits and transitions. A request that does both requires both permissions.\nEvaluate the selected detail form's visibleWhen and readOnlyWhen on the proposed values together. Changing a hidden field returns 400 form_field_hidden. Changing a locked field returns 400 form_field_read_only. The caller can echo an unchanged value with the usual permissions. Hiding a field suspends its required checks and keeps the stored value available to authorized readers.\nEntering a pinned status with archiveOnEnter also requires the current archive permission: the archive rule of the type or, without one, direct administration of this project. The ordinary archive constraints still apply. An application returns record_lifecycle_topology_authority_required (403).\nThe status and archival timestamp are written in one revision. A successful response includes archivedAt and the item appears in the archived list.\nChanges to inputs referenced by the pinned node assignee defaults can fill eligible empty node rosters in the same revision.\nA configured agent directly added by a human requests an execute run. Rejected\nrequests, including shared assignments, record trigger_denied without undoing the\nassignment. Removing the assignment cancels active execute runs for that agent.\nAn enabled cross-space prerequisite on the selected transition returns 409 cross_space_flow_prerequisite_unmet until its related items satisfy the condition.\nEntering a completed task status returns 409 plan_deliverable_incomplete when a required generated deliverable is missing, archived, or outside its completed status category.\nMembers with ordinary edit permission may change appearance for roles that allow overrides in the pinned definition. Deactivating a role clears its assignments and revokes pending confirmations when a member loses node eligibility. Activating the role starts it without assignments. Submit appearance separately from status changes and member assignment changes.\nAn application with an editor grant can edit the title, permitted fields, schedule and business line of project-visible work items.\n400 required_field, detail_form_required_field, transition_required_field and errors about a submitted value list the fields to correct in details.fieldIds. Fields that the caller cannot read are not listed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4218,7 +4218,7 @@
         "operationId": "getRecordDetailForm",
         "tags": ["Records"],
         "summary": "Read the current detail form for a visible work item",
-        "description": "Returns the first form matching the work item's direct business-line routing key and any configured role assigned to the reader, or the default form. Applications can match selectors without roles. Field reads and writes still use field permissions. A configured detail layout is projected with the readable fields in that form. Members can read archived forms and applications can read active items.",
+        "description": "Returns the first form matching the work item's direct business-line routing key and any configured role assigned to the reader, or the default form. Applications can match selectors without roles. Field reads and writes still use field permissions. Fields may include visibleWhen and readOnlyWhen form rules together with conditionValues; these are form rules and do not change read or write rights. A configured detail layout is projected with the readable fields in that form. Members can read archived forms and applications can read active items.",
         "security": [
           { "bearerAuth": [] },
           { "memberSessionCookie": [] },
@@ -4811,7 +4811,7 @@
         "operationId": "actOnRecordNode",
         "tags": ["Records"],
         "summary": "Submit confirmation, return or delegated override for an active node",
-        "description": "Supply the caller's submissionRevision and current attempt. The caller must be an eligible\nassignee or have the exact business line grant. Supply form values and a conclusion or reason as\nthe pinned operation requires. The declared submission profile may require a direct project\nadministrator. The admission receipt stays unchanged after acceptance.\nFor a single submission on a node requiring all owners, the opinion stays private and valid\nfor the current attempt while waiting for the other owners, subject to revalidation.\nAccepted opinions are applied in the completion transaction.\nAt most one submitted opinion supplies completion form values or an overall conclusion.\nA member can submit a revised opinion with a new key. Read the node flow for committed state.\n400 transition_required_field and errors about a submitted value list the fields to correct in details.fieldIds. Fields that the caller cannot read are not listed.",
+        "description": "Supply the caller's submissionRevision and current attempt. The caller must be an eligible\nassignee or have the exact business line grant. Supply form values and a conclusion or reason as\nthe pinned operation requires. Node form submissions follow the caller's selected detail form visibleWhen and readOnlyWhen rules after applying the submitted values: changing a hidden or locked field returns 400 form_field_hidden or form_field_read_only, and hidden fields are not required. The declared submission profile may require a direct project\nadministrator. The admission receipt stays unchanged after acceptance.\nFor a single submission on a node requiring all owners, the opinion stays private and valid\nfor the current attempt while waiting for the other owners, subject to revalidation.\nAccepted opinions are applied in the completion transaction.\nAt most one submitted opinion supplies completion form values or an overall conclusion.\nA member can submit a revised opinion with a new key. Read the node flow for committed state.\n400 transition_required_field and errors about a submitted value list the fields to correct in details.fieldIds. Fields that the caller cannot read are not listed.",
         "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
         "requestBody": {
           "required": true,
@@ -5964,6 +5964,10 @@
             "items": { "$ref": "#/components/schemas/ViewQuickFilter" },
             "description": "Named filters available to this reader. Conditions on unreadable fields, types or sprints are removed. Filters with no remaining conditions are omitted. Pass the IDs of the selected filters in quickFilterIds.",
             "maxItems": 10
+          },
+          "board": {
+            "$ref": "#/components/schemas/ProjectBoardViewSettings",
+            "description": "A lane based on an unreadable field is omitted. For an all-types board, non-administrators only see limits for statuses in their visible workflows. Pass board.swimlaneBy to groupRecords to request the lanes and query.viewId to get the column warnings."
           }
         },
         "dependentRequired": {
@@ -6435,6 +6439,58 @@
         },
         "additionalProperties": false
       },
+      "ProjectBoardViewSettings": {
+        "type": "object",
+        "properties": {
+          "swimlaneBy": {
+            "$ref": "#/components/schemas/BoardSwimlaneBy",
+            "description": "Omit for a board without lanes. A field lane requires typeId on the view."
+          },
+          "columnLimits": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BoardColumnLimit" },
+            "description": "At most one limit per status ID, including empty columns. Omit a status for no limit. Removal from the published workflow keeps the saved limit. A workflow still used by an active item can supply the status. Unresolved settings can make the view stale.",
+            "maxItems": 1000,
+            "uniqueItems": true
+          }
+        },
+        "description": "Settings for mode board with workflow status columns. A board with groupFieldId cannot use these settings.",
+        "additionalProperties": false
+      },
+      "BoardSwimlaneBy": {
+        "type": "object",
+        "properties": {
+          "fieldId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "A single-select field with flat options on one effective work item type. Formula fields are excluded."
+          },
+          "property": {
+            "type": "string",
+            "enum": ["assignee"],
+            "description": "An item with several assignees appears in each assignee's lane."
+          }
+        },
+        "description": "Group a board by assignee or by one field. Items without a value have their own lane.",
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["fieldId"] }, { "required": ["property"] }]
+      },
+      "BoardColumnLimit": {
+        "type": "object",
+        "required": ["statusId", "limit"],
+        "properties": {
+          "statusId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Workflow status ID used as the column key by groupRecords."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Warn when the visible item count exceeds this value. A warning never blocks a transition.",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "additionalProperties": false
+      },
       "ProjectViewSettingsRevision": {
         "type": "string",
         "pattern": "^[0-9a-f]{64}$",
@@ -6549,6 +6605,10 @@
             "items": { "$ref": "#/components/schemas/ViewQuickFilter" },
             "description": "Named filters that readers of the view switch on and off. A filter on fields that the caller cannot read is left out.",
             "maxItems": 10
+          },
+          "board": {
+            "$ref": "#/components/schemas/ProjectBoardViewSettings",
+            "description": "Omission on update preserves the saved settings, even with replaceCriteria. Supply the complete object to replace them or {} to clear them. Changing a shared board requires a direct project administrator. Set replaceCriteria to true for an administrator-only audience or when editing your own private board as a non-administrator."
           }
         },
         "dependentRequired": {
@@ -8625,7 +8685,8 @@
               "send_notification",
               "send_channel_message",
               "send_metric_digest",
-              "set_dates"
+              "set_dates",
+              "set_assignees"
             ]
           },
           "typeId": {
@@ -8693,6 +8754,10 @@
           "dueDate": {
             "type": "string",
             "description": "Planned due date for set_dates. An ISO date, or today with up to 999 days added or subtracted, such as today+3. today is the day of the run in the time zone of the space. An empty string clears the date, and an absent one stays unchanged."
+          },
+          "assignees": {
+            "$ref": "#/components/schemas/AutomationAssignees",
+            "description": "Required only for set_assignees. Changes the triggering work item's assignees, leaving its roles and node assignments alone."
           }
         },
         "additionalProperties": false,
@@ -8806,6 +8871,14 @@
               "properties": { "typeId": false, "title": false, "values": false }
             },
             "else": { "properties": { "startDate": false, "dueDate": false } }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "set_assignees" } } },
+            "then": {
+              "required": ["assignees"],
+              "properties": { "typeId": false, "title": false, "values": false }
+            },
+            "else": { "properties": { "assignees": false } }
           }
         ]
       },
@@ -8973,6 +9046,50 @@
         "type": "string",
         "format": "uuid",
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "AutomationAssignees": {
+        "type": "object",
+        "required": ["kind", "mode"],
+        "properties": {
+          "kind": {
+            "enum": ["members", "creator", "role"],
+            "description": "Select named project members, the item's creator or the current members of one role on the item."
+          },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "For members only. Choose entries with kind human and disabled false from listProjectMembers.",
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true
+          },
+          "roleId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Role of the triggering work item type, for role only."
+          },
+          "mode": {
+            "enum": ["replace", "add"],
+            "description": "Replace the current assignees or add to them without duplicates."
+          },
+          "onlyIfUnassigned": {
+            "type": "boolean",
+            "description": "Skip this step if the item has any assignees when the step starts.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": { "properties": { "kind": { "const": "members" } } },
+            "then": { "required": ["memberIds"] },
+            "else": { "properties": { "memberIds": false } }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "role" } } },
+            "then": { "required": ["roleId"] },
+            "else": { "properties": { "roleId": false } }
+          }
+        ]
       },
       "AutomationConditionMatch": { "type": "string", "enum": ["all", "any"] },
       "AutomationCollectionConditionsRequired": {
@@ -11402,6 +11519,14 @@
                 "required": { "type": "boolean", "default": false },
                 "requiredWhen": {
                   "$ref": "#/components/schemas/ProjectFormCondition"
+                },
+                "visibleWhen": {
+                  "$ref": "#/components/schemas/ProjectFormCondition",
+                  "description": "On creation and detail forms, show the field only when this condition matches. A hidden field is never required, even if required by the type. Stored values remain available to authorized readers and reappear when shown. Form visibility does not change access rights."
+                },
+                "readOnlyWhen": {
+                  "$ref": "#/components/schemas/ProjectFormCondition",
+                  "description": "On creation and detail forms, prevent changes when this condition matches. Evaluate field conditions against the values after the proposed edits, including creation defaults. Like requiredWhen, both rules reference another publicly readable Boolean or single-select field bound to this type. The visibleWhen and readOnlyWhen conditions of a form must not form a cycle."
                 }
               },
               "additionalProperties": false
@@ -15500,7 +15625,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Values",
-            "description": "Custom field values visible to the current caller. Restricted keys are omitted."
+            "description": "Custom field values visible to the current caller. Restricted keys are omitted. Form visibleWhen rules do not change access rights, so stored values of form-hidden fields are still returned."
           },
           "schedule": { "$ref": "#/components/schemas/Schedule" },
           "archivedAt": {
@@ -15971,6 +16096,14 @@
                     },
                     "requiredWhen": {
                       "$ref": "#/components/schemas/ProjectFormCondition"
+                    },
+                    "visibleWhen": {
+                      "$ref": "#/components/schemas/ProjectFormCondition",
+                      "description": "Show the field only on a match. While hidden, ignore required and requiredWhen. This is a form rule. The value stays stored, remains readable with the usual permissions and reappears when the field is visible again."
+                    },
+                    "readOnlyWhen": {
+                      "$ref": "#/components/schemas/ProjectFormCondition",
+                      "description": "Lock the field on a match. A true readOnly always takes precedence. Start with conditionValues and reevaluate conditions after applying all proposed changes together. Changing a hidden or locked field returns form_field_hidden or form_field_read_only respectively. Resubmitting an unchanged value is allowed subject to field permissions."
                     }
                   }
                 }
@@ -16543,9 +16676,23 @@
             "description": "Return only the first groups. hasMore tells whether there are others.",
             "minimum": 1,
             "maximum": 1000
+          },
+          "swimlaneBy": {
+            "$ref": "#/components/schemas/BoardSwimlaneBy",
+            "description": "Use with groupBy.property set to status. Pass the view's board.swimlaneBy or choose a lane dimension for this query. Omit for one-dimensional grouping even when the view has lanes."
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "dependentSchemas": {
+          "swimlaneBy": {
+            "properties": {
+              "groupBy": {
+                "required": ["property"],
+                "properties": { "property": { "const": "status" } }
+              }
+            }
+          }
+        }
       },
       "RecordSetQuery": {
         "allOf": [
@@ -16605,8 +16752,27 @@
           "hasMore": {
             "type": "boolean",
             "description": "True when the limit left out groups. Omitted otherwise."
+          },
+          "swimlanes": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordGroup" },
+            "description": "Nonempty lanes in member name or field option order. The lane without a value has no key and comes last.",
+            "maxItems": 1000
+          },
+          "cells": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordGroupCell" },
+            "description": "Nonempty intersections in column order, then lane order. When hasMore is absent, omitted cells count as zero.",
+            "maxItems": 1000
+          },
+          "columnLimits": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordColumnLimit" },
+            "description": "When grouping by status with query.viewId, every visible limit on that board, including empty columns, regardless of limit or swimlaneBy. Counts use the caller's visible items after the saved criteria, selected quickFilterIds and query filters. Members can see different counts and warnings.",
+            "maxItems": 1000
           }
-        }
+        },
+        "description": "With swimlaneBy, groups are status columns. Each column and each lane counts distinct items across the whole query. Items with unreadable lane values count towards total, their column and unreadable. They have no lane or cell.\nWithout a limit, the server returns too_many_record_groups if columns, lanes or nonempty cells exceed 1000. With limit N, the response includes the first N columns, the first N lanes and up to N nonempty cells at their intersections. hasMore signals any truncation. Counts and warnings always use the full matching set."
       },
       "RecordGroup": {
         "type": "object",
@@ -16641,6 +16807,36 @@
               "brown"
             ],
             "description": "Named color of the status in the published version of that workflow. Absent when no color was chosen."
+          }
+        }
+      },
+      "RecordGroupCell": {
+        "type": "object",
+        "required": ["statusId", "count"],
+        "properties": {
+          "statusId": { "$ref": "#/components/schemas/Id" },
+          "laneKey": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Member or option ID. Absent for the lane without a value."
+          },
+          "count": { "type": "integer", "minimum": 1 }
+        },
+        "description": "Read a cell with queryRecords using the same query, statusIds containing only this status and an offset starting at 0. For assignees, use assigneeId or unassigned=true. To retain an existing assigneeId, add a filter on property assignee with operator any_of and the lane ID in a one-element array. For a field, filter on fieldId with operator eq and the option ID as value, or is_empty without a value. Combine extra conditions with existing filters using all."
+      },
+      "RecordColumnLimit": {
+        "type": "object",
+        "required": ["statusId", "limit", "count", "overLimit"],
+        "properties": {
+          "statusId": { "$ref": "#/components/schemas/Id" },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+          "count": {
+            "type": "integer",
+            "description": "Distinct visible items in the column, counting each item once across all lanes.",
+            "minimum": 0
+          },
+          "overLimit": {
+            "type": "boolean",
+            "description": "True only when count exceeds limit. Transitions remain available."
           }
         }
       },

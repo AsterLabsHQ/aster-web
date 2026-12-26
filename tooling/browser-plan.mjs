@@ -49,6 +49,8 @@ const shell = [
   'a new item asks for the fields of its type',
   'a new item says what it cannot take',
   'a new item asks for the people of a role',
+  'the fields of a new item depend on each other',
+  'the fields of an item depend on each other',
   'a viewer makes no items',
   'a list opens at any place',
   'a list asks for what the query says',
