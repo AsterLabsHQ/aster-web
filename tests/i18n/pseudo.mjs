@@ -613,6 +613,27 @@ try {
               nodes: ['one', 'two', 'three', 'four'].map((id) => ({
                 id,
                 name: mark('title'),
+                // The first one ends with a review that rules decide.
+                ...(id === 'one' && {
+                  completion: 'all',
+                  roleIds: ['owner'],
+                  conclusion: {
+                    options: ['passed', 'failed'].map((outcome) => ({
+                      id: outcome,
+                      name: mark(outcome === 'passed' ? 'title' : 'brand'),
+                      outcome,
+                    })),
+                    overall: 'rule',
+                    rules: [
+                      {
+                        comparison: 'veto',
+                        whenOptionIds: ['passed'],
+                        optionId: 'passed',
+                      },
+                    ],
+                    fallbackOptionId: 'failed',
+                  },
+                }),
               })),
               edges: [
                 {
@@ -1146,6 +1167,21 @@ try {
     await check('edit the form of a new item')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=defaults')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    const defaultChoice = page.getByRole('combobox', { name: mark('title') })
+    await defaultChoice.click()
+    await page.getByRole('option', { name: mark('brand') }).click()
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await check('edit default values for new items')
+    await defaultChoice.click()
+    await page.getByRole('button', { name: mark('gridClearSelection') }).click()
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await check('clear a default choice')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=access')
     await page
       .getByRole('button', { name: mark('fieldEdit'), exact: true })
@@ -1215,7 +1251,7 @@ try {
       .last()
       .getByRole('button', { name: mark('fieldChange'), exact: true })
       .click()
-    await page.getByRole('switch').waitFor()
+    await page.getByRole('switch').first().waitFor()
     await check('edit a node')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
@@ -1226,7 +1262,10 @@ try {
       .last()
       .getByRole('button', { name: mark('fieldChange'), exact: true })
       .click()
-    await page.getByRole('switch').waitFor()
+    await page
+      .getByRole('group', { name: mark('flowRuleNumber'), exact: true })
+      .waitFor()
+    await check('review of a node, decided by rules')
     await page
       .getByRole('button', { name: mark('composerSave'), exact: true })
       .click()

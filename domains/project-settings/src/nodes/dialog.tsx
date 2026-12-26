@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { Description, Select, Switch } from '@aster/ui'
+import { Description, Input, Select, Switch } from '@aster/ui'
 import { useState } from 'react'
 import type { Definition, FlowNode, NodeFlow } from '../api'
 import { PartChoice } from '../part-choice'
@@ -9,8 +9,8 @@ import { fittingRoles } from '../roles/fitting'
 import type { SectionProps } from '../section-props'
 import { typesWith } from '../workflows/edit'
 import {
+  allIn,
   canBeMilestone,
-  hasConclusion,
   placesOf,
   problemOf,
   putValues,
@@ -19,7 +19,15 @@ import {
   type NodeTarget,
 } from './form'
 import { isOwned, mostEdges } from './graph'
-import { finishes, finishOf, ownersOf, ownersTexts } from './texts'
+import { reviewIn } from './review'
+import { ReviewEditor } from './review-editor'
+import {
+  finishes,
+  finishOf,
+  ownersOf,
+  ownersTexts,
+  ruleProblemText,
+} from './texts'
 import { decidersOf } from './ways'
 import { WaysEditor } from './ways-editor'
 
@@ -53,6 +61,8 @@ export function NodeDialog({
     roles: definition.roles,
   })
   const { owners, roleIds, beforeIds } = values
+  const all = allIn(values.all, node)
+  const review = reviewIn(values.review, node)
   const roles = fittingRoles(
     definition,
     typesWith(definition, workflowId),
@@ -81,6 +91,13 @@ export function NodeDialog({
         return t('flowStuck', { name: problem.name })
       case 'lost':
         return t('flowLost', { name: nameOf(problem.nodeId) })
+      case 'milestone':
+        return t('flowMilestoneWork')
+      case 'review':
+        return typeof problem.reason === 'object'
+          ? ruleProblemText(t, problem.reason)
+          : undefined
+      case 'duration':
       case 'roles':
       case 'before':
       case undefined:
@@ -144,15 +161,14 @@ export function NodeDialog({
               )}
               <Select
                 label={t('flowFinish')}
-                // The review of the node counts on it.
-                disabled={pending || hasConclusion(node)}
+                disabled={pending}
                 options={finishes(t)}
-                value={finishOf(values.all)}
+                value={finishOf(all)}
                 onValueChange={(next) => {
                   setValues({ ...values, all: next === finishOf(true) })
                 }}
               />
-              {canBeMilestone(node) && (
+              {(canBeMilestone(node) || values.milestone) && (
                 <Switch
                   label={t('flowMilestone')}
                   description={t('flowMilestoneDetail')}
@@ -163,6 +179,36 @@ export function NodeDialog({
                   }}
                 />
               )}
+              {!values.milestone && (
+                <Input
+                  label={t('flowDuration')}
+                  value={values.duration}
+                  disabled={pending}
+                  error={
+                    tried && problem?.kind === 'duration'
+                      ? t('flowDurationLimit')
+                      : undefined
+                  }
+                  onChange={(duration) => {
+                    setValues({ ...values, duration })
+                  }}
+                />
+              )}
+              <ReviewEditor
+                node={node}
+                review={review}
+                all={all}
+                disabled={pending}
+                newId={newId}
+                problem={
+                  tried && problem?.kind === 'review'
+                    ? problem.reason
+                    : undefined
+                }
+                onChange={(next) => {
+                  setValues({ ...values, all, review: next })
+                }}
+              />
             </>
           ) : (
             <Description>
@@ -214,6 +260,7 @@ export function NodeDialog({
               ways={ways}
               nameOf={nameOf}
               fields={fields}
+              review={review}
               disabled={pending}
               onChange={(next) => {
                 setValues({ ...values, ways: next })

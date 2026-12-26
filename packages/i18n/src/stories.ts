@@ -1,7 +1,6 @@
 // The texts of the examples. Only Storybook loads them.
-import { createMessages, createTexts, type Locale, type Plain } from './catalog'
-import en from './en'
-import laterEn from './en-later'
+import { addTexts, createMessages, type Locale, type Plain } from './catalog'
+import { loadTexts } from './index'
 import type * as identity from './texts/identity'
 import type * as inbox from './texts/inbox'
 import type * as projectSettings from './texts/project-settings'
@@ -10,24 +9,29 @@ import type * as shared from './texts/shared'
 import type * as spaces from './texts/spaces'
 import type * as web from './texts/web'
 import type * as workItems from './texts/work-items'
-import startEn from './start/en.json'
-import startZh from './start/zh-CN.json'
 import storiesEn from './stories/en.json'
 import storiesZh from './stories/zh-CN.json'
-import zh from './zh-CN'
-import laterZh from './zh-CN-later'
 
 export { LocaleProvider } from './catalog'
 export type { Locale } from './catalog'
 
-const own = { en: storiesEn, zh: storiesZh }
-const english = createTexts('en', { ...startEn, ...en, ...laterEn, ...own.en })
-const chinese = createTexts('zh-CN', {
-  ...startZh,
-  ...zh,
-  ...laterZh,
-  ...own.zh,
-})
+const own = { en: storiesEn, 'zh-CN': storiesZh }
+// An example can use any group. Bring them all before the first example renders.
+async function allTexts(locale: Locale) {
+  const { later, ...texts } = await loadTexts(locale, () =>
+    Error('Story texts failed to load'),
+  )
+  const arrivals = Array.from(later.values(), (group) => group())
+  await Promise.all(
+    arrivals.filter((one) => one !== undefined).map((one) => one.arriving),
+  )
+  addTexts(texts, own[locale])
+  return texts
+}
+const [english, chinese] = await Promise.all([
+  allTexts('en'),
+  allTexts('zh-CN'),
+])
 export const textsOf = (locale: Locale) => (locale === 'en' ? english : chinese)
 
 type StoryVariables = {

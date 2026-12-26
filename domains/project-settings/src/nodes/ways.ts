@@ -2,8 +2,9 @@ import type { Definition, Field, FlowEdge } from '../api'
 import { conditionHolds, openDeciders } from '../forms/asked'
 import { conditionOn } from '../forms/needs'
 import { typesWith } from '../workflows/edit'
+import type { Review } from './review'
 
-// When an item takes a way. Only a review that the server keeps makes one of the last sort.
+// When an item takes a way.
 export const allRules = ['always', 'condition', 'otherwise', 'review'] as const
 export type Rule = (typeof allRules)[number]
 
@@ -29,11 +30,12 @@ export function rulesFor(
   ways: readonly FlowEdge[],
   way: FlowEdge,
   fields: readonly Field[],
+  review?: Review,
 ): readonly Rule[] {
   const now = ruleOf(way)
   return allRules.filter((rule) => {
     if (rule === now || rule === 'always') return true
-    if (rule === 'review') return false
+    if (rule === 'review') return review !== undefined
     if (rule === 'condition') return fields.length > 0
     // It says what happens when nothing else decides.
     return ways.some((one) => one !== way && decides(one))
@@ -70,6 +72,7 @@ export function withRule(
   return {
     ...plain(way),
     ...(condition && { condition }),
+    ...(rule === 'review' && { conclusionIds: [] }),
     ...(rule === 'otherwise' && { otherwise: true }),
   }
 }
@@ -82,9 +85,24 @@ export const decidersOf = (
 ): readonly Field[] =>
   openDeciders(definition.fields, typesWith(definition, workflowId))
 
-// The first way whose field or value is gone.
-export const lostWay = (ways: readonly FlowEdge[], fields: readonly Field[]) =>
-  ways.find(
-    ({ condition }) =>
-      condition !== undefined && !conditionHolds(condition, fields),
+// All of the chosen conclusions must still be there.
+export function conclusionNames(
+  ids: readonly string[],
+  options: readonly { readonly id: string; readonly name: string }[] = [],
+) {
+  const names = ids.flatMap(
+    (id) => options.find((one) => one.id === id)?.name ?? [],
+  )
+  return names.length > 0 && names.length === ids.length ? names : undefined
+}
+
+export const lostWay = (
+  ways: readonly FlowEdge[],
+  fields: readonly Field[],
+  review?: Review,
+) =>
+  ways.find(({ condition, conclusionIds }) =>
+    conclusionIds
+      ? !conclusionNames(conclusionIds, review?.options)
+      : condition !== undefined && !conditionHolds(condition, fields),
   )

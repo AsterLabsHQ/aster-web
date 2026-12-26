@@ -1,23 +1,24 @@
 import { createInstance, type i18n, type TFunction } from 'i18next'
-import { createContext, use, useContext, type ReactNode } from 'react'
+import { createContext, type ReactNode } from 'react'
 import { I18nextProvider, useTranslation } from 'react-i18next'
 
 export type Locale = 'en' | 'zh-CN'
 
 // The texts of one language, ready to use.
-export type Texts = {
+export type Texts<Group extends string = string> = {
   readonly locale: Locale
   readonly instance: i18n
   // Those of the parts that load when somebody goes there, until they are there. The texts
   // of the examples are complete from the start.
-  readonly later?: () => Arrival | undefined
+  readonly later?: ReadonlyMap<Group, Bring>
 }
+type Bring = () => Arrival | undefined
 type Arrival = {
   readonly arriving: Promise<void>
   // Something on the screen needs them.
   readonly wait: () => void
 }
-const LaterContext = createContext<Texts['later']>(undefined)
+export const LaterContext = createContext<Texts['later']>(undefined)
 
 // The keys that take no values. A count has one key for each of its forms.
 export type Plain<Keys, Variables> = Exclude<
@@ -30,7 +31,7 @@ type Args<Message, Variables> =
 export function createTexts(
   locale: Locale,
   translation: Readonly<Record<string, string>>,
-): Texts {
+): Pick<Texts, 'locale' | 'instance'> {
   const instance = createInstance()
   void instance.init({
     lng: locale,
@@ -71,7 +72,7 @@ export function useLocale(): Locale {
   return i18n.language === 'zh-CN' ? 'zh-CN' : 'en'
 }
 
-const speak =
+export const speak =
   <Message extends string, Variables>(t: TFunction) =>
   (...[key, values]: Args<Message, Variables>) =>
     values === undefined
@@ -88,12 +89,12 @@ export function createMessages<Message extends string, Variables>() {
   return useMessages
 }
 
-// Starts to load more texts for this instance. Nobody waits for them until something needs
-// one. The result says whether they are still on their way.
+// Each group has its own request. Nobody waits for it until something needs a text.
 export function bringLater(
   texts: Texts,
   read: () => Promise<Readonly<Record<string, string>>>,
-): NonNullable<Texts['later']> {
+  when: 'now' | 'on-demand',
+): Bring {
   let there = false
   let current: Arrival | undefined
   function start(): Arrival {
@@ -117,21 +118,6 @@ export function bringLater(
       },
     }
   }
-  current = start()
+  if (when === 'now') current = start()
   return () => (there ? undefined : (current ??= start()))
-}
-
-// For a part of the app that loads when somebody goes there. It waits for its texts like it
-// does for its code, so whoever writes a page does not think of them.
-export function createLaterMessages<Message extends string, Variables>() {
-  function useMessages() {
-    const { t } = useTranslation()
-    const arrival = useContext(LaterContext)?.()
-    if (arrival) {
-      arrival.wait()
-      use(arrival.arriving)
-    }
-    return speak<Message, Variables>(t)
-  }
-  return useMessages
 }

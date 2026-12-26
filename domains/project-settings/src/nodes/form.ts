@@ -12,6 +12,13 @@ import {
   wayFrom,
   wayTo,
 } from './graph'
+import {
+  reviewIn,
+  reviewProblem,
+  withReview,
+  type EnteredReview,
+  type ReviewProblem,
+} from './review'
 import { decidersOf, lostWay } from './ways'
 
 // Where the owners of a node come from.
@@ -23,9 +30,11 @@ export type NodeValues = {
   readonly name: string
   readonly owners: Owners
   readonly roleIds: readonly string[]
-  // All of them have to say that it is done.
-  readonly all: boolean
+  // Until someone changes completion or the review, they follow the same server version.
+  readonly all: boolean | 'same'
   readonly milestone: boolean
+  readonly duration: string
+  readonly review: EnteredReview
   // The nodes right before it, and those that work can go back to.
   readonly beforeIds: readonly string[]
   readonly backIds: readonly string[]
@@ -61,24 +70,26 @@ export function valuesOf(
     owners: node ? nodeOwners(node) : 'people',
     // A role that is gone has to be chosen again.
     roleIds: knownIn(roles, node?.roleIds ?? []),
-    all: node?.completion === 'all',
+    all: 'same',
     milestone: node?.milestone === true,
+    duration: node?.baseDurationWorkdays?.toString() ?? '',
+    review: 'same',
     beforeIds: node ? wayTo(flow.edges, node.id).map(({ from }) => from) : [],
     backIds: node?.returnToNodeIds ?? [],
     ways: node ? wayFrom(flow.edges, node.id) : [],
   }
 }
 
+export const allIn = (
+  entered: NodeValues['all'],
+  node: FlowNode | undefined,
+) => (entered === 'same' ? node?.completion === 'all' : entered)
+
 // A milestone is a day. Work that belongs to the node would have no place in it.
 export const canBeMilestone = (node: FlowNode | undefined) =>
   node?.planDeliverables === undefined
 
-// How the owners of a review come to a conclusion depends on how many of them there are.
-export const hasConclusion = (node: FlowNode | undefined) =>
-  node?.conclusion !== undefined
-
 function daysOf({
-  baseDurationWorkdays: _duration,
   defaultScheduleMode: _mode,
   requireActualWorkTime: _time,
   trackUnscheduled: _track,
@@ -88,20 +99,22 @@ function daysOf({
 }
 
 function ownedBy(
-  { owners, roleIds, all, milestone }: NodeValues,
+  { owners, roleIds, all: entered, milestone, duration, review }: NodeValues,
   before: FlowNode,
 ): FlowNode {
   const {
     assigneeMode: _assigneeMode,
     assigneeDefaults,
+    baseDurationWorkdays: _duration,
     milestone: _milestone,
     ...rest
   } = milestone ? daysOf(before) : before
+  const all = allIn(entered, before)
   const same =
     owners === nodeOwners(before) &&
     (before.roleIds ?? []).every((id) => roleIds.includes(id))
   return {
-    ...rest,
+    ...withReview(rest, reviewIn(review, before), all),
     completion: all ? 'all' : 'any',
     roleIds: owners === 'people' ? [] : roleIds,
     ...(owners !== 'roles' && {
@@ -110,6 +123,8 @@ function ownedBy(
     // They choose among the same people as before.
     ...(assigneeDefaults && same && { assigneeDefaults }),
     ...(milestone && { milestone }),
+    ...(!milestone &&
+      duration.trim() !== '' && { baseDurationWorkdays: Number(duration) }),
   }
 }
 
@@ -183,8 +198,16 @@ function changed(
 export type NodeProblem =
   | {
       readonly kind:
-        'roles' | 'before' | 'beforeGone' | 'broken' | 'edges' | 'gone'
+        | 'roles'
+        | 'before'
+        | 'beforeGone'
+        | 'broken'
+        | 'edges'
+        | 'gone'
+        | 'duration'
+        | 'milestone'
     }
+  | { readonly kind: 'review'; readonly reason: ReviewProblem }
   | { readonly kind: 'placeGone'; readonly name: string }
   // An item could not leave this node any more.
   | { readonly kind: 'stuck'; readonly name: string }
@@ -227,10 +250,26 @@ export function problemOf(
     if (knownIn(places, values.beforeIds).length < values.beforeIds.length)
       return { kind: 'beforeGone' }
   }
+  const before = isNew ? undefined : node
+  const owned = isOwned(before)
+  const review = reviewIn(owned ? values.review : 'same', before)
   const lost = isNew
     ? undefined
-    : lostWay(waysOn(flow, id, values), choices.fields)
+    : lostWay(waysOn(flow, id, values), choices.fields, review)
   if (lost) return { kind: 'lost', nodeId: lost.to }
+  if (owned) {
+    if (values.milestone && !canBeMilestone(before))
+      return { kind: 'milestone' }
+    const days = values.duration.trim()
+    if (
+      !values.milestone &&
+      days !== '' &&
+      (!/^\d+$/.test(days) || Number(days) < 1 || Number(days) > 366)
+    )
+      return { kind: 'duration' }
+    const reason = reviewProblem(review, allIn(values.all, before))
+    if (reason !== undefined) return { kind: 'review', reason }
+  }
   // No node has an empty id.
   const next = changed(flow, target, values, () => '')
   if (!isWhole(next)) return { kind: 'broken' }

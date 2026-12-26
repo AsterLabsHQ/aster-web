@@ -4,7 +4,8 @@ import type { NodeCardProps } from '@aster/ui'
 import type { Field, FlowEdge, FlowNode } from '../api'
 import { answersOf } from '../forms/asked'
 import { allOwners, type Owners } from './form'
-import { allRules, type Rule } from './ways'
+import type { RuleProblem } from './review-rules'
+import { allRules, conclusionNames, type Rule } from './ways'
 
 type Translate = ReturnType<typeof useMessages>
 
@@ -35,6 +36,19 @@ export const ruleTexts = (t: Translate, some: readonly Rule[]) =>
   some.map((value) => ({ value, label: t(rules[value]) }))
 export const ruleWith = (value: string) =>
   allRules.find((rule) => rule === value)
+
+export function ruleProblemText(t: Translate, problem: RuleProblem) {
+  switch (problem.kind) {
+    case 'count':
+      return t('flowRuleCount')
+    case 'choice':
+      return t('flowRuleMissing', { number: problem.number })
+    case 'percent':
+      return t('flowRuleLimit', { number: problem.number, most: problem.most })
+    case 'fallback':
+      return t('flowOtherwiseMissing')
+  }
+}
 
 export const listIn = (locale: string) =>
   new Intl.ListFormat(locale, { type: 'unit' })
@@ -74,8 +88,15 @@ export function wayText(
   { condition, conclusionIds, otherwise }: FlowEdge,
   name: string,
   fields: readonly Field[],
+  review: FlowNode['conclusion'],
+  list: Intl.ListFormat,
 ) {
-  if (conclusionIds) return t('flowWayReview', { name })
+  if (conclusionIds) {
+    const names = conclusionNames(conclusionIds, review?.options)
+    return names
+      ? t('flowWayReview', { name, names: list.format(names) })
+      : t('flowWayLost', { name })
+  }
   if (otherwise === true) return t('flowWayElse', { name })
   if (!condition) return name
   const field = fields.find(({ id }) => id === condition.fieldId)

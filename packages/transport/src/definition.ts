@@ -29,17 +29,23 @@ const fieldKind: z.ZodMiniType<Schemas['FieldKind']> = z.enum([
   'compound',
   'formula',
 ])
-const option: z.ZodMiniType<Schemas['FieldOption']> = z.strictObject({
+const option: z.ZodMiniType<
+  Schemas['FieldOption'] & {
+    disabled?: boolean
+    parentId?: string
+  }
+> = z.looseObject({
   id,
   label: name,
+  disabled: z.exactOptional(z.boolean()),
+  parentId: z.exactOptional(id),
 })
 // The configuration goes back as a whole. These schemas name what the app reads or changes.
 // The rest of each object stays in it and goes back as it came.
 const field: z.ZodMiniType<
-  Pick<
-    Schemas['ProjectField'],
-    'id' | 'key' | 'name' | 'kind' | 'helpText' | 'options'
-  >
+  Pick<Schemas['ProjectField'], 'id' | 'key' | 'name' | 'kind' | 'helpText'> & {
+    options?: z.output<typeof option>[]
+  }
 > = z.looseObject({
   id,
   key: id,
@@ -96,7 +102,9 @@ const itemType: z.ZodMiniType<
             | 'writeRoleIds'
             | 'writeGroupIds'
           >
-        >)[]
+        > & {
+          defaultValue?: unknown
+        })[]
     }
 > = z.looseObject({
   id,
@@ -111,6 +119,7 @@ const itemType: z.ZodMiniType<
       z.looseObject({
         fieldId: id,
         required: z.exactOptional(z.boolean()),
+        defaultValue: z.exactOptional(z.unknown()),
         readRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
         readGroupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
         writeRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
@@ -199,6 +208,65 @@ const status: z.ZodMiniType<
   category: z.enum(['todo', 'in_progress', 'done']),
   archiveOnEnter: z.exactOptional(z.boolean()),
 })
+type RuleSchema = Schemas['ProjectNodeConclusionRule']
+type ConclusionRule = Pick<
+  RuleSchema,
+  'optionId' | 'whenOptionIds' | 'comparison' | 'percent'
+> &
+  Partial<Pick<RuleSchema, 'source'>> & {
+    quorum?: unknown
+    requiredElementsOnly?: unknown
+  }
+const outcome = z.enum(['passed', 'failed', 'neutral'])
+const conclusionIds = z.array(id).check(z.minLength(1), z.maxLength(10))
+const rule = z.looseObject({
+  optionId: id,
+  whenOptionIds: conclusionIds,
+  source: z.exactOptional(z.enum(['personal', 'elements'])),
+  quorum: z.exactOptional(z.unknown()),
+  requiredElementsOnly: z.exactOptional(z.unknown()),
+})
+const conclusionRule: z.ZodMiniType<ConclusionRule> = z.discriminatedUnion(
+  'comparison',
+  [
+    z.extend(rule, {
+      comparison: z.enum(['veto', 'unanimous']),
+      percent: z.exactOptional(z.never()),
+    }),
+    z.extend(rule, {
+      comparison: z.literal('at_least'),
+      percent: z.int().check(z.gte(0), z.lte(100)),
+    }),
+    z.extend(rule, {
+      comparison: z.literal('more_than'),
+      percent: z.int().check(z.gte(0), z.lte(99)),
+    }),
+  ],
+)
+type ConclusionSchema = Schemas['ProjectNodeConclusion']
+const conclusion: z.ZodMiniType<
+  Pick<ConclusionSchema, 'options' | 'overall' | 'fallbackOptionId'> &
+    Partial<Pick<ConclusionSchema, 'comment' | 'requirePass'>> & {
+      rules?: ConclusionRule[]
+    }
+> = z.looseObject({
+  options: z
+    .array(
+      z.looseObject({
+        id,
+        name: z.string().check(z.minLength(1), z.maxLength(40)),
+        outcome,
+      }),
+    )
+    .check(z.minLength(2), z.maxLength(10)),
+  comment: z.exactOptional(z.enum(['none', 'optional', 'required'])),
+  requirePass: z.exactOptional(z.boolean()),
+  overall: z.exactOptional(z.enum(['rule', 'independent'])),
+  rules: z.exactOptional(
+    z.array(conclusionRule).check(z.minLength(1), z.maxLength(10)),
+  ),
+  fallbackOptionId: z.exactOptional(id),
+})
 const nodeFlow: z.ZodMiniType<
   Pick<
     Schemas['ProjectNodeFlow'],
@@ -211,6 +279,8 @@ const nodeFlow: z.ZodMiniType<
       assigneeMode?: '' | 'role_linked' | 'direct' | 'role_scope'
       roleIds?: string[]
       milestone?: boolean
+      baseDurationWorkdays?: number
+      conclusion?: z.output<typeof conclusion>
       formId?: string
       resourceId?: string
       returnToNodeIds?: string[]
@@ -236,6 +306,10 @@ const nodeFlow: z.ZodMiniType<
         ),
         roleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
         milestone: z.exactOptional(z.boolean()),
+        baseDurationWorkdays: z.exactOptional(
+          z.int().check(z.gte(1), z.lte(366)),
+        ),
+        conclusion: z.exactOptional(conclusion),
         formId: z.exactOptional(id),
         resourceId: z.exactOptional(id),
         returnToNodeIds: z.exactOptional(z.array(id).check(z.maxLength(50))),
@@ -253,9 +327,7 @@ const nodeFlow: z.ZodMiniType<
             equals: z.union([z.string(), z.boolean()]),
           }),
         ),
-        conclusionIds: z.exactOptional(
-          z.array(id).check(z.minLength(1), z.maxLength(10)),
-        ),
+        conclusionIds: z.exactOptional(conclusionIds),
         otherwise: z.exactOptional(z.boolean()),
       }),
     )

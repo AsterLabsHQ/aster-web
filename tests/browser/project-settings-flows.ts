@@ -509,7 +509,8 @@ async function branches(page: Page) {
       ],
     },
   })
-  const edges = () => state.draft.workflows.at(-1)?.nodeFlow?.edges
+  const flow = () => state.draft.workflows.at(-1)?.nodeFlow
+  const edges = () => flow()?.edges
   await open(page)
   // The type has two workflows, so somebody says which one new items use.
   await button(page, 'Edit “Story”').click()
@@ -568,6 +569,109 @@ async function branches(page: Page) {
     { from: 'plan', to: 'build' },
     { from: 'plan', to: 'ship' },
   ])
+
+  await button(card, 'Edit').click()
+  await dialog.getByRole('textbox', { name: 'Duration in workdays' }).fill('3')
+  await dialog
+    .getByRole('switch', { name: 'The node ends with a review' })
+    .click()
+  await dialog.getByRole('textbox', { name: 'Name of “Passed”' }).fill('Ready')
+  await choose(page, build, 'After certain conclusions of the review')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await pick(page, 'Conclusions for the way to “build”', 'Not passed')
+  await choose(page, ship, 'When no condition holds')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(card).toContainText('build (after “Not passed”)')
+  await expect(card).toContainText('ship (otherwise)')
+  const ids = edges()?.at(0)?.conclusionIds
+  if (!Array.isArray(ids) || typeof ids[0] !== 'string')
+    throw new Error('Missing conclusion for the way to build')
+  expect(edges()).toEqual([
+    { from: 'plan', to: 'build', conclusionIds: [ids[0]] },
+    { from: 'plan', to: 'ship', otherwise: true },
+  ])
+  expect(flow()).toMatchObject({
+    nodes: [
+      {
+        id: 'plan',
+        baseDurationWorkdays: 3,
+        conclusion: {
+          options: [
+            { id: expect.any(String), name: 'Ready', outcome: 'passed' },
+            { id: ids[0], name: 'Not passed', outcome: 'failed' },
+          ],
+        },
+      },
+      { id: 'build' },
+      { id: 'ship' },
+    ],
+  })
+
+  const ready = flow()?.nodes.at(0)?.conclusion?.options.at(0)?.id
+  if (ready === undefined) throw new Error('Missing Ready conclusion')
+  const failed = ids[0]
+  await button(card, 'Edit').click()
+  await choose(page, 'Finished when', 'All owners confirm')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, 'Overall conclusion', 'By rules')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, 'When', 'At least N% of the owners')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  const percent = dialog.getByRole('textbox', { name: 'Percentage (%)' })
+  await percent.fill('60')
+  await pick(page, 'Choose', 'Not passed')
+  await pick(page, 'Choose', 'Ready')
+  await choose(page, 'Result is', 'Ready')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await button(dialog, 'Add rule').click()
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  const plan = flow()?.nodes.at(0)
+  expect(plan?.completion).toBe('all')
+  expect(plan?.conclusion).toStrictEqual({
+    options: [
+      { id: ready, name: 'Ready', outcome: 'passed' },
+      { id: failed, name: 'Not passed', outcome: 'failed' },
+    ],
+    overall: 'rule',
+    rules: [
+      {
+        comparison: 'at_least',
+        percent: 60,
+        whenOptionIds: [ready],
+        optionId: ready,
+      },
+      { comparison: 'veto', whenOptionIds: [failed], optionId: failed },
+    ],
+    fallbackOptionId: ready,
+  })
+
+  const saved = state.revision
+  await button(card, 'Edit').click()
+  const first = dialog.getByRole('group', { name: 'Rule 1', exact: true })
+  const second = dialog.getByRole('group', { name: 'Rule 2', exact: true })
+  await expect(first.getByRole('combobox')).toHaveText([
+    'At least 60% of the owners',
+    'Ready',
+    'Ready',
+  ])
+  await expect(percent).toHaveValue('60')
+  await expect(second.getByRole('combobox')).toHaveText([
+    'Any owner',
+    'Not passed',
+    'Not passed',
+  ])
+  await expect(dialog.getByRole('combobox', { name: 'Otherwise' })).toHaveText(
+    'Ready',
+  )
+  await button(dialog, 'Remove “Not passed”').click()
+  await button(dialog, 'Save').click()
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Choose the condition for the way to “build” again.',
+  )
+  expect(state.revision).toBe(saved)
 }
 
 async function stepForms(page: Page) {
@@ -877,6 +981,93 @@ async function newItems(page: Page) {
   expect(state.draft.types[0]).not.toHaveProperty('createFormId')
 }
 
+async function defaults(page: Page) {
+  const state = await serveDefinition(page)
+  giveFields(state)
+  const options = [
+    { id: 'low', label: 'Low' },
+    { id: 'high', label: 'High' },
+  ]
+  const risk = { fieldId: 'risk', required: true }
+  const outdated = { ...risk, defaultValue: 'removed' }
+  for (const one of [state.draft, state.published]) {
+    one.fields.push({
+      id: risk.fieldId,
+      key: 'risk',
+      name: 'Risk',
+      kind: 'select',
+      options,
+    })
+    one.types[0]?.fieldBindings.push(one === state.draft ? outdated : risk)
+  }
+  await open(page)
+  await section(page, 'Default values').click()
+  await expect(page).toHaveURL('/s/design/p/apollo/settings?section=defaults')
+  const line = row(page, 'Story', 'Default values')
+  const edit = button(line, 'Edit “Story”')
+  await edit.click()
+  const dialog = page.getByRole('dialog', { name: 'Default values for Story' })
+  const goal = dialog.getByRole('textbox', { name: 'Goal', exact: true })
+  const urgent = dialog.getByRole('combobox', { name: 'Urgent', exact: true })
+  const choice = dialog.getByRole('combobox', { name: 'Risk', exact: true })
+  await expect(choice).toHaveText('Unavailable option')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toContainText('Risk: An option is unavailable')
+  await button(dialog, 'Clear').click()
+  await expect(button(dialog, 'Clear')).toHaveCount(0)
+  await expect(choice).toHaveText('No default')
+  await expect(choice).toBeFocused()
+  await expect(choice).toBeInViewport({ ratio: 1 })
+  await expect(urgent).toHaveText('No default')
+  await goal.fill('Ship a sample')
+  await choose(page, 'Risk', 'Low')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, 'Urgent', 'No')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(edit).toBeFocused()
+  await expect(edit).toBeInViewport()
+  await expect(line).toContainText('3 defaults')
+  await expect(line).toContainText('Changed')
+  const bindings = () => state.draft.types[0]?.fieldBindings
+  expect(bindings()).toEqual([
+    { fieldId: 'size' },
+    { fieldId: 'goal', defaultValue: 'Ship a sample' },
+    { fieldId: 'urgent', defaultValue: false },
+    { ...risk, defaultValue: 'low' },
+  ])
+
+  await edit.click()
+  await expect(goal).toHaveValue('Ship a sample')
+  await expect(choice).toHaveText('Low')
+  await expect(urgent).toHaveText('No')
+  await choose(page, 'Urgent', 'No default')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(urgent).toHaveText('No default')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(line).toContainText('2 defaults')
+  expect(bindings()).toEqual([
+    { fieldId: 'size' },
+    { fieldId: 'goal', defaultValue: 'Ship a sample' },
+    { fieldId: 'urgent' },
+    { ...risk, defaultValue: 'low' },
+  ])
+
+  await edit.click()
+  await goal.clear()
+  await choice.click()
+  await button(page, 'Clear selection').click()
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(choice).toHaveText('No default')
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(line).toContainText('0 defaults')
+  await expect(line).not.toContainText('Changed')
+  expect(bindings()).toEqual(state.published.types[0]?.fieldBindings)
+}
+
 async function itemPage(page: Page) {
   const state = await serveDefinition(page)
   giveFields(state)
@@ -1011,6 +1202,11 @@ export const projectSettingsFlows = [
   ['an administrator says who may do what with items', 'admin', actions],
   ['an administrator says what a step asks for', 'admin', stepForms],
   ['an administrator chooses what a new item asks for', 'admin', newItems],
+  [
+    'an administrator sets and clears defaults for new items',
+    'admin',
+    defaults,
+  ],
   ['an administrator orders the navigation of a project', 'admin', navigation],
   ['an administrator arranges the page of an item', 'admin', itemPage],
   ['an administrator goes back to an earlier version', 'admin', versions],

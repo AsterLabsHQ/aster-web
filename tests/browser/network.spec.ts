@@ -13,7 +13,7 @@ test('production shell requests only its closure', async ({
     initial: string[]
     deferred: string[]
     languages: { en: string }
-    later: { en: string }
+    later: { items: { en: string } }
     added: Record<string, string[]>
   }
   // The keys of the search work at once, so its part follows the frame.
@@ -29,7 +29,7 @@ test('production shell requests only its closure', async ({
     session,
     spaces,
     unread,
-    ...[languages.en, later.en, ...deferred, ...soon].map(absolute),
+    ...[languages.en, later.items.en, ...deferred, ...soon].map(absolute),
   ])
   const requests = new Map<string, number>()
   const pendingEarly = new Set(early)

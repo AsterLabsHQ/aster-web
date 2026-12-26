@@ -52,9 +52,13 @@ The nodes of a workflow open below its row. `NodeFlow` draws them as people see 
 - **"Comes after"** offers only nodes that make no loop. **"Work can go back to"** offers what comes before the node.
 - **Owners** come from the roles of the item, are chosen for each item among people with a role, or can be anybody. The form offers the roles that every type of the workflow has.
 - **Removing** a node joins what came before it with what came after. Two ways to the same node become one. A node stays if items could not go on without it or if removing it would lose a rule about its ways.
-- **What the form does not know** stays as long as it fits, such as the review at the end of a node or how long it takes. A milestone is a day, so it takes out everything about time.
-- **Ways on** have a rule as soon as there are two: always, when a field has a value, or when no condition holds. Only fields decide that every item of the workflow has and that everybody can see. Items need a way that is open to all of them, so the form asks for one.
-- **A way after a review** keeps the conclusions that open it. The app cannot choose them yet.
+- **Duration and review** are set here for nodes with owners that keep their own settings. Duration can stay empty or be a whole number from 1 to 366 workdays. A milestone has only a due date, so making a node a milestone removes its duration.
+- **A review** starts with “Passed” and “Not passed”. Owners choose from 2 to 10 conclusions in the order set here. Each has a distinct name of up to 40 characters and means passed, failed or neutral. At least one must mean passed or neutral. Changing a name keeps the conclusion on existing items. The form can skip comments, allow them or require them. If a failed review keeps the node open, the owners can confirm again.
+- **The overall conclusion** is the confirming owner’s choice when one confirmation is enough. When all owners must confirm, the last owner decides unless an administrator chooses “By rules”. The dialog remembers the rules when you switch either setting back. Saving with either setting turned off drops the rules and “Otherwise”.
+- **By rules** takes the first match from an ordered list of 1 to 10 rules. Each rule sets the result when owners choose any of the listed conclusions. It can require any owner, every owner, at least a percentage of owners or more than that percentage. Use whole percentages from 0 to 100, or up to 99 for “More than”. Choose a result for “Otherwise” in case no rule matches.
+- **The starting rule** gives the review the first failed conclusion if anyone chooses it. Otherwise the first passing or neutral conclusion applies. Without a failed conclusion, the first conclusion applies if everyone chooses it and the second applies in all other cases.
+- **Editing rules** lets you move or remove even rules created elsewhere, such as rules based on elements or a quorum. Their conditions and results stay as they came. If you remove a conclusion that a rule needs, the form names the rule by number or asks for a new “Otherwise” choice. Saving an unrelated edit keeps the latest review if another administrator changed it.
+- **Ways on** can open every time, when a field has a certain value, after one or more conclusions of a review, or when no condition holds. A field can decide only if every item of the workflow has it and everybody can see it. Every item needs a way on. If a field, value, review or conclusion goes missing, the form names the way that needs another choice.
 
 `nodes/graph.ts` holds the rules about nodes and ways and knows nothing of the page. After every change it takes out what lost its meaning, such as a way back to a node that is gone. The editor loads when somebody opens the nodes.
 
@@ -84,6 +88,18 @@ Without a form of its own, a new item shows every field of its type. An administ
 - **A condition** names a yes or no, or an option, of a field that is in the same form and that everybody can see. When that field or its value goes, the dialog asks to choose again.
 - **Roles** in the form need somebody before the item exists. See [work items](work-items.md).
 - **Switching the form off** removes it. `forms/edit.ts` puts the form into the newest draft, and leaves out what the type lost in the meantime.
+
+## Default values
+
+Each type can give new items a different starting value for the same field. The list shows how many defaults each type has. Publishing a change leaves existing items as they are.
+
+- **The dialog** offers text, Markdown source, links, numbers, percentages, single and multiple choices, tags, yes or no, dates and date ranges. Both “No” and zero count as values.
+- **To remove a default**, empty the text, choose “No default” for yes or no, or clear the selection in the option or date picker. Even a required field can start empty. A separate “Clear” button appears below a compound default or a saved value that no longer fits, until you change it.
+- **Numbers** use plain decimals. Trailing zeros are fine. If saving would round a number, the dialog asks for a change. Links get the same HTTP or HTTPS check as on a work item. The server makes the final check.
+- **Members, attachments and formulas** have no defaults. A compound default set elsewhere can stay or be removed here.
+- **Choices** must be available and have no suboptions. Disabling a parent also disables every option below it. Enter tags one per line, keeping spaces and commas inside a tag.
+- **Removing an option** in Fields leaves any default that uses it in the draft. The publish preview names the type and field that need attention. Open Default values and change or clear the value. The dialog also flags any other value that no longer fits its field before saving.
+- **Saving** changes only the defaults the person edited. Other defaults and the rules for each field, including whether it is required, come from the latest draft.
 
 ## Step forms
 
@@ -119,7 +135,7 @@ Whoever can open a project sees its items, and whoever can change an item change
 - **User groups** in a limit stay as they are. The app shows that there are some, and cannot choose them yet.
 - **Fields that decide something**, such as when another one is required, have to be open to everybody. The dialogs offer no others.
 
-`type-list.tsx` lists the types for this section, for actions, for new items and for the item page. Each says only which part of a type it is about.
+`type-list.tsx` lists the types for this section, for actions, for new items, for default values and for the item page. Each says only which part of a type it is about.
 
 ## Actions
 

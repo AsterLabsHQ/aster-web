@@ -1,4 +1,5 @@
-import { createLaterMessages, type Plain } from '../../catalog'
+import type { Plain } from '../../catalog'
+import { createLaterMessages } from '../../later'
 import type * as shared from '../shared'
 import type en from './en.json'
 
@@ -35,7 +36,15 @@ export type Variables = {
   flowWayWhen: { name: string; field: string; value: string }
   flowWayElse: { name: string }
   flowWayLost: { name: string }
-  flowWayReview: { name: string }
+  flowWayReview: { name: string; names: string }
+  flowConclusionNumber: { number: number }
+  flowOutcome: { name: string }
+  flowRuleNumber: { number: number }
+  flowRuleAtLeast: { percent: string }
+  flowRuleOver: { percent: string }
+  flowRuleMissing: { number: number }
+  flowRuleLimit: { number: number; most: number }
+  flowConclusionsFor: { name: string }
   flowNewAfter: { name: string }
   flowNewBeside: { name: string }
   flowPlaceGone: { name: string }
@@ -60,6 +69,9 @@ export type Variables = {
   relationEnds: { from: string; to: string; reverse: string }
   newItemEdit: { type: string }
   newItemAsks: { count: number }
+  defaultCount: { count: number }
+  defaultEdit: { type: string }
+  defaultError: { name: string; problem: string }
   needFor: { name: string }
   conditionField: { name: string }
   conditionAnswer: { name: string }
@@ -99,4 +111,4 @@ export type Message = shared.Message | Plain<keyof typeof en, Variables>
 export const useMessages = createLaterMessages<
   Message,
   shared.Variables & Variables
->()
+>('settings')

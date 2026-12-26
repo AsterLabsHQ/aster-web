@@ -19,7 +19,12 @@ export type FieldKindName =
   | 'compound'
   | 'formula'
 
-export type Option = { readonly id: string; readonly label: string }
+export type Option = {
+  readonly id: string
+  readonly label: string
+  readonly disabled?: boolean
+  readonly parentId?: string
+}
 
 export type Field = {
   readonly id: string
@@ -35,6 +40,8 @@ export type FieldBinding = {
   readonly fieldId: string
   // No item of the type goes without it.
   readonly required?: boolean
+  // Only the field can say whether this value still fits the draft.
+  readonly defaultValue?: unknown
   // Only these can see the field.
   readonly readRoleIds?: readonly string[]
   readonly readGroupIds?: readonly string[]
@@ -119,6 +126,33 @@ export type Move = {
   // What a person fills in on the way.
   readonly formId?: string
 }
+export type ConclusionOption = {
+  readonly id: string
+  readonly name: string
+  readonly outcome: 'passed' | 'failed' | 'neutral'
+}
+
+export type ConclusionRule = {
+  readonly optionId: string
+  readonly source?: 'personal' | 'elements'
+  // For elements these are outcomes.
+  readonly whenOptionIds: readonly string[]
+  readonly comparison: 'veto' | 'unanimous' | 'at_least' | 'more_than'
+  readonly percent?: number
+  // Their presence alone means that the rule was made elsewhere.
+  readonly quorum?: unknown
+  readonly requiredElementsOnly?: unknown
+}
+
+export type Conclusion = {
+  readonly options: readonly ConclusionOption[]
+  readonly comment?: 'none' | 'optional' | 'required'
+  readonly requirePass?: boolean
+  readonly overall?: 'rule' | 'independent'
+  readonly rules?: readonly ConclusionRule[]
+  readonly fallbackOptionId?: string
+}
+
 // A step of a workflow.
 export type FlowNode = {
   readonly id: string
@@ -140,7 +174,7 @@ export type FlowNode = {
   readonly requireActualWorkTime?: boolean
   readonly trackUnscheduled?: boolean
   readonly planDeliverables?: object
-  readonly conclusion?: object
+  readonly conclusion?: Conclusion
 }
 
 // The way from one node to the next. Without a condition, an item always takes it.
@@ -343,6 +377,7 @@ export type Refusal =
   | 'repreview'
   | 'forbidden'
   | 'gone'
+  | 'invalidDefault'
   // It breaks a rule of the server, or something else needs what would go.
   | 'refused'
   | 'failed'

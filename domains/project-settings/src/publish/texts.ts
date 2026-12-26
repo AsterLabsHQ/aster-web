@@ -39,6 +39,9 @@ export function changeLook(
 const reasons = new Map<string, Message>([
   ['field_in_use', 'issueFieldKind'],
   ['option_in_use', 'issueOption'],
+  ['invalid_project_field_default', 'issueDefault'],
+  ['field_option_disabled', 'issueOptionDisabled'],
+  ['field_option_has_children', 'issueOptionParent'],
   ['type_in_use', 'issueType'],
   ['invalid_module', 'issueNavigation'],
   ['invalid_workflow_status', 'issueStatus'],

@@ -7,10 +7,21 @@
       "zh-CN": "../../packages/i18n/src/zh-CN.ts"
     },
     "later": {
-      "en": "../../packages/i18n/src/en-later.ts",
-      "zh-CN": "../../packages/i18n/src/zh-CN-later.ts"
+      "items": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-items.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-items.ts"
+        },
+        "jsKiB": 9
+      },
+      "settings": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-settings.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-settings.ts"
+        },
+        "jsKiB": 9
+      }
     },
-    "laterKiB": 14,
     "jsKiB": 271,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
@@ -208,6 +219,14 @@
         "packages/ui": ["@base-ui/react/select"]
       }
     },
+    "../../domains/project-settings/src/defaults/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 22,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
     "../../domains/project-settings/src/roles/section.tsx": {
       "parent": "src/project-settings.tsx",
       "jsKiB": 4,
@@ -226,7 +245,7 @@
     },
     "../../domains/project-settings/src/nodes/panel.tsx": {
       "parent": "../../domains/project-settings/src/workflows/section.tsx",
-      "jsKiB": 30,
+      "jsKiB": 34,
       "owners": ["domains/project-settings", "packages/node-flow"],
       "entries": {
         "packages/ui": [

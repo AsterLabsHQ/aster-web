@@ -104,7 +104,14 @@ export function NodesPanel({
   const deciders = decidersOf(definition, workflowId)
   const next = wayFrom(flow.edges, node.id).map((edge) => ({
     id: edge.to,
-    text: wayText(t, edge, nodeOf(edge.to)?.name ?? edge.to, deciders),
+    text: wayText(
+      t,
+      edge,
+      nodeOf(edge.to)?.name ?? edge.to,
+      deciders,
+      node.conclusion,
+      list,
+    ),
   }))
   const full = flow.nodes.length >= mostNodes
   function add(side: 'after' | 'beside') {
