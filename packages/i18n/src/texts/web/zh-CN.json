@@ -29,6 +29,9 @@
   "linksTab": "关联",
   "partFailed": "无法加载这部分内容",
   "workTimeTab": "工时",
+  "sprintTab": "迭代概览",
+  "sprints": "迭代",
+  "sprintNew": "新建迭代",
   "invitationPage": "邀请",
   "projectSettingsAdminOnly": "只有项目管理员可以修改设置",
   "projectSettingsAdminOnlyDetail": "请联系此项目的管理员修改。"

@@ -29,6 +29,9 @@
   "linksTab": "Links",
   "partFailed": "Couldn’t load this part",
   "workTimeTab": "Work time",
+  "sprintTab": "Sprint",
+  "sprints": "Sprints",
+  "sprintNew": "New sprint",
   "invitationPage": "Invitation",
   "projectSettingsAdminOnly": "Only project administrators can change settings",
   "projectSettingsAdminOnlyDetail": "Ask an administrator of this project to change them."

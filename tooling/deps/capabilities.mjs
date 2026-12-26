@@ -41,7 +41,7 @@ const tags = new Map([
   ...'table thead tbody tr th td'.split(' ').map((tag) => [tag, 'ui']),
 ])
 const attributes = new Set(
-  'className id role type value disabled htmlFor autoComplete name ref'.split(
+  'className id role type value disabled htmlFor autoComplete name ref scope'.split(
     ' ',
   ),
 )
@@ -58,6 +58,9 @@ export function formHandler(file, tag, name) {
     (file === 'packages/ui/src/textarea.tsx' &&
       tag === 'textarea' &&
       name === 'onChange') ||
+    (file === 'packages/ui/src/progress-bar.tsx' &&
+      tag === 'progress' &&
+      name === 'max') ||
     (file === 'packages/ui/src/file-input.tsx' &&
       ((tag === 'input' && ['onChange', 'multiple', 'hidden'].includes(name)) ||
         (tag === 'div' &&
@@ -100,6 +103,7 @@ const formTags = new Map([
   ['packages/ui/src/action-list.tsx', ['ul', 'li']],
   ['packages/ui/src/field.tsx', ['dl', 'dt', 'dd']],
   ['packages/ui/src/textarea.tsx', ['textarea']],
+  ['packages/ui/src/progress-bar.tsx', ['progress']],
   ['packages/ui/src/block.tsx', ['h3']],
   [
     'packages/ui/src/text-parts.tsx',
@@ -1092,8 +1096,15 @@ export function writes(file, { global, local, parent }) {
 }
 const linkTags = new Set(['defs', 'marker', 'polygon', 'circle'])
 
-export function isDependencyPath(value, { direct, parent }) {
-  const owner = component(value, parent, 'DependencyPath', 'Program')
+// The component of a file that draws lines worked out by the code next to it.
+const pathComponents = new Map([
+  ['packages/ui/src/timeline-links.tsx', 'DependencyPath'],
+  ['packages/ui/src/node-flow-parts.tsx', 'DependencyPath'],
+  ['packages/ui/src/trend-chart.tsx', 'TrendPath'],
+])
+export function isDrawnPath(file, value, { direct, parent }) {
+  const name = pathComponents.get(file)
+  const owner = name && component(value, parent, name, 'Program')
   return (
     !!owner &&
     value?.type === 'MemberExpression' &&
@@ -1103,7 +1114,7 @@ export function isDependencyPath(value, { direct, parent }) {
   )
 }
 
-function linkAttribute(tag, attr, bindings, markerUrl) {
+function linkAttribute(file, tag, attr, bindings, markerUrl) {
   const name = attr.name.name
   const value = attr.value?.expression ?? attr.value
   if (tag === 'marker') {
@@ -1124,7 +1135,7 @@ function linkAttribute(tag, attr, bindings, markerUrl) {
       ? value?.value === 3
       : name === 'r' && value?.value === 2
   if (tag !== 'path') return false
-  if (name === 'd') return isDependencyPath(value, bindings)
+  if (name === 'd') return isDrawnPath(file, value, bindings)
   if (name === 'strokeDasharray')
     return (
       value?.type === 'ConditionalExpression' &&
@@ -1297,7 +1308,7 @@ export function capabilities(source, owner, receivers) {
           links &&
           tag === n.name.name &&
           attr.type === 'JSXAttribute' &&
-          linkAttribute(tag, attr, bindings, markerUrl)
+          linkAttribute(file, tag, attr, bindings, markerUrl)
         )
           continue
         if (
@@ -1315,10 +1326,9 @@ export function capabilities(source, owner, receivers) {
             (file === 'packages/ui/src/page-header.tsx' &&
               tag === 'div' &&
               headerTabFocus(n, attr, bindings)) ||
-            (file === 'packages/ui/src/node-flow-parts.tsx' &&
-              tag === 'path' &&
+            (tag === 'path' &&
               attr.name.name === 'd' &&
-              isDependencyPath(attr.value?.expression, bindings)) ||
+              isDrawnPath(file, attr.value?.expression, bindings)) ||
             timelineHandler(file, tag, attr.name.name) ||
             formHandler(file, tag, attr.name.name) ||
             (file === 'packages/ui/src/textarea.tsx' &&

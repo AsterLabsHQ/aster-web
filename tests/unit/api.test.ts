@@ -55,6 +55,7 @@ import {
   lifecycleRequest,
 } from './lifecycle-requests'
 import { callFiles, fileAnswers, uploadId } from './file-requests'
+import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
 
 type Schema = {
   $ref?: string
@@ -415,6 +416,7 @@ const definitionPreview = {
 const answers = new Map<string, unknown>([
   ...lifecycleAnswers,
   ...fileAnswers,
+  ...sprintAnswers,
   ['getMemberSession', session],
   ['renewMemberSession', session],
   [
@@ -752,7 +754,8 @@ function serve() {
                                   ['sort', 'dueDate'],
                                   ['includeCompleted', 'false'],
                                 ]
-                              : lifecycleRequest(id, init, body),
+                              : (sprintQueries.get(id) ??
+                                lifecycleRequest(id, init, body)),
     )
     seen.push(id)
     const answer =
@@ -966,6 +969,7 @@ it('sends every listed operation as the contract describes it', async () => {
     items: [{ recordId }, {}, { segments: [] }],
     nextCursor: 'second',
   })
+  await callSprints(api.token, signal)
   const mine = await api.listMyWork(
     { sort: 'dueDate', includeCompleted: false },
     signal,

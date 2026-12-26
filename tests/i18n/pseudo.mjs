@@ -325,6 +325,8 @@ try {
   const recordPath = '/open/v1/projects/test/records/' + recordId
   const archivedId = recordId.replace(/.$/, '3')
   const archivedPath = '/open/v1/projects/test/records/' + archivedId
+  const sprintId = recordId.replace(/.$/, '7')
+  const sprintPath = '/open/v1/projects/test/records/' + sprintId
   const workflow = {
     initialStatusId: 'open',
     statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
@@ -439,6 +441,42 @@ try {
         ],
       },
     }
+  }
+  const sprint = {
+    id: sprintId,
+    title: mark('shellProjects'),
+    typeId: 'sprint',
+    state: 'active',
+    startDate: earlier,
+    dueDate: today,
+    itemCount: 1,
+    completedItemCount: 0,
+    estimateMinutes: 60,
+    completedEstimateMinutes: 0,
+  }
+  const inSprint = { itemCount: 1, estimateMinutes: 60 }
+  const sprintReport = {
+    sprint,
+    committed: inSprint,
+    added: inSprint,
+    removed: inSprint,
+    completed: inSprint,
+    incomplete: inSprint,
+    items: ['todo', 'done', 'terminated', 'removed'].map((state, index) => ({
+      id: recordId.replace(/.$/, String(index)),
+      title: mark('modules'),
+      typeId: 'story',
+      status: 'open',
+      statusCategory: state === 'removed' ? 'todo' : state,
+      estimateMinutes: 60,
+      scope: state === 'removed' ? state : 'added',
+      completed: state === 'done',
+    })),
+    dailyTrend: [
+      { date: earlier, inScope: 1, added: 0, removed: 0 },
+      { date: today, inScope: 1, remaining: 1, added: 0, removed: 0 },
+    ],
+    historyComplete: false,
   }
   const notice = {
     actionable: false,
@@ -746,6 +784,14 @@ try {
           ],
           workflow,
         },
+        {
+          id: 'sprint',
+          name: mark('modules'),
+          isTask: false,
+          sprint: { itemRelationIds: ['modules'] },
+          fields: [],
+          workflow,
+        },
       ],
       modules: [{ id: 'story', typeId: 'story', name: mark('requirement') }],
       relations: ['modules', 'shellProjects'].map((name) => ({
@@ -756,6 +802,8 @@ try {
         targetTypeId: 'story',
       })),
     },
+    '/open/v1/projects/test/sprints': { items: [sprint] },
+    [sprintPath + '/sprint-report']: sprintReport,
     '/open/v1/projects/test/views': { items: [mainView] },
     '/open/v1/projects/test/views/main': mainView,
     '/open/v1/projects/test/records:query': {
@@ -1131,6 +1179,12 @@ try {
       ],
     },
   }
+  places[sprintPath] = {
+    ...places[recordPath],
+    id: sprintId,
+    typeId: 'sprint',
+    values: {},
+  }
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
@@ -1338,6 +1392,14 @@ try {
       '/s/demo/p/test/v/main',
       'requirement',
     ],
+    '/member/s/$spaceId/p/$projectId/sprints': [
+      '/s/demo/p/test/sprints',
+      'sprintsOf',
+    ],
+    '/member/s/$spaceId/p/$projectId/sprints/$sprintId': [
+      '/s/demo/p/test/sprints/' + sprintId,
+      'shellProjects',
+    ],
     '/member/s/$spaceId/p/$projectId/r/$recordId': [
       '/s/demo/p/test/r/' + recordId,
       'shellProjects',
@@ -1397,6 +1459,22 @@ try {
     await main.getByRole('heading', { name: mark('mineEmpty') }).waitFor()
     await check('my work empty')
     workState = 'ready'
+  }
+  async function sprintStates() {
+    const main = page.getByRole('main')
+    const button = (key) =>
+      main.getByRole('button', { name: mark(key), exact: true })
+    await main.getByRole('img').waitFor()
+    await check('chart of a sprint')
+    await button('sprintAsTable').click()
+    await main.getByRole('table').waitFor()
+    await check('numbers of a sprint')
+    await button('sprintMove').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').waitFor()
+    await check('unfinished items of a sprint')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
   }
   async function viewDialogs(saved) {
     const button = (key) =>
@@ -1525,6 +1603,8 @@ try {
           .getByRole('switch', { name: mark('preferenceAssigned') })
           .waitFor()
         await page.getByRole('radiogroup').waitFor()
+      } else if (path.endsWith(sprintId)) {
+        await sprintStates()
       } else if (keys.includes('shellWork')) {
         await myWorkStates()
       } else if (path.endsWith('/test/settings')) {

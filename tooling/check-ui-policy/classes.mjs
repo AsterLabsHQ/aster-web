@@ -493,7 +493,8 @@ export function classes(
       file === 'packages/ui/src/board-lane.tsx' ||
       file === 'packages/ui/src/breadcrumb.tsx' ||
       file === 'packages/ui/src/field.tsx' ||
-      file === 'packages/ui/src/page-header.tsx'
+      file === 'packages/ui/src/page-header.tsx' ||
+      file === 'packages/ui/src/trend-chart.tsx'
     )
       return (
         basePart(receiver, 'Tooltip', 'Trigger') &&

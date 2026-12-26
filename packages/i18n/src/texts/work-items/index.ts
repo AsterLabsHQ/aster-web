@@ -97,6 +97,19 @@ export type Variables = {
   timelineStatUnscheduled: { count: number }
   peopleWaitingCount: { count: number }
   mineCount: { count: number }
+  sprintsOf: { project: string }
+  sprintLeft: { count: number }
+  sprintLate: { count: number }
+  sprintDone: { done: number; count: number }
+  sprintShare: { done: number; count: number }
+  sprintNumber: { value: number }
+  sprintBurndownText: { from: number; left: number }
+  sprintDayHint: { date: string; left: number; count: number }
+  sprintDayUnknown: { date: string; count: number }
+  sprintMoveDetail: { count: number }
+  sprintTargetOption: { title: string; state: string }
+  sprintMoved: { count: number }
+  sprintSkipped: { count: number }
   mineNode: { names: string }
   mineNodes: { names: string }
   mineMore: { names: string; count: number }

@@ -12,7 +12,7 @@
           "en": "../../packages/i18n/src/en-items.ts",
           "zh-CN": "../../packages/i18n/src/zh-CN-items.ts"
         },
-        "jsKiB": 11
+        "jsKiB": 12
       },
       "settings": {
         "languages": {
@@ -68,7 +68,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 190,
+      "jsKiB": 191,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -123,7 +123,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 104,
+      "jsKiB": 105,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -166,7 +166,7 @@
       }
     },
     "src/members.tsx": {
-      "jsKiB": 57,
+      "jsKiB": 58,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -178,7 +178,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 96,
+      "jsKiB": 97,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -279,7 +279,7 @@
     },
     "../../domains/project-settings/src/workflows/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 7,
+      "jsKiB": 8,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -298,7 +298,7 @@
       }
     },
     "src/settings.tsx": {
-      "jsKiB": 51,
+      "jsKiB": 52,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -310,14 +310,14 @@
       }
     },
     "src/audit.tsx": {
-      "jsKiB": 61,
+      "jsKiB": 62,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox"]
       }
     },
     "src/archive.tsx": {
-      "jsKiB": 31,
+      "jsKiB": 32,
       "owners": ["domains/spaces"],
       "entries": {}
     },
@@ -353,7 +353,7 @@
       }
     },
     "src/my-work.tsx": {
-      "jsKiB": 27,
+      "jsKiB": 28,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/tabs", "@base-ui/react/switch"]
@@ -368,7 +368,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 186,
+      "jsKiB": 187,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -399,7 +399,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 160,
+      "jsKiB": 161,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -560,6 +560,21 @@
       "owners": ["domains/identity"],
       "entries": {
         "packages/platform": ["@tanstack/react-query"]
+      }
+    },
+    "src/sprints.tsx": {
+      "jsKiB": 43,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
+    "src/sprint.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 26,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
       }
     }
   },

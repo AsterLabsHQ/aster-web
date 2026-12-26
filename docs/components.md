@@ -75,6 +75,11 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | Component                                                      | Purpose                                                                                        | Status |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------ |
 | `MetricCard`                                                   | Label plus metric value, optional risk tone                                                    | done   |
+| `MetricCards`                                                  | A named row of metric cards, two in a row where it is narrow                                   | done   |
+| `FactLine`                                                     | A state, a few short facts and an action above the content of a page                           | done   |
+| `ProgressBar`                                                  | How much of something is done. The text beside it says the same                                | done   |
+| `TrendChart`                                                   | [Counts over the days](#trendchart-trend-charttsx) as lines, with a line to aim at             | done   |
+| `PlainTable`                                                   | A small table of numbers, such as those of a chart. It has no controls                         | done   |
 | `ActionList`                                                   | Bordered row list with a link, a trailing action, busy/error state and focus recovery          | done   |
 | `LoadMore`                                                     | Brings the next part of a list. After the last part a short text takes its place and the focus | done   |
 | `OrderedList`                                                  | Things in an order that people set by hand, each with an action and a way to remove it         | done   |
@@ -313,8 +318,8 @@ Use [the app shell](app-shell.md) for the frame around a page. Pass AppRail and 
 - AccountMenu uses the APG menu button pattern. Its trigger is the avatar, named after the person. Pass menu items as children.
 - PlaceList is a named list of links. A Place without `to` leads nowhere and is no link. Show PlaceSkeleton while the first answer is on its way.
 - NoticeList holds NoticeGroups, each a titled section with a list of Notices. The whole text of a Notice is one link, and the button that marks it as read stands beside it. Without `to` it is no link. Pass `focusRef` for the message that a drawer returns to. See [the inbox](inbox.md).
-- `GroupedLinkList` takes ordered `groups`, each with an `id`, a `title`, an optional localized `count` and `rows`. Each `GroupedLinkRow` is one native link (APG Link). Enter or a click follows `to`, and modified clicks use its address. Pass the `opened` row ID and `focusRef` for a drawer to return to. A `footer` such as `LoadMore` follows the groups.
-  - The `mark` and optional `code` precede the `title`. A `finished` row has a muted title. Short facts sit below it and wrap first. A long code takes at most a third of the line. The optional `tag` and `end` move below the facts when space runs out. Long values truncate, with their full text in the row's `hint` on hover and keyboard focus.
+- `GroupedLinkList` takes ordered `groups`, each with an `id`, a `title`, an optional localized `count` and `rows`. Each `GroupedLinkRow` is one native link (APG Link). Enter or a click follows `to`, and modified clicks use its address. Pass the `opened` row ID and `focusRef` for a drawer to return to. A `header` such as `MetricCards` stands above the groups in the same column, and a `footer` such as `LoadMore` follows them.
+  - The `mark` and optional `code` precede the `title`. A `finished` row has a muted title. Short facts sit below it and wrap first. A long code takes at most a third of the line. The optional `tag`, `progress` and `end` move below the facts when space runs out. Long values truncate, with their full text in the row's `hint` on hover and keyboard focus.
   - The tag takes a label, hue and an optional variant. End text takes a `quiet`, `strong` or `danger` tone and a `full` label for screen readers that explains the emphasis. The mark and tag must have no actions of their own. See `UI/GroupedLinkList`.
 - `MemberList` is a named `ul`/`li` card list of space or project members (`min-h-control-xl` per row), with `Avatar`, wrapping name and optional `note` `Tag`, a quiet borderless role menu button (APG menu button with `MenuRadioGroup` showing each role's optional `description`), and a remove `IconButton` that fades out on hover-capable devices until row hover, row focus, an open role menu, or a pending save. Omit `edit` for read-only rows. Below the `sm` container width (`--container-sm`), the role moves below the name without overflow. `pending` keeps both row controls focusable while blocking edits, `error` renders an inline `role="alert"` below the name, and removing a focused row moves focus to the next row's remove button, then the previous row's, then what `empty` shows in place of the list. When `edit` goes away, the focus moves from a row to the list. Show `PlaceSkeleton` while loading. See `UI/MemberList`.
 - SearchDialog is a dialog near the top of the window, and SearchResults an input above groups of links in it. The focus stays in the input while the arrow keys go through the links. Pass the `mainRef` of AppShell as `page` when a link was followed, so that the page has the focus. See [the search](search.md).
@@ -471,6 +476,7 @@ type MetricCardProps = {
   label: string
   value: number
   format: (value: number) => string // caller formats the value in the active locale
+  detail?: string // the same in another unit, below the value
   tone?: 'default' | 'risk'
   onSelect?: () => void // when set, the card is a button that filters the view
 }
@@ -479,6 +485,26 @@ type MetricCardProps = {
 - `rounded-md border border-border bg-card px-4 py-3`.
 - The label is `text-caption text-muted-foreground`. The value is `text-display tabular-nums text-foreground`, or `text-destructive-text` for `risk`.
 - With `onSelect`, the whole card is a Base UI Button with `hover:bg-accent` and a focus-visible ring. Without it, the card is a plain element.
+
+`MetricCards` shows two cards in a row, and all in one row from the `field-list` width of its own container. It takes a `label` and the `cards` with an `id` each.
+
+### TrendChart (`trend-chart.tsx`)
+
+```ts
+type TrendChartProps = {
+  label: string // says in one sentence what the chart shows
+  points: { id: string; label: string; hint: string }[] // one for each day
+  lines: TrendLine[] // `strong` or `quiet`, one value for each point
+  guide?: TrendGuide // from a count at the first point to nothing at a later one
+  format: (value: number) => string
+}
+```
+
+- `trend-scale.ts` computes everything that is drawn. It has no React and its own unit tests. The axis starts at zero and has whole numbers.
+- `undefined` means that nobody knows the value, or that it is still to come. The line has a gap there and is never joined over it.
+- One line is `strong`: `primary`, with a light area below it and a dot at its end. The others are `quiet`. Both keep apart from `card` in light and dark. The guide is a thin dashed line.
+- The pointer over a day shows a line and the `hint` of that day. Assistive technology and the keyboard get a `PlainTable` with the same numbers, which the caller offers beside the chart.
+- The legend names every line. Text keeps the colors of text.
 
 ## Batch 2 contracts
 

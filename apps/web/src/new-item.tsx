@@ -19,7 +19,7 @@ export function NewItemPart({
   api: Api
   onOpenItem: (id: string) => void
   // After each one, also while the dialog stays for another.
-  onCreated?: () => void
+  onCreated?: (() => void) | undefined
 }) {
   const t = useMessages()
   const { show } = useToast()
@@ -72,11 +72,15 @@ export function NewItem({
   api,
   me,
   workspace: { project, role, types, modules },
+  label,
+  onCreated,
 }: {
   places: Surroundings['places']
   api: Api
   me: string
   workspace: Project
+  label?: string
+  onCreated?: () => void
 }) {
   const t = useMessages()
   const [open, setOpen] = useState(false)
@@ -97,7 +101,7 @@ export function NewItem({
           setOpen(true)
         }}
       >
-        {t('itemsNew')}
+        {label ?? t('itemsNew')}
       </Button>
       <NewItemPart
         api={api}
@@ -106,6 +110,7 @@ export function NewItem({
         me={me}
         open={open}
         returnFocus={opener}
+        onCreated={onCreated}
         onClose={() => {
           setOpen(false)
         }}

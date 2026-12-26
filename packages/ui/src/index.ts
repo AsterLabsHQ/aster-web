@@ -366,7 +366,12 @@ export {
   type SpaceIconPickerProps,
 } from './space-icon-picker'
 export { PageForm, type PageFormProps } from './page-form'
-export { MetricCard, type MetricCardProps } from './metric-card'
+export { MetricCard, MetricCards, type MetricCardProps } from './metric-card'
+export { FactLine } from './fact-line'
+export { ProgressBar } from './progress-bar'
+export { PlainTable, type PlainTableProps } from './plain-table'
+export { TrendChart, type TrendChartProps } from './trend-chart'
+export type { TrendGuide, TrendLine } from './trend-scale'
 export { IconButton, type IconButtonProps } from './icon-button'
 export { Tooltip, type TooltipSide, type TooltipProps } from './tooltip'
 export { Popover, type PopoverProps } from './popover'

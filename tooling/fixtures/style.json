@@ -390,6 +390,9 @@
     "prefix": "import {Tooltip} from '@base-ui/react/tooltip';import {button} from './controls';\n",
     "UI-VARIANT <Tooltip.Trigger className={button({size:'sm',variant:'primary'})}/>": "<Tooltip.Trigger ^className={button({size:'sm',variant:'unknown'})}/>"
   },
+  "packages/ui/src/trend-chart.tsx": {
+    "UI-GEOMETRY function TrendPath({line}){return <path d={line.d}/>}": "function Other({line}){return <path ^d={line.d}/>}"
+  },
   "packages/ui/src/node-flow-parts.tsx": {
     "UI-GEOMETRY function DependencyPath({line}){return <path d={line.d}/>}": [
       "function Other({line}){return <path ^d={line.d}/>}",

@@ -24,6 +24,7 @@
     "./session": "./src/session.ts",
     "./settings": "./src/settings.ts",
     "./space-audit": "./src/space-audit.ts",
+    "./sprints": "./src/sprints.ts",
     "./unread": "./src/unread.ts",
     "./work-time": "./src/work-time.ts",
     "./workload": "./src/workload.ts",

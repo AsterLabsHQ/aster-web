@@ -27,6 +27,7 @@ function placeRefusal(error: unknown): PlaceRefusal {
 export type ProjectType = RecordType & {
   readonly workTimeTracking?: 'disabled' | 'work_item' | 'node' | 'all'
   readonly teamWorkTime?: boolean
+  readonly isSprint?: boolean
 }
 
 export function openSpaces({ token, guard }: Server): SpacesApi<ProjectType> {

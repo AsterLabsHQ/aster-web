@@ -519,11 +519,15 @@
         },
         "parameters": [{ "$ref": "#/components/parameters/SessionCSRF" }],
         "responses": {
-          "204": { "description": "The password was changed." },
+          "204": {
+            "description": "The password was changed.",
+            "headers": { "Set-Cookie": { "schema": { "type": "string" } } }
+          },
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -3176,7 +3180,7 @@
         "operationId": "listRecordCapabilities",
         "tags": ["Records"],
         "summary": "List what the caller may do with work items",
-        "description": "Answers for up to 100 items which actions the caller may use and which custom fields they may change, with the rules of the commands themselves. A table can call this for the rows that it shows, to open only editable cells. The writableFieldIds list excludes fields hidden or locked by the caller's selected detail form at current values. Commands reevaluate conditions after the requested changes. The answer changes nothing and reserves nothing. A command checks again, and it can still refuse because of values, workflow conditions or newer changes. Browser session requests require the current CSRF token.\n",
+        "description": "Answers for up to 100 items which actions the caller may use and which custom fields they may change, with the rules of the commands themselves. A table can call this for the rows that it shows, to open only editable cells. The writableFieldIds list excludes fields hidden or locked by the caller's selected detail form at current values. Commands reevaluate conditions after the requested changes. An archived item lists unarchive and delete at most. The answer changes nothing and reserves nothing. A command checks again, and it can still refuse because of values, workflow conditions or newer changes. Browser session requests require the current CSRF token.\n",
         "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
         "requestBody": {
           "required": true,
@@ -3306,7 +3310,7 @@
         "operationId": "listRecordComments",
         "tags": ["Records"],
         "summary": "List comments on a visible work item",
-        "description": "Project members can read comments on a visible work item, including an archived one. The default list mixes roots and replies, newest first by creation time and ID. Use topLevel=true for roots only or parentId for one root's live replies, oldest first. Both the flat and roots-only lists show a redacted placeholder for a deleted root while it has live replies.\nA malformed parentId or combining it with topLevel=true returns 400 invalid_comment_parent. Use lowercase true or false for topLevel. Repeated list parameters, an invalid boolean or a cursor over 512 bytes return 400 invalid_query. A limit outside 1 to 100 returns 400 invalid_limit. Reuse nextCursor only for the same caller, item and filter, including the parent and sort direction. An empty cursor starts the first page. A malformed or mismatched nonempty cursor returns 400 invalid_cursor.",
+        "description": "Project members can read comments on a visible work item, including an archived one. The default list mixes roots and replies, newest first by creation time and ID. Use topLevel=true for roots only, each with its latest replies, or parentId for one root's live replies, oldest first. Both the flat and roots-only lists show a redacted placeholder for a deleted root while it has live replies.\nA malformed parentId or combining it with topLevel=true returns 400 invalid_comment_parent. Use lowercase true or false for topLevel. Repeated list parameters, an invalid boolean or a cursor over 512 bytes return 400 invalid_query. A limit outside 1 to 100 returns 400 invalid_limit. Reuse nextCursor only for the same caller, item and filter, including the parent and sort direction. An empty cursor starts the first page. A malformed or mismatched nonempty cursor returns 400 invalid_cursor.",
         "parameters": [
           { "$ref": "#/components/parameters/RecordPageLimit" },
           { "$ref": "#/components/parameters/RecordPageCursor" },
@@ -4126,8 +4130,8 @@
       "get": {
         "operationId": "getRecord",
         "tags": ["Records"],
-        "summary": "Read one active work item in the accessible project",
-        "description": "A work item outside the caller's visibility is treated as missing. Field values and work item references use the caller's current permissions. Form visibleWhen rules do not change access rights; stored values for form-hidden fields are still returned to authorized readers.",
+        "summary": "Read one work item in the accessible project",
+        "description": "Members can also read an archived item, which carries archivedAt and can only be restored or deleted. Applications read active items only. A work item outside the caller's visibility is treated as missing. Field values and work item references use the caller's current permissions. Form visibleWhen rules do not change access rights; stored values for form-hidden fields are still returned to authorized readers.",
         "security": [
           { "bearerAuth": [] },
           { "memberSessionCookie": [] },
@@ -4484,6 +4488,126 @@
         },
         "responses": {
           "200": { "$ref": "#/components/responses/WorkItemResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/sprints": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listProjectSprints",
+        "tags": ["Records"],
+        "summary": "List the sprints of a project",
+        "description": "Returns the work items of sprint types that the caller can read: active ones first, then planned ones by start date, then completed ones from the latest. Archived sprints are left out. The numbers count only items that the caller can read.",
+        "parameters": [
+          {
+            "name": "typeId",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Return the sprints of one type."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["planned", "active", "completed"]
+            },
+            "description": "Return the sprints in one state."
+          },
+          { "$ref": "#/components/parameters/RecordPageLimit" },
+          { "$ref": "#/components/parameters/RecordPageCursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of sprints.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SprintPage" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}/sprint-report": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "get": {
+        "operationId": "getSprintReport",
+        "tags": ["Records"],
+        "summary": "Read the report of a sprint",
+        "description": "Compares the initial scope with later additions, removals and the result at completion. Returning a sprint to the planned state discards the record. All counts exclude items the caller cannot read, even beyond the detail limit. Set includeDailyTrend to true for dailyTrend, timeZone, currentThrough and historyComplete. Each day shows the closing counts in the space's time zone. The last day uses the current state of an active sprint or the frozen result at completion. When the status breakdown for a day is unknown, done, terminated and remaining are omitted together. 409 record_is_not_sprint means that the type of the item is not a sprint type.",
+        "parameters": [
+          {
+            "name": "includeDailyTrend",
+            "in": "query",
+            "schema": { "type": "boolean", "default": false },
+            "description": "Include daily item counts and the coverage of the status history."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SprintReport" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:move-sprint-items": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "moveSprintItems",
+        "tags": ["Records"],
+        "summary": "Move items to another sprint",
+        "description": "Moves items of a sprint into another sprint or out of sprints, for example the unfinished ones before the sprint is completed. An item that cannot be moved stays where it is and is named in skipped. 409 sprint_target_unavailable means that the target does not exist, is not readable, is of another type or no longer accepts items. An active sprint holds at most 1000 items; above that, starting it or linking another item returns 409 sprint_too_large.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MoveSprintItemsInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was moved.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveSprintItemsResult"
+                }
+              }
+            }
+          },
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
@@ -5019,6 +5143,10 @@
           "login": {
             "type": "string",
             "description": "The name that the account signs in with. It is absent when the account has none."
+          },
+          "canChangePassword": {
+            "type": "boolean",
+            "description": "The account has a password that changeOwnPassword accepts. False for personal accounts, which use the account center."
           }
         }
       },
@@ -7358,7 +7486,7 @@
         "required": ["id", "label"],
         "properties": {
           "id": { "$ref": "#/components/schemas/Id" },
-          "label": { "type": "string" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 120 },
           "color": {
             "type": "string",
             "enum": [
@@ -13923,7 +14051,8 @@
           "work_item_assigned",
           "work_item_node_assigned",
           "work_item_due",
-          "project_access_result"
+          "project_access_result",
+          "comment_reply"
         ]
       },
       "EmailNotificationPreferences": {
@@ -15136,10 +15265,28 @@
             "items": { "$ref": "#/components/schemas/RecordCommentReaction" },
             "description": "One entry per nonempty key in ascending key order.",
             "maxItems": 8
+          },
+          "actions": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["update", "delete"] },
+            "description": "What the caller may do with this comment. Present in reads. Absent when nothing is allowed, for instance on an archived work item.",
+            "uniqueItems": true
+          },
+          "latestReplies": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordComment" },
+            "description": "With topLevel=true, up to three newest live replies of the root, oldest first. Use parentId to read all.",
+            "maxItems": 3
           }
         },
         "if": { "required": ["parentCommentId"] },
-        "then": { "properties": { "replyCount": false, "deleted": false } },
+        "then": {
+          "properties": {
+            "replyCount": false,
+            "deleted": false,
+            "latestReplies": false
+          }
+        },
         "else": { "required": ["replyCount"] },
         "allOf": [
           {
@@ -15715,6 +15862,22 @@
           "movedFrom": {
             "$ref": "#/components/schemas/RecordMoveReference",
             "description": "The original in another project that this item was moved from. Present in item details when the caller can read it."
+          },
+          "statusColor": {
+            "type": "string",
+            "enum": [
+              "gray",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "teal",
+              "blue",
+              "purple",
+              "pink",
+              "brown"
+            ],
+            "description": "Named color of the status in the published workflow, like in lists. Present in item details. Absent when no color was chosen."
           },
           "movedTo": {
             "$ref": "#/components/schemas/RecordMoveReference",
@@ -17287,6 +17450,249 @@
           "note": { "type": "string", "maxLength": 1000 }
         },
         "additionalProperties": false
+      },
+      "SprintPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SprintSummary" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        }
+      },
+      "SprintSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "typeId",
+          "status",
+          "state",
+          "itemCount",
+          "completedItemCount",
+          "estimateMinutes",
+          "completedEstimateMinutes"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": { "type": "string" },
+          "title": { "type": "string" },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "status": { "$ref": "#/components/schemas/Id" },
+          "state": {
+            "type": "string",
+            "enum": ["planned", "active", "completed"],
+            "description": "Follows the category of the status: todo is planned, in_progress is active, done is completed. An active sprint that was terminated counts as completed."
+          },
+          "startDate": { "type": "string", "format": "date" },
+          "dueDate": { "type": "string", "format": "date" },
+          "startedAt": {
+            "type": "string",
+            "description": "When the sprint entered the active state.",
+            "format": "date-time"
+          },
+          "completedAt": { "type": "string", "format": "date-time" },
+          "itemCount": {
+            "type": "integer",
+            "description": "Items in the sprint that the caller can read, without terminated ones. After completion the state at that time.",
+            "minimum": 0
+          },
+          "completedItemCount": { "type": "integer", "minimum": 0 },
+          "estimateMinutes": { "type": "integer", "minimum": 0 },
+          "completedEstimateMinutes": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "SprintReport": {
+        "type": "object",
+        "required": [
+          "sprint",
+          "committed",
+          "added",
+          "removed",
+          "completed",
+          "incomplete",
+          "items"
+        ],
+        "properties": {
+          "sprint": { "$ref": "#/components/schemas/SprintSummary" },
+          "committed": {
+            "$ref": "#/components/schemas/SprintScopeTotals",
+            "description": "Items in the sprint at its start with their estimates at that time. In a planned sprint its present items."
+          },
+          "added": {
+            "$ref": "#/components/schemas/SprintScopeTotals",
+            "description": "Items that came after the start, also when they were removed again."
+          },
+          "removed": { "$ref": "#/components/schemas/SprintScopeTotals" },
+          "completed": { "$ref": "#/components/schemas/SprintScopeTotals" },
+          "incomplete": { "$ref": "#/components/schemas/SprintScopeTotals" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SprintReportItem" },
+            "maxItems": 1000
+          },
+          "dailyTrend": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SprintReportDay" },
+            "description": "One entry per local day from the start through today or completion. Empty for a planned sprint. The starting count is committed.itemCount."
+          },
+          "currentThrough": {
+            "type": ["string", "null"],
+            "description": "Time covered by the status projection, capped at the end of the report. Null before the sprint starts or the initial backfill finishes.",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "Time zone of the space used for dailyTrend."
+          },
+          "historyComplete": {
+            "type": "boolean",
+            "description": "False if status history is missing, delayed or inferred."
+          }
+        }
+      },
+      "SprintScopeTotals": {
+        "type": "object",
+        "required": ["itemCount", "estimateMinutes"],
+        "properties": {
+          "itemCount": { "type": "integer", "minimum": 0 },
+          "estimateMinutes": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "SprintReportItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "typeId",
+          "status",
+          "statusCategory",
+          "scope",
+          "completed"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": { "type": "string" },
+          "title": { "type": "string" },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "status": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The present status, also in a completed sprint."
+          },
+          "statusCategory": {
+            "type": "string",
+            "enum": ["todo", "in_progress", "done", "terminated"],
+            "description": "In a completed sprint the category at its completion. terminated is an item that ended without being completed."
+          },
+          "estimateMinutes": { "type": "integer", "minimum": 0 },
+          "scope": {
+            "type": "string",
+            "enum": ["initial", "added", "removed"],
+            "description": "initial was in the sprint at its start, added came later, removed is no longer in it."
+          },
+          "completed": { "type": "boolean" },
+          "removedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "SprintReportDay": {
+        "type": "object",
+        "required": ["date", "inScope", "added", "removed"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "inScope": {
+            "type": "integer",
+            "description": "Items in the sprint at the end of the day, including terminated items.",
+            "minimum": 0
+          },
+          "done": {
+            "type": "integer",
+            "description": "Items in the done category at the snapshot. Reopened items leave this count.",
+            "minimum": 0
+          },
+          "terminated": {
+            "type": "integer",
+            "description": "Items terminated at the snapshot. Resumed items leave this count.",
+            "minimum": 0
+          },
+          "remaining": {
+            "type": "integer",
+            "description": "Items in scope minus done and terminated items.",
+            "minimum": 0
+          },
+          "added": {
+            "type": "integer",
+            "description": "Entries after the sprint started, counting every return.",
+            "minimum": 0
+          },
+          "removed": {
+            "type": "integer",
+            "description": "Exits during the day, including repeated exits.",
+            "minimum": 0
+          }
+        }
+      },
+      "MoveSprintItemsInput": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": {
+            "$ref": "#/components/schemas/WorkItemRevision",
+            "description": "Revision of the sprint that the items leave."
+          },
+          "targetSprintId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "A planned or active sprint of the same type. Omit to take the items out of the sprint."
+          },
+          "recordIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "Omit to move every item that is not done.",
+            "minItems": 1,
+            "maxItems": 200,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "MoveSprintItemsResult": {
+        "type": "object",
+        "required": ["moved", "skipped", "revision"],
+        "properties": {
+          "moved": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "maxItems": 200
+          },
+          "skipped": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MoveSprintItemsSkipped" },
+            "maxItems": 200
+          },
+          "revision": {
+            "$ref": "#/components/schemas/WorkItemRevision",
+            "description": "New revision of the sprint that the items left."
+          },
+          "remaining": {
+            "type": "integer",
+            "description": "Present when more than 200 items were to be moved. Repeat the request with the new revision.",
+            "minimum": 1
+          }
+        }
+      },
+      "MoveSprintItemsSkipped": {
+        "type": "object",
+        "required": ["id", "code", "message"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "code": {
+            "type": "string",
+            "description": "Error code that a change of this item alone would return."
+          },
+          "message": { "type": "string" }
+        }
       },
       "RecordHistoryPage": {
         "type": "object",
