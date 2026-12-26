@@ -102,7 +102,7 @@ test('a query without conditions asks for everything', () => {
     typeId: 'story',
     search: '',
     filter: undefined,
-    sorts: [],
+    sorts: [{ property: 'manual', direction: 'asc' }],
   })
   expect(
     toQuestion(
@@ -557,6 +557,14 @@ test('only the rights and targets of this item admit a write', () => {
     expect(writable({ ...edit, ...stop }, task.schedule)).toBe(false)
     expect(canMove({ ...move, ...stop }, 'ready', false)).toBe(false)
   }
+  expect(
+    describeRow({ ...edit, freeze: pause, termination: pause }, type),
+  ).toMatchObject({
+    status: edit.status,
+    frozen: true,
+    terminated: true,
+    readOnly: true,
+  })
 })
 
 test('mark done skips a completed row even when its pinned status is no longer published', () => {

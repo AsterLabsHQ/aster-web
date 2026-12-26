@@ -58,12 +58,16 @@ function fieldTarget(row: OrderRow): Target {
 
 export function OrderPanel({
   mode,
+  singleGroup,
+  groupHint,
   fields,
   labels,
   query,
   onQueryChange,
 }: {
   mode: Mode
+  singleGroup?: boolean | undefined
+  groupHint?: string | undefined
   fields: readonly ViewField[]
   labels: PanelLabels & { order: OrderLabels }
   query: ViewQuery
@@ -71,6 +75,7 @@ export function OrderPanel({
 }) {
   const copy = labels.order
   const sorting = mode === 'sort'
+  const single = !sorting && singleGroup === true
   const [{ rows, focus, next }, setDraft] = useState<{
     rows: readonly OrderRow[]
     focus: Target | undefined
@@ -96,7 +101,11 @@ export function OrderPanel({
   function first(choice: Choice) {
     update(
       [{ ...pending, fieldId: choice.id }],
-      sorting ? { id: pending.id, kind: 'direction' } : { kind: 'add' },
+      sorting
+        ? { id: pending.id, kind: 'direction' }
+        : single
+          ? fieldTarget(pending)
+          : { kind: 'add' },
       next + 1,
     )
   }
@@ -215,6 +224,16 @@ export function OrderPanel({
       </>
     )
   }
+  if (single)
+    return (
+      <FilterLayout hint={groupHint}>
+        {items.map((item) => (
+          <Box key={item.id} className="flex items-center gap-2">
+            {render(item)}
+          </Box>
+        ))}
+      </FilterLayout>
+    )
   const full = rows.length >= 3
   const foot = (
     <Button

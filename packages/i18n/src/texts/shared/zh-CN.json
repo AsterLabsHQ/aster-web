@@ -1,4 +1,6 @@
 {
+  "lifecycleUnarchiveBlocked": "请先恢复已归档的父项或解除阻塞的依赖。",
+  "lifecycleRestoreBlocked": "请先恢复已删除的父项和前置项，再检查工作项的依赖。",
   "composerSave": "保存",
   "textMost": "最多 {{most}} 个字符",
   "drawerRetry": "重试",
@@ -68,6 +70,7 @@
   "settingsTimeZoneChoose": "选择时区",
   "settingsTimeZoneSearch": "搜索时区",
   "recycleBin": "回收站",
+  "projectArchive": "归档与回收站",
   "recycleMove": "移到回收站",
   "recycleUndo": "撤销",
   "placeGone": "无法访问此页面",

@@ -25,11 +25,15 @@ import type {
 } from '../record/api'
 import { peopleOf, toMention } from '../record/members'
 import { useFieldForm } from '../use-field-form'
-import { textOf, textValue } from '../values'
+import { datesValue, textOf, textValue } from '../values'
+import type { WorkItemDays, WorkItemPreset } from '../types'
 import { describeCreateForm, titleField, toNewRecord } from './definition'
 
 export type NewItemProps = {
-  readonly api: RecordsApi
+  readonly api: Pick<
+    RecordsApi,
+    'members' | 'readCreateForm' | 'create' | 'newKey'
+  >
   readonly projectId: string
   // The types that this person can choose from, at least one.
   readonly types: readonly [RecordType, ...RecordType[]]
@@ -39,6 +43,8 @@ export type NewItemProps = {
   readonly open: boolean
   // The day where a person asked for this item in the calendar.
   readonly day?: CalendarDate | undefined
+  readonly preset?: WorkItemPreset | undefined
+  readonly calendarFields?: WorkItemDays['calendar']
   readonly onClose: () => void
   // `stays`: the dialog is there for the next one, and names this one itself.
   readonly onCreated: (record: RecordSnapshot, stays: boolean) => void
@@ -50,7 +56,7 @@ type Needed = {
 }
 
 function formReading(
-  { readCreateForm, members }: RecordsApi,
+  { readCreateForm, members }: NewItemProps['api'],
   projectId: string,
   typeId: string,
 ): Reading<Needed> {
@@ -96,6 +102,8 @@ export function NewItemDialog({
   me,
   open,
   day,
+  preset,
+  calendarFields,
   onClose,
   onCreated,
   returnFocus,
@@ -136,10 +144,32 @@ export function NewItemDialog({
     forget()
     setRequest('idle')
     setCanStart(true)
+  } else if (open && canStart && preset && described) {
+    const field = entry.fields.find(({ id }) => id === preset.id)
+    if (field && field.readOnly !== true) {
+      const allowed =
+        field.type.kind !== 'options' ||
+        field.type.options.some(
+          ({ id, disabled }) =>
+            disabled !== true &&
+            preset.value?.kind === 'ids' &&
+            preset.value.ids.includes(id),
+        )
+      if (preset.value === undefined ? field.required !== true : allowed)
+        entry.change(field.id, preset.value)
+    }
+    setCanStart(false)
   } else if (open && canStart && day && described) {
     // Wait for the form, then let the person change or clear these dates.
-    const dates = described.startOn(day)
-    if (dates) entry.change(dates.id, dates.value)
+    if (calendarFields) {
+      const { startFieldId, endFieldId } = calendarFields
+      for (const field of entry.fields)
+        if (field.id === startFieldId || field.id === endFieldId)
+          entry.change(field.id, datesValue({ start: day, end: day }))
+    } else {
+      const dates = described.startOn(day)
+      if (dates) entry.change(dates.id, dates.value)
+    }
     setCanStart(false)
   }
   const lacking = [
@@ -196,8 +226,9 @@ export function NewItemDialog({
     <FormDialog
       open={open}
       onOpenChange={() => {
-        // Reopening a draft on another day keeps what the person wrote.
-        setCanStart(entry.edits.size === 0)
+        // A draft keeps what the person wrote. The day or the column is the one
+        // where they ask for it the next time.
+        setCanStart(true)
         forgetRefusal()
         setMade(undefined)
         onClose()

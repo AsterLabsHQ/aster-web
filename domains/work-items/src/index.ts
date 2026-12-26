@@ -6,11 +6,19 @@ export {
 } from './record/drawer'
 export { RecordPage, type RecordPageProps } from './record/page'
 export { RecordListPage, type RecordListPageProps } from './records/page'
+export { useSavedViews } from './records/use-views'
+export type {
+  SavedView,
+  SavedViewsApi,
+  ViewRefusal,
+} from './records/view-types'
 export { PeopleSchedulePage, type PeopleSchedulePageProps } from './people/page'
 export type { OpenedWork } from './record/opened'
 export { NewItemDialog, type NewItemProps } from './create/dialog'
 export type { WorkloadApi } from './people/api'
 export type {
+  ItemApi,
+  LifecycleRefusal,
   RecordComment,
   RecordDetail,
   RecordQuestion,

@@ -58,6 +58,8 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `AgentAvatar`         | Agent avatar, inverts with theme                                  | —            | done   |
 | `AvatarGroup`         | Overlapping avatars with `+N`                                     | —            | done   |
 | `Tabs`                | View tabs (header), section tabs (drawer) and segmented mode tabs | Tabs         | done   |
+| `ViewBar`             | Named views with searchable overflow                              | Tabs         | done   |
+| `QuickFilterChips`    | Independent on/off filters beside search                          | Button       | done   |
 | `Tooltip`             | Hover and focus hint                                              | Tooltip      | done   |
 | `Menu`                | Action menu, context menu                                         | Menu         | done   |
 | `Popover`             | Anchored floating panel                                           | Popover      | done   |
@@ -419,6 +421,18 @@ type StatusDotProps = { hue: OptionHue }
 - `TabPanel` defaults to `focusable = true` (`tabIndex={0}` when active per APG Tabs). Set `focusable={false}` (`tabIndex={-1}`) when the panel wraps an interactive composite widget that already provides the next focusable stop.
 - An optional `count` requires `formatCount` and `countLabel`, a translated phrase with the full count. Use the catalog plural forms for both `tabCount` and `avatarOverflow`, with the numeric `count`. A neutral `CountBadge` shows the capped number. The hidden phrase augments the accessible tab name only when the chip is shown. `Tabs` accepts nullable `value`, a string `defaultValue`, `onValueChange(value: string | null)` (null when the last enabled tab is removed or disabled in uncontrolled mode) and `variant?: 'view' | 'section' | 'segmented'` (default `'view'`). `Tab` accepts `disabled?: boolean` and `children: ReactNode`.
 - Active tabs are styled with Base UI 1.9.0's `data-active` attribute (and disabled tabs with `data-disabled`).
+
+### ViewBar and QuickFilterChips (`view-bar.tsx`)
+
+`ViewBar` uses APG Tabs with manual activation. Place it below the page header. Supply ordered `items` with an `id`, a `name` and optional `personal` and `stale` flags. Pass the selected ID as `value` and handle `onValueChange(id)`. The children fill the active panel. A list with its own toolbar or grid provides the panel's first focus target.
+
+- Give `labels` the tab list's `label`, `more`, `create`, `personal`, `stale` and the `search` labels of `SearchList`. A person glyph marks a private view and a warning triangle marks a stale one. Both descriptions and the full name remain in the tab's accessible name and native hint.
+- The bar measures the tabs, gaps and More button in the current scope. The first tab and the selection keep their places. Other tabs move into More from the end, in their original order. Long names shorten before the controls move. Pass the selected view's menu in `actions` and `onCreate` for the plus button.
+- Left and Right move focus. Home and End move to the first and last visible tab. Enter or Space selects it. More is a separate button opening a searchable APG combobox. Escape returns to More. Choosing an option reveals and focuses its tab. Pass a new `focusRequest` object to restore that focus after navigation.
+
+`QuickFilterChips` is a named group of APG toggle buttons. Pass `label`, `items` with IDs and names, `selected` IDs and `onToggle(id)`. Each press changes only one filter. Space and Enter work on each button. The strip scrolls horizontally within a third of the toolbar. Clipped names have a full hint on hover and focus.
+
+The `UI/ViewBar` stories cover many views, long names in both themes, choosing a hidden view by keyboard and toggling a filter. The component interaction test resizes the same row and checks selection and focus after overflow.
 
 ### Checkbox (`checkbox.tsx`)
 

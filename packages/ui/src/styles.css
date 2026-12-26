@@ -299,6 +299,16 @@
   [data-drawer-header] {
     height: var(--shell-header);
   }
+  @container drawer (width < theme(--container-field-list)) {
+    [data-counted-label] {
+      display: none;
+    }
+  }
+  @media (width < theme(--breakpoint-md)) {
+    [data-page-header] [data-counted-label] {
+      display: none;
+    }
+  }
   [data-pane-head],
   [data-drawer-footer] {
     border-color: transparent;
@@ -999,7 +1009,7 @@
     > td:not(
       [data-grid-root]:is(:focus-within, [data-pane-focused]) [data-active]
     )
-    > [data-grid-checkbox='ready']:has(+ span) {
+    [data-grid-checkbox='ready']:has(+ span) {
     @variant can-hover {
       opacity: 0;
       & + span {

@@ -74,3 +74,41 @@ export const Minimal: StoryObj<typeof meta> = {
     await expect(canvas.queryByRole('button')).toBeNull()
   },
 }
+
+function Archived() {
+  const t = useMessages()
+  const [opened, setOpened] = useState(false)
+  if (opened)
+    return <Block title={t('projectArchive')}>{t('archiveEmpty')}</Block>
+  const to = {
+    href: '/archive',
+    onFollow: () => {
+      setOpened(true)
+    },
+  }
+  return (
+    <EmptyState
+      level={2}
+      icon="Box"
+      title={t('recordInArchive')}
+      description={t('recordInArchiveDetail')}
+      link={{ to, label: t('projectArchive') }}
+    />
+  )
+}
+export const WithLink: StoryObj<typeof meta> = {
+  render: (settings) => (
+    <FormExample settings={settings}>
+      <Archived />
+    </FormExample>
+  ),
+  play: async ({ canvas, userEvent, args }) => {
+    const name =
+      args.locale === 'zh-CN' ? '归档与回收站' : 'Archive and recycle bin'
+    const link = canvas.getByRole('link', { name })
+    await expect(link).toHaveAttribute('href', '/archive')
+    await userEvent.click(link)
+    await expect(canvas.getByRole('heading')).toHaveTextContent(name)
+    await expect(canvas.queryByRole('link')).toBeNull()
+  },
+}

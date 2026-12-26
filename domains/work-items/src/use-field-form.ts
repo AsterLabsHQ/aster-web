@@ -36,7 +36,7 @@ export function useFieldForm(
     values,
     edits,
     change: (id: string, value: WorkItemValue | undefined) => {
-      setEdits(withEdit(before, edits, id, value))
+      setEdits((previous) => withEdit(before, previous, id, value))
     },
     errorOf: (field: WorkItemField) => (tried ? check(field) : undefined),
     focusOf: ({ id }: WorkItemField) => (focus?.id === id ? focus : undefined),

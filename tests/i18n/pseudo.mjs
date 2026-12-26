@@ -292,8 +292,39 @@ try {
   let found = true
   // The names of the server are marked as well, so only untranslated text is left.
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
+  const mainView = {
+    id: 'main',
+    name: mark('savedViews'),
+    typeId: 'story',
+    mode: 'list',
+    visibility: 'shared',
+    accessMode: 'project',
+    criteriaAudience: 'view_readers',
+    descending: false,
+    filter: { property: 'status', operator: 'any_of', value: ['open'] },
+    quickFilters: [
+      {
+        id: 'mine',
+        name: mark('brand'),
+        filter: {
+          property: 'assignee',
+          operator: 'any_of',
+          includeCurrentMember: true,
+        },
+      },
+    ],
+    revision: 'a'.repeat(64),
+    lifecycleRevision: 'b'.repeat(64),
+    canQuery: true,
+    canEdit: true,
+    canDelete: true,
+    canReplaceCriteria: true,
+    canManageAccess: true,
+  }
   const recordId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   const recordPath = '/open/v1/projects/test/records/' + recordId
+  const archivedId = recordId.replace(/.$/, '3')
+  const archivedPath = '/open/v1/projects/test/records/' + archivedId
   const workflow = {
     initialStatusId: 'open',
     statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
@@ -701,6 +732,8 @@ try {
         targetTypeId: 'story',
       })),
     },
+    '/open/v1/projects/test/views': { items: [mainView] },
+    '/open/v1/projects/test/views/main': mainView,
     '/open/v1/projects/test/records:query': {
       items: [
         {
@@ -731,6 +764,15 @@ try {
           writableFieldIds: ['reviewer', 'urgent', 'effort'],
         },
       ],
+    },
+    '/open/v1/projects/test/records:group': {
+      groups: [
+        { key: 'true', count: 1 },
+        { key: 'false', count: 2 },
+      ],
+      total: 4,
+      unreadable: 1,
+      configRevision: 1,
     },
     '/open/v1/projects/test/members': {
       items: [
@@ -908,6 +950,13 @@ try {
     },
     [recordPath + '/detail-form']: {
       typeId: 'story',
+      recordRevision: '1'.repeat(64),
+      context: 'detail',
+      configRevision: 1,
+      requiredRoleIds: [],
+      followed: true,
+      followerCount: 1,
+      lifecycleActions: ['freeze', 'terminate', 'archive', 'delete'],
       canAssignRoles: true,
       fields: ['reviewer', 'deputy'].map((id) => ({
         id,
@@ -932,6 +981,39 @@ try {
         ],
       },
     },
+    [archivedPath + '/detail-form']: {
+      typeId: 'story',
+      context: 'detail',
+      recordRevision: '2'.repeat(64),
+      configRevision: 1,
+      requiredRoleIds: [],
+      followed: false,
+      followerCount: 0,
+      lifecycleActions: ['unarchive'],
+      canAssignRoles: false,
+      fields: [],
+    },
+    [recordPath + '/followers']: {
+      items: [{ memberId: 'maya', name: mark('brand'), followedAt: moment }],
+    },
+    '/open/v1/projects/test/record-schema': {
+      configRevision: 1,
+      types: [
+        {
+          id: 'story',
+          key: 'story',
+          name: mark('modules'),
+          isTask: false,
+          visibility: 'project',
+          fields: [],
+          workflows: [],
+          terminationReasons: [{ id: 'duplicate', name: mark('modules') }],
+        },
+      ],
+      relations: [],
+    },
+    '/open/v1/projects/test/records/archived': { items: [] },
+    '/open/v1/projects/test/record-recycle-bin': { items: [] },
     [recordPath + '/comments']: { items: [] },
     [recordPath + '/history']: { items: [] },
     [recordPath + '/time-entries']: {
@@ -1064,6 +1146,11 @@ try {
       await waitForWork
       return route.fulfill(myWorkAnswer(url.searchParams))
     }
+    if (url.pathname === archivedPath)
+      return route.fulfill({
+        status: 404,
+        json: { code: 'record_not_found', message: 'Missing' },
+      })
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
@@ -1169,6 +1256,10 @@ try {
     '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
     '/member/s/$spaceId/settings': ['/s/demo/settings', 'settingsOf'],
     '/member/s/$spaceId/audit': ['/s/demo/audit', 'spaceAuditOf'],
+    '/member/s/$spaceId/p/$projectId/archive': [
+      '/s/demo/p/test/archive',
+      'projectArchive',
+    ],
     '/member/s/$spaceId/p/$projectId/members': [
       '/s/demo/p/test/members',
       'membersOf',
@@ -1184,7 +1275,7 @@ try {
     ],
     '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
-      'shellProjects',
+      'requirement',
     ],
     '/member/s/$spaceId/p/$projectId/r/$recordId': [
       '/s/demo/p/test/r/' + recordId,
@@ -1246,6 +1337,67 @@ try {
     await check('my work empty')
     workState = 'ready'
   }
+  async function viewDialogs(saved) {
+    const button = (key) =>
+      page.getByRole('button', { name: mark(key), exact: true })
+    const dialog = page.getByRole('dialog')
+    async function inspect(title, role = 'dialog') {
+      const modal = page.getByRole(role, { name: mark(title), exact: true })
+      await modal.waitFor()
+      await check(title)
+      await page.keyboard.press('Escape')
+      await modal.waitFor({ state: 'hidden' })
+    }
+    if (!saved) {
+      await button('savedNew').click()
+      await dialog.getByRole('textbox').fill(mark('project'))
+      await dialog.getByRole('radio', { name: mark('savedShared') }).click()
+      await inspect('savedNew')
+      await button('savedAs').click()
+      await inspect('savedAsNew')
+      await button('viewGroup').click()
+      await page
+        .getByRole('option', { name: mark('project'), exact: true })
+        .click()
+      await page.getByText(mark('savedGroupUnsupported')).waitFor()
+      await check('group panel')
+      await page.keyboard.press('Escape')
+      await check('grouped table')
+      await page
+        .getByRole('tab', { name: mark('tabBoard'), exact: true })
+        .click()
+      await page.getByRole('option').first().waitFor()
+      await check('board')
+      return
+    }
+    for (const [action, title, role] of [
+      ['savedRename', 'savedRenameTitle', 'dialog'],
+      ['savedCopy', 'savedCopyTitle', 'dialog'],
+      ['savedDelete', 'savedDeleteTitle', 'alertdialog'],
+    ]) {
+      await button('savedActions').click()
+      const item = page.getByRole('menuitem', {
+        name: mark(action),
+        exact: true,
+      })
+      await item.waitFor()
+      await check('view menu')
+      await item.click()
+      await inspect(title, role)
+    }
+    await button('savedQuick').click()
+    await dialog.getByRole('textbox').fill(mark('space'))
+    await button('savedQuickAdd').click()
+    await dialog.getByRole('textbox').last().fill(mark('project'))
+    await check('quick filters')
+    await button('savedDone').click()
+    await dialog.waitFor({ state: 'hidden' })
+    await button('savedAsNew').click()
+    await inspect('savedAsNew')
+    await button('composerSave').click()
+    await inspect('savedShareTitle', 'alertdialog')
+    await button('savedReset').click()
+  }
   async function dialogs(path) {
     const triggers = page.getByRole('button', {
       name: mark('about'),
@@ -1288,6 +1440,13 @@ try {
         await page
           .locator('[data-composer-start]')
           .waitFor({ state: 'detached' })
+      } else if (keys.includes('projectArchive')) {
+        await page.getByText(mark('archiveEmpty'), { exact: true }).waitFor()
+        await check('project archive')
+        await page
+          .getByRole('tab', { name: mark('recycleBin'), exact: true })
+          .click()
+        await page.getByText(mark('archiveBinEmpty'), { exact: true }).waitFor()
       } else if (keys.includes('requirement')) {
         await page
           .getByRole('grid')
@@ -1314,8 +1473,39 @@ try {
       } else if (!keys.includes('notFound'))
         await page.getByRole('list').last().waitFor()
       await check(path)
+      if (keys.includes('requirement'))
+        await viewDialogs(path.endsWith('/v/main'))
     }
+    await visit('/s/demo/p/test/r/' + archivedId)
+    await page
+      .getByRole('button', { name: mark('itemUnarchive'), exact: true })
+      .waitFor()
+    await page
+      .getByRole('link', { name: mark('projectArchive'), exact: true })
+      .waitFor()
+    await check('archived item')
     await visit('/s/demo/p/test/r/' + recordId)
+    await page
+      .getByRole('button', { name: /itemFollowers_(one|other)/ })
+      .click()
+    await page.getByRole('dialog').getByRole('list').waitFor()
+    await check('item followers')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    for (const key of ['itemFreeze', 'itemTerminate', 'recycleMove']) {
+      await page
+        .getByRole('button', { name: mark('itemMore'), exact: true })
+        .click()
+      await page.getByRole('menuitem', { name: mark(key), exact: true }).click()
+      const dialog = page.getByRole(
+        key === 'recycleMove' ? 'alertdialog' : 'dialog',
+      )
+      await dialog.waitFor()
+      if (key === 'itemTerminate') await dialog.getByRole('combobox').waitFor()
+      await check(key)
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+    }
     await page
       .getByRole('tab', { name: mark('workTimeTab'), exact: true })
       .click()
@@ -1502,6 +1692,19 @@ try {
       .click()
     await page.getByRole('switch').click()
     await check('edit the form of a new item')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=termination-reasons')
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page
+      .getByRole('button', { name: mark('typeReasonAdd'), exact: true })
+      .click()
+    await page
+      .getByRole('checkbox', { name: mark('typeReasonEnabled') })
+      .waitFor()
+    await check('edit reasons for termination')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=defaults')

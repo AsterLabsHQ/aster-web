@@ -142,6 +142,7 @@ const loaders = new Map([
   [
     'apps/web/src/pages.tsx',
     [
+      './archive',
       './audit',
       './directory',
       './inbox',
@@ -183,6 +184,7 @@ const loaders = new Map([
       './item-page/section',
       './new-items/section',
       './defaults/section',
+      './termination-reasons/section',
       './versions/section',
       './relations/section',
       './step-forms/section',
@@ -201,7 +203,7 @@ const loaders = new Map([
     ),
   ],
   [
-    'domains/work-items/src/view-list.tsx',
+    'domains/work-items/src/view-looks.ts',
     [
       './views/table-view',
       './views/gantt-view',
@@ -209,7 +211,11 @@ const loaders = new Map([
       './views/calendar-view',
     ],
   ],
+  ['domains/work-items/src/feed-part.ts', ['./feed-view']],
+  ['domains/work-items/src/record/actions.tsx', ['./dialogs']],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
+  ['domains/work-items/src/records/view-tools.tsx', ['./view-editor']],
+  ['domains/work-items/src/records/page.tsx', ['./move-dialog']],
   [
     'domains/work-items/src/fields/formatted-part.ts',
     ['../views/formatted-text'],

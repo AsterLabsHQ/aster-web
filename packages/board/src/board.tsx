@@ -32,7 +32,7 @@ import {
   includeCard,
   nextBatch,
 } from './navigation'
-import { listKey, listOf, sameList } from './lists'
+import { itemCount, listKey, listOf, sameList } from './lists'
 import { Column } from './column'
 import { Lanes } from './lanes'
 import { createSession, focusState, type Press } from './session'
@@ -79,6 +79,15 @@ function useMoves(source: BoardProps, activeId: string | undefined) {
   const { waiting, answers } = queue
   const board = useMemo(() => projectMoves(source, waiting), [source, waiting])
   const focus = moveFocus(activeId, waiting, answers)
+  const refusedFrom =
+    activeId === undefined
+      ? undefined
+      : answers
+          .find(
+            ({ result, request }) =>
+              result === 'refused' && request.move.cardIds.includes(activeId),
+          )
+          ?.request.move.from?.get(activeId)
   function submit(next: Submission) {
     const moving = source.moving
     if (!moving) return
@@ -139,6 +148,7 @@ function useMoves(source: BoardProps, activeId: string | undefined) {
     board,
     waiting,
     moved: focus !== undefined,
+    refusedFrom,
     reveal: focus ?? queue.reveal,
     submit,
     returned,
@@ -200,16 +210,21 @@ function Result({
   if (limits !== savedLimits) dispatch({ limits })
   const nav = navigation(board, limits)
   const opened = nav.opened(board.opened)
-  const active = nav.reconcile(cursor)
+  const active = nav.reconcile(
+    cursor && moves.refusedFrom ? { ...cursor, ...moves.refusedFrom } : cursor,
+  )
   if (!sameActive(cursor, active)) dispatch({ cursor: active })
   const current = columns.findIndex((c) => c.id === active?.columnId)
 
-  const total = columns.reduce((sum, c) => sum + c.count, 0)
+  const total = itemCount(board)
   const { busy, change, select } = useSelectionRange({
     selection,
     itemCount: total,
     resultKey: board.resultKey,
-    onSelectionChange,
+    onSelectionChange: (next) => {
+      session.drag.rememberSelection(next, session.anchor())
+      onSelectionChange(next)
+    },
   })
   const selected = selectedCount(selection, total) > 0
   const { node: scrollerNode, attach: attachScroller } =
@@ -250,7 +265,7 @@ function Result({
   )
   const range =
     view.range && view.count === columns.length
-      ? windowRange(view.range, columns.length, 1)
+      ? windowRange(view.range, columns.length, 0)
       : undefined
   useLayoutEffect(() => {
     if (!range || board.lanes) return
@@ -346,7 +361,8 @@ function Result({
     move(target)
     if (mode === 'extend') {
       const from = session.anchor() ?? active
-      const location = from?.id === undefined ? undefined : locateCard(from.id)
+      const location =
+        from?.id === undefined ? undefined : locateCard(from.id, from)
       const candidate = location ? { ...location, id: from?.id } : from
       const available =
         candidate !== undefined &&
@@ -413,7 +429,7 @@ function Result({
     submit,
   )
   const restoreMoved = useEffectEvent((id: string) => {
-    const at = board.locateCard(id)
+    const at = board.locateCard(id, active)
     if (at && focused.inside() && active?.id === id) {
       focused.restore(session.focus.get(listKey(at)))
       reveal(active)
@@ -439,7 +455,11 @@ function Result({
     function locate(start: boolean) {
       return start
         ? item.position()
-        : session.drag.position(item.card.id, board)
+        : session.drag.position(
+            item.card.id,
+            board,
+            item.move.from?.get(item.card.id)?.columnId,
+          )
     }
     function widthRef(element: HTMLDivElement | null) {
       if (element) setSpacerWidth(element, item.position()?.width ?? 0)
@@ -469,6 +489,7 @@ function Result({
         active && active.index >= 0
           ? getCard(listOf(active), active.index)
           : undefined,
+        active?.columnId,
       )
     ) {
       event.preventDefault()

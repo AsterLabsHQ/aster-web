@@ -145,6 +145,7 @@ export {
   ItemSkeleton,
 } from './item-parts'
 export { PageBody, ViewFilter, ViewFilters, ViewFrame } from './view-frame'
+export { QuickFilterChips, ViewBar, type ViewBarProps } from './view-bar'
 export {
   FilterToolbar,
   type FilterToolbarTarget,
@@ -201,6 +202,7 @@ export { moveDay, parseDateRange } from './calendar-grid'
 export { RangeControl, type RangeControlProps } from './range-control'
 export { StepSlider, type StepSliderProps } from './step-slider'
 export { GridPicker, GridPickerAnchor } from './grid-picker'
+export { CountedToggle } from './counted-toggle'
 export {
   Brand,
   Button,
@@ -232,6 +234,7 @@ export {
   GridEditAffordance,
 } from './grid-marks'
 export { GridCheckbox, GridToggle, GridIndent } from './grid-controls'
+export { GridGrip } from './grid-grip'
 export { useHandleFocus, useListFocus } from './grid-focus'
 export { GridValue } from './grid-value'
 export {

@@ -28,6 +28,31 @@ export function PlaceList({ label, children }: PlaceListProps) {
   )
 }
 
+// APG Link. A single destination can also stand on its own without a list.
+export function PlaceLink({
+  to,
+  row = false,
+  children,
+}: {
+  readonly to: NavTarget
+  readonly row?: boolean
+  readonly children: ReactNode
+}) {
+  return (
+    <a
+      href={to.href}
+      onClick={followLink(to, null)}
+      className={
+        row
+          ? 'flex min-h-control-xl items-center gap-3 px-4 py-2 hover:bg-accent focus-visible:-outline-offset-2 motion-safe:transition-colors motion-safe:duration-fast'
+          : 'inline-flex min-h-6 min-w-6 items-center rounded-xs text-link underline underline-offset-2'
+      }
+    >
+      {children}
+    </a>
+  )
+}
+
 export function Place({ to, mark, text }: PlaceProps) {
   const content = (
     <>
@@ -40,16 +65,12 @@ export function Place({ to, mark, text }: PlaceProps) {
   return (
     <li>
       {to ? (
-        <a
-          href={to.href}
-          onClick={followLink(to, null)}
-          className="flex min-h-control-xl items-center gap-3 px-4 py-2 hover:bg-accent focus-visible:-outline-offset-2 motion-safe:transition-colors motion-safe:duration-fast"
-        >
+        <PlaceLink to={to} row>
           {content}
           <span className="text-muted-foreground">
             <ChevronRight size="sm" />
           </span>
-        </a>
+        </PlaceLink>
       ) : (
         <div className="flex min-h-control-xl items-center gap-3 px-4 py-2">
           {content}

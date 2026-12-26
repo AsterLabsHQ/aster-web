@@ -66,7 +66,12 @@ export function syncActiveSession<Row>(
   }
 
   const nextColumnIndex = colOffset + 1
-  const resolved = resolveRowById(snapshot, session.rowId, session.rowIndex)
+  const resolved = resolveRowById(
+    snapshot,
+    session.rowId,
+    session.rowIndex,
+    session.groupId,
+  )
   if (resolved === undefined) {
     const clampedRow = clampActiveRow(session.rowIndex, snapshot.rowCount)
     const clampedCol =

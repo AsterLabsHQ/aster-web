@@ -4,7 +4,7 @@ import {
 } from '@aster/work-items'
 import { useState } from 'react'
 import type { Server } from './server/guard'
-import { openRecords } from './server/records'
+import { openEdits } from './server/records'
 
 export function NewItemDialog({
   server,
@@ -13,11 +13,13 @@ export function NewItemDialog({
   me,
   open,
   day,
+  preset,
+  calendarFields,
   returnFocus,
   onClose,
   onCreated,
 }: Omit<NewItemProps, 'api'> & { readonly server: Server }) {
-  const [records] = useState(() => openRecords(server))
+  const [records] = useState(() => openEdits(server))
   return (
     <NewItemForm
       api={records}
@@ -26,6 +28,8 @@ export function NewItemDialog({
       me={me}
       open={open}
       day={day}
+      preset={preset}
+      calendarFields={calendarFields}
       returnFocus={returnFocus}
       onClose={onClose}
       onCreated={onCreated}

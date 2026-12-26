@@ -52,7 +52,7 @@ export function useRecordParts(recordId: string) {
   const t = useMessages()
   const { api, me } = useFrame()
   return (workspace: Project) => ({
-    flowOf: (detail: RecordDetail, type: RecordType) => (
+    flowOf: (detail: RecordDetail, type: RecordType, readOnly: boolean) => (
       <LaterNodes waiting={<FlowSkeleton label={t('placesLoading')} />}>
         {(NodesPart) => (
           <NodesPart
@@ -60,13 +60,13 @@ export function useRecordParts(recordId: string) {
             place={{ projectId: workspace.project.id, recordId }}
             detail={detail}
             type={type}
-            readOnly={workspace.role === 'viewer'}
+            readOnly={readOnly}
             me={me}
           />
         )}
       </LaterNodes>
     ),
-    tabsOf: (typeId: string) =>
+    tabsOf: (typeId: string, readOnly: boolean) =>
       workspace.types
         .filter(({ id }) => id === typeId)
         .flatMap((type) =>
@@ -75,7 +75,12 @@ export function useRecordParts(recordId: string) {
             .map(({ id, text, Content }) => ({
               id,
               label: text(t),
-              content: <Content item={{ workspace, type, recordId }} />,
+              content: (
+                <Content
+                  key={Number(readOnly)}
+                  item={{ workspace, type, recordId, readOnly }}
+                />
+              ),
             })),
         ),
   })

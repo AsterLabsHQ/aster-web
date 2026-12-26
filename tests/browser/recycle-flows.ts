@@ -286,7 +286,13 @@ async function recycleSpaceAndUndo(page: Page) {
     'Apollo',
     firstPage,
   )
-  await expect(button(main, 'More')).toHaveCount(0)
+  await button(main, 'More').click()
+  await expect(
+    page.getByRole('menuitem', { name: 'Archive and recycle bin' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('menuitem', { name: 'Move to recycle bin' }),
+  ).toHaveCount(0)
 
   // Space administrator moves Design to recycle bin after confirming its exact name.
   await page.goto('/s/design/settings', { waitUntil: 'commit' })

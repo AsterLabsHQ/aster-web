@@ -3,12 +3,12 @@ import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer } from '@aster/platform'
 import {
   EmptyState,
+  NoticeBar,
   isWeekend,
   PlaceSkeleton,
   useListFocus,
   type FormDialogProps,
 } from '@aster/ui'
-import type { ViewQuery } from '@aster/view-query'
 import {
   useEffect,
   useEffectEvent,
@@ -21,13 +21,34 @@ import type { RecordListApi, RecordsApi, RecordType } from '../record/api'
 import { describeType } from '../record/definition'
 import { peopleOf } from '../record/members'
 import type { OpenedWork } from '../record/opened'
-import type { WorkItemSchema, WorkItemStart, WorkItemView } from '../types'
+import type {
+  WorkItemDays,
+  WorkItemPreset,
+  WorkItemSchema,
+  WorkItemStart,
+} from '../types'
 import { useSaves } from '../use-saves'
-import { canFilter, sortKey, toQuestion } from './question'
+import { isSorted } from './view'
+import { createPart } from '../part'
+import { PartLoader } from '../part-loader'
+import type { MoveContext } from './move-dialog'
+import { canFilter, groupBy, sortKey } from './question'
 import { useRecordList } from './use-list'
+import { useViewTools, type ViewSelection } from './view-tools'
+import type { SavedViewsApi } from './view-types'
+import { isCalendar } from '../view-looks'
+
+// What a move asks for, such as the form of a step. Most moves ask nothing.
+function loadMoves() {
+  return import('./move-dialog')
+}
+const moves = createPart<MoveContext>(loadMoves)
 
 export type RecordListPageProps = {
-  readonly api: RecordsApi & RecordListApi
+  readonly api: Pick<RecordsApi, 'members' | 'change' | 'newKey' | 'readStep'> &
+    RecordListApi &
+    SavedViewsApi
+  readonly views: ViewSelection
   readonly projectId: string
   readonly type: RecordType
   // The version of the project's types that `type` belongs to.
@@ -49,6 +70,8 @@ export type RecordListPageProps = {
   readonly renderNewItem: (state: {
     open: boolean
     day: WorkItemStart['day']
+    preset: WorkItemPreset | undefined
+    calendarFields: WorkItemDays['calendar']
     onClose: () => void
     onCreated: () => void
     returnFocus: FormDialogProps['returnFocus']
@@ -57,16 +80,10 @@ export type RecordListPageProps = {
   readonly renderItem: (opened: OpenedWork) => ReactNode
 }
 
-const everything: ViewQuery = {
-  text: '',
-  filter: { match: 'all', items: [] },
-  sort: [],
-  group: [],
-}
-
 // The items of one type in a project.
 export function RecordListPage({
   api,
+  views,
   projectId,
   type,
   configRevision = Infinity,
@@ -85,10 +102,12 @@ export function RecordListPage({
   const t = useMessages()
   const locale = useLocale()
   const [today] = useState(currentDay)
-  const [view, setView] = useState<WorkItemView>('table')
-  const [query, setQuery] = useState(everything)
+  const tools = useViewTools(api, projectId, type, views, onOutdated)
+  const { draft, change } = tools
+  const { query, look: view } = draft
   const [creating, setCreating] = useState(false)
   const [day, setDay] = useState<WorkItemStart['day']>()
+  const [preset, setPreset] = useState<WorkItemPreset>()
   const [opener, setOpener] = useState<FormDialogProps['returnFocus']>()
   const [focusRequest, setFocusRequest] = useState<object>()
   // The drawer still shows its item while it slides out.
@@ -105,21 +124,11 @@ export function RecordListPage({
     read: (signal) => api.members(projectId, signal),
     select: (all) => all,
   })
-  const list = useRecordList({
-    api,
-    projectId,
-    type,
-    question: toQuestion(projectId, type, query),
-    opened,
-    readOnly,
-    calendar: view === 'calendar',
-  })
-  const outdated = (list.configRevision ?? 0) > configRevision
-  const tellOutdated = useEffectEvent(onOutdated)
-  useEffect(() => {
-    if (outdated) tellOutdated()
-  }, [outdated])
-  const saves = useSaves(list.save)
+  const directory = members.state === 'ready' ? members.value : []
+  const board = view === 'board'
+  const field = isCalendar(view)
+    ? undefined
+    : (query.group[0] ?? (board ? 'status' : undefined))
   const schema: WorkItemSchema = {
     ...describeType(
       type,
@@ -131,13 +140,37 @@ export function RecordListPage({
       readOnly,
     ),
     kind: type.name,
-    people: peopleOf(members.state === 'ready' ? members.value : [], me),
+    people: peopleOf(directory, me),
     abilities: (id) => ({
       filterable: canFilter(type, id),
       sortable: sortKey(type, id) !== undefined,
-      groupable: false,
+      groupable: groupBy(type, id) !== undefined,
     }),
   }
+  const list = useRecordList({
+    api,
+    projectId,
+    type,
+    question: tools.question,
+    schema,
+    members: directory,
+    sorted: isSorted(type, views.current, draft),
+    field,
+    board,
+    revision: views.current?.revision,
+    onUnavailable: views.onUnavailable,
+    onQuickMissing: tools.onQuickMissing,
+    opened,
+    readOnly,
+    calendar: isCalendar(view),
+    calendarFields: draft.calendar,
+  })
+  const outdated = (list.configRevision ?? 0) > configRevision
+  const tellOutdated = useEffectEvent(onOutdated)
+  useEffect(() => {
+    if (outdated) tellOutdated()
+  }, [outdated])
+  const saves = useSaves(list.save)
   const failed = [
     members.state === 'failed' ? members.onRetry : undefined,
     list.onRetry,
@@ -151,7 +184,8 @@ export function RecordListPage({
     button: FormDialogProps['returnFocus'],
   ) {
     setDay(start.day)
-    setOpener(button)
+    setPreset(list.preset(start.columnId))
+    setOpener(button ?? focus.ref)
     setCreating(true)
   }
   function notice() {
@@ -180,14 +214,20 @@ export function RecordListPage({
           calendar: { isNonWorking: isWeekend },
           schema,
           view,
-          onViewChange: setView,
+          onViewChange: (look) => {
+            change({ ...draft, look })
+          },
           query,
-          onQueryChange: setQuery,
+          onQueryChange: (next) => {
+            change({ ...draft, query: next })
+          },
           busy: list.busy,
           onRetry: ready ? list.onRetry : undefined,
           rows: list.rows,
+          board: list.board,
           days: list.days,
           rules: list.rules,
+          groupHint: tools.groupHint,
           onBulkChange: readOnly ? undefined : list.changeAll,
           onCreate: readOnly ? undefined : create,
         }}
@@ -199,11 +239,44 @@ export function RecordListPage({
         }}
         focusRef={focus.attach}
         notice={notice()}
+        bar={tools.bar}
+        trailing={tools.trailing}
+        viewNotice={
+          <>
+            {tools.notice}
+            {list.unreadable > 0 && (
+              <NoticeBar
+                label={t('viewGroup')}
+                icon="CircleAlert"
+                text={t('itemsUnreadableGroup', { count: list.unreadable })}
+              >
+                {null}
+              </NoticeBar>
+            )}
+          </>
+        }
       />
+      {tools.dialog}
+      {list.prompt && (
+        <PartLoader
+          part={moves}
+          context={{
+            prompt: list.prompt,
+            api,
+            type,
+            people: schema.people,
+            members: directory,
+            returnFocus: focus.ref,
+            page: { locale, today, calendar: { isNonWorking: isWeekend } },
+          }}
+        />
+      )}
       {!readOnly &&
         renderNewItem({
           open: creating,
           day,
+          preset,
+          calendarFields: list.days.calendar,
           returnFocus: opener,
           onClose: () => {
             setCreating(false)

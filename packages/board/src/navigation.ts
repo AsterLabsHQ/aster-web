@@ -101,7 +101,10 @@ export function navigation(
     return activeAt(first, last ? first.count - 1 : 0, getCard)
   }
   function reconcile(previous: Active | undefined): Active | undefined {
-    if (!lanes) return reconcileActive(previous, columns, getCard, locateCard)
+    if (!lanes)
+      return reconcileActive(previous, columns, getCard, (id) =>
+        locateCard(id, previous),
+      )
     if (!previous || !columns.some((c) => c.id === previous.columnId))
       return edge(false)
     const found =

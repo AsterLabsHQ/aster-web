@@ -694,7 +694,15 @@
       "^<section onBlur={()=>{}}/>"
     ]
   },
-  "domains/work-items/src/view-list.tsx": {
+  "domains/work-items/src/records/view-tools.tsx": {
+    "ARCH-LOADER import(\"./view-editor\")": "^import(\"./page\")",
+    "ARCH-HEAVY import type {A} from \"./view-editor\"": "^import {A} from \"./view-editor\""
+  },
+  "domains/work-items/src/records/page.tsx": {
+    "ARCH-LOADER import(\"./move-dialog\")": "^import(\"./page\")",
+    "ARCH-HEAVY import type {A} from \"./move-dialog\"": "^import {A} from \"./move-dialog\""
+  },
+  "domains/work-items/src/view-looks.ts": {
     "ARCH-LOADER import(\"./views/board-view\")": "^import(\"./page\")",
     "ARCH-HEAVY import type {A} from \"./views/board-view\"": [
       "^import {A} from \"./views/board-view\"",

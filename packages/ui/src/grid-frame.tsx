@@ -32,6 +32,7 @@ export function GridFrame({
   boundaryRef,
   sampleRef,
   number,
+  ordering = false,
   children,
   emptyText,
   announcement,
@@ -56,6 +57,7 @@ export function GridFrame({
   boundaryRef?: Ref<HTMLDivElement> | undefined
   sampleRef: Ref<HTMLDivElement>
   number: string | undefined
+  ordering?: boolean
   embedded?: boolean
 }) {
   const [handle] = useState(() => BaseTooltip.createHandle<string>())
@@ -100,8 +102,9 @@ export function GridFrame({
         {bulkProbe && <BulkSpace ref={bulkProbe} />}
         <div
           ref={sampleRef}
-          className="flex h-(--row-h) min-w-max items-center px-1 text-body tabular-nums"
+          className="flex h-(--row-h) min-w-max items-center gap-1 px-1 text-body tabular-nums"
         >
+          {ordering && <span className="size-6 shrink-0" />}
           <span className="min-w-6">{number}</span>
         </div>
       </div>

@@ -68,26 +68,23 @@ export function Popover({
 }
 
 export function PopoverContent({
-  size: kind,
+  size: kind = 'search',
   anchor,
   finalFocus,
   initialFocus,
-  side,
-  align,
+  side = 'bottom',
+  align = 'start',
   titleHidden,
   title,
   children,
-}: Required<
-  Pick<
-    PopoverProps,
-    'size' | 'side' | 'align' | 'titleHidden' | 'title' | 'children'
-  >
-> & {
-  anchor?: RefObject<HTMLButtonElement | null> | undefined
-  finalFocus?: RefObject<HTMLButtonElement | null> | undefined
-  // The content takes the focus itself.
-  initialFocus?: false | undefined
-}) {
+}: Required<Pick<PopoverProps, 'titleHidden' | 'title' | 'children'>> &
+  Pick<PopoverProps, 'side' | 'align'> & {
+    size?: PopoverProps['size'] | 'search'
+    anchor?: RefObject<HTMLButtonElement | null> | undefined
+    finalFocus?: RefObject<HTMLButtonElement | null> | undefined
+    // The content takes the focus itself.
+    initialFocus?: false | undefined
+  }) {
   const { host } = useScope()
   return (
     <BasePopover.Portal container={host}>

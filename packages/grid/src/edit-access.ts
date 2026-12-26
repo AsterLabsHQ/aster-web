@@ -4,6 +4,7 @@ import type { GridEditSnapshot } from './edit-session'
 
 type EditableCell<Row> = {
   readonly rowId: string
+  readonly groupId: string | undefined
   readonly row: Row
   readonly column: GridColumn<Row>
   readonly edit: GridColumnEdit<Row>
@@ -22,7 +23,13 @@ export function resolveEditableCell<Row>(
   if (display?.kind !== 'item') return undefined
   const edit = editableColumn(snapshot, display.row, column)
   if (!edit) return undefined
-  return { rowId: display.id, row: display.row, column, edit }
+  return {
+    rowId: display.id,
+    groupId: display.groupId,
+    row: display.row,
+    column,
+    edit,
+  }
 }
 
 export function isCellEditable<Row>(

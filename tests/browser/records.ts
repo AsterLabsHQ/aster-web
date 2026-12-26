@@ -81,7 +81,15 @@ export const record = {
   ],
   revision: revision(1),
 }
-const field = (id: string, name: string, kind: string, more = {}) => ({
+const field = (
+  id: string,
+  name: string,
+  kind: string,
+  more: {
+    options?: { id: string; label: string; color: string; disabled?: boolean }[]
+    [key: string]: unknown
+  } = {},
+) => ({
   id,
   key: id,
   name,
@@ -99,7 +107,11 @@ const roles = {
 }
 export const recordForm = {
   typeId: 'story',
+  recordRevision: record.revision,
   context: 'detail',
+  followed: false,
+  followerCount: 0,
+  lifecycleActions: [],
   configRevision: 1,
   requiredRoleIds: [],
   canAssignRoles: false,
@@ -213,8 +225,10 @@ type Body = Record<string, unknown> & {
 
 // A server with one work item. It remembers what the page sends.
 export async function serveRecord(page: Page) {
+  const initial: typeof record & typeof roles & { archivedAt?: string } =
+    structuredClone({ ...record, ...roles })
   const state = {
-    record: structuredClone({ ...record, ...roles }),
+    record: initial,
     comments: structuredClone(comments),
     seen: [] as Body[],
     keys: [] as (string | undefined)[],
@@ -255,6 +269,7 @@ export async function serveRecord(page: Page) {
     route.fulfill({
       json: {
         ...recordForm,
+        recordRevision: state.record.revision,
         canAssignRoles: state.canAssignRoles,
         detailLayout: state.detailLayout,
       },
@@ -263,7 +278,14 @@ export async function serveRecord(page: Page) {
   await page.route(base, async (route) => {
     if (route.request().method() === 'GET') {
       await route.fulfill(
-        state.unread ? { status: 503 } : { json: state.record },
+        state.unread
+          ? { status: 503 }
+          : state.record.archivedAt !== undefined
+            ? {
+                status: 404,
+                json: { code: 'record_not_found', message: 'Item not found' },
+              }
+            : { json: state.record },
       )
       return
     }

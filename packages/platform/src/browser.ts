@@ -130,3 +130,8 @@ export const renewalHost = {
   exclusive: (task: () => Promise<void>) =>
     navigator.locks.request('aster-member-renewal', task),
 }
+
+// The router supplies a root-relative address without transient drawer state.
+export function copyLink(href: string) {
+  return copyText(location.origin + href)
+}

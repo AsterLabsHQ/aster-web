@@ -39,6 +39,7 @@ type Condition =
   | 'workItemRevision'
   | 'expectedConfigRevision'
   | 'submissionRevision'
+  | 'viewRevision'
   | 'commentRevision'
   | 'lifecycleRevision'
   | 'entryRevision'
@@ -99,6 +100,7 @@ type RequestOptions = {
 // What the body calls `revision`. Some are texts that nobody reads, the others count.
 const opaqueRevisions: ReadonlySet<Condition> = new Set([
   'submissionRevision',
+  'viewRevision',
   'workItemRevision',
 ])
 const plainRevisions: ReadonlySet<Condition> = new Set([

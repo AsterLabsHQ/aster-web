@@ -148,25 +148,28 @@ type PageHeaderProps = {
 
 `apps/web/src/frame.tsx` builds the frame, and `pages.tsx` lists what each address shows. See [how to add a page](architecture.md#adding-to-the-app).
 
-| Address                             | Page                                                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `/`                                 | The spaces of the member. It has no sidebar.                                                           |
-| `/inbox`                            | [The messages of the member](inbox.md). It has no sidebar.                                             |
-| `/my-work`                          | [My work](work-items.md#my-work) across projects. It has no sidebar.                                   |
-| `/settings`                         | [Personal settings](#personal-settings) for the current organization                                   |
-| `/members`                          | [The members of the organization](#members-of-the-organization). No sidebar.                           |
-| `/recycle-bin`                      | [Recycled spaces and projects](#recycle-bin). No sidebar.                                              |
-| `/s/<space>`                        | The projects of the space                                                                              |
-| `/s/<space>/p/<project>`            | The work item types of the project, without the hidden ones                                            |
-| `/s/<space>/p/<project>/members`    | [The members of the project](#members)                                                                 |
-| `/s/<space>/p/<project>/settings`   | [The settings of the project](project-settings.md)                                                     |
-| `/s/<space>/p/<project>/m/<module>` | [The list of a project](work-items.md#the-list-of-a-project), with an optional `?record=<item>` drawer |
-| `/s/<space>/members`                | [The members of the space](#members)                                                                   |
-| `/s/<space>/settings`               | [The settings of the space](#space-settings)                                                           |
-| `/s/<space>/audit`                  | [The log of a space](#the-log-of-a-space)                                                              |
-| `/s/<space>/p/<project>/v/…`        | The same page until the pages of views exist                                                           |
-| `/s/<space>/p/<project>/r/<item>`   | [One work item](work-items.md#the-page-of-one-item)                                                    |
+| Address                             | Page                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| `/`                                 | The spaces of the member. It has no sidebar.                                                |
+| `/inbox`                            | [The messages of the member](inbox.md). It has no sidebar.                                  |
+| `/my-work`                          | [My work](work-items.md#my-work) across projects. It has no sidebar.                        |
+| `/settings`                         | [Personal settings](#personal-settings) for the current organization                        |
+| `/members`                          | [The members of the organization](#members-of-the-organization). No sidebar.                |
+| `/recycle-bin`                      | [Recycled spaces and projects](#recycle-bin). No sidebar.                                   |
+| `/s/<space>`                        | The projects of the space                                                                   |
+| `/s/<space>/p/<project>`            | The work item types of the project, without the hidden ones                                 |
+| `/s/<space>/p/<project>/archive`    | [Archived and deleted work items of the project](#project-archive-and-recycle-bin)          |
+| `/s/<space>/p/<project>/members`    | [The members of the project](#members)                                                      |
+| `/s/<space>/p/<project>/settings`   | [The settings of the project](project-settings.md)                                          |
+| `/s/<space>/p/<project>/m/<module>` | [The list of a project](work-items.md#the-list-of-a-project) at its readable default or All |
+| `/s/<space>/members`                | [The members of the space](#members)                                                        |
+| `/s/<space>/settings`               | [The settings of the space](#space-settings)                                                |
+| `/s/<space>/audit`                  | [The log of a space](#the-log-of-a-space)                                                   |
+| `/s/<space>/p/<project>/v/<view>`   | [A saved list](work-items.md#saved-views) with optional quick filters                       |
+| `/s/<space>/p/<project>/r/<item>`   | [One work item](work-items.md#the-page-of-one-item)                                         |
 
+- The module and view routes share the same lazy list page. Both accept `record` for an item drawer. Changing the drawer preserves the list address. A readable default replaces the module address with the saved address. Selecting All in that module uses `?all=1` to bypass the default, including on reload. Other modules use their bare address.
+- A saved link accepts `quickFilterIds`, a comma-separated list of up to ten distinct identifiers. Only the selected IDs travel with the link. The router rejects repeats, malformed IDs, arbitrary query text and parameters from other routes. A missing or unreadable view offers All for its module, or the first available module if the server no longer identifies the type.
 - The rail starts with [search](search.md), the inbox with its unread count, My work and Spaces, in that order. The account menu at the end of the rail offers "Dark mode", "Compact", "Personal settings" and "Sign out".
 - The sidebar shows the current space and its projects. The switcher lists every space.
 - A space or project that is missing or hidden from the member shows "This page isn’t available". The server does not say which of the two it is.
@@ -229,6 +232,14 @@ Open "Personal settings" from the account menu. The rail stays in place. The pag
 - **After recycling:** the app leaves the space or project (back to `/` or `/s/<space>`), refreshes queries, and shows a toast with an "Undo" action that restores it and reports the outcome.
 - **The recycle bin page (`/recycle-bin`):** reached from the secondary "Recycle bin" button beside "New space" on `/`, and loaded on demand through `@aster/spaces/recycle-bin`. It lists recycled spaces and projects in two paginated sections (`usePages`), newest first, showing each name, deletion date, and the owning space name for projects when available.
 - **Restoring:** each row shows busy state while restoring. On success, the row leaves the list, focus moves to the next row's restore button (or the previous one, or the list region), queries refresh, and a toast offers "Open". Failures explain the reason inline on the row. When both sections are empty, the page shows one empty state.
+
+## Project archive and recycle bin
+
+Open **More → Archive and recycle bin** in a project header. This page loads on demand. Each tab lists the newest entries first and has its own cursor. Rows show the title, code when assigned, type and time.
+
+- **Archived** lists both manually and automatically archived items. Each page comes from one archive request and shows when each item was archived. Project editors and administrators see **Restore**. The server checks the type’s restore rule when they select it. If the rule denies access, the item stays in the list with an explanation beside it.
+- **Recycle bin** lists all deleted items for project administrators. The server shows editors only items they may see and recover. Viewers see the access requirement. The project member list supplies the name of the person who deleted each item when available.
+- **Restore** sends the revision shown in that list. A changed item brings a fresh reading and requires a new decision. Recovering a deleted item keeps its former archive state. The result points to the archive or offers **Open** for an active item.
 
 ## Motion
 

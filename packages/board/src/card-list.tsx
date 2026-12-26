@@ -144,13 +144,21 @@ export function CardList({
         opened={!!card && card.id === board.opened}
         selected={!!card && isSelected(selection, card.id)}
         pending={!!card && busy === card.id}
-        dragging={!!card && drag.dragging?.has(card.id) === true}
+        dragging={
+          !!card &&
+          drag.dragging?.has(card.id) === true &&
+          drag.sources?.get(card.id)?.columnId === list.columnId
+        }
         moving={
           card && board.pending?.has(card.id) === true
             ? board.moving?.labels.pending
             : undefined
         }
-        menu={card && drag.menuId === card.id ? drag.menu : undefined}
+        menu={
+          card && drag.menuId === card.id && drag.menuColumn === list.columnId
+            ? drag.menu
+            : undefined
+        }
         unassignedLabel={board.labels.unassigned}
         active={index === active}
         showCheckbox={selected}

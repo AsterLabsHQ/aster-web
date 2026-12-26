@@ -58,6 +58,14 @@ export const sectionGroups: readonly [Group, ...Group[]] = [
           async () => (await import('./step-forms/section')).StepFormsSection,
         ),
       },
+      {
+        id: 'termination-reasons',
+        text: (t) => t('typeReasons'),
+        Content: laterSection(
+          async () =>
+            (await import('./termination-reasons/section')).ReasonsSection,
+        ),
+      },
     ],
   },
   {

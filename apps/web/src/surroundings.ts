@@ -20,6 +20,7 @@ export type Surroundings = {
 
 // An item on the screen, with the part of its project that it needs.
 export type OpenedRecord = {
+  readonly readOnly: boolean
   readonly workspace: Project
   readonly type: ProjectType
   readonly recordId: string

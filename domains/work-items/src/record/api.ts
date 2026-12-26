@@ -90,6 +90,12 @@ type RecordPause = {
   readonly note?: string
 }
 
+export type TerminationReason = {
+  readonly id: string
+  readonly name: string
+  readonly disabled?: boolean
+}
+
 export type RecordSnapshot = {
   readonly id: string
   readonly displayCode?: string
@@ -100,6 +106,8 @@ export type RecordSnapshot = {
   readonly values: Readonly<Record<string, unknown>>
   readonly schedule?: RecordSchedule
   readonly sprintId?: string
+  // A successful step can archive the item in the same write.
+  readonly archivedAt?: string
   readonly freeze?: RecordPause
   readonly termination?: RecordPause & { readonly reasonId?: string }
   readonly assigneeIds: readonly string[]
@@ -148,12 +156,16 @@ export type RecordRow = Pick<
   }
   readonly writableFieldIds: readonly string[]
   readonly batchAllowed: boolean
+  // Node commands own the status. The target read reports this even without a direct step.
+  readonly hasNodeFlow?: boolean
   readonly targets: readonly {
     readonly status: string
     readonly allowed: boolean
     readonly hasForm?: boolean
     readonly requiresForm?: boolean
     readonly willArchive?: boolean
+    readonly code?: string
+    readonly message?: string
   }[]
   // The workflow of its type is another one by now. It keeps its own.
   readonly hasNewWorkflowVersion?: boolean
@@ -165,11 +177,16 @@ export type RecordSelector =
       readonly property:
         | 'title'
         | 'number'
+        | 'type'
         | 'status'
         | 'assignee'
+        | 'created_at'
+        | 'updated_at'
         | 'start_date'
         | 'due_date'
         | 'estimate_minutes'
+        | 'state'
+        | 'sprint'
     }
 
 export type RecordCondition = RecordSelector & {
@@ -205,20 +222,60 @@ export type RecordSortKey =
   | { readonly fieldId: string }
   | {
       readonly property:
-        'title' | 'number' | 'status' | 'start_date' | 'due_date'
+        | 'title'
+        | 'number'
+        | 'status'
+        | 'created_at'
+        | 'updated_at'
+        | 'start_date'
+        | 'due_date'
+        | 'manual'
     }
-type RecordSort = RecordSortKey & { readonly direction: 'asc' | 'desc' }
+export type RecordSort = RecordSortKey & { readonly direction: 'asc' | 'desc' }
 
 // The items of a type that a list shows, and their order.
 export type RecordQuestion = {
   readonly projectId: string
   readonly typeId: string
+  readonly viewId?: string
+  readonly quickFilterIds?: string[]
+  readonly fieldIds?: string[]
+  readonly formulaSort?: {
+    readonly fieldId: string
+    readonly direction: 'asc' | 'desc'
+  }
+  readonly sort?: 'created_desc' | 'created_asc' | 'title_asc' | 'title_desc'
   // `''`: every item.
   readonly search: string
   readonly filter: RecordFilter | undefined
-  // Up to three. Without one the newest item comes first.
+  // Up to three. An attached view can supply its own order.
   readonly sorts: RecordSort[]
 }
+
+export type RecordGroupBy =
+  | { readonly fieldId: string }
+  | { readonly property: 'status' | 'type' | 'assignee' }
+
+export type RecordGroup = {
+  // Missing for items without a value. Boolean keys are the strings true and false.
+  readonly key?: string
+  readonly count: number
+  readonly statusName?: string
+  readonly statusCategory?: RecordRow['statusCategory']
+  readonly statusColor?: string
+}
+
+export type RecordGroups = {
+  readonly configRevision: number
+  readonly viewRevision?: string
+  readonly total: number
+  readonly unreadable: number
+  readonly groups: readonly RecordGroup[]
+}
+
+export type RecordPlacement =
+  | { readonly beforeId: string; readonly afterId?: never }
+  | { readonly afterId: string; readonly beforeId?: never }
 
 export type RecordPart = {
   readonly items: readonly RecordRow[]
@@ -232,7 +289,7 @@ export type RecordPart = {
 export type RecordEdit = {
   readonly recordId: string
   readonly revision: string
-  readonly change: Omit<RecordChange, 'transitionValues' | 'roleAssignments'>
+  readonly change: Omit<RecordChange, 'roleAssignments'>
 }
 
 export type RecordMember = {
@@ -253,6 +310,18 @@ type RecordTab = {
 
 export type RecordDetail = {
   readonly record: RecordSnapshot
+  readonly followed: boolean
+  readonly followerCount: number
+  readonly lifecycleActions: readonly (
+    | 'archive'
+    | 'unarchive'
+    | 'delete'
+    | 'changeType'
+    | 'terminate'
+    | 'resume'
+    | 'freeze'
+    | 'unfreeze'
+  )[]
   readonly fields: readonly RecordField[]
   readonly members: readonly RecordMember[]
   // This person decides who has which role.
@@ -260,6 +329,14 @@ export type RecordDetail = {
   // The tabs of the page, with their groups of fields.
   readonly layout?: readonly RecordTab[]
 }
+
+export type ArchivedRecord = {
+  readonly archived: true
+  readonly revision: string
+  readonly lifecycleActions: RecordDetail['lifecycleActions']
+}
+
+export type RecordRead = RecordDetail | ArchivedRecord | null
 
 // Another field asks for something once it has the value.
 type RequiredWhen = {
@@ -377,10 +454,19 @@ export type RecordRefusal =
 
 // What the list of a project asks for besides.
 export type RecordListApi = {
+  readonly group: (
+    question: RecordQuestion,
+    groupBy: RecordGroupBy,
+    signal: CancellationSignal,
+  ) => Promise<RecordGroups>
   // A part of a long answer, from the item at `offset`.
   readonly query: (
     question: RecordQuestion,
-    window: { readonly offset: number; readonly limit: number },
+    window: {
+      readonly offset: number
+      readonly limit: number
+      readonly forBoard?: boolean
+    },
     signal: CancellationSignal,
   ) => Promise<RecordPart>
   // Where the item stands in the answer, from 0. `null`: it does not belong to it.
@@ -389,18 +475,31 @@ export type RecordListApi = {
     recordId: string,
     signal: CancellationSignal,
   ) => Promise<number | null>
+  readonly rank: (
+    projectId: string,
+    ids: readonly string[],
+    placement: RecordPlacement,
+  ) => Promise<RecordRefusal | 'placement' | undefined>
   // Changes all of them or none. The answer has the new revisions.
   readonly changeAll: (
     projectId: string,
     configRevision: number,
     edits: readonly RecordEdit[],
+    placement?: RecordPlacement,
+    archiveIds?: readonly string[],
   ) => Promise<
     | readonly { readonly id: string; readonly revision: string }[]
     | RecordRefusal
+    | 'placement'
   >
 }
 
 export type RecordsApi = {
+  // A step needs the item's pinned form, which is absent from list rows.
+  readonly readStep: (
+    place: RecordPlace,
+    signal: CancellationSignal,
+  ) => Promise<RecordSnapshot | null>
   readonly members: (
     projectId: string,
     signal: CancellationSignal,
@@ -416,11 +515,11 @@ export type RecordsApi = {
     key: string,
     item: NewRecord,
   ) => Promise<RecordSnapshot | RecordRefusal>
-  // `null`: it does not exist, is in the archive, or this person cannot see it.
+  // `null`: it does not exist or this person cannot see it.
   readonly read: (
     place: RecordPlace,
     signal: CancellationSignal,
-  ) => Promise<RecordDetail | null>
+  ) => Promise<RecordRead>
   readonly change: (
     place: RecordPlace,
     revision: string,
@@ -449,3 +548,75 @@ export type RecordsApi = {
     message: ComposerMessage,
   ) => Promise<RecordComment | RecordRefusal>
 }
+
+export type LifecycleRefusal =
+  | 'stale'
+  | 'forbidden'
+  | 'gone'
+  | 'invalid'
+  | 'failed'
+  | 'children'
+  | 'successor'
+  | 'completed'
+  | 'archiveBlocked'
+  | 'unarchiveBlocked'
+  | 'deleteBlocked'
+  | 'restoreBlocked'
+  | 'terminationBlocked'
+  | 'frozen'
+  | 'terminated'
+  | 'archived'
+
+type Revision = { readonly revision: string }
+type Change<Input = Revision> = (
+  place: RecordPlace,
+  input: Input,
+) => Promise<RecordSnapshot | LifecycleRefusal>
+
+export type LifecycleApi = {
+  readonly archive: Change
+  readonly unarchive: Change
+  readonly freeze: Change<Revision & { readonly note?: string }>
+  readonly unfreeze: Change
+  readonly terminate: Change<
+    Revision & { readonly reasonId?: string; readonly note?: string }
+  >
+  readonly resume: Change
+  readonly delete: (
+    place: RecordPlace,
+    revision: string,
+  ) => Promise<undefined | LifecycleRefusal>
+  // Only visible, recoverable entries carry a revision for undo.
+  readonly tombstone: (
+    place: RecordPlace,
+    signal: CancellationSignal,
+  ) => Promise<Revision | null>
+  readonly recover: (
+    place: RecordPlace,
+    revision: string,
+  ) => Promise<Revision | LifecycleRefusal>
+  readonly follow: (
+    place: RecordPlace,
+    followed: boolean,
+  ) => Promise<undefined | LifecycleRefusal>
+  readonly followers: (
+    place: RecordPlace,
+    cursor: string | undefined,
+    signal: CancellationSignal,
+  ) => Promise<{
+    readonly items: readonly {
+      readonly memberId: string
+      readonly name: string
+      readonly followedAt: string
+    }[]
+    readonly nextCursor?: string
+  }>
+  readonly reasons: (
+    projectId: string,
+    typeId: string,
+    signal: CancellationSignal,
+  ) => Promise<readonly TerminationReason[]>
+  readonly copyLink: (href: string) => Promise<boolean>
+}
+
+export type ItemApi = RecordsApi & LifecycleApi

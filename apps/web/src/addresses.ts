@@ -7,6 +7,9 @@ import {
 } from '@tanstack/react-router'
 
 // The addresses that the router knows. `pages.tsx` says what each of them shows.
+export const moduleAddress = '/s/$spaceId/p/$projectId/m/$moduleId'
+export const viewAddress = '/s/$spaceId/p/$projectId/v/$viewId'
+
 export type Address = Exclude<
   keyof RegisteredRouter['routesByPath'],
   '' | symbol | number
@@ -41,6 +44,7 @@ export type AppLinks = Places['links'] & {
   readonly myWork: NavTarget
   readonly directory: NavTarget
   readonly recycleBin: NavTarget
+  readonly projectArchive: (spaceId: string, projectId: string) => NavTarget
   readonly projectMembers: (spaceId: string, projectId: string) => NavTarget
   readonly projectSettings: (
     spaceId: string,
@@ -88,6 +92,13 @@ export function useLinks(onFollowed: () => void): AppLinks {
           params: { spaceId, projectId },
         }),
       ),
+    projectArchive: (spaceId, projectId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/p/$projectId/archive',
+          params: { spaceId, projectId },
+        }),
+      ),
     projectMembers: (spaceId, projectId) =>
       link(
         router.buildLocation({
@@ -106,7 +117,7 @@ export function useLinks(onFollowed: () => void): AppLinks {
     module: (spaceId, projectId, moduleId) =>
       link(
         router.buildLocation({
-          to: '/s/$spaceId/p/$projectId/m/$moduleId',
+          to: moduleAddress,
           params: { spaceId, projectId, moduleId },
         }),
       ),

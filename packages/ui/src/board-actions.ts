@@ -6,11 +6,12 @@ export type BoardGesture = {
     event: PointerEvent<HTMLElement>,
     card: BoardCardData,
     offset: { x: number; y: number },
+    columnId: string | undefined,
   ) => void
   move: (event: PointerEvent<HTMLElement>) => void
   end: (event: PointerEvent<HTMLElement>) => void
   touching: () => boolean
-  context: (card: BoardCardData) => void
+  context: (card: BoardCardData, columnId: string | undefined) => void
   refresh: () => void
   cancel: () => void
 }
@@ -37,3 +38,5 @@ export function createActions() {
 export const actions = createContext<ReturnType<typeof createActions> | null>(
   null,
 )
+
+export const cardColumn = createContext<string | undefined>(undefined)

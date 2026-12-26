@@ -1,10 +1,16 @@
 import type { GridSelection } from '@aster/grid'
 import { useMessages } from '@aster/i18n/work-items'
-import { useQueue, useRefreshOf, useWindows } from '@aster/platform'
+import { useQueue, useRefreshOf } from '@aster/platform'
+import { useRefusalToast } from '../use-saves'
+import { useRecordBoard } from './use-board'
+import { mostMoved, type CardSave } from './move'
+import { selectedRows, selectionSize } from './selection'
+import { useRecordWindows, windowSize } from './use-windows'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type {
   RecordEdit,
-  RecordPart,
+  RecordMember,
+  RecordPlacement,
   RecordQuestion,
   RecordRow,
   RecordListApi,
@@ -22,9 +28,9 @@ import {
   type RecordItem,
 } from '../record/definition'
 import { createRow } from '../record/row'
-import { historyName, recordReading, useRefusals } from '../record/use-record'
+import { historyName, recordKey, useRefusals } from '../record/use-record'
 import type { ListRules } from '../view-props'
-import { canMove, denied, unfinished, writable } from './rights'
+import { allowedStep, canMove, denied, unfinished, writable } from './rights'
 import { forDays, type CalendarRange } from './question'
 import type {
   WorkItem,
@@ -32,9 +38,8 @@ import type {
   WorkItemDays,
   WorkItemRefusal,
   WorkItemRows,
+  WorkItemSchema,
 } from '../types'
-
-const windowSize = 100
 
 // A row keeps its item for as long as the server says the same about it.
 const items = new WeakMap<RecordType, WeakMap<RecordRow, RecordItem>>()
@@ -44,17 +49,6 @@ function itemOf(row: RecordRow, type: RecordType) {
   const item = known.get(row) ?? describeRow(row, type)
   known.set(row, item)
   return item
-}
-
-function ignore() {
-  return undefined
-}
-
-function matchingCount(rows: readonly RecordRow[], expected: number) {
-  return (
-    rows.length === expected &&
-    new Set(rows.map(({ id }) => id)).size === expected
-  )
 }
 
 // A schedule or a transition must wait for the server, including in a mixed paste.
@@ -101,14 +95,32 @@ export function useRecordList({
   projectId,
   type,
   question,
+  revision,
+  onUnavailable,
+  onQuickMissing,
   opened,
   readOnly,
   calendar,
+  calendarFields,
+  field,
+  board,
+  members,
+  schema,
+  sorted,
 }: {
-  api: RecordsApi & RecordListApi
+  api: Pick<RecordsApi, 'change' | 'readStep'> & RecordListApi
+  field: string | undefined
+  board: boolean
+  sorted: boolean
+  schema: WorkItemSchema
+  members: readonly RecordMember[]
   projectId: string
   type: RecordType
   question: RecordQuestion
+  revision: string | undefined
+  onUnavailable: () => void
+  onQuickMissing: () => void
+  calendarFields: WorkItemDays['calendar']
   opened: string | undefined
   readOnly: boolean
   calendar: boolean
@@ -116,6 +128,7 @@ export function useRecordList({
   const t = useMessages()
   const refusalText = useRefusals()
   const enqueue = useQueue()
+  const report = useRefusalToast(t('itemsNotMoved'))
   const refreshAnswer = useRefreshOf()
   const [chains] = useState(
     () => new Map<string, ReturnType<typeof createRow>>(),
@@ -125,25 +138,27 @@ export function useRecordList({
   const [waiting, setWaiting] = useState<readonly WorkItemChange[]>([])
   const [range, setRange] = useState<CalendarRange>()
   const daysQuestion =
-    calendar && range ? forDays(question, type, range) : undefined
-  const list = useWindows<RecordRow, RecordQuestion, RecordPart>({
-    list: ['records', projectId, type.id],
+    calendar && range
+      ? forDays(question, type, range, calendarFields)
+      : undefined
+  const list = useRecordWindows({
+    api,
+    type,
     question: daysQuestion ?? question,
-    size: windowSize,
-    read: (of, offset, signal) =>
-      api.query(of, { offset, limit: windowSize }, signal),
+    revision,
+    field,
+    board,
+    schema,
+    members,
     opened,
-    place: api.locate,
+    readOnly,
+    onUnavailable,
+    onQuickMissing,
   })
-  const total = list.latest?.total ?? 0
+  const { total, visible } = list
   const statuses = statusOptions(type)
   const done = statuses.find((status) => status.done)
   // Use the actual displayed window, even while another query is on its way.
-  function visible(id: string) {
-    const index = list.locate(id)
-    const row = index === undefined ? undefined : list.item(index)
-    return row?.id === id ? row : undefined
-  }
   function displayed({ id }: WorkItem) {
     const row = visible(id)
     if (!row) throw Error('RECORDS_WINDOW')
@@ -171,10 +186,31 @@ export function useRecordList({
   function editOf(
     { id, patch }: WorkItemChange,
     batch: boolean,
+    card?: CardSave,
   ): RecordEdit | string {
     const row = rowOf(id)
     if (!row) return t('placeGone')
     if (chainOf(id).read() !== row.revision) return refusalText('stale')
+    if (card) {
+      if (card.revisions.get(id) !== row.revision) return refusalText('stale')
+      if (readOnly || row.hasNodeFlow === true) return refusalText('forbidden')
+      if (patch.status !== undefined) {
+        const target = allowedStep(row, patch.status, batch)
+        const step = card.steps.get(id)
+        if (
+          !target ||
+          (target.willArchive === true && !card.archiveIds.includes(id)) ||
+          ((target.requiresForm === true || target.hasForm === true) &&
+            step?.status !== patch.status)
+        )
+          return t('itemsNoStep', { title: row.title })
+        return {
+          recordId: id,
+          revision: row.revision,
+          change: step ?? { status: patch.status },
+        }
+      }
+    }
     const refusal = denied(row, patch, batch)
     if (readOnly || refusal === 'forbidden') return refusalText('forbidden')
     if (refusal === 'step') return t('itemsNoStep', { title: row.title })
@@ -191,7 +227,7 @@ export function useRecordList({
   async function reread(ids: readonly string[]) {
     for (const recordId of ids) {
       const place = { projectId, recordId }
-      void refreshAnswer(recordReading(api, place))
+      void refreshAnswer(recordKey(place))
       void refreshAnswer({ kind: 'detail', name: historyName(place) })
     }
     await list.refresh()
@@ -201,8 +237,8 @@ export function useRecordList({
     await reread(ids)
     return message
   }
-  async function sendOne(one: WorkItemChange) {
-    const edit = editOf(one, false)
+  async function sendOne(one: WorkItemChange, card?: CardSave) {
+    const edit = editOf(one, false, card)
     if (typeof edit === 'string') return refused(edit, [one.id])
     const { recordId, revision, change } = edit
     const result = await api.change({ projectId, recordId }, revision, change)
@@ -213,17 +249,24 @@ export function useRecordList({
     return
   }
   // The items of one request change together or not at all.
-  async function sendAll(changes: readonly WorkItemChange[]) {
+  async function sendAll(changes: readonly WorkItemChange[], card?: CardSave) {
     const edits: RecordEdit[] = []
     for (const one of changes) {
-      const edit = editOf(one, true)
+      const edit = editOf(one, true, card)
       if (typeof edit === 'string') return refused(edit, [one.id])
       edits.push(edit)
     }
     const revision = list.newest()?.configRevision
     const ids = edits.map(({ recordId }) => recordId)
     if (revision === undefined) return refused(refusalText('stale'), ids)
-    const result = await api.changeAll(projectId, revision, edits)
+    const result = await api.changeAll(
+      projectId,
+      revision,
+      edits,
+      card?.placement,
+      card?.archiveIds,
+    )
+    if (result === 'placement') return refused(t('itemsStalePlace'), ids)
     if (typeof result === 'string') return refused(refusalText(result), ids)
     for (const { id, revision } of result) {
       chainOf(id).move(revision)
@@ -246,18 +289,20 @@ export function useRecordList({
   async function send(
     changes: readonly WorkItemChange[],
     batch: boolean,
+    card?: CardSave,
   ): Promise<string | WorkItemRefusal | undefined> {
-    const real = realOf(changes)
+    const real = card ? changes : realOf(changes)
     if (real.length === 0) return
     // Nothing is sent when the reason to refuse one of them is known here.
     for (const one of real) {
-      const edit = editOf(one, batch)
+      const edit = editOf(one, batch, card)
       if (typeof edit === 'string') return refused(edit, [one.id])
     }
     const saved: WorkItemChange[] = []
     for (const group of batch ? batches(real) : [real]) {
       const [only] = group
-      const reason = only && !batch ? await sendOne(only) : await sendAll(group)
+      const reason =
+        only && !batch ? await sendOne(only, card) : await sendAll(group, card)
       if (reason !== undefined)
         return saved.length > 0 ? { reason, saved } : reason
       saved.push(...group)
@@ -268,6 +313,7 @@ export function useRecordList({
     changes: readonly WorkItemChange[],
     // The rows of a large selection, which the session does not keep for long.
     rows: readonly RecordRow[] = [],
+    card?: CardSave,
   ) {
     const read = new Map(rows.map((row) => [row.id, row]))
     setWaiting((current) => [...current, ...changes])
@@ -278,7 +324,12 @@ export function useRecordList({
       chainOf(id).join(row?.revision)
     }
     return enqueue(() =>
-      send(changes, changes.length > 1 || rows.length > 0),
+      send(
+        changes,
+        changes.length > 1 ||
+          (card ? card.placement !== undefined : rows.length > 0),
+        card,
+      ),
     ).finally(() => {
       for (const { id } of changes)
         if (chainOf(id).leave() === 0) {
@@ -288,34 +339,38 @@ export function useRecordList({
       setWaiting((current) => current.filter((one) => !changes.includes(one)))
     })
   }
-  async function chosen(selection: GridSelection, current?: () => boolean) {
-    if (selection.mode === 'some') {
-      const ids = Array.from(selection.ids)
-      const rows = ids.flatMap((id) => visible(id) ?? list.get(id) ?? [])
-      if (rows.length === ids.length) return rows
-    }
-    // Stop reading an obsolete selection between windows.
-    const picked: RecordRow[] = []
-    for (let start = 0; start < total; start += windowSize) {
-      if (current && !current()) return []
-      const rows = await list.range(start, Math.min(total, start + windowSize))
-      for (const row of rows)
-        if (
-          selection.mode === 'some'
-            ? selection.ids.has(row.id)
-            : !selection.except.has(row.id)
-        )
-          picked.push(row)
-      if (selection.mode === 'some' && picked.length === selection.ids.size)
-        break
-    }
-    const count =
-      selection.mode === 'some'
-        ? selection.ids.size
-        : total - selection.except.size
-    if (!matchingCount(picked, count)) throw Error('RECORDS_SELECTION_CHANGED')
-    return picked
+  function rank(ids: readonly string[], placement: RecordPlacement) {
+    return enqueue(async () => {
+      if (readOnly) return refusalText('forbidden')
+      if (sorted) return t('itemsSortedOrder')
+      if (ids.length > mostMoved) return t('itemsMoveLimit')
+      if (ids.includes(placement.beforeId ?? placement.afterId))
+        return t('itemsStalePlace')
+      const result = await api.rank(projectId, ids, placement)
+      await list.refresh()
+      if (result === 'placement') return t('itemsStalePlace')
+      return result === undefined ? undefined : refusalText(result)
+    })
   }
+  async function order(selection: GridSelection, placement: RecordPlacement) {
+    if (selectionSize(selection, total) > mostMoved) return t('itemsMoveLimit')
+    const ordered = await selectedRows(list, selection, undefined, true)
+    return rank(
+      ordered.map(({ id }) => id),
+      placement,
+    )
+  }
+  const cards = useRecordBoard({
+    list,
+    schema,
+    field: field ?? 'status',
+    projectId,
+    readOnly,
+    sorted,
+    shown,
+    save,
+    rank,
+  })
   const rules: ListRules = {
     current: (item) => rowStatus(displayed(item)),
     canEdit: (item, field) => {
@@ -326,7 +381,7 @@ export function useRecordList({
         : writable(row, field)
     },
     selection: async (selection, current) => {
-      const picked = await chosen(selection, current)
+      const picked = await selectedRows(list, selection, current)
       const moves = unfinished(picked)
       return {
         toFinish:
@@ -361,6 +416,12 @@ export function useRecordList({
     if (onDays && !failed && loaded < total) more()
   }, [onDays, failed, loaded, total, list.key])
   const days: WorkItemDays = {
+    calendar: calendarFields && {
+      startFieldId: fieldPrefix + calendarFields.startFieldId,
+      ...(calendarFields.endFieldId !== undefined && {
+        endFieldId: fieldPrefix + calendarFields.endFieldId,
+      }),
+    },
     items: scheduled,
     loading: !failed && (!onDays || loaded < total),
     onRangeChange: (first, last) => {
@@ -368,46 +429,32 @@ export function useRecordList({
     },
   }
   const rows: WorkItemRows = {
-    key: list.key,
-    revision: list.revision,
-    rowCount: total,
-    itemCount: total,
-    row: (index) => {
-      const row = list.item(index)
-      return (
-        row && {
-          kind: 'item',
-          id: row.id,
-          row: shown(row),
-          expanded: false,
-          depth: 0,
-          expandable: false,
-        }
-      )
-    },
-    position: (index) => index + 1,
-    ids: async (start, end) =>
-      (await list.range(start, end)).map(({ id }) => id),
-    locate: list.locate,
-    onRangeChange: list.onRangeChange,
-    onGroupToggle: ignore,
+    ...list.tableRows(shown),
+    sorted,
+    onRank: readOnly
+      ? undefined
+      : async (selection, placement) => {
+          await report(order(selection, placement))
+        },
   }
   return {
+    ...cards,
+    unreadable: list.grouped?.unreadable ?? 0,
     rows,
     days,
     rules,
-    answered: list.shown !== undefined,
+    answered: list.answered,
     busy: list.busy,
     onRetry: list.onRetry,
     refresh: list.refresh,
     save,
     // Goes up when somebody changes the types of the project.
-    configRevision: list.latest?.configRevision,
+    configRevision: list.configRevision,
     changeAll: async (
       selection: GridSelection,
       patch: WorkItemChange['patch'],
     ) => {
-      const picked = await chosen(selection)
+      const picked = await selectedRows(list, selection)
       const affected = patch.status === undefined ? picked : unfinished(picked)
       const refusal = await save(
         affected.map(({ id }) => ({ id, patch })),

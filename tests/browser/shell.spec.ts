@@ -3,7 +3,9 @@ import { expect, test, type Page, type Request } from '@playwright/test'
 import { accountFlows } from './account-flows'
 import { auditFlows } from './audit-flows'
 import { createFlows } from './create-flows'
+import { boardFlows } from './board-flows'
 import { listFlows } from './list-flows'
+import { viewFlows } from './view-flows'
 import { directoryFlows } from './directory-flows'
 import { linkFlows } from './link-flows'
 import { nodeFlows } from './node-flows'
@@ -15,6 +17,7 @@ import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
 import { projectSettingsFlows } from './project-settings-flows'
 import { recordFlows } from './record-flows'
+import { lifecycleFlows } from './lifecycle-flows'
 import { recycleFlows } from './recycle-flows'
 import { searchFlows } from './search-flows'
 import { settingsFlows } from './settings-flows'
@@ -174,6 +177,12 @@ test('sign-in opens the requested address and sign-out leaves it', async ({
   page,
 }) => {
   await prepare(page, { signedOut: true })
+  await page.route('/open/v1/projects/apollo/views/c', (route) =>
+    route.fulfill({
+      status: 404,
+      json: { code: 'view_not_found', message: '' },
+    }),
+  )
   const address =
     '/s/design/p/apollo/v/c?record=01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   await open(page, address)
@@ -268,10 +277,13 @@ test('a place that is not there says so', async ({ page }) => {
 
 for (const [name, role, run] of [
   ...recordFlows,
+  ...lifecycleFlows,
   ...timeFlows,
   ...peopleFlows,
   ...createFlows,
   ...listFlows,
+  ...viewFlows,
+  ...boardFlows,
   ...placeFlows,
   ...memberFlows,
   ...settingsFlows,

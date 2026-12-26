@@ -1,29 +1,31 @@
 import type { RecordRow } from '../record/api'
 import { fieldPrefix, task } from '../record/definition'
+import { itemAccess } from '../record/lifecycle'
 import type { WorkItemChange } from '../types'
-
-function active(row: RecordRow) {
-  return row.freeze === undefined && row.termination === undefined
-}
 
 // A transition can be allowed independently of an ordinary edit.
 export function canMove(row: RecordRow, to: string, batch: boolean) {
+  const target = allowedStep(row, to, batch)
   return (
-    active(row) &&
-    row.actions.transition &&
-    (!batch || (row.batchAllowed && row.actions.batchUpdate)) &&
-    row.targets.some(
-      ({ status, allowed, requiresForm, willArchive }) =>
-        status === to &&
-        allowed &&
-        requiresForm !== true &&
-        willArchive !== true,
-    )
+    target !== undefined &&
+    target.requiresForm !== true &&
+    target.willArchive !== true
   )
 }
 
+export function allowedStep(row: RecordRow, to: string, batch: boolean) {
+  if (
+    !itemAccess(row, false).edit ||
+    row.hasNodeFlow === true ||
+    !row.actions.transition ||
+    (batch && (!row.batchAllowed || !row.actions.batchUpdate))
+  )
+    return
+  return row.targets.find(({ status, allowed }) => status === to && allowed)
+}
+
 export function writable(row: RecordRow, field: string) {
-  if (!active(row) || !row.actions.update) return false
+  if (!itemAccess(row, false).edit || !row.actions.update) return false
   if (
     field === 'title' ||
     field === task.owner ||

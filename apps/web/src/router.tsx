@@ -5,6 +5,7 @@ import {
   createRouter,
   createRoute,
   Outlet,
+  stringifySearchWith,
   useParams,
   useLocation,
 } from '@tanstack/react-router'
@@ -14,6 +15,7 @@ import { reload, parseSearch } from '@aster/platform/browser'
 import { QueryScope } from '@aster/platform'
 import { Button, EntryPage } from '@aster/ui'
 import type { Access, Api } from './composition'
+import { moduleAddress, viewAddress } from './addresses'
 import { SignIn, Unverified } from './entry'
 import { usePageTitle } from './title'
 import {
@@ -24,6 +26,7 @@ import {
   validateDrawer,
   validateEmpty,
   validateSection,
+  validateView,
   validPlace,
 } from './policy'
 
@@ -138,16 +141,20 @@ function page<const Path extends string>(path: Path) {
     component: Page,
   })
 }
-// A page that can show an item beside it.
-function pageWithDrawer<const Path extends string>(path: Path) {
-  return createRoute({
-    getParentRoute: () => member,
-    errorComponent: PageFailure,
-    path,
-    validateSearch: validateDrawer,
-    component: Page,
-  })
-}
+const moduleList = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: moduleAddress,
+  validateSearch: validateDrawer,
+  component: Page,
+})
+const savedList = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: viewAddress,
+  validateSearch: validateView,
+  component: Page,
+})
 const settings = createRoute({
   getParentRoute: () => member,
   errorComponent: PageFailure,
@@ -175,10 +182,11 @@ const pages = member.addChildren([
   page('/s/$spaceId/settings'),
   page('/s/$spaceId/audit'),
   page('/s/$spaceId/p/$projectId'),
+  page('/s/$spaceId/p/$projectId/archive'),
   page('/s/$spaceId/p/$projectId/members'),
   settings,
-  pageWithDrawer('/s/$spaceId/p/$projectId/m/$moduleId'),
-  pageWithDrawer('/s/$spaceId/p/$projectId/v/$viewId'),
+  moduleList,
+  savedList,
   page('/s/$spaceId/p/$projectId/r/$recordId'),
 ])
 
@@ -193,6 +201,8 @@ export function createShell(
     routeTree: root.addChildren([pages]),
     context: { ...context, signInError: provider?.error },
     parseSearch,
+    // Our parser keeps opaque string IDs, including those that look like JSON.
+    stringifySearch: stringifySearchWith(JSON.stringify),
     defaultPreload: false,
     defaultPendingComponent: Loading,
     defaultOnCatch: reportError,
@@ -209,5 +219,6 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     // The entry before this one is the list without an item.
     listBehind?: boolean
+    focusView?: boolean
   }
 }

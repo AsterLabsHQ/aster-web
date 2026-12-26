@@ -8,7 +8,7 @@ export function FilterLayout({
 }: {
   head?: ReactNode
   children: ReactNode
-  foot: ReactNode
+  foot?: ReactNode
   hint?: string | undefined
 }) {
   return (
@@ -24,17 +24,23 @@ export function FilterLayout({
       >
         {children}
       </div>
-      <div className="shrink-0 border-t border-border-subtle px-4 py-2">
-        <div
-          data-filter-actions=""
-          className="flex flex-wrap items-center gap-1"
-        >
-          {foot}
+      {(Boolean(foot) || hint !== undefined) && (
+        <div className="shrink-0 border-t border-border-subtle px-4 py-2">
+          {Boolean(foot) && (
+            <div
+              data-filter-actions=""
+              className="flex flex-wrap items-center gap-1"
+            >
+              {foot}
+            </div>
+          )}
+          {hint !== undefined && (
+            <output className="text-caption text-muted-foreground">
+              {hint}
+            </output>
+          )}
         </div>
-        {hint !== undefined && (
-          <output className="text-caption text-muted-foreground">{hint}</output>
-        )}
-      </div>
+      )}
     </div>
   )
 }

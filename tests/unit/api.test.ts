@@ -11,8 +11,11 @@ import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
 import { connectPlaces } from '@aster/transport/places'
 import { connectPreferences } from '@aster/transport/preferences'
-import { connectRecordList } from '@aster/transport/record-list'
-import { connectRecords } from '@aster/transport/records'
+import {
+  connectRecordList,
+  connectSavedViews,
+} from '@aster/transport/record-list'
+import { connectLifecycle, connectRecords } from '@aster/transport/records'
 import { connectRecycleBin } from '@aster/transport/recycle-bin'
 import { connectSearch } from '@aster/transport/search'
 import { connectSecurity } from '@aster/transport/security'
@@ -45,6 +48,11 @@ import { dueDates, workItems } from '../browser/my-work'
 import { createForms } from '../browser/creates'
 import { recentAnswer, searchAnswer } from '../browser/search'
 import { messages as someMessages, otherMessages } from '../browser/inbox'
+import {
+  exerciseLifecycle,
+  lifecycleAnswers,
+  lifecycleRequest,
+} from './lifecycle-requests'
 
 type Schema = {
   $ref?: string
@@ -52,21 +60,25 @@ type Schema = {
   properties?: Record<string, Schema>
   allOf?: Schema[]
 }
+type RequestBody = { content: { 'application/json': { schema: Schema } } }
 type Described = {
   operationId: string
   security?: unknown[]
   parameters?: { name: string; in: string }[]
-  requestBody?: { content: { 'application/json': { schema: Schema } } }
+  requestBody?: RequestBody | { $ref: string }
   responses: Record<string, { content?: unknown }>
 }
 const {
   paths,
-  components: { schemas },
+  components: { schemas, requestBodies },
 } = JSON.parse(
   readFileSync('packages/transport/contract/openapi.json', 'utf8'),
 ) as {
   paths: Record<string, Record<string, Described>>
-  components: { schemas: Record<string, Schema> }
+  components: {
+    schemas: Record<string, Schema>
+    requestBodies: Record<string, RequestBody>
+  }
 }
 const operations = new Map(
   Object.entries(paths).flatMap(([path, item]) =>
@@ -117,6 +129,24 @@ const email = {
   dailyHour: 9,
 }
 const preferences = { mutedKinds: [], mutedProjectIds: ['apollo'], email }
+const viewInput = {
+  name: 'Stories',
+  typeId: 'story',
+  mode: 'list',
+  visibility: 'private',
+} as const
+const savedView = {
+  ...viewInput,
+  id: 'stories',
+  revision: 'a'.repeat(64),
+  lifecycleRevision: 'b'.repeat(64),
+  descending: false,
+  canQuery: true,
+  canEdit: true,
+  canDelete: true,
+  canManageAccess: false,
+  canReplaceCriteria: true,
+}
 const saved = { id: recordId, revision: record.revision }
 const capability = {
   id: recordId,
@@ -362,6 +392,7 @@ const definitionPreview = {
   previewHash: 'hash',
 }
 const answers = new Map<string, unknown>([
+  ...lifecycleAnswers,
   ['getMemberSession', session],
   ['renewMemberSession', session],
   [
@@ -487,6 +518,13 @@ const answers = new Map<string, unknown>([
   ],
   ['getProjectDefinitionRelease', { revision: 3, configuration }],
   ['listProjectMembers', { items: members }],
+  ['listSavedViews', { items: [savedView] }],
+  ['getSavedView', savedView],
+  ['createSavedView', savedView],
+  [
+    'updateSavedView',
+    { ...savedView, name: 'All stories', revision: 'c'.repeat(64) },
+  ],
   [
     'queryRecords',
     {
@@ -510,6 +548,15 @@ const answers = new Map<string, unknown>([
         },
       ],
       total: 1,
+    },
+  ],
+  [
+    'groupRecords',
+    {
+      configRevision: 1,
+      total: 1,
+      unreadable: 0,
+      groups: [{ key: 'web', count: 1 }],
     },
   ],
   ['listRecordCapabilities', { configRevision: 1, items: [capability] }],
@@ -569,10 +616,14 @@ function serve() {
         item.path
           .replace('{spaceId}', 'design')
           .replace('{projectId}', 'apollo')
+          .replace('{viewId}', savedView.id)
           .replace('{recordId}', recordId)
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
-          .replace('{memberId}', 'maya')
+          .replace(
+            '{memberId}',
+            item.path.endsWith('/followers/{memberId}') ? 'me' : 'maya',
+          )
           .replace('{connectionId}', connectionId)
           .replace('{sessionId}', sessionId)
           .replace('{definitionRevision}', '3')
@@ -588,7 +639,12 @@ function serve() {
     if (!found) throw Error('Not in the contract: ' + path)
     const [id, { operation }] = found
     const headers = new Headers(init.headers)
-    const schema = operation.requestBody?.content['application/json'].schema
+    const request = operation.requestBody
+    const definition =
+      request && '$ref' in request
+        ? requestBodies[request.$ref.replace('#/components/requestBodies/', '')]
+        : request
+    const schema = definition?.content['application/json'].schema
     const body =
       typeof init.body === 'string'
         ? (JSON.parse(init.body) as Record<string, unknown>)
@@ -642,25 +698,28 @@ function serve() {
               ]
             : id === 'deleteProject' || id === 'voidWorkTimeEntry'
               ? [['revision', '2']]
-              : id === 'listProjectDefinitionReleases' ||
-                  id === 'getProjectWorkflowUpgrade'
-                ? [['limit', '1']]
-                : id === 'workTimeSummary'
-                  ? [['groupBy', 'member']]
-                  : id === 'listRecordLinks'
-                    ? [
-                        ['limit', '50'],
-                        ['cursor', 'a+b'],
-                      ]
-                    : id === 'listRecordComments' || id === 'listRecordHistory'
-                      ? [['cursor', 'a+b']]
-                      : id === 'listMyWork'
-                        ? [
-                            ['limit', '50'],
-                            ['sort', 'dueDate'],
-                            ['includeCompleted', 'false'],
-                          ]
-                        : [],
+              : id === 'deleteSavedView'
+                ? [['revision', savedView.lifecycleRevision]]
+                : id === 'listProjectDefinitionReleases' ||
+                    id === 'getProjectWorkflowUpgrade'
+                  ? [['limit', '1']]
+                  : id === 'workTimeSummary'
+                    ? [['groupBy', 'member']]
+                    : id === 'listRecordLinks'
+                      ? [
+                          ['limit', '50'],
+                          ['cursor', 'a+b'],
+                        ]
+                      : id === 'listRecordComments' ||
+                          id === 'listRecordHistory'
+                        ? [['cursor', 'a+b']]
+                        : id === 'listMyWork'
+                          ? [
+                              ['limit', '50'],
+                              ['sort', 'dueDate'],
+                              ['includeCompleted', 'false'],
+                            ]
+                          : lifecycleRequest(id, init, body),
     )
     seen.push(id)
     const answer =
@@ -700,7 +759,9 @@ function createApi() {
     ...connectPlaces(token),
     ...connectPreferences(token),
     ...connectRecordList(token),
+    ...connectSavedViews(token),
     ...connectRecords(token),
+    ...connectLifecycle(token),
     ...connectRecycleBin(token),
     ...connectSearch(token),
     ...connectSecurity(token),
@@ -892,6 +953,7 @@ it('sends every listed operation as the contract describes it', async () => {
     relations,
   })
   const place = { projectId: 'apollo', recordId }
+  await exerciseLifecycle(api, signal)
   expect(await api.listLinks(place, 'a+b', signal)).toEqual({
     items: [linkedItem],
     nextCursor: 'more',
@@ -912,6 +974,22 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.setProjectMember(inProject, { role: 'editor' })).toEqual(
     members[0],
   )
+  expect(await api.createSavedView('apollo', viewInput)).toEqual(savedView)
+  expect(await api.listSavedViews('apollo', signal)).toEqual([savedView])
+  expect(await api.getSavedView('apollo', savedView.id, signal)).toEqual(
+    savedView,
+  )
+  const updated = await api.updateSavedView('apollo', savedView.id, {
+    ...viewInput,
+    name: 'All stories',
+    revision: savedView.revision,
+  })
+  expect(updated).toEqual({
+    ...savedView,
+    name: 'All stories',
+    revision: 'c'.repeat(64),
+  })
+  await api.deleteSavedView('apollo', savedView.id, savedView.lifecycleRevision)
   const list = await api.queryRecords(
     'apollo',
     {
@@ -943,6 +1021,27 @@ it('sends every listed operation as the contract describes it', async () => {
     total: 1,
   })
   expect(
+    await api.groupRecords(
+      'apollo',
+      {
+        query: { typeIds: ['story'] },
+        groupBy: { fieldId: 'area' },
+      },
+      signal,
+    ),
+  ).toEqual({
+    configRevision: 1,
+    total: 1,
+    unreadable: 0,
+    groups: [{ key: 'web', count: 1 }],
+  })
+  await expect(
+    api.rankRecords('apollo', {
+      recordIds: [recordId],
+      placement: { beforeId: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e91' },
+    }),
+  ).resolves.toBeUndefined()
+  expect(
     await api.listRecordCapabilities('apollo', [recordId], signal),
   ).toEqual({
     configRevision: 1,
@@ -960,6 +1059,7 @@ it('sends every listed operation as the contract describes it', async () => {
     values: record.values,
   })
   const form = await api.readRecordForm(place, signal)
+  expect(form.recordRevision).toBe(record.revision)
   expect(form.fields.map(({ id }) => id)).toEqual(
     recordForm.fields.map(({ id }) => id),
   )

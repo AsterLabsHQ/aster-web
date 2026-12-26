@@ -8,7 +8,25 @@ import {
 
 const id = z.string().check(z.regex(/^(?!\.+$)[a-zA-Z0-9_.-]{1,128}$/))
 const recordId = z.optional(z.uuidv7())
-const drawer = z.strictObject({ record: recordId })
+const drawer = z.strictObject({
+  record: recordId,
+  all: z.optional(z.literal('1')),
+})
+const quickFilterIds = z.string().check(
+  z.maxLength(1289),
+  z.refine((text) => {
+    const ids = text.split(',')
+    return (
+      ids.length <= 10 &&
+      new Set(ids).size === ids.length &&
+      ids.every((value) => id.safeParse(value).success)
+    )
+  }),
+)
+const saved = z.strictObject({
+  record: recordId,
+  quickFilterIds: z.optional(quickFilterIds),
+})
 const place = z.strictObject({
   spaceId: z.optional(id),
   projectId: z.optional(id),
@@ -21,7 +39,8 @@ const empty = z.strictObject({})
 // The addresses that say more than which page they show.
 const searches = [
   [/^\/settings\/?$/, section],
-  [/^\/s\/[^/]+\/p\/[^/]+\/[mv]\/[^/]+\/?$/, drawer],
+  [/^\/s\/[^/]+\/p\/[^/]+\/m\/[^/]+\/?$/, drawer],
+  [/^\/s\/[^/]+\/p\/[^/]+\/v\/[^/]+\/?$/, saved],
   [/^\/s\/[^/]+\/p\/[^/]+\/settings\/?$/, section],
 ] as const
 
@@ -43,6 +62,7 @@ export function providerReturn({
     }
 }
 export const validateDrawer = (value: unknown) => drawer.parse(value)
+export const validateView = (value: unknown) => saved.parse(value)
 export const validateSection = (value: unknown) => section.parse(value)
 export const validPlace = (params: unknown) => place.safeParse(params).success
 export const validateEmpty = (value: unknown) => empty.parse(value)

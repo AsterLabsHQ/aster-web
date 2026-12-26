@@ -15,6 +15,11 @@ export type Variables = {
   optionName: { name: string }
   optionRemove: { name: string }
   typeFields: { count: number }
+  typeReasonCount: { count: number }
+  typeReasonsEdit: { type: string }
+  typeReasonNumber: { number: number }
+  typeReasonNames: { most: number }
+  typeReasonLimit: { most: number }
   itemPageEdit: { type: string }
   itemPageShows: { count: number }
   pageTabNumber: { number: number }

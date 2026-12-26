@@ -15,6 +15,8 @@ import type {
 } from '@aster/ui'
 import type { PersonChoice, ViewField, ViewQuery } from '@aster/view-query'
 import type { ComponentProps, ReactNode } from 'react'
+import type { ViewSchedule } from './records/view-types'
+import type { RecordPlacement } from './record/api'
 
 export type WorkItemType = ComponentProps<typeof TypeIcon>['type']
 
@@ -69,6 +71,8 @@ export type WorkItem = {
   readonly type: WorkItemType
   readonly title: string
   readonly status: string
+  readonly frozen?: boolean
+  readonly terminated?: boolean
   readonly values: ReadonlyMap<string, WorkItemValue>
   // This person may not change it.
   readonly readOnly?: boolean | undefined
@@ -139,6 +143,10 @@ export type WorkItemSchema = {
 
 // The answer to one query, in the order of the server. The table and the Gantt chart share it.
 export type WorkItemRows = {
+  readonly sorted?: boolean
+  readonly onRank?:
+    | ((selection: GridSelection, placement: RecordPlacement) => Promise<void>)
+    | undefined
   readonly key: string
   readonly revision: string | number
   readonly rowCount: number
@@ -158,6 +166,9 @@ export type WorkItemRows = {
 
 export type WorkItemGroup = {
   readonly id: string
+  readonly value?: string | undefined
+  readonly hue?: WorkItemStatus['hue'] | undefined
+  readonly addable?: boolean
   // The items in it have no value in the field.
   readonly blank: boolean
   readonly title: string
@@ -166,6 +177,16 @@ export type WorkItemGroup = {
 
 export type WorkItemBoard = {
   readonly key: string
+  readonly revision?: string | number
+  readonly itemCount?: number
+  readonly sorted?: boolean
+  readonly readOnly?: boolean
+  readonly selectionLimit?: { readonly count: number; readonly reason: string }
+  readonly addsCard?: (
+    id: string,
+    destination: string,
+    source: string,
+  ) => boolean
   readonly field: string
   readonly laneField?: string | undefined
   readonly columns: readonly WorkItemGroup[]
@@ -183,11 +204,13 @@ export type WorkItemBoard = {
   ) => Promise<readonly string[]>
   readonly locate: (
     id: string,
+    preferred?: BoardList,
   ) => (BoardList & { readonly index: number }) | undefined
   readonly onRangeChange: (list: BoardList, start: number, end: number) => void
   readonly targets: (
     ids: readonly string[],
     signal: SearchSignal,
+    from?: ReadonlyMap<string, BoardList>,
   ) => Promise<BoardTargets>
   readonly onMove: (
     move: BoardMove,
@@ -245,17 +268,23 @@ export type WorkItemDetail = {
 // The answered items of the days that a person looks at. The caller loads them when the days change.
 export type WorkItemDays = {
   readonly items: readonly WorkItem[]
+  readonly calendar?: ViewSchedule['calendar']
   readonly loading: boolean
   readonly onRangeChange: (first: CalendarDate, last: CalendarDate) => void
 }
 
 // What a new item gets from the place where a person asked for it.
+export type WorkItemPreset = {
+  readonly id: string
+  readonly value: WorkItemValue | undefined
+}
+
 export type WorkItemStart = Partial<BoardList> & {
   readonly day?: CalendarDate | undefined
 }
 
-// Each one has its entry in `view-list.tsx`.
-export type WorkItemView = 'table' | 'gantt' | 'board' | 'calendar'
+// Each one has its entry in `view-looks.ts`.
+export type WorkItemView = NonNullable<ViewSchedule['layout']> | 'board'
 
 // The server took some of the changes before it refused the next ones.
 export type WorkItemRefusal = {

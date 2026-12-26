@@ -115,7 +115,7 @@ type ViewQuery = {
 Member ids never start with `@`. The people picker reserves `@me` for "Me".
 Keep `people.search` stable for one source because replacing the function cancels the request, clears its matches and searches the new source with the same query.
 
-A `ViewQuery` is plain JSON, so a saved view stores it as it is.
+A `ViewQuery` is plain JSON for the editor. The project stores criteria in the vocabulary of the records API. Panel row and group IDs only keep focus and edits attached to the right row.
 
 | Field   | Operators, the first is the default                                                   |
 | ------- | ------------------------------------------------------------------------------------- |
@@ -130,6 +130,16 @@ A `ViewQuery` is plain JSON, so a saved view stores it as it is.
 - "is not", "≠", "is none of" and "does not contain" also match items whose value is empty. Excluding "Done" must not hide items without a status.
 - Changing the operator keeps the value when it still fits. Changing the field clears it, unless the new field has the same kind and the value is text, a number or a date.
 - Pure functions add, replace, remove and count conditions, tell whether one is complete, and turn a draft into the filter for the caller: unfinished conditions and then empty groups are left out.
+
+## Saved project lists
+
+The [project list](work-items.md#the-list-of-a-project) owns its saved state. `records/view.ts` opens a view into the query, the layout, its calendar fields and the available quick filters. It uses the same translation in `records/question.ts` for saving and for querying. The toolbar does not own a copy of the server settings. Reset reads the last accepted version. Changing the IDs of editor rows or the spelling of an equivalent number leaves a view clean.
+
+- **Opening a view** sends its ID. A saved search, filter and order apply once, including criteria the server kept private. The address can also select named quick filters. Every selected filter must match. The selections stay personal and never become saved criteria.
+- **Editing a filter or search** replaces it in the preview. The server intersects extra filters with the stored view, so this request leaves out the view ID and supplies the draft criteria and the selected quick filters together. An explicit order can override a saved order directly. The calendar adds its visible dates to the question only.
+- **Conditions set elsewhere** appear as a single removable chip when any part of the expression cannot be edited faithfully. Examples include a third level of groups, a predicate on an unsupported property and a bare inequality that excludes empty values. Removing the chip removes that whole condition. Until then a new condition narrows it. Saving retains the original expression or asks the server to keep it. Protected criteria always stay on the server while the chip remains. A copy can only include criteria the page can reproduce.
+- **Fixed lists** keep their membership and base criteria on the server. Any additional conditions apply within that list. The page cannot overwrite or copy the fixed selection.
+- **Writing** uses the settings revision. A rename or layout change can keep the stored criteria, including their protected parts. Replacing criteria needs the corresponding permission and an explicit request. A refused save keeps the draft for comparison with the new revision.
 
 ## The toolbar
 
@@ -154,7 +164,7 @@ type ViewToolbarProps = {
 ```
 
 - **One row,** 44 px high and never wrapped: Filter, Sort, Group, the chips, then the search field and `trailing` at the end.
-- **Buttons** are `sm` ghost buttons with an icon. An active one has the `selected` fill and shows its count. Group is there only if a field can be grouped. Filter counts conditions only. Groups still use a place in the limit. Below 720 px of toolbar width they show only the icon and the count, with a tooltip.
+- **Buttons** are `sm` ghost buttons with an icon. An active one has the `selected` fill and shows its count. Group is there only if a field can be grouped. Filter counts conditions only. Groups still use a place in the limit. Below 720 px of available toolbar width after trailing controls they show only the icon and the count, with a tooltip.
 - **Search** is a field of 200 px. Below 720 px it is an icon button. A press turns it into the field, which takes the room of the chips until the focus leaves it while it is empty. The text filters by title and key. The X clears it by pointer. `Escape` clears it, and a second `Escape` leaves it.
 - **Busy.** While results load, a spinner replaces the icon of the Filter button after 300 ms. Nothing moves and nothing is disabled.
 - **Keyboard.** An APG `toolbar` with one tab stop from Filter to the search field. Arrow keys, `Home` and `End` move inside it. Inside the search field they move the caret, and `ArrowLeft` at its start goes back to the control before it. `trailing` is beside the toolbar and keeps its own keys.
@@ -206,6 +216,7 @@ One press never opens two popups. While a filter, a sort or a grouping is empty,
 - **Sort panel.** A popover of 400 px with up to 3 rows: a grip, the field, the direction and a remove button. The first row decides first. A field can be used once.
 - **The direction** is worded for the kind of field: "A → Z", "1 → 9", "Earliest first", or "First to last" for options in their own order.
 - **Group panel.** The same with up to 3 levels and without a direction. The order of the groups follows the field.
+- **A single group.** A caller whose server counts one field at a time passes `singleGroup`. The panel then holds one field and its remove button. `groupHint` stands below it, for example when a view cannot keep the grouping.
 - **Both panels** start with the field list while they are empty. Only rows with a field reach the caller. At three rows, Add is disabled and the panel explains the limit. An unknown field appears in `destructive-text` and can only be removed.
 - **`ReorderList`** in `@aster/ui` holds the rows. Drag the grip, open its move menu, or focus it and use `ArrowUp` and `ArrowDown`. The dragged row follows the pointer, and the others make room with `transition-transform` in `duration-base`. `Escape` cancels a drag. The list scrolls at its edges. A move is announced, such as "Due date, position 1 of 3". Reduced motion moves the rows without a transition.
 - **A click on a column header** replaces the whole sort, and the toolbar shows it. The caller wires this.
