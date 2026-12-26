@@ -50,6 +50,7 @@ function ConclusionRow({
     <div className="flex w-full min-w-0 items-center gap-2">
       <div className="w-full min-w-0">
         <Input
+          size="md"
           label={t('optionName', { name })}
           labelHidden
           value={item.name}
