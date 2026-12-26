@@ -39,10 +39,16 @@ function Values() {
   const t = useMessages()
   return (
     <>
-      <FormValue label={t('optionNumber', { number: 1 })} emptyText="–">
+      <FormValue
+        label={t('optionNumber', { number: 1 })}
+        emptyText={t('gridBlank')}
+      >
         {t('fieldOptions')}
       </FormValue>
-      <FormValue label={t('optionNumber', { number: 2 })} emptyText="–">
+      <FormValue
+        label={t('optionNumber', { number: 2 })}
+        emptyText={t('gridBlank')}
+      >
         {undefined}
       </FormValue>
     </>
@@ -94,7 +100,7 @@ export const ReadOnly: StoryObj<typeof meta> = {
     ).toHaveTextContent('Options')
     await expect(
       canvas.getByRole('group', { name: 'Option 2' }),
-    ).toHaveTextContent('–')
+    ).toHaveTextContent('None')
     await expect(canvas.queryByRole('textbox')).toBeNull()
   },
 }
