@@ -666,6 +666,7 @@ const defaults = {
   'flex-col': 'flex-direction:column',
   'flex-col-reverse': 'flex-direction:column-reverse',
   'flex-wrap': 'flex-wrap:wrap',
+  'overflow-visible': 'overflow:visible',
   'items-center': 'align-items:center',
   'items-start': 'align-items:flex-start',
   'self-stretch': 'align-self:stretch',
