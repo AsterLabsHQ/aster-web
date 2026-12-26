@@ -13,6 +13,7 @@ import {
   areas,
   languages,
   misplaced,
+  textArea,
   textFolders,
   wrongJoins,
   valuesOf,
@@ -116,6 +117,10 @@ const privateProps = new Map([
 ])
 // Props that take one of a few values, which nobody reads.
 const closedProps = new Map([
+  [
+    'domains/identity/src/security/page.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
   ['packages/ui/src/ordered-list.tsx', { 'IconButton.icon': ['X'] }],
   ['packages/ui/src/calendar-bar.tsx', { 'TypeIcon.size': ['sm'] }],
   [
@@ -394,6 +399,8 @@ const shownKeys = new Set('label text detail description'.split(' '))
 const codeNames = new Map([
   ['domains/spaces/src/sidebar.tsx', ['ancestor']],
   ['apps/web/src/work.tsx', ['ready']],
+  ['apps/web/src/personal.tsx', ['personal']],
+  ['domains/identity/src/security/page.tsx', ['Link', 'CircleCheck']],
   ['domains/identity/src/directory/page.tsx', ['gray', 'red', 'yellow']],
   ['domains/spaces/src/pages.tsx', ['ready']],
   ['domains/work-items/src/item-views.tsx', ['table']],
@@ -450,10 +457,7 @@ function literals(file, text) {
     local,
   } = bindings
   const translations = new Map([
-    [
-      '@aster/i18n/' + (story ? 'stories' : file.split('/')[1]),
-      ['useMessages'],
-    ],
+    ['@aster/i18n/' + (story ? 'stories' : textArea(file)), ['useMessages']],
   ])
   if (file.startsWith('apps/web/src/'))
     translations.set('./title', ['usePageTitle'])
@@ -1148,7 +1152,8 @@ assert.deepEqual(
 )
 const used = new Map()
 for (const file of inputs) {
-  const [root, part, , layer] = file.split('/')
+  const [root, , , layer] = file.split('/')
+  const part = textArea(file)
   // The layers without a screen say nothing.
   if (
     (root === 'domains' && !['data', 'model'].includes(layer)) ||
@@ -1156,6 +1161,16 @@ for (const file of inputs) {
   )
     used.set(part, words(file).union(used.get(part) ?? new Set()))
 }
+assert.deepEqual(
+  misplaced(
+    (area) => (area === 'shared' ? { word: '' } : {}),
+    new Map([
+      ['identity', new Set(['word'])],
+      ['identity-settings', new Set(['word'])],
+    ]),
+  ),
+  ['shared/word'],
+)
 const textsOf = (area) => json('packages/i18n/src/texts/' + area + '/en.json')
 assert.deepEqual(
   misplaced(

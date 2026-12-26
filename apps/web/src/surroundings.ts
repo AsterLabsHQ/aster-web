@@ -1,7 +1,7 @@
 import type { Places, Workspace } from '@aster/spaces'
 import { createContext, useContext } from 'react'
 import type { AppLinks } from './addresses'
-import type { Api, ProjectType } from './composition'
+import type { Access, Api, ProjectType } from './composition'
 
 // A project with its types, as the pages of its items need them.
 export type Project = Workspace<ProjectType>
@@ -12,6 +12,9 @@ export type Surroundings = {
   }
   readonly api: Api
   readonly me: string
+  readonly login: string | undefined
+  readonly changePassword: Access['changePassword']
+  readonly signInError: string | undefined
   readonly tenantAdmin: boolean
 }
 

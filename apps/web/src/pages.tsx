@@ -60,6 +60,10 @@ const List = later(async () => (await import('./list')).ListRoute)
 // the rail are in `rail.tsx`, those of the sidebar in `space-menu.tsx`.
 const pages: { readonly [At in Address]: PageAt<At> } = {
   '/': { Page: SpacesRoute, rail: { entry: 'spaces' } },
+  '/settings': {
+    Page: later(async () => (await import('./personal')).PersonalRoute),
+    rail: { entry: 'account' },
+  },
   '/inbox': {
     // The rail shows only how many messages wait.
     Page: later(async () => (await import('./inbox')).InboxRoute),

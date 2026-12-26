@@ -422,7 +422,36 @@ try {
     createdAt: moment,
     latestAt: moment,
   }
+  const connectionId = randomUUID()
   const places = {
+    '/open/v1/me/notification-preferences': {
+      revision: 0,
+      mutedKinds: [],
+      mutedProjectIds: [],
+      email: { mode: 'off', kinds: [], timeZone: 'UTC', dailyHour: 9 },
+    },
+    '/open/v1/me/sessions': {
+      items: [true, false].map((current) => ({
+        id: randomUUID(),
+        method: 'password',
+        current,
+        signedInAt: moment,
+        expiresAt: new Date(Date.now() + 8 * 3_600_000).toISOString(),
+      })),
+    },
+    '/open/v1/me/identity-links': {
+      items: [
+        { connectionId, connectionName: mark('brand'), linkedAt: moment },
+      ],
+    },
+    '/open/v1/auth/methods': {
+      password: true,
+      tenantName: mark('brand'),
+      connections: [
+        { id: connectionId, name: mark('brand') },
+        { id: randomUUID(), name: mark('project') },
+      ],
+    },
     '/open/v1/tenant/members': {
       items: [
         {
@@ -1080,8 +1109,10 @@ try {
                 name: mark('brand'),
                 login: 'maya.patel',
                 tenantAdmin: true,
-                expiresAt: '2027-01-01T00:00:00Z',
-                renewableUntil: '2027-01-07T00:00:00Z',
+                expiresAt: new Date(Date.now() + 8 * 3_600_000).toISOString(),
+                renewableUntil: new Date(
+                  Date.now() + 7 * 86_400_000,
+                ).toISOString(),
                 csrfToken: 'token',
               }
             : { code: 'unauthenticated', message: '' },
@@ -1221,6 +1252,7 @@ try {
 
   const routes = {
     '/member/': ['/', 'shellSpaces'],
+    '/member/settings': ['/settings', 'personalSettings'],
     '/member/inbox': ['/inbox', 'inbox'],
     '/member/my-work': ['/my-work', 'shellWork'],
     '/member/members': ['/members', 'directory'],
@@ -1433,6 +1465,11 @@ try {
           .waitFor()
       } else if (keys.includes('inbox')) {
         await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
+      } else if (keys.includes('personalSettings')) {
+        await page
+          .getByRole('switch', { name: mark('preferenceAssigned') })
+          .waitFor()
+        await page.getByRole('radiogroup').waitFor()
       } else if (keys.includes('shellWork')) {
         await myWorkStates()
       } else if (path.endsWith('/test/settings')) {
@@ -1505,7 +1542,34 @@ try {
     await page.getByRole('menu').waitFor()
     await check('account menu')
     await page
-      .getByRole('menuitem', { name: mark('passwordChangeTitle'), exact: true })
+      .getByRole('menuitem', { name: mark('personalSettings'), exact: true })
+      .click()
+    await page
+      .getByRole('switch', { name: mark('preferenceAssigned') })
+      .waitFor()
+    await page.getByRole('link', { name: mark('personalAppearance') }).click()
+    await page.getByRole('switch', { name: mark('dark') }).waitFor()
+    await check('personal appearance')
+    await page.getByRole('link', { name: mark('personalSecurity') }).click()
+    await page.getByRole('list', { name: mark('devicesTitle') }).waitFor()
+    await page.getByRole('list', { name: mark('methodsTitle') }).waitFor()
+    await check('personal security')
+    for (const [button, title] of [
+      ['deviceEndLabel', 'deviceEndQuestion'],
+      ['deviceEndOthers', 'devicesEndQuestion'],
+      ['methodDisconnectLabel', 'methodDisconnectQuestion'],
+    ]) {
+      await page
+        .getByRole('button', { name: mark(button), exact: true })
+        .click()
+      const confirmation = page.getByRole('alertdialog', { name: mark(title) })
+      await confirmation.waitFor()
+      await check(title)
+      await page.keyboard.press('Escape')
+      await confirmation.waitFor({ state: 'hidden' })
+    }
+    await page
+      .getByRole('button', { name: mark('passwordChangeTitle'), exact: true })
       .click()
     const passwordDialog = page.getByRole('dialog')
     await passwordDialog.waitFor()
@@ -1521,6 +1585,7 @@ try {
     await check('personal password')
     await page.keyboard.press('Escape')
     await passwordDialog.waitFor({ state: 'hidden' })
+    await visit('/s/demo')
     await page
       .getByRole('button', { name: mark('projectNew'), exact: true })
       .click()

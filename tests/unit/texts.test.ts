@@ -55,6 +55,13 @@ it('brings each group in the language of its own page', async () => {
   expect(en.instance.t('inboxUnread')).toBe('Unread')
   expect(zh.instance.t('inboxUnread')).toBe('未读')
   expect(en.instance.exists('sections')).toBe(false)
+  expect(en.instance.exists('deviceThis')).toBe(false)
+  await zh.later.get('account')?.()?.arriving
+  expect(zh.instance.exists('deviceThis')).toBe(true)
+  expect(zh.instance.exists('preferenceAddress')).toBe(true)
+  expect(en.instance.exists('preferenceAddress')).toBe(false)
+  await en.later.get('account')?.()?.arriving
+  expect(en.instance.t('deviceThis')).toBe('This device')
   await zh.later.get('settings')?.()?.arriving
   expect(zh.instance.t('sections')).toBe('设置分区')
   expect(en.instance.exists('sections')).toBe(false)

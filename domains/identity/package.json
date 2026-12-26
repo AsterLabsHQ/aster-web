@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./password": "./src/change-password-dialog.tsx",
-    "./directory": "./src/directory/index.ts"
+    "./directory": "./src/directory/index.ts",
+    "./security": "./src/security/index.ts",
+    "./renewal": "./src/renewal.ts"
   },
   "dependencies": {
     "@aster/i18n": "workspace:*",

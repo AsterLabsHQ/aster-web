@@ -3,6 +3,8 @@ import { addTexts, createMessages, type Locale, type Plain } from './catalog'
 import { loadTexts } from './index'
 import type * as identity from './texts/identity'
 import type * as inbox from './texts/inbox'
+import type * as identitySettings from './texts/identity-settings'
+import type * as inboxPreferences from './texts/inbox-preferences'
 import type * as projectSettings from './texts/project-settings'
 import type * as search from './texts/search'
 import type * as shared from './texts/shared'
@@ -105,6 +107,8 @@ type StoryVariables = {
 }
 type Product = identity.Variables &
   inbox.Variables &
+  identitySettings.Variables &
+  inboxPreferences.Variables &
   projectSettings.Variables &
   search.Variables &
   shared.Variables &
@@ -114,6 +118,8 @@ type Product = identity.Variables &
 export type Message =
   | identity.Message
   | inbox.Message
+  | identitySettings.Message
+  | inboxPreferences.Message
   | projectSettings.Message
   | search.Message
   | shared.Message

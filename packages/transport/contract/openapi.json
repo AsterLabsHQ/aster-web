@@ -212,6 +212,45 @@
         }
       }
     },
+    "/open/v1/auth/methods": {
+      "get": {
+        "operationId": "getSignInMethods",
+        "tags": ["Member Identity"],
+        "summary": "Discover the browser sign-in methods enabled by this deployment",
+        "security": [],
+        "description": "401 unauthenticated means that the address belongs to no organization.",
+        "responses": {
+          "200": {
+            "description": "The available sign-in methods.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["password", "tenantName", "connections"],
+                  "properties": {
+                    "password": {
+                      "type": "boolean",
+                      "description": "Whether members can use a password. Owners always can."
+                    },
+                    "tenantName": {
+                      "type": "string",
+                      "description": "The name of the organization at this address, for the sign-in page."
+                    },
+                    "connections": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SignInConnection"
+                      },
+                      "description": "The active sign-in services of the organization. A browser opens startConnectionSignIn for one of them."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/open/v1/auth/session": {
       "get": {
         "operationId": "getMemberSession",
@@ -304,6 +343,35 @@
         ],
         "responses": {
           "204": { "description": "Browser session cleared." },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/auth/session:renew": {
+      "post": {
+        "operationId": "renewMemberSession",
+        "tags": ["Member Identity"],
+        "summary": "Extend the current member session",
+        "description": "Moves expiresAt to eight hours from now, but not past renewableUntil, seven days after the password was checked. Call it while the member is active, for example when less than half of the time is left. The cookie value and the CSRF token stay the same, so that several tabs can renew at once and requests in flight stay valid. The account session that issued this session is extended with it. A session that ended through sign-out, a password change, removal of the member or expiry returns 401 unauthenticated and cannot be renewed.",
+        "security": [{ "memberSessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": { "type": "string", "minLength": 1 },
+            "required": true,
+            "description": "The csrfToken of the current session. A renewal keeps it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The extended session, with the same CSRF token.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MemberSession" }
+              }
+            }
+          },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -455,6 +523,221 @@
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/me/sessions": {
+      "get": {
+        "operationId": "listOwnSessions",
+        "tags": ["Member Identity"],
+        "summary": "List where the caller is signed in",
+        "description": "The active browser sessions of the caller in this organization, the current one first, then the newest.",
+        "security": [{ "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The active sessions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "method",
+                          "signedInAt",
+                          "expiresAt",
+                          "current"
+                        ],
+                        "properties": {
+                          "id": { "type": "string", "format": "uuid" },
+                          "method": {
+                            "type": "string",
+                            "description": "How the person signed in: password or password_setup. More values can follow."
+                          },
+                          "signedInAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "expiresAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "current": {
+                            "type": "boolean",
+                            "description": "Whether this request came from the session."
+                          }
+                        }
+                      },
+                      "maxItems": 100
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/me/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "endOwnSession",
+        "tags": ["Member Identity"],
+        "summary": "Sign the caller out in one other place",
+        "description": "Also ends the account session that opened it, together with everything that this account session opened. 404 member_session_not_found means that the session does not exist or already ended. 409 current_member_session means that the caller has to use logoutMemberSession for the current session.",
+        "security": [{ "memberSessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          },
+          { "$ref": "#/components/parameters/SessionCSRF" }
+        ],
+        "responses": {
+          "204": { "description": "The session ended." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/me/sessions:end-others": {
+      "post": {
+        "operationId": "endOtherOwnSessions",
+        "tags": ["Member Identity"],
+        "summary": "Sign the caller out everywhere except here",
+        "description": "Also ends the account sessions that opened the other sessions. The current session stays.",
+        "security": [{ "memberSessionCookie": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/SessionCSRF" }],
+        "responses": {
+          "204": { "description": "The other sessions ended." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/me/identity-links": {
+      "get": {
+        "operationId": "listOwnIdentityLinks",
+        "tags": ["Member Identity"],
+        "summary": "List the sign-in services linked to the caller",
+        "security": [{ "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The linked services.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "connectionId",
+                          "connectionName",
+                          "linkedAt"
+                        ],
+                        "properties": {
+                          "connectionId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "connectionName": { "type": "string" },
+                          "linkedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "startOwnIdentityLink",
+        "tags": ["Member Identity"],
+        "summary": "Link a sign-in service to the caller",
+        "description": "The caller then signs in to the service at the returned address. 409 identity_provider_unavailable means that the service did not answer.",
+        "security": [{ "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["connectionId"],
+                "properties": {
+                  "connectionId": { "type": "string", "format": "uuid" }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [{ "$ref": "#/components/parameters/SessionCSRF" }],
+        "responses": {
+          "200": {
+            "description": "The address to open.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ConnectionStart" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/me/identity-links/{connectionId}": {
+      "delete": {
+        "operationId": "removeOwnIdentityLink",
+        "tags": ["Member Identity"],
+        "summary": "Remove a sign-in service from the caller",
+        "description": "Ends the sessions that the service opened. 409 last_sign_in_method means that the caller has no password.",
+        "security": [{ "memberSessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          },
+          { "$ref": "#/components/parameters/SessionCSRF" }
+        ],
+        "responses": {
+          "204": { "description": "The link was removed." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
@@ -1528,6 +1811,63 @@
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/me/notification-preferences": {
+      "get": {
+        "operationId": "getMemberNotificationPreferences",
+        "tags": ["Member Identity"],
+        "summary": "Read the current member's notification preferences",
+        "description": "Nothing is muted and no mail is sent before the first change.",
+        "responses": {
+          "200": {
+            "description": "The muted kinds and projects and the e-mail settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updateMemberNotificationPreferences",
+        "tags": ["Member Identity"],
+        "summary": "Replace the current member's notification preferences",
+        "description": "Mutes later inbox notifications. Earlier ones stay in the inbox. Mentions, space access reviews and questions of agents are always delivered. A muted notification sends no mail either. A mail is sent only while the member can still read the notification, at most 100 a day.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberNotificationPreferences"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved preferences with their new revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -4153,6 +4493,14 @@
         "maxLength": 254,
         "description": "Managed login. The server trims and lowercases the value. It starts with an ASCII letter and contains ASCII letters, digits, periods, underscores, plus signs or hyphens."
       },
+      "SignInConnection": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" }
+        }
+      },
       "MemberSession": {
         "type": "object",
         "required": [
@@ -4215,6 +4563,18 @@
             "readOnly": true
           },
           "url": { "type": "string", "format": "uri" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ConnectionStart": {
+        "type": "object",
+        "required": ["url", "expiresAt"],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Open this address in the same browser.",
+            "format": "uri"
+          },
           "expiresAt": { "type": "string", "format": "date-time" }
         }
       },
@@ -12791,6 +13151,158 @@
         "allOf": [
           { "$ref": "#/components/schemas/MemberWorkItemNotificationActions" }
         ]
+      },
+      "MemberNotificationPreferences": {
+        "type": "object",
+        "required": ["revision", "mutedKinds", "mutedProjectIds", "email"],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "description": "0 before the first change.",
+            "format": "int64",
+            "minimum": 0
+          },
+          "mutedKinds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MutableNotificationKind" },
+            "uniqueItems": true
+          },
+          "mutedProjectIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 200,
+            "uniqueItems": true
+          },
+          "email": {
+            "$ref": "#/components/schemas/EmailNotificationPreferences"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MutableNotificationKind": {
+        "type": "string",
+        "enum": [
+          "space_access_result",
+          "automation_work_item",
+          "followed_work_item",
+          "metric_digest",
+          "review_issue",
+          "record_import_completed",
+          "node_consent_revoked",
+          "agent_completed",
+          "agent_failed",
+          "work_item_assigned",
+          "work_item_node_assigned",
+          "work_item_due"
+        ]
+      },
+      "EmailNotificationPreferences": {
+        "type": "object",
+        "required": ["mode", "kinds", "timeZone", "dailyHour"],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["off", "instant", "daily"],
+            "description": "instant sends a notification that is still unread after two minutes. daily sends one mail with the unread notifications since the last one. Both start with the notifications that arrive after the change."
+          },
+          "kinds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EmailNotificationKind" },
+            "description": "Empty for every kind that is not muted.",
+            "maxItems": 50,
+            "uniqueItems": true
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name, for the daily mail.",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "dailyHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+          "address": {
+            "type": "string",
+            "description": "The verified address of the account, masked. Absent when there is none; no mail is sent then."
+          }
+        },
+        "additionalProperties": false
+      },
+      "EmailNotificationKind": {
+        "type": "string",
+        "enum": [
+          "space_access_review",
+          "space_access_result",
+          "automation_work_item",
+          "followed_work_item",
+          "comment_mention",
+          "metric_digest",
+          "review_issue",
+          "record_import_completed",
+          "node_consent_revoked",
+          "agent_question",
+          "agent_completed",
+          "agent_failed",
+          "work_item_assigned",
+          "work_item_node_assigned",
+          "work_item_due"
+        ]
+      },
+      "UpdateMemberNotificationPreferences": {
+        "type": "object",
+        "required": ["expectedRevision", "mutedKinds", "mutedProjectIds"],
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "mutedKinds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MutableNotificationKind" },
+            "uniqueItems": true
+          },
+          "mutedProjectIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 200,
+            "uniqueItems": true
+          },
+          "email": {
+            "$ref": "#/components/schemas/UpdateEmailNotificationPreferences",
+            "description": "An absent object keeps the stored settings."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateEmailNotificationPreferences": {
+        "type": "object",
+        "required": ["mode"],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["off", "instant", "daily"],
+            "description": "instant sends a notification that is still unread after two minutes. daily sends one mail with the unread notifications since the last one. Both start with the notifications that arrive after the change."
+          },
+          "kinds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EmailNotificationKind" },
+            "description": "Empty for every kind that is not muted.",
+            "maxItems": 50,
+            "uniqueItems": true
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name. An absent value keeps the stored one.",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "dailyHour": {
+            "type": "integer",
+            "description": "An absent value keeps the stored one.",
+            "minimum": 0,
+            "maximum": 23
+          }
+        },
+        "additionalProperties": false
       },
       "Project": {
         "type": "object",

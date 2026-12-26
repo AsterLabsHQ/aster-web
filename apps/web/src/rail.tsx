@@ -5,7 +5,7 @@ import type { AppLinks } from './addresses'
 import type { Api } from './composition'
 
 // The entries of the rail. Each page belongs to one of them.
-export type RailEntry = 'inbox' | 'myWork' | 'spaces' | 'directory'
+export type RailEntry = 'inbox' | 'myWork' | 'spaces' | 'directory' | 'account'
 
 type Current = NonNullable<RailItem['current']>
 

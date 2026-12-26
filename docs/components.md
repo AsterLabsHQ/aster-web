@@ -293,7 +293,7 @@ Item timelines accept `scheduling` and an `editable` flag on each bar. Drag to m
 
 Tab reaches the left edge, which follows the APG window splitter pattern. Left widens and Right narrows by 8 px, or 32 px with Shift. Home and End set the minimum and maximum. Escape cancels a drag. Enter returns focus to the drawer instead of collapsing it because closing has its own button and restores the list.
 
-Inside the drawer use `ItemBody` for the body, `ItemHeading` or `ItemTitle` for the title, `ItemPanel` for the content of a tab, `ItemSection` for a titled part, `DrawerFooterBar` for the footer and `ItemSkeleton` while the item loads. `DateAnchor` is the box of a date field that a `DateRangePicker` opens from. They live in `packages/ui/src/item-parts.tsx`.
+Inside the drawer use `ItemBody` for the body, `ItemHeading` or `ItemTitle` for the title, `ItemPanel` for the content of a tab, `FormColumn` for forms and switches in a wide page (up to 720 px), `ItemSection` for a titled part, `DrawerFooterBar` for the footer and `ItemSkeleton` while the item loads. `DateAnchor` is the box of a date field that a `DateRangePicker` opens from. They live in `packages/ui/src/item-parts.tsx`.
 
 ## App shell
 
@@ -738,6 +738,8 @@ Use this APG editable combobox as the only content of a filter or order popover.
 ### SearchSelect (`search-select.tsx`)
 
 APG editable combobox with list autocomplete. For fields, options and people. It wraps Base UI Combobox with the input inside the popup.
+
+For a time zone picker, pass `timeZones(current)` as the items and `timeZone(current)` as the value. The choices include UTC and the browser’s time zones with their current offsets. The stored zone stays selectable even when this browser does not know its offset.
 
 ```ts
 type Choice =

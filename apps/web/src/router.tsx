@@ -1,17 +1,13 @@
+import { Suspense, lazy, useState, useSyncExternalStore } from 'react'
 import {
-  Suspense,
-  lazy,
-  useContext,
-  useState,
-  useSyncExternalStore,
-} from 'react'
-import {
+  createBrowserHistory,
   createRootRouteWithContext,
   createRouter,
   createRoute,
   Outlet,
   stringifySearchWith,
   useParams,
+  useLocation,
 } from '@tanstack/react-router'
 import type { Session } from '@aster/identity'
 import { useMessages, type Message } from '@aster/i18n/web'
@@ -21,11 +17,11 @@ import { Button, EntryPage } from '@aster/ui'
 import type { Access, Api } from './composition'
 import { moduleAddress, viewAddress } from './addresses'
 import { SignIn, Unverified } from './entry'
-import { LookContext } from './look'
 import { usePageTitle } from './title'
 import {
   AssetLoadFailure,
   errorMessage,
+  type providerReturn,
   reportError,
   validateDrawer,
   validateEmpty,
@@ -69,7 +65,12 @@ export function Failure({ messageKey: message }: { messageKey: Message }) {
   )
 }
 
-type Context = { session: Session; access: Access; api: Api }
+type Context = {
+  session: Session
+  access: Access
+  api: Api
+  signInError?: string | undefined
+}
 const root = createRootRouteWithContext<Context>()({
   component: Outlet,
   notFoundComponent: () => <Failure messageKey="notFound" />,
@@ -82,31 +83,44 @@ const member = createRoute({
   component: MemberGate,
 })
 function MemberGate() {
-  const { session, access, api } = member.useRouteContext()
+  const { session, access, api, signInError } = member.useRouteContext()
   const snapshot = useSyncExternalStore(session.subscribe, session.read)
   const params = useParams({ strict: false })
-  const settings = useContext(LookContext)
+  const visit = useLocation({ select: (location) => location.state.__TSR_key })
+  const epoch = snapshot.state === 'unknown' ? undefined : snapshot.epoch
+  const [arrival, setArrival] = useState({ visit, error: signInError, epoch })
+  // Bind the callback to the first resolved login and the original history entry.
+  const left =
+    arrival.visit !== visit ||
+    (arrival.epoch !== undefined && arrival.epoch !== epoch)
+  const error = left ? undefined : arrival.error
+  if (arrival.error !== undefined && (left || arrival.epoch !== epoch))
+    setArrival({ visit, error, epoch })
   if (!validPlace(params)) return <Failure messageKey="badLink" />
   if (snapshot.state === 'authenticated')
     // Nothing on the screen outlives the session that it belongs to.
     return (
       <QueryScope key={snapshot.epoch} queries={snapshot.queries}>
         <Suspense fallback={<Loading />}>
-          {settings && (
-            <Frame
-              api={api}
-              person={snapshot.principal}
-              look={settings.look}
-              onLookChange={settings.onLookChange}
-              onChangePassword={access.changePassword}
-              onSignOut={access.signOut}
-            />
-          )}
+          <Frame
+            api={api}
+            person={snapshot.principal}
+            signInError={error}
+            onChangePassword={access.changePassword}
+            onSignOut={access.signOut}
+          />
         </Suspense>
       </QueryScope>
     )
   const { state } = snapshot
-  if (state === 'anonymous') return <SignIn onSignIn={access.signIn} />
+  if (state === 'anonymous')
+    return (
+      <SignIn
+        onSignIn={access.signIn}
+        expired={snapshot.expired === true}
+        signInError={error}
+      />
+    )
   if (state === 'locked')
     return (
       <Unverified
@@ -148,8 +162,16 @@ const settings = createRoute({
   validateSearch: validateSection,
   component: Page,
 })
+const personal = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/settings',
+  validateSearch: validateSection,
+  component: Page,
+})
 const pages = member.addChildren([
   page('/'),
+  personal,
   page('/inbox'),
   page('/my-work'),
   page('/members'),
@@ -168,10 +190,16 @@ const pages = member.addChildren([
   page('/s/$spaceId/p/$projectId/r/$recordId'),
 ])
 
-export function createShell(context: Context) {
+export function createShell(
+  context: Context,
+  provider?: ReturnType<typeof providerReturn>,
+) {
+  const history = createBrowserHistory()
+  if (provider) history.replace('/settings?section=security')
   return createRouter({
+    history,
     routeTree: root.addChildren([pages]),
-    context,
+    context: { ...context, signInError: provider?.error },
     parseSearch,
     // Our parser keeps opaque string IDs, including those that look like JSON.
     stringifySearch: stringifySearchWith(JSON.stringify),

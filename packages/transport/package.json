@@ -24,7 +24,9 @@
     "./space-audit": "./src/space-audit.ts",
     "./unread": "./src/unread.ts",
     "./work-time": "./src/work-time.ts",
-    "./workload": "./src/workload.ts"
+    "./workload": "./src/workload.ts",
+    "./security": "./src/security.ts",
+    "./preferences": "./src/preferences.ts"
   },
   "dependencies": {
     "zod": "catalog:"

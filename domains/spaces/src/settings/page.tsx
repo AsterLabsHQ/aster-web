@@ -8,6 +8,8 @@ import {
   SearchSelect,
   SpaceIconPicker,
   Switch,
+  timeZone,
+  timeZones,
   useToast,
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
@@ -23,7 +25,7 @@ import { NameField, useName } from '../name-field'
 import { SpaceGate } from '../pages'
 import { PlacePage, ready } from '../place-page'
 import type { Places } from '../places'
-import { iconOptions, refusalText, timeZone, timeZones } from './options'
+import { iconOptions, refusalText } from './options'
 import { RecycleSpace } from './recycle-space'
 
 type Values = Omit<SpaceSettings, 'spaceId' | 'revision'>

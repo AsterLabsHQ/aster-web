@@ -3,6 +3,24 @@ import { isDeepStrictEqual } from 'node:util'
 import { parseSync } from 'oxc-parser'
 import { json, read } from './run.mjs'
 
+// A part can have a separate bundle for pages that open later.
+export function textArea(file) {
+  if (
+    /^domains\/identity\/src\/(directory\/|security\/(?!callback\.ts$)|change-password-dialog\.tsx$)/.test(
+      file,
+    )
+  )
+    return 'identity-settings'
+  if (file.startsWith('domains/inbox/src/preferences/'))
+    return 'inbox-preferences'
+  return file.split('/')[1]
+}
+function domainOf(part) {
+  if (part === 'identity-settings') return 'identity'
+  if (part === 'inbox-preferences') return 'inbox'
+  return part
+}
+
 const root = 'packages/i18n/src/'
 export const areas = readdirSync(root + 'texts')
 const { shell } = json('tooling/budgets.json')
@@ -145,7 +163,7 @@ export function misplaced(textsOf, parts) {
         const name = baseOf(key)
         const users = [...parts].filter(([, words]) => words.has(name))
         return area === 'shared'
-          ? users.length < 2
+          ? new Set(users.map(([part]) => domainOf(part))).size < 2
           : users.every(([part]) => part !== area)
       })
       .map((key) => area + '/' + key),

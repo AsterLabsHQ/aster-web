@@ -16,8 +16,11 @@ test('production shell requests only its closure', async ({
     later: { items: { en: string } }
     added: Record<string, string[]>
   }
-  // The keys of the search work at once, so its part follows the frame.
-  const soon = added['src/search.tsx'] ?? []
+  // Search keys and session maintenance start with the signed-in frame.
+  const soon = [
+    ...(added['src/search.tsx'] ?? []),
+    ...(added['src/server/renewal.ts'] ?? []),
+  ]
   const absolute = (file: string) => new URL(file, baseURL).href
   const runtime = absolute('runtime-config.json')
   const session = absolute('open/v1/auth/session')

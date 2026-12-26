@@ -12,9 +12,24 @@ import type { Access } from './composition'
 import { reportError } from './policy'
 import { usePageTitle } from './title'
 
-export function SignIn({ onSignIn }: { onSignIn: Access['signIn'] }) {
+export function SignIn({
+  onSignIn,
+  expired,
+  signInError,
+}: {
+  onSignIn: Access['signIn']
+  expired: boolean
+  signInError: string | undefined
+}) {
+  const t = useMessages()
   usePageTitle('signInTitle')
-  return <SignInPage onSignIn={onSignIn} />
+  return (
+    <SignInPage
+      onSignIn={onSignIn}
+      notice={expired ? t('sessionEnded') : undefined}
+      signInError={signInError}
+    />
+  )
 }
 
 // The server gave no usable answer about the session.

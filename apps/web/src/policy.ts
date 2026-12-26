@@ -38,10 +38,29 @@ const section = z.strictObject({ section: z.optional(id) })
 const empty = z.strictObject({})
 // The addresses that say more than which page they show.
 const searches = [
+  [/^\/settings\/?$/, section],
   [/^\/s\/[^/]+\/p\/[^/]+\/m\/[^/]+\/?$/, drawer],
   [/^\/s\/[^/]+\/p\/[^/]+\/v\/[^/]+\/?$/, saved],
   [/^\/s\/[^/]+\/p\/[^/]+\/settings\/?$/, section],
 ] as const
+
+// A provider returns to the root with exactly one public result, never a return URL.
+const provider = z.union([
+  z.strictObject({ connection: z.literal('link') }),
+  z.strictObject({ signInError: z.string().check(z.regex(/^[a-z_]{1,80}$/)) }),
+])
+export function providerReturn({
+  pathname,
+  search,
+  hash,
+}: ReturnType<typeof address>) {
+  if (pathname !== '/' || hash || !search) return
+  const result = provider.safeParse(parseSearch(search))
+  if (result.success)
+    return {
+      error: 'signInError' in result.data ? result.data.signInError : undefined,
+    }
+}
 export const validateDrawer = (value: unknown) => drawer.parse(value)
 export const validateView = (value: unknown) => saved.parse(value)
 export const validateSection = (value: unknown) => section.parse(value)
@@ -71,10 +90,13 @@ export function invitationToken({
   return name === 'password-setup' && token.trim() ? token : undefined
 }
 
+class BadSection extends Error {}
+export const badSection = new BadSection()
 export class AssetLoadFailure extends Error {}
 export function errorMessage(error: unknown) {
   if (error instanceof AssetLoadFailure) return 'loadFailure'
   if (
+    error instanceof BadSection ||
     error instanceof z.core.$ZodError ||
     (error instanceof Error && error.cause instanceof z.core.$ZodError)
   )

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Request } from '@playwright/test'
+import { accountFlows } from './account-flows'
 import { auditFlows } from './audit-flows'
 import { createFlows } from './create-flows'
 import { boardFlows } from './board-flows'
@@ -296,6 +297,7 @@ for (const [name, role, run] of [
   ...myWorkFlows,
   ...searchFlows,
   ...passwordFlows,
+  ...accountFlows,
 ])
   test(name, async ({ page }) => {
     await prepare(page, { role })

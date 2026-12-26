@@ -20,9 +20,16 @@
           "zh-CN": "../../packages/i18n/src/zh-CN-settings.ts"
         },
         "jsKiB": 9
+      },
+      "account": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-account.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-account.ts"
+        },
+        "jsKiB": 6
       }
     },
-    "jsKiB": 275,
+    "jsKiB": 276,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -156,7 +163,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 95,
+      "jsKiB": 96,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -309,7 +316,9 @@
     "src/schedule.tsx": {
       "jsKiB": 60,
       "owners": ["domains/work-items"],
-      "entries": { "packages/ui": ["@base-ui/react/combobox"] }
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox"]
+      }
     },
     "src/search.tsx": {
       "jsKiB": 40,
@@ -324,20 +333,15 @@
     "src/inbox.tsx": {
       "jsKiB": 18,
       "owners": ["domains/inbox"],
-      "entries": { "packages/ui": ["@base-ui/react/tabs"] }
+      "entries": {
+        "packages/ui": ["@base-ui/react/tabs"]
+      }
     },
     "src/my-work.tsx": {
       "jsKiB": 27,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/tabs", "@base-ui/react/switch"]
-      }
-    },
-    "src/password.tsx": {
-      "jsKiB": 10,
-      "owners": ["domains/identity"],
-      "entries": {
-        "packages/ui": ["@base-ui/react/dialog", "@base-ui/react/input"]
       }
     },
     "src/directory.tsx": {
@@ -485,6 +489,57 @@
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
+    },
+    "src/personal.tsx": {
+      "jsKiB": 15,
+      "owners": [],
+      "entries": {
+        "packages/ui": ["@base-ui/react/button"]
+      }
+    },
+    "src/personal-appearance.tsx": {
+      "parent": "src/personal.tsx",
+      "jsKiB": 6,
+      "owners": [],
+      "entries": {
+        "packages/ui": ["@base-ui/react/switch"]
+      }
+    },
+    "src/personal-notifications.tsx": {
+      "parent": "src/personal.tsx",
+      "jsKiB": 49,
+      "owners": ["domains/inbox"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group",
+          "@base-ui/react/switch"
+        ]
+      }
+    },
+    "src/personal-security.tsx": {
+      "parent": "src/personal.tsx",
+      "jsKiB": 25,
+      "owners": ["domains/identity"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
+    },
+    "src/password.tsx": {
+      "parent": "src/personal-security.tsx",
+      "jsKiB": 10,
+      "owners": ["domains/identity"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/dialog", "@base-ui/react/input"]
+      }
+    },
+    "src/server/renewal.ts": {
+      "jsKiB": 3,
+      "owners": ["domains/identity"],
+      "entries": {
+        "packages/platform": ["@tanstack/react-query"]
       }
     }
   },
