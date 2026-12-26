@@ -45,7 +45,7 @@ import {
   Pause as LucidePause,
   Ban as LucideBan,
   Archive as LucideArchive,
-  Trash2 as LucideTrash,
+  Trash as LucideTrash,
   ListTodo as LucideListTodo,
   LogOut as LucideLogOut,
   CircleAlert as LucideCircleAlert,
