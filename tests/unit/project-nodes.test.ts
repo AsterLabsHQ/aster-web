@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest'
-import type { FlowNode, NodeFlow } from '../../domains/project-settings/src/api'
+import type {
+  Field,
+  FlowNode,
+  NodeFlow,
+} from '../../domains/project-settings/src/api'
 import {
   canDrop,
   dropNode,
@@ -17,6 +21,16 @@ import {
   rolesFor,
   valuesOf,
 } from '../../domains/project-settings/src/nodes/form'
+import {
+  decidersOf,
+  lostWay,
+  rulesFor,
+  withRule,
+  withWay,
+} from '../../domains/project-settings/src/nodes/ways'
+
+const waysOf = ({ edges }: NodeFlow, id: string) =>
+  edges.filter(({ from }) => from === id)
 
 const node = (id: string, more: object = {}): FlowNode => ({
   id,
@@ -26,6 +40,18 @@ const node = (id: string, more: object = {}): FlowNode => ({
   roleIds: [],
   ...more,
 })
+const urgency: Field = {
+  id: 'urgent',
+  key: 'urgent',
+  name: 'Urgent',
+  kind: 'boolean',
+}
+const size: Field = {
+  ...urgency,
+  id: 'size',
+  kind: 'select',
+  options: [{ id: 'small', label: 'Small' }],
+}
 const urgent = { fieldId: 'urgent', equals: true }
 // plan → build → check, and an urgent item goes straight from plan to ship.
 const flow: NodeFlow = {
@@ -48,6 +74,9 @@ const flow: NodeFlow = {
 const ways = ({ edges }: NodeFlow) =>
   edges.map(({ from, to }) => from + '>' + to).sort()
 const newId = () => 'new'
+function never(): never {
+  throw Error('missing')
+}
 
 it('knows a flow that it can draw', () => {
   expect(isWhole(flow)).toBe(true)
@@ -168,7 +197,7 @@ it('takes out what names a node that goes', () => {
 it('changes what comes before a node', () => {
   const check = flow.nodes[2] ?? node('check')
   // Now both go on at the same time.
-  const next = putNode(flow, check, ['plan'])
+  const next = putNode(flow, check, ['plan'], [])
   expect(ways(next)).toEqual([
     'check>ship',
     'plan>build',
@@ -178,7 +207,7 @@ it('changes what comes before a node', () => {
   expect(next.nodes[2]).not.toHaveProperty('returnToNodeIds')
   // A way that stays keeps its condition.
   const ship = flow.nodes[3] ?? node('ship')
-  expect(putNode(flow, ship, ['plan', 'build']).edges).toContainEqual({
+  expect(putNode(flow, ship, ['plan', 'build'], []).edges).toContainEqual({
     from: 'plan',
     to: 'ship',
     condition: urgent,
@@ -240,11 +269,11 @@ it('says what stops a node', () => {
   const ship = flow.nodes[3] ?? node('ship')
   const build = flow.nodes[1] ?? node('build')
   const values = valuesOf(flow, ship)
-  expect(problemOf(flow, ship, values)).toBeUndefined()
-  expect(problemOf(flow, ship, { ...values, beforeIds: [] })).toEqual({
+  expect(problemOf(flow, ship, values, [])).toBeUndefined()
+  expect(problemOf(flow, ship, { ...values, beforeIds: [] }, [])).toEqual({
     kind: 'before',
   })
-  expect(problemOf(flow, ship, { ...values, owners: 'roles' })).toEqual({
+  expect(problemOf(flow, ship, { ...values, owners: 'roles' }, [])).toEqual({
     kind: 'roles',
   })
   // An item that is not urgent could not leave the plan.
@@ -266,11 +295,12 @@ it('says what stops a node', () => {
       },
       check,
       { ...valuesOf(line, check), beforeIds: ['build'] },
+      [],
     ),
   ).toEqual({ kind: 'stuck', name: 'plan' })
   // The start has nothing before it.
   const plan = flow.nodes[0] ?? node('plan')
-  expect(problemOf(flow, plan, valuesOf(flow, plan))).toBeUndefined()
+  expect(problemOf(flow, plan, valuesOf(flow, plan), [urgency])).toBeUndefined()
 })
 
 it('offers the roles that every type of the workflow has', () => {
@@ -300,4 +330,95 @@ it('offers the roles that every type of the workflow has', () => {
   expect(ids('main')).toEqual(['owner'])
   expect(ids('main', ['writer'])).toEqual(['owner', 'writer'])
   expect(ids('unused')).toEqual(['owner', 'tester', 'writer'])
+})
+
+it('changes when an item takes a way', () => {
+  const [build = never(), ship = never()] = waysOf(flow, 'plan')
+  const ways = [build, ship]
+  const fields = [urgency, size]
+  expect(rulesFor(ways, build, fields)).toEqual([
+    'always',
+    'condition',
+    'otherwise',
+  ])
+  // Nothing else decides, so there is no otherwise.
+  expect(rulesFor(ways, ship, fields)).toEqual(['always', 'condition'])
+  expect(rulesFor(ways, build, [])).toEqual(['always', 'otherwise'])
+  const review = { from: 'plan', to: 'check', conclusionIds: ['no'] }
+  expect(rulesFor([build, review], review, [])).toEqual(['always', 'review'])
+
+  expect(withRule(ship, 'condition', fields)).toBe(ship)
+  expect(withRule(build, 'condition', [size])).toEqual({
+    from: 'plan',
+    to: 'build',
+    condition: { fieldId: 'size', equals: 'small' },
+  })
+  // The last condition takes the otherwise along.
+  expect(withWay(ways, withRule(ship, 'always', fields))).toEqual([
+    { from: 'plan', to: 'build' },
+    { from: 'plan', to: 'ship' },
+  ])
+  // Only one way is for everything else.
+  const three = [build, ship, { from: 'plan', to: 'check' }]
+  const next = withWay(three, { from: 'plan', to: 'check', otherwise: true })
+  expect(next).toEqual([
+    { from: 'plan', to: 'build' },
+    ship,
+    { from: 'plan', to: 'check', otherwise: true },
+  ])
+})
+
+it('needs a rule for every item, and one that can still hold', () => {
+  const plan = flow.nodes[0] ?? node('plan')
+  const values = valuesOf(flow, plan)
+  const [build = never(), ship = never()] = values.ways
+  const stuck = [{ ...ship, to: 'build' }, ship]
+  expect(problemOf(flow, plan, { ...values, ways: stuck }, [urgency])).toEqual({
+    kind: 'stuck',
+    name: 'plan',
+  })
+  expect(problemOf(flow, plan, values, [])).toEqual({
+    kind: 'lost',
+    nodeId: 'ship',
+  })
+  const gone = { ...ship, condition: { fieldId: 'size', equals: 'big' } }
+  expect(lostWay([build, gone], [size])).toBe(gone)
+  const always = { from: 'plan', to: 'ship' }
+  expect(waysOf(putNode(flow, plan, [], [build, always]), 'plan')).toEqual([
+    { from: 'plan', to: 'build' },
+    always,
+  ])
+})
+
+it('lets only fields decide that every item has and everybody sees', () => {
+  const type = (id: string, fieldBindings: object[]) => ({
+    id,
+    key: id,
+    name: id,
+    fieldBindings: fieldBindings as { fieldId: string }[],
+    roleIds: [],
+    workflowIds: ['main'],
+  })
+  const secret = { ...urgency, id: 'secret' }
+  const definition = {
+    relations: [],
+    forms: [],
+    workflows: [],
+    roles: [],
+    fields: [urgency, size, secret, { ...urgency, id: 'text', kind: 'text' }],
+    types: [
+      type('story', [
+        { fieldId: 'urgent' },
+        { fieldId: 'size' },
+        { fieldId: 'text' },
+        { fieldId: 'secret', readRoleIds: ['owner'] },
+      ]),
+      type('bug', [
+        { fieldId: 'urgent' },
+        { fieldId: 'text' },
+        { fieldId: 'secret' },
+      ]),
+    ],
+  } as const
+  expect(decidersOf(definition, 'main')).toEqual([urgency])
 })

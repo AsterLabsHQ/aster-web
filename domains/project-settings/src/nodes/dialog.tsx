@@ -19,6 +19,8 @@ import {
 } from './form'
 import { insertAfter, insertBeside, putNode } from './graph'
 import { finishes, finishOf, ownersOf, ownersTexts } from './texts'
+import { decidersOf } from './ways'
+import { WaysEditor } from './ways-editor'
 
 export type Place = {
   readonly side: 'after' | 'beside'
@@ -48,19 +50,28 @@ export function NodeDialog({
   const t = useMessages()
   const { item: node } = dialog
   const [values, setValues] = useState(() => valuesOf(flow, node))
-  const problem = problemOf(flow, node, values)
-  const { owners, roleIds, beforeIds } = values
+  const fields = decidersOf(definition, workflowId)
+  const problem = problemOf(flow, node, values, fields)
+  const { owners, roleIds, beforeIds, ways } = values
   const roles = rolesFor(definition, workflowId, roleIds)
   const places =
     node && node.id !== flow.startNodeId
       ? placesOf(flow, node.id, beforeIds)
       : undefined
+  const nameOf = (id: string) =>
+    flow.nodes.find((one) => one.id === id)?.name ?? id
+  function wayProblem() {
+    if (problem?.kind === 'stuck') return t('flowStuck', { name: problem.name })
+    return problem?.kind === 'lost'
+      ? t('flowLost', { name: nameOf(problem.nodeId) })
+      : undefined
+  }
   function commit(): Edit {
     const next = nodeOf(values, node, newId)
     if (!node) onAdd(next.id)
     return (now) =>
       withFlow(now, workflowId, (flow) => {
-        if (!place) return putNode(flow, next, beforeIds)
+        if (!place) return putNode(flow, next, beforeIds, ways)
         const insert = place.side === 'after' ? insertAfter : insertBeside
         return insert(flow, place.node.id, next)
       })
@@ -78,6 +89,7 @@ export function NodeDialog({
       values={values}
       onChange={setValues}
       invalid={problem !== undefined}
+      problem={wayProblem()}
       commit={commit}
       save={save}
     >
@@ -155,9 +167,7 @@ export function NodeDialog({
                     ? undefined
                     : problem?.kind === 'before'
                       ? t('flowBeforeMissing')
-                      : problem?.kind === 'stuck'
-                        ? t('flowStuck', { name: problem.name })
-                        : undefined
+                      : undefined
                 }
                 onChange={(next) => {
                   const { back } = placesOf(flow, node.id, next)
@@ -181,6 +191,17 @@ export function NodeDialog({
                 }}
               />
             </>
+          )}
+          {ways.length > 1 && (
+            <WaysEditor
+              ways={ways}
+              nameOf={nameOf}
+              fields={fields}
+              disabled={pending}
+              onChange={(next) => {
+                setValues({ ...values, ways: next })
+              }}
+            />
           )}
         </>
       )}

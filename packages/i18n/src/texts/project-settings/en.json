@@ -298,7 +298,7 @@
   "flowBefore": "Comes after",
   "flowPick": "Choose nodes",
   "flowBeforeMissing": "Choose at least one node",
-  "flowStuck": "Items could not leave “{{name}}” when none of its conditions holds. Keep a way on for them.",
+  "flowStuck": "Items could not leave “{{name}}” when none of its conditions holds. Give one of its ways another rule.",
   "flowBack": "Work can go back to",
   "flowBackNone": "No node",
   "flowNext": "Next",
@@ -322,5 +322,14 @@
   "issueNodeGraph": "An item cannot get to this node, or gets to it again and again.",
   "issueNodeBranch": "This node has ways with a condition, but none for the other items.",
   "issueNodeCondition": "A way in the workflow depends on a field or a value that is gone.",
-  "issueNodeOrder": "The nodes wait for each other."
+  "issueNodeOrder": "The nodes wait for each other.",
+  "flowTo": "Goes on to “{{name}}”",
+  "flowWaysDetail": "After this node, an item takes every way whose rule holds.",
+  "flowAnswer": "The value for the way to “{{name}}”",
+  "flowRuleAlways": "Always",
+  "flowRuleCondition": "When a field has a value",
+  "flowRuleElse": "When no condition holds",
+  "flowRuleReview": "After certain conclusions of the review",
+  "flowLost": "The field or the value that decides about the way to “{{name}}” is gone. Choose again.",
+  "flowWayLost": "{{name}} (its condition is gone)"
 }

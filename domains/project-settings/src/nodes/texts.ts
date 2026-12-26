@@ -4,6 +4,7 @@ import type { NodeCardProps } from '@aster/ui'
 import type { Field, FlowEdge, FlowNode } from '../api'
 import { answersOf } from '../forms/asked'
 import { allOwners, type Owners } from './form'
+import { allRules, type Rule } from './ways'
 
 type Translate = ReturnType<typeof useMessages>
 
@@ -23,6 +24,17 @@ export const finishes = (t: Translate) =>
     value: finishOf(all),
     label: t(all ? 'flowFinishAll' : 'flowFinishAny'),
   }))
+
+const rules: Readonly<Record<Rule, Message>> = {
+  always: 'flowRuleAlways',
+  condition: 'flowRuleCondition',
+  otherwise: 'flowRuleElse',
+  review: 'flowRuleReview',
+}
+export const ruleTexts = (t: Translate, some: readonly Rule[]) =>
+  some.map((value) => ({ value, label: t(rules[value]) }))
+export const ruleWith = (value: string) =>
+  allRules.find((rule) => rule === value)
 
 export const listIn = (locale: string) =>
   new Intl.ListFormat(locale, { type: 'unit' })
@@ -72,9 +84,7 @@ export function wayText(
     answersOf(field, { yes: t('itemsYes'), no: t('itemsNo') }).find(
       ({ equals }) => equals === condition.equals,
     )
-  return t('flowWayWhen', {
-    name,
-    field: field?.name ?? condition.fieldId,
-    value: answer?.label ?? String(condition.equals),
-  })
+  return field && answer
+    ? t('flowWayWhen', { name, field: field.name, value: answer.label })
+    : t('flowWayLost', { name })
 }

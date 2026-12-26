@@ -4,10 +4,18 @@ import { member as me, projects, types } from './session'
 type Bag = Record<string, unknown>
 type Configuration = {
   fields: (Bag & { id: string; name: string; options?: { label: string }[] })[]
-  types: (Bag & { id: string; fieldBindings: { fieldId: string }[] })[]
+  types: (Bag & {
+    id: string
+    fieldBindings: { fieldId: string }[]
+    workflowIds: string[]
+  })[]
   forms: (Bag & { fields: { fieldId: string }[] })[]
   relations: Bag[]
-  workflows: (Bag & { id: string; name: string; nodeFlow?: Bag })[]
+  workflows: (Bag & {
+    id: string
+    name: string
+    nodeFlow?: Bag & { edges?: Bag[] }
+  })[]
 } & Bag
 
 type Release = Bag & { revision: number }

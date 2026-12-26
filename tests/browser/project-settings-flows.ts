@@ -427,6 +427,88 @@ async function nodes(page: Page) {
   })
 }
 
+async function branches(page: Page) {
+  const state = await serveDefinition(page)
+  state.draft.fields.push({
+    id: 'urgent',
+    key: 'urgent',
+    name: 'Urgent',
+    kind: 'boolean',
+  })
+  state.draft.types[0]?.fieldBindings.push({ fieldId: 'urgent' })
+  state.draft.types[0]?.workflowIds.push('delivery')
+  state.draft.workflows.push({
+    id: 'delivery',
+    key: 'delivery',
+    name: 'Delivery',
+    initialStatusId: 'open',
+    statuses: [],
+    transitions: [],
+    nodeFlow: {
+      startNodeId: 'plan',
+      inProgressStatusId: '',
+      completedStatusId: '',
+      nodes: ['plan', 'build', 'ship'].map((id) => ({
+        id,
+        name: id,
+        assigneeMode: 'direct',
+      })),
+      edges: [
+        { from: 'plan', to: 'build' },
+        { from: 'plan', to: 'ship' },
+      ],
+    },
+  })
+  const edges = () => state.draft.workflows.at(-1)?.nodeFlow?.edges
+  await open(page)
+  await page.getByRole('tab', { name: 'Workflows' }).click()
+  await button(page, 'Nodes of “Delivery”').click()
+  const card = row(page, 'Delivery', 'Workflows').getByRole('tabpanel')
+  await button(card, 'Edit').click()
+  const dialog = page.getByRole('dialog', { name: 'Edit “plan”' })
+  const build = 'Goes on to “build”'
+  const ship = 'Goes on to “ship”'
+
+  // Whoever limits both ways leaves nothing for the other items.
+  await choose(page, build, 'When a field has a value')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, ship, 'When a field has a value')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await choose(page, 'The value for the way to “ship”', 'No')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await button(dialog, 'Save').click()
+  await expect(dialog.getByRole('alert')).toContainText(
+    'could not leave “plan”',
+  )
+  await choose(page, ship, 'When no condition holds')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(card).toContainText('build (when “Urgent” is “Yes”)')
+  await expect(card).toContainText('ship (otherwise)')
+  expect(edges()).toEqual([
+    {
+      from: 'plan',
+      to: 'build',
+      condition: { fieldId: 'urgent', equals: true },
+    },
+    { from: 'plan', to: 'ship', otherwise: true },
+  ])
+
+  // Without the condition, both ways are open to every item again.
+  await button(card, 'Edit').click()
+  await choose(page, build, 'Always')
+  await expect(dialog.getByRole('combobox', { name: ship })).toContainText(
+    'Always',
+  )
+  await button(dialog, 'Save').click()
+  await expect(dialog).toHaveCount(0)
+  expect(edges()).toEqual([
+    { from: 'plan', to: 'build' },
+    { from: 'plan', to: 'ship' },
+  ])
+}
+
 async function relations(page: Page) {
   const state = await serveDefinition(page)
   await open(page)
@@ -696,6 +778,7 @@ export const projectSettingsFlows = [
     workflows,
   ],
   ['an administrator builds a workflow of nodes', 'admin', nodes],
+  ['an administrator says which way an item takes', 'admin', branches],
   ['an administrator adds a role and removes another', 'admin', roles],
   ['an administrator says how items belong together', 'admin', relations],
   ['an administrator chooses what a new item asks for', 'admin', newItems],

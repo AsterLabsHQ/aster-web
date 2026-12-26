@@ -4,11 +4,12 @@ import type { Condition, Field } from '../api'
 import type { answersOf as answers } from './asked'
 import { conditionOn } from './needs'
 
-// Which answer to another field makes this one required.
+// Which answer to a field decides, such as about another one that is required then.
 export function ConditionEditor({
   name,
   condition,
   fields,
+  answerLabel,
   answersOf,
   disabled,
   onChange,
@@ -16,6 +17,8 @@ export function ConditionEditor({
   readonly name: string
   readonly condition: Condition | undefined
   readonly fields: readonly Field[]
+  // Where the answer decides about something else.
+  readonly answerLabel?: string
   readonly answersOf: (field: Field) => ReturnType<typeof answers>
   readonly disabled: boolean
   readonly onChange: (condition: Condition) => void
@@ -47,7 +50,7 @@ export function ConditionEditor({
       </div>
       <div className="w-full min-w-0">
         <Select
-          label={t('conditionAnswer', { name })}
+          label={answerLabel ?? t('conditionAnswer', { name })}
           labelHidden
           size="md"
           placeholder={t('conditionAnswerNone')}

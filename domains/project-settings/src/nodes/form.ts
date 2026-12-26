@@ -1,6 +1,14 @@
-import type { Definition, FlowNode, NodeFlow, Role, Workflow } from '../api'
+import type {
+  Definition,
+  Field,
+  FlowEdge,
+  FlowNode,
+  NodeFlow,
+  Role,
+} from '../api'
 import { typesWith } from '../workflows/edit'
-import { earlier, later, stuckIn, putNode, wayTo } from './graph'
+import { earlier, later, stuckIn, putNode, wayFrom, wayTo } from './graph'
+import { lostWay } from './ways'
 
 // Where the owners of a node come from.
 export const allOwners = ['roles', 'scope', 'people'] as const
@@ -17,6 +25,8 @@ export type NodeValues = {
   // The nodes right before it, and those that work can go back to.
   readonly beforeIds: readonly string[]
   readonly backIds: readonly string[]
+  // What an item does after it.
+  readonly ways: readonly FlowEdge[]
 }
 
 const ownersOf = ({ assigneeMode }: FlowNode): Owners => {
@@ -44,6 +54,7 @@ export function valuesOf(
     milestone: node?.milestone === true,
     beforeIds: node ? wayTo(flow.edges, node.id).map(({ from }) => from) : [],
     backIds: node?.returnToNodeIds ?? [],
+    ways: node ? wayFrom(flow.edges, node.id) : [],
   }
 }
 
@@ -155,11 +166,15 @@ export type NodeProblem =
   | { readonly kind: 'roles' | 'before' }
   // An item could not leave this node any more.
   | { readonly kind: 'stuck'; readonly name: string }
+  // What decides about the way to this node is gone.
+  | { readonly kind: 'lost'; readonly nodeId: string }
 
 export function problemOf(
   flow: NodeFlow,
   node: FlowNode | undefined,
   values: NodeValues,
+  // Those that can decide about a way.
+  fields: readonly Field[],
 ): NodeProblem | undefined {
   if (
     isOwned(node) &&
@@ -167,38 +182,17 @@ export function problemOf(
     values.roleIds.length === 0
   )
     return { kind: 'roles' }
-  if (!node || node.id === flow.startNodeId) return undefined
-  if (values.beforeIds.length === 0) return { kind: 'before' }
-  const next = putNode(flow, node, values.beforeIds)
+  if (!node) return undefined
+  if (node.id !== flow.startNodeId && values.beforeIds.length === 0)
+    return { kind: 'before' }
+  const lost = lostWay(values.ways, fields)
+  if (lost) return { kind: 'lost', nodeId: lost.to }
+  const next = putNode(flow, node, values.beforeIds, values.ways)
   const stuck = stuckIn(next)
   // Whoever did not make it cannot be asked to change it here.
   return stuck && !stuckIn(flow)
     ? { kind: 'stuck', name: stuck.name }
     : undefined
-}
-
-// The first workflow of this sort: one node that everybody can go on from.
-export function firstFlow(
-  statuses: Workflow['statuses'],
-  name: string,
-  newId: () => string,
-): NodeFlow {
-  const start: FlowNode = {
-    id: newId(),
-    name,
-    completion: 'any',
-    assigneeMode: 'direct',
-    roleIds: [],
-  }
-  const stage = (category: string) =>
-    statuses.find((status) => status.category === category)?.id ?? ''
-  return {
-    startNodeId: start.id,
-    inProgressStatusId: stage('in_progress'),
-    completedStatusId: stage('done'),
-    nodes: [start],
-    edges: [],
-  }
 }
 
 // Changes the nodes of one workflow in the newest definition.

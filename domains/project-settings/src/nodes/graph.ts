@@ -170,20 +170,26 @@ export function insertBeside(
   })
 }
 
-// Changes a node and what comes right before it. A way that stays keeps its condition.
+// Changes a node, what comes right before it, and when an item takes its ways on. A way
+// that somebody else made or took away in the meantime stays as it is.
 export function putNode(
   flow: NodeFlow,
   node: FlowNode,
   before: readonly string[],
+  on: readonly FlowEdge[],
 ): NodeFlow {
   const ways = wayTo(flow.edges, node.id)
   return tidy({
     ...flow,
     nodes: flow.nodes.map((one) => (one.id === node.id ? node : one)),
     edges: [
-      ...flow.edges.filter(
-        ({ from, to }) => to !== node.id || before.includes(from),
-      ),
+      ...flow.edges
+        .filter(({ from, to }) => to !== node.id || before.includes(from))
+        .map((edge) =>
+          edge.from === node.id
+            ? (on.find(({ to }) => to === edge.to) ?? edge)
+            : edge,
+        ),
       ...before
         .filter((id) => ways.every(({ from }) => from !== id))
         .map((from) => ({ from, to: node.id })),
