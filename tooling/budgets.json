@@ -202,7 +202,7 @@
     },
     "../../domains/project-settings/src/new-items/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 9,
+      "jsKiB": 8,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
