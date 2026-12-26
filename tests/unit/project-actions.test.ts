@@ -4,7 +4,6 @@ import { afterEach, expect, it, vi } from 'vitest'
 import {
   changedRules,
   emptyRules,
-  goneRoles,
   ruledCount,
   putActions,
   valuesOf,
@@ -342,7 +341,7 @@ it('keeps gone roles in rules until somebody chooses again, including after role
   // Opening and saving another rule never silently drops the gone role.
   let values = valuesOf(droppedType)
   const updateChoice = choiceAt(values, 'update')
-  expect(goneRoles(updateChoice, dropped.roles)).toEqual(['reviewer'])
+  expect(updateChoice.roleIds).toEqual(['owner', 'reviewer'])
   values = withChoice(values, withWho(choiceAt(values, 'archive'), 'admins'))
   const saved = putActions(dropped, 'story', values.rules)
   expect(saved.types[0]?.actionPolicy).toEqual({

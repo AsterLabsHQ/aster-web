@@ -113,14 +113,6 @@ export const emptyRules = ({ rules }: ActionValues): readonly ActionName[] =>
     .filter((rule) => rule.who === 'people' && !hasGrant(rule))
     .map(({ action }) => action)
 
-// Roles of the rule that the type no longer has. Without them, a rule would silently lose
-// who was meant once somebody saves.
-export const goneRoles = (
-  { roleIds }: Pick<ActionChoice, 'roleIds'>,
-  roles: readonly { readonly id: string }[],
-): readonly string[] =>
-  roleIds.filter((id) => !roles.some((role) => role.id === id))
-
 function ruleWith(
   before: ActionRule | undefined,
   choice: ActionChoice,

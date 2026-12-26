@@ -2,13 +2,8 @@ import { useMessages } from '@aster/i18n/project-settings'
 import { Checkbox, Description, FormGroup, Select } from '@aster/ui'
 import type { Role } from '../api'
 import { PartChoice } from '../part-choice'
-import {
-  goneRoles,
-  withPeopleGrant,
-  withRoles,
-  withWho,
-  type ActionChoice,
-} from './form'
+import { roleChoices } from '../roles/fitting'
+import { withPeopleGrant, withRoles, withWho, type ActionChoice } from './form'
 import {
   choicesFor,
   grantText,
@@ -71,13 +66,7 @@ export function RuleEditor({
   const { action, who, people, roleIds, applications, groups } = choice
   const name = t(kindOfAction(action).name)
   const allowedPeople = peopleGrantsOf(action)
-  const parts = [
-    ...roles,
-    ...goneRoles(choice, roles).map((id) => ({
-      id,
-      name: t('accessRoleGone'),
-    })),
-  ]
+  const parts = roleChoices(roles, roleIds, t('accessRoleGone'))
   const kept = keptText(applications, groups)
   function toggle(grant: PeopleGrant, enabled: boolean) {
     onChange(withPeopleGrant(choice, grant, enabled))
