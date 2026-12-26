@@ -30,7 +30,7 @@ export function valuesOf(
       typeIds: usersOf(definition, field.id).map(({ id }) => id),
     }
   const active = definition.types.filter(({ disabled }) => disabled !== true)
-  const only = active.length === 1 && active.at(0)
+  const only = active.length === 1 ? active.at(0) : undefined
   return {
     name: '',
     kind: 'text',

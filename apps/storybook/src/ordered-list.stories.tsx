@@ -7,7 +7,9 @@ import { formArgs, FormExample, type FormArgs } from './form-examples'
 
 const onAction = fn()
 const onRemove = fn()
-const save = fn((finish: () => void) => finish())
+const save = fn((finish: () => void) => {
+  finish()
+})
 
 function Entries() {
   const t = useMessages()
