@@ -12,7 +12,7 @@
           "en": "../../packages/i18n/src/en-items.ts",
           "zh-CN": "../../packages/i18n/src/zh-CN-items.ts"
         },
-        "jsKiB": 9
+        "jsKiB": 11
       },
       "settings": {
         "languages": {
@@ -22,7 +22,7 @@
         "jsKiB": 9
       }
     },
-    "jsKiB": 273,
+    "jsKiB": 274,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -61,7 +61,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 170,
+      "jsKiB": 171,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -97,7 +97,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 90,
+      "jsKiB": 91,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -142,7 +142,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 94,
+      "jsKiB": 95,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -355,7 +355,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 132,
+      "jsKiB": 149,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -371,7 +371,7 @@
     },
     "../../domains/work-items/src/records/view-editor.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 11,
+      "jsKiB": 15,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": [
