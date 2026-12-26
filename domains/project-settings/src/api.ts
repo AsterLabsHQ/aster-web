@@ -85,6 +85,8 @@ export type Move = {
   readonly to: string
   // Who may make it. Without them, everybody who can change the item.
   readonly roleIds?: readonly string[]
+  // What a person fills in on the way.
+  readonly formId?: string
 }
 // A step of a workflow.
 export type FlowNode = {
@@ -96,6 +98,8 @@ export type FlowNode = {
   readonly assigneeMode?: '' | 'role_linked' | 'direct' | 'role_scope'
   readonly roleIds?: readonly string[]
   readonly milestone?: boolean
+  // What a person fills in to finish it.
+  readonly formId?: string
   // The project keeps everything but its name in one place for several nodes.
   readonly resourceId?: string
   readonly returnToNodeIds?: readonly string[]
@@ -156,7 +160,8 @@ export type Form = {
   readonly key: string
   readonly name: string
   readonly typeId: string
-  // `detail` is the form of the page of an item, `create` that of a new one.
+  // `detail` is the form of the page of an item, `create` that of a new one, and
+  // `transition` one for a step of a workflow.
   readonly context: string
   // A new item needs somebody for each of them.
   readonly requiredRoleIds?: readonly string[]

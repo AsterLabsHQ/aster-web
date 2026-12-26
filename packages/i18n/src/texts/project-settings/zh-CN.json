@@ -337,5 +337,21 @@
   "limitsNone": "能修改工作项的人都可以流转",
   "limitWho": "谁可以从“{{from}}”流转到“{{to}}”",
   "limitWhoMissing": "请选择角色，或从上面的列表中去掉这条流转",
-  "moveName": "{{from}} → {{to}}"
+  "moveName": "{{from}} → {{to}}",
+  "stepForms": "流转表单",
+  "stepFormNew": "新建流转表单",
+  "stepFormSearch": "筛选流转表单",
+  "stepFormsNone": "目前没有步骤需要填写内容",
+  "stepFormType": "所属工作项类型",
+  "stepFormEmpty": "请至少添加一个字段",
+  "stepFormSteps": "在这些步骤填写",
+  "stepFormUnused": "还没有步骤使用",
+  "stepFormNoSteps": "没有可用的步骤，工作流必须只由该类型使用",
+  "stepFormUses_one": "{{count, number}} 个步骤",
+  "stepFormUses_other": "{{count, number}} 个步骤",
+  "stepFormDetail": "{{fields}} · {{steps}}",
+  "stepFormRemoveDetail": "之后的步骤不再要求填写，已填写的字段内容会保留。",
+  "stepNode": "{{workflow}}：完成“{{name}}”",
+  "stepMove": "{{workflow}}：{{from}} → {{to}}",
+  "issueNodeForm": "有节点使用了其他类型的表单。"
 }

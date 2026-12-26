@@ -5,6 +5,8 @@
 @source '../../tokens/src';
 @source '../../../apps/web/src';
 @source '../../../domains/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
+/* The API uses this word for the form of a workflow step. */
+@source not inline('transition');
 
 @custom-variant can-hover (@media (hover: hover) and (pointer: fine));
 

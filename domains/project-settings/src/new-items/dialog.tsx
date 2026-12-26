@@ -4,12 +4,12 @@ import { useState } from 'react'
 import type { Definition, Edit, ItemType } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
 import { EditDialog } from '../edit-dialog'
-import { brokenConditions } from '../forms/asked'
+import { askable, brokenConditions, isNeeded } from '../forms/asked'
+import { AskedFields } from '../forms/asked-fields'
 import { newItemSlot, putForm } from '../forms/edit'
 import type { TypeDialog } from '../forms/type-list'
 import type { SectionProps } from '../section-props'
-import { AskedFields } from './asked'
-import { askable, formOf, valuesOf } from './form'
+import { formOf, valuesOf } from './form'
 
 // What a new item of a type asks for.
 export function NewItemDialog({
@@ -67,6 +67,7 @@ export function NewItemDialog({
               type={type}
               fields={fields}
               asked={asked}
+              isFixed={(fieldId) => isNeeded(type, fieldId)}
               disabled={pending}
               onChange={(next) => {
                 setValues({ ...values, asked: next })

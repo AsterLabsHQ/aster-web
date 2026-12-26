@@ -53,6 +53,13 @@ export const sections: readonly [Section, ...Section[]] = [
     ),
   },
   {
+    id: 'step-forms',
+    text: (t) => t('stepForms'),
+    Content: laterSection(
+      async () => (await import('./step-forms/section')).StepFormsSection,
+    ),
+  },
+  {
     id: 'navigation',
     text: (t) => t('navigation'),
     Content: laterSection(

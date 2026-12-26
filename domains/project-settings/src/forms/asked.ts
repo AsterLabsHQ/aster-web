@@ -35,6 +35,10 @@ export function fieldsOf({ fields }: Definition, type: ItemType) {
 // The server computes it, so nobody fills it in.
 export const isComputed = ({ kind }: Field) => kind === 'formula'
 
+// The fields of the type that a person can fill in.
+export const askable = (definition: Definition, type: ItemType) =>
+  fieldsOf(definition, type).filter((field) => !isComputed(field))
+
 // What a condition can compare this field with. Nothing: it cannot name the field.
 export function answersOf(
   { kind, options = [] }: Field,

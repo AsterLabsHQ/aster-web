@@ -1146,6 +1146,18 @@ try {
     await check('edit the form of a new item')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=step-forms')
+    await page
+      .getByRole('button', { name: mark('stepFormNew'), exact: true })
+      .click()
+    await page.getByRole('combobox', { name: mark('stepFormType') }).click()
+    await page.getByRole('option').first().click()
+    await page
+      .getByRole('button', { name: mark('composerSave'), exact: true })
+      .click()
+    await check('new form of a step')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=item-page')
     await page
       .getByRole('button', { name: mark('fieldEdit'), exact: true })

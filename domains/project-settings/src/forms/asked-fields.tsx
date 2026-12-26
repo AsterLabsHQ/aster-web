@@ -4,24 +4,29 @@ import { useState } from 'react'
 import type { Field, ItemType } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
 import { kindOf } from '../fields/kinds'
-import { deciders, isNeeded, type Asked } from '../forms/asked'
-import { AskedRow } from '../forms/asked-row'
-import { allNeeds } from '../forms/needs'
+import { deciders, type Asked } from './asked'
+import { AskedRow } from './asked-row'
+import { allNeeds } from './needs'
 import { OrderedEditor } from '../ordered-editor'
 
-// The fields that a new item asks for, in their order, and which of them it needs.
+// The fields that a form asks for, in their order, and which of them it needs.
 export function AskedFields({
   type,
   fields,
   asked,
+  isFixed,
   disabled,
+  error,
   onChange,
 }: {
   readonly type: ItemType
   // Those that a person can fill in.
   readonly fields: readonly Field[]
   readonly asked: readonly Asked[]
+  // The form cannot do without it.
+  readonly isFixed?: (fieldId: string) => boolean
   readonly disabled: boolean
+  readonly error?: string | undefined
   readonly onChange: (asked: readonly Asked[]) => void
 }) {
   const t = useMessages()
@@ -36,7 +41,7 @@ export function AskedFields({
       disabled={disabled}
       items={asked}
       nameOf={({ id }) => fields.find((field) => field.id === id)?.name ?? id}
-      isFixed={({ id }) => isNeeded(type, id)}
+      isFixed={({ id }) => isFixed?.(id) === true}
       onChange={onChange}
       onEmpty={() => {
         setFocus({})
@@ -61,6 +66,7 @@ export function AskedFields({
         )}
         value={null}
         disabled={disabled || rest.length === 0}
+        error={error}
         labels={labels}
         focusRequest={focus}
         onValueChange={(choice) => {

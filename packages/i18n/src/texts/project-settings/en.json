@@ -337,5 +337,21 @@
   "limitsNone": "Everybody who can change an item can move it",
   "limitWho": "Who can move an item from “{{from}}” to “{{to}}”",
   "limitWhoMissing": "Choose a role, or take the move off the list above",
-  "moveName": "{{from}} → {{to}}"
+  "moveName": "{{from}} → {{to}}",
+  "stepForms": "Step forms",
+  "stepFormNew": "New step form",
+  "stepFormSearch": "Filter step forms",
+  "stepFormsNone": "No step asks for anything yet",
+  "stepFormType": "Type of the items",
+  "stepFormEmpty": "Add at least one field",
+  "stepFormSteps": "Asked at these steps",
+  "stepFormUnused": "No step yet",
+  "stepFormNoSteps": "No free step. Only this type may use the workflow.",
+  "stepFormUses_one": "{{count, number}} step",
+  "stepFormUses_other": "{{count, number}} steps",
+  "stepFormDetail": "{{fields}} · {{steps}}",
+  "stepFormRemoveDetail": "No step asks for it any more. What people filled in so far stays in the fields.",
+  "stepNode": "{{workflow}}: finish “{{name}}”",
+  "stepMove": "{{workflow}}: {{from}} → {{to}}",
+  "issueNodeForm": "A node asks for a form that belongs to another type."
 }

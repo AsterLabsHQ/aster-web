@@ -173,6 +173,7 @@ const nodeFlow: z.ZodMiniType<
       assigneeMode?: '' | 'role_linked' | 'direct' | 'role_scope'
       roleIds?: string[]
       milestone?: boolean
+      formId?: string
       resourceId?: string
       returnToNodeIds?: string[]
     }[]
@@ -197,6 +198,7 @@ const nodeFlow: z.ZodMiniType<
         ),
         roleIds: z.exactOptional(z.array(id)),
         milestone: z.exactOptional(z.boolean()),
+        formId: z.exactOptional(id),
         resourceId: z.exactOptional(id),
         returnToNodeIds: z.exactOptional(z.array(id)),
       }),
@@ -224,7 +226,7 @@ const workflow: z.ZodMiniType<
     statuses: z.output<typeof status>[]
     transitions: Pick<
       WorkflowSchema['transitions'][number],
-      'from' | 'to' | 'roleIds'
+      'from' | 'to' | 'roleIds' | 'formId'
     >[]
     nodeFlow?: z.output<typeof nodeFlow>
   }
@@ -241,6 +243,7 @@ const workflow: z.ZodMiniType<
         from: id,
         to: id,
         roleIds: z.exactOptional(z.array(id)),
+        formId: z.exactOptional(id),
       }),
     )
     .check(z.maxLength(500)),
