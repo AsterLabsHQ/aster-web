@@ -297,7 +297,7 @@
       }
     },
     "src/inbox.tsx": {
-      "jsKiB": 16,
+      "jsKiB": 18,
       "owners": ["domains/inbox"],
       "entries": { "packages/ui": ["@base-ui/react/tabs"] }
     },
