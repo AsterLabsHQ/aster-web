@@ -328,7 +328,7 @@ it('keeps gone roles in rules until somebody chooses again, including after role
   const unbound = putRole(
     startDef,
     { id: 'reviewer', key: 'reviewer', name: 'Reviewer' },
-    new Set(),
+    [],
   )
   expect(unbound.types[0]?.roleIds).toEqual(['owner'])
   expect(unbound.types[0]?.actionPolicy).toEqual(withRoleRule.actionPolicy)

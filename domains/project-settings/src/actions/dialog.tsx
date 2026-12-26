@@ -1,8 +1,9 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Description } from '@aster/ui'
 import { useState } from 'react'
-import type { Definition, Edit, ItemType } from '../api'
+import type { Definition, ItemType } from '../api'
 import { EditDialog } from '../edit-dialog'
+import { editOf } from '../edit-of'
 import { fittingRoles } from '../roles/fitting'
 import type { SectionProps } from '../section-props'
 import type { TypeDialog } from '../type-list'
@@ -32,8 +33,12 @@ export function ActionsDialog({
   const [values, setValues] = useState(start)
   const roles = fittingRoles(definition, [type], [])
   const empty = emptyRules(values)
-  const commit = (): Edit => (now) =>
-    putActions(now, type.id, changedRules(values, start))
+  const commit = () =>
+    editOf(
+      type,
+      (now: Definition) => now.types,
+      (now) => putActions(now, type.id, changedRules(values, start)),
+    )
   function changeChoice(next: ActionChoice) {
     setValues(withChoice(values, next))
   }
