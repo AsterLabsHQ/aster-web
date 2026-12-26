@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./links": "./src/links/index.ts",
+    "./mine": "./src/mine/index.ts",
     "./nodes": "./src/nodes/index.ts",
     "./work-time": "./src/work-time/index.ts"
   },

@@ -169,6 +169,17 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 
 `create/definition.ts` turns the form of the server into fields and what a person wrote into a request.
 
+## My work
+
+Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPage` from `@aster/work-items/mine` reads `listMyWork` across all projects the signed-in member can see. An item appears once, whether assigned directly, through an active workflow node or both. The server does not distinguish a node the member has submitted from one still awaiting their input.
+
+- **By due date** starts with overdue items, then today, the rest of this week, later and items without dates. The reader’s local day and first day of the week decide the boundaries. A group appears with its first row. Its count sums the first page’s `dueDates` over the entire result.
+- **By project** keeps the server’s order and joins rows of the same project across pages. Project headings have no count. Changing the grouping or **Show finished**, initially off, starts again without a cursor.
+- **Each row** shows the item’s own `dueDate`. The first two node names and the number of others fit in the summary. Hover or focus the link for every node and its date. The status uses the same colors as the item page. A check and quieter title mark a finished item.
+- **Open a row** to work in the drawer. Closing it returns focus to the link. A modified click or middle click opens the item’s own page. After a change the loaded pages stay in place until a fresh answer arrives. The server decides which items still belong. A failed reading offers another try.
+
+`apps/web/src/my-work.tsx` loads the list separately from the drawer. Unit tests cover week boundaries, counts, reasons and transport. The browser flows cover paging, regrouping, the drawer, a completed item leaving the list, and recovery after a failed reading.
+
 ## The schedule of the people
 
 `PeopleSchedulePage` shows who does what and when, over all projects of a space, at `/s/<space>/schedule`. The sidebar of the space leads there. It reads the members of the space and their work from the public API and changes nothing itself.

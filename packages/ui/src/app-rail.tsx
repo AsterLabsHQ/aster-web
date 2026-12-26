@@ -2,8 +2,10 @@ import type { IconName } from '@aster/ui/icons'
 import { Tooltip } from '@base-ui/react/tooltip'
 import {
   useContext,
+  useId,
   type MouseEvent,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from 'react'
 import { CountBadge, type CountBadgeProps } from './badge'
@@ -52,43 +54,89 @@ export type AppRailProps = {
 const entry =
   'relative flex min-h-12 w-12 shrink-0 flex-col items-center justify-center gap-1 rounded-sm text-micro text-muted-foreground hover:bg-shell-hover data-active:bg-card data-active:text-foreground data-active:shadow-raised motion-safe:transition-colors motion-safe:duration-fast'
 
+type HintLinkProps = {
+  readonly item: NavTarget
+  readonly children: ReactNode
+} & (
+  | { readonly afterFollow: (() => void) | null; readonly summary?: never }
+  | {
+      readonly afterFollow?: never
+      readonly summary: {
+        readonly handle: ReturnType<typeof Tooltip.createHandle<string>>
+        readonly text: string
+        readonly focusRef: Ref<HTMLAnchorElement> | undefined
+      }
+    }
+)
+
+// A clipped rail label repeats the link name. A row summary adds details
+// that assistive technology also needs before the tooltip opens.
+export function HintLink({
+  item,
+  children,
+  afterFollow = null,
+  summary,
+}: HintLinkProps) {
+  const description = useId()
+  return (
+    <>
+      <Tooltip.Trigger
+        handle={summary?.handle}
+        payload={summary?.text}
+        render={
+          <a
+            ref={summary?.focusRef}
+            href={item.href}
+            aria-current={currentPage(item.current)}
+            aria-describedby={summary ? description : undefined}
+            onClick={followLink(item, afterFollow)}
+            data-active={
+              currentPage(item.current) !== undefined ? '' : undefined
+            }
+            className={
+              summary
+                ? 'flex min-w-0 flex-1 items-start gap-2 px-4 py-2 hover:bg-accent focus-visible:-outline-offset-2'
+                : entry
+            }
+          >
+            {children}
+          </a>
+        }
+      />
+      {summary && (
+        <span id={description} className="hidden">
+          {summary.text}
+        </span>
+      )}
+    </>
+  )
+}
+
 function RailLink({ item }: { item: RailItem }) {
   const { room, clipped, probe } = useClippedText(item.text)
   const afterFollow = useContext(FollowContext)
   const { unread } = item
   return (
     <Tooltip.Root disabled={!clipped}>
-      <Tooltip.Trigger
-        render={
-          <a
-            href={item.href}
-            aria-current={currentPage(item.current)}
-            onClick={followLink(item, afterFollow)}
-            data-active={
-              currentPage(item.current) !== undefined ? '' : undefined
-            }
-            className={entry}
-          >
-            <Glyph name={item.icon} size="lg" />
-            {probe}
-            <span ref={room} className="w-14 truncate text-center">
-              {item.text}
-            </span>
-            {unread && unread.count > 0 && (
-              <span className="sr-only">{unread.label}</span>
-            )}
-            {unread && unread.count > 0 && (
-              <span className="absolute -top-1 -right-1 flex">
-                <CountBadge
-                  tone="destructive"
-                  count={unread.count}
-                  format={unread.format}
-                />
-              </span>
-            )}
-          </a>
-        }
-      />
+      <HintLink item={item} afterFollow={afterFollow}>
+        <Glyph name={item.icon} size="lg" />
+        {probe}
+        <span ref={room} className="w-14 truncate text-center">
+          {item.text}
+        </span>
+        {unread && unread.count > 0 && (
+          <span className="sr-only">{unread.label}</span>
+        )}
+        {unread && unread.count > 0 && (
+          <span className="absolute -top-1 -right-1 flex">
+            <CountBadge
+              tone="destructive"
+              count={unread.count}
+              format={unread.format}
+            />
+          </span>
+        )}
+      </HintLink>
       {clipped && <TooltipPortal content={item.text} side="right" />}
     </Tooltip.Root>
   )

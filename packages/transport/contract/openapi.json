@@ -2555,6 +2555,60 @@
         }
       }
     },
+    "/open/v1/my-work": {
+      "get": {
+        "operationId": "listMyWork",
+        "summary": "List work items assigned to the caller across accessible projects",
+        "description": "Includes ordinary work item assignments and records where the caller owns an active node in the current pinned workflow. Work item visibility still applies and each work item appears once.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "maxLength": 512 },
+            "description": "Opaque continuation value from the previous page, for the same sort and includeCompleted."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["project", "dueDate"],
+              "default": "project"
+            },
+            "description": "Orders the work items by project, or by due date with items without a date last."
+          },
+          {
+            "name": "includeCompleted",
+            "in": "query",
+            "schema": { "type": "boolean", "default": false },
+            "description": "Include work items whose status has the category done."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of assigned work items",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MyWorkPage" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/workspace": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "get": {
@@ -11805,6 +11859,329 @@
         },
         "additionalProperties": false
       },
+      "MyWorkPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["project", "record", "typeName", "reasons"],
+              "properties": {
+                "project": { "$ref": "#/components/schemas/Project" },
+                "record": { "$ref": "#/components/schemas/WorkItemSnapshot" },
+                "typeName": { "type": "string" },
+                "statusName": {
+                  "type": "string",
+                  "description": "Name of the status in the workflow that the work item uses."
+                },
+                "statusCategory": {
+                  "type": "string",
+                  "enum": ["todo", "in_progress", "done"],
+                  "description": "Category of the status in that workflow."
+                },
+                "statusColor": {
+                  "type": "string",
+                  "enum": [
+                    "gray",
+                    "red",
+                    "orange",
+                    "yellow",
+                    "green",
+                    "teal",
+                    "blue",
+                    "purple",
+                    "pink",
+                    "brown"
+                  ],
+                  "description": "Named color of the status in the published workflow. Absent when no color was chosen."
+                },
+                "dueDate": {
+                  "type": "string",
+                  "description": "The earliest due date of the reasons. Absent when none has one.",
+                  "format": "date"
+                },
+                "reasons": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["kind"],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["assignee", "node"],
+                        "description": "assignee when the caller is assigned to the work item, node when the caller handles one of its active workflow nodes."
+                      },
+                      "nodeId": {
+                        "$ref": "#/components/schemas/Id",
+                        "description": "Present for a node."
+                      },
+                      "nodeName": {
+                        "type": "string",
+                        "description": "Present for a node."
+                      },
+                      "dueDate": {
+                        "type": "string",
+                        "description": "Planned due date of the node or of the work item. A node without its own date has the date of the work item. Absent when neither has one.",
+                        "format": "date"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "description": "Why the work item waits for the caller.",
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          "nextCursor": { "type": "string" },
+          "dueDates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["count"],
+              "properties": {
+                "dueDate": {
+                  "type": "string",
+                  "description": "Absent for the work items without a due date.",
+                  "format": "date"
+                },
+                "count": { "type": "integer", "minimum": 1 }
+              },
+              "additionalProperties": false
+            },
+            "description": "Number of work items for each due date on all pages, the earliest date first and items without a date last. Present on the first page when sort is dueDate, unless there are no items."
+          }
+        }
+      },
+      "WorkItemSnapshot": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RecordFields" },
+          {
+            "type": "object",
+            "required": ["revision"],
+            "properties": {
+              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+            }
+          }
+        ]
+      },
+      "RecordFields": {
+        "type": "object",
+        "required": [
+          "id",
+          "typeId",
+          "title",
+          "status",
+          "values",
+          "assigneeIds",
+          "hasNewWorkflowVersion"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": {
+            "$ref": "#/components/schemas/RecordDisplayCode",
+            "description": "Assigned project-local work item code. Omitted for unnumbered records and retained for archived records.",
+            "readOnly": true
+          },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "businessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Assigned business line ID, when present."
+          },
+          "values": {
+            "$ref": "#/components/schemas/Values",
+            "description": "Custom field values visible to the current caller. Restricted keys are omitted."
+          },
+          "schedule": { "$ref": "#/components/schemas/Schedule" },
+          "archivedAt": {
+            "type": "string",
+            "description": "Present while the work item is archived.",
+            "format": "date-time"
+          },
+          "ownerId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "The task owner when visible to the caller."
+          },
+          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
+          "childCount": {
+            "type": "integer",
+            "description": "Number of active direct children visible to the caller. Present in work item details and workspace records.",
+            "format": "int64",
+            "minimum": 0,
+            "readOnly": true
+          },
+          "predecessorIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "Visible work items that precede this task."
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/Workflow",
+            "description": "The workflow pinned to this record at creation or most recent workflow migration."
+          },
+          "workflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Selected workflow from the record's pinned definitions, when applicable."
+          },
+          "hasNodeFlow": {
+            "type": "boolean",
+            "description": "The work item uses node commands to advance its workflow."
+          },
+          "hasNewWorkflowVersion": {
+            "type": "boolean",
+            "description": "True when the pinned workflow has changed or been retired in the current published definition.",
+            "readOnly": true
+          },
+          "roleAssignments": {
+            "$ref": "#/components/schemas/RecordRoleAssignments"
+          },
+          "roleDefinitions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProjectRoleDefinition" },
+            "description": "Roles active on this work item."
+          },
+          "flowTransitions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordFlowTransition" }
+          },
+          "taskTemplateApplication": {
+            "type": "object",
+            "required": ["templateId", "taskIds"],
+            "properties": {
+              "templateId": { "$ref": "#/components/schemas/Id" },
+              "taskIds": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/WorkItemId" },
+                "description": "Generated IDs in template item order.",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false,
+            "description": "Present on a successful creation response when a task template generated child work items. A retry uses the original batch, rechecks visibility and requires active children for application callers."
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" }
+          },
+          "termination": {
+            "$ref": "#/components/schemas/RecordTermination",
+            "description": "Present while the work item is terminated. It cannot be changed until it is resumed."
+          },
+          "freeze": {
+            "$ref": "#/components/schemas/RecordFreeze",
+            "description": "Present while the work item is frozen. It cannot be changed until it is unfrozen."
+          },
+          "sprintId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes."
+          }
+        }
+      },
+      "RecordDisplayCode": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 32,
+        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
+        "examples": ["REQ-1042"],
+        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "dueDate": { "type": "string", "format": "date" },
+          "estimateMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 525600
+          }
+        },
+        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
+        "additionalProperties": false
+      },
+      "RecordHierarchyParent": {
+        "type": "object",
+        "required": ["id", "title", "relationId"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "title": { "type": "string" },
+          "relationId": { "$ref": "#/components/schemas/Id" }
+        },
+        "description": "The visible and active parent linked by a hierarchy relation, when present.",
+        "readOnly": true,
+        "additionalProperties": false
+      },
+      "RecordRoleAssignments": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": { "$ref": "#/components/schemas/Id" },
+          "maxItems": 50
+        },
+        "maxProperties": 80,
+        "propertyNames": { "$ref": "#/components/schemas/Id" },
+        "description": "Project member IDs keyed by an applicable workflow role ID."
+      },
+      "RecordFlowTransition": {
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {
+          "from": { "$ref": "#/components/schemas/Id" },
+          "to": { "$ref": "#/components/schemas/Id" },
+          "roleIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "An actor must have at least one listed role when present."
+          },
+          "form": { "$ref": "#/components/schemas/RecordTransitionForm" }
+        }
+      },
+      "RecordTransitionForm": {
+        "type": "object",
+        "required": ["id", "name", "fields"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "fields": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Field" }
+          }
+        }
+      },
+      "RecordTermination": {
+        "type": "object",
+        "required": ["at"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "memberId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Absent when the member no longer exists."
+          },
+          "reasonId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "A termination reason of the type at that time."
+          },
+          "note": { "type": "string", "maxLength": 1000 }
+        }
+      },
+      "RecordFreeze": {
+        "type": "object",
+        "required": ["at"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "memberId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Absent when the member no longer exists."
+          },
+          "note": { "type": "string", "maxLength": 1000 }
+        }
+      },
       "Workspace": {
         "type": "object",
         "required": ["project", "role", "types", "modules", "relations"],
@@ -12393,37 +12770,12 @@
         },
         "additionalProperties": false
       },
-      "RecordRoleAssignments": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "array",
-          "items": { "$ref": "#/components/schemas/Id" },
-          "maxItems": 50
-        },
-        "maxProperties": 80,
-        "propertyNames": { "$ref": "#/components/schemas/Id" },
-        "description": "Project member IDs keyed by an applicable workflow role ID."
-      },
       "RoleAppearanceOverrides": {
         "type": "object",
         "additionalProperties": { "type": "boolean" },
         "maxProperties": 80,
         "propertyNames": { "$ref": "#/components/schemas/Id" },
         "description": "Explicit role activation or deactivation for roles that allow it. This choice does not grant permission to assign members."
-      },
-      "Schedule": {
-        "type": "object",
-        "properties": {
-          "startDate": { "type": "string", "format": "date" },
-          "dueDate": { "type": "string", "format": "date" },
-          "estimateMinutes": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 525600
-          }
-        },
-        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
-        "additionalProperties": false
       },
       "CreateRecordTaskTemplate": {
         "type": "object",
@@ -12566,208 +12918,6 @@
             }
           }
         ]
-      },
-      "WorkItemSnapshot": {
-        "allOf": [
-          { "$ref": "#/components/schemas/RecordFields" },
-          {
-            "type": "object",
-            "required": ["revision"],
-            "properties": {
-              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
-            }
-          }
-        ]
-      },
-      "RecordFields": {
-        "type": "object",
-        "required": [
-          "id",
-          "typeId",
-          "title",
-          "status",
-          "values",
-          "assigneeIds",
-          "hasNewWorkflowVersion"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "displayCode": {
-            "$ref": "#/components/schemas/RecordDisplayCode",
-            "description": "Assigned project-local work item code. Omitted for unnumbered records and retained for archived records.",
-            "readOnly": true
-          },
-          "typeId": { "$ref": "#/components/schemas/Id" },
-          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "status": { "$ref": "#/components/schemas/RecordStatus" },
-          "businessLineId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Assigned business line ID, when present."
-          },
-          "values": {
-            "$ref": "#/components/schemas/Values",
-            "description": "Custom field values visible to the current caller. Restricted keys are omitted."
-          },
-          "schedule": { "$ref": "#/components/schemas/Schedule" },
-          "archivedAt": {
-            "type": "string",
-            "description": "Present while the work item is archived.",
-            "format": "date-time"
-          },
-          "ownerId": {
-            "$ref": "#/components/schemas/WorkItemId",
-            "description": "The task owner when visible to the caller."
-          },
-          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
-          "childCount": {
-            "type": "integer",
-            "description": "Number of active direct children visible to the caller. Present in work item details and workspace records.",
-            "format": "int64",
-            "minimum": 0,
-            "readOnly": true
-          },
-          "predecessorIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/WorkItemId" },
-            "description": "Visible work items that precede this task."
-          },
-          "workflow": {
-            "$ref": "#/components/schemas/Workflow",
-            "description": "The workflow pinned to this record at creation or most recent workflow migration."
-          },
-          "workflowId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Selected workflow from the record's pinned definitions, when applicable."
-          },
-          "hasNodeFlow": {
-            "type": "boolean",
-            "description": "The work item uses node commands to advance its workflow."
-          },
-          "hasNewWorkflowVersion": {
-            "type": "boolean",
-            "description": "True when the pinned workflow has changed or been retired in the current published definition.",
-            "readOnly": true
-          },
-          "roleAssignments": {
-            "$ref": "#/components/schemas/RecordRoleAssignments"
-          },
-          "roleDefinitions": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/ProjectRoleDefinition" },
-            "description": "Roles active on this work item."
-          },
-          "flowTransitions": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/RecordFlowTransition" }
-          },
-          "taskTemplateApplication": {
-            "type": "object",
-            "required": ["templateId", "taskIds"],
-            "properties": {
-              "templateId": { "$ref": "#/components/schemas/Id" },
-              "taskIds": {
-                "type": "array",
-                "items": { "$ref": "#/components/schemas/WorkItemId" },
-                "description": "Generated IDs in template item order.",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true
-              }
-            },
-            "additionalProperties": false,
-            "description": "Present on a successful creation response when a task template generated child work items. A retry uses the original batch, rechecks visibility and requires active children for application callers."
-          },
-          "assigneeIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Id" }
-          },
-          "termination": {
-            "$ref": "#/components/schemas/RecordTermination",
-            "description": "Present while the work item is terminated. It cannot be changed until it is resumed."
-          },
-          "freeze": {
-            "$ref": "#/components/schemas/RecordFreeze",
-            "description": "Present while the work item is frozen. It cannot be changed until it is unfrozen."
-          },
-          "sprintId": {
-            "$ref": "#/components/schemas/WorkItemId",
-            "description": "The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes."
-          }
-        }
-      },
-      "RecordDisplayCode": {
-        "type": "string",
-        "minLength": 3,
-        "maxLength": 32,
-        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
-        "examples": ["REQ-1042"],
-        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
-      },
-      "RecordHierarchyParent": {
-        "type": "object",
-        "required": ["id", "title", "relationId"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "title": { "type": "string" },
-          "relationId": { "$ref": "#/components/schemas/Id" }
-        },
-        "description": "The visible and active parent linked by a hierarchy relation, when present.",
-        "readOnly": true,
-        "additionalProperties": false
-      },
-      "RecordFlowTransition": {
-        "type": "object",
-        "required": ["from", "to"],
-        "properties": {
-          "from": { "$ref": "#/components/schemas/Id" },
-          "to": { "$ref": "#/components/schemas/Id" },
-          "roleIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Id" },
-            "description": "An actor must have at least one listed role when present."
-          },
-          "form": { "$ref": "#/components/schemas/RecordTransitionForm" }
-        }
-      },
-      "RecordTransitionForm": {
-        "type": "object",
-        "required": ["id", "name", "fields"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "fields": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Field" }
-          }
-        }
-      },
-      "RecordTermination": {
-        "type": "object",
-        "required": ["at"],
-        "properties": {
-          "at": { "type": "string", "format": "date-time" },
-          "memberId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Absent when the member no longer exists."
-          },
-          "reasonId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "A termination reason of the type at that time."
-          },
-          "note": { "type": "string", "maxLength": 1000 }
-        }
-      },
-      "RecordFreeze": {
-        "type": "object",
-        "required": ["at"],
-        "properties": {
-          "at": { "type": "string", "format": "date-time" },
-          "memberId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Absent when the member no longer exists."
-          },
-          "note": { "type": "string", "maxLength": 1000 }
-        }
       },
       "UpdateRecord": {
         "type": "object",

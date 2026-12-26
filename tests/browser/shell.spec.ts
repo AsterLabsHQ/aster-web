@@ -7,6 +7,7 @@ import { linkFlows } from './link-flows'
 import { nodeFlows } from './node-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
+import { myWorkFlows } from './my-work-flows'
 import { passwordFlows } from './password-flows'
 import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
@@ -277,6 +278,7 @@ for (const [name, role, run] of [
   ...nodeFlows,
   ...recycleFlows,
   ...inboxFlows,
+  ...myWorkFlows,
   ...searchFlows,
   ...passwordFlows,
 ])

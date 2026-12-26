@@ -33,7 +33,6 @@ const task = {
 export type TaskFieldNames = Readonly<Record<keyof typeof task, string>>
 export const fieldPrefix = 'field/'
 
-const hues = { todo: 'gray', in_progress: 'blue', done: 'green' } as const
 // Only colors with matching tag hues can be painted.
 const optionHues: readonly WorkItemStatus['hue'][] = [
   'gray',
@@ -47,6 +46,21 @@ const optionHues: readonly WorkItemStatus['hue'][] = [
 ]
 const hueOf = (color: string | undefined) =>
   optionHues.find((hue) => hue === color)
+
+// A published color wins. Pinned workflows can give only the category.
+export function statusHue(
+  color: string | undefined,
+  category: string | undefined,
+) {
+  return (
+    hueOf(color) ??
+    (category === 'done'
+      ? 'green'
+      : category === 'in_progress'
+        ? 'blue'
+        : 'gray')
+  )
+}
 
 // A number without an exponent, digit for digit as the server sent it.
 export function decimalText(value: number) {
@@ -244,7 +258,7 @@ export function statusOptions({ workflow }: RecordSnapshot): WorkItemStatus[] {
   return (workflow?.statuses ?? []).map(({ id, name, category, color }) => ({
     id,
     label: name,
-    hue: hueOf(color) ?? hues[category],
+    hue: statusHue(color, category),
     done: category === 'done',
   }))
 }

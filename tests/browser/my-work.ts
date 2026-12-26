@@ -1,0 +1,139 @@
+import type { Page } from '@playwright/test'
+import { record, recordId, serveRecord } from './records'
+import { member, projects } from './session'
+
+function story(
+  projectId: string,
+  number: number,
+  title: string,
+  dueDate?: string,
+) {
+  const project = projects.find(({ id }) => id === projectId)
+  if (!project) throw Error('Missing project')
+  const when = dueDate === undefined ? {} : { dueDate }
+  return {
+    project,
+    record: {
+      id: recordId.slice(0, -4) + String(number).padStart(4, '0'),
+      displayCode: 'STORY-' + String(number),
+      title,
+      typeId: record.typeId,
+      status: 'open',
+      assigneeIds: [member.memberId],
+      values: {},
+      hasNewWorkflowVersion: false,
+      revision: record.revision,
+    },
+    typeName: 'Story',
+    ...when,
+    reasons: [{ kind: 'assignee', ...when }],
+  }
+}
+
+const sheet = story('apollo', 42, record.title, '2026-12-22')
+const plan = {
+  ...sheet,
+  record: { ...sheet.record, id: recordId, status: 'doing' },
+  statusName: 'In progress',
+  statusCategory: 'in_progress',
+  statusColor: 'purple',
+}
+const captions = story('trailer.v2', 43, 'Check the captions', '2026-12-23')
+const node = (nodeId: string, nodeName: string, dueDate: string) => ({
+  kind: 'node',
+  nodeId,
+  nodeName,
+  dueDate,
+})
+const rest = [
+  {
+    ...captions,
+    record: { ...captions.record, assigneeIds: [], hasNodeFlow: true },
+    reasons: [
+      node('design', 'Design review', '2026-12-24'),
+      node('facts', 'Fact check', '2026-12-23'),
+      node('copy', 'Copy review', '2026-12-26'),
+    ],
+  },
+  story('voyager', 44, 'Draft the invitation', '2026-12-24'),
+  story('apollo', 45, 'Send invitations', '2026-12-26'),
+  story('trailer.v2', 46, 'Publish the trailer', '2026-12-27'),
+  story('apollo', 47, 'Collect the assets'),
+]
+
+export const workItems = [plan, ...rest] as const
+// Every date here has one item, even the one with three nodes.
+export const dueDates = workItems.map(({ dueDate }) =>
+  dueDate === undefined ? { count: 1 } : { dueDate, count: 1 },
+)
+
+export async function serveMyWork(page: Page) {
+  const { state: detail } = await serveRecord(page)
+  detail.record.status = plan.record.status
+  detail.record.assigneeIds = plan.record.assigneeIds
+  const state = {
+    asked: [] as Record<string, string>[],
+    down: false,
+    empty: false,
+    hold: undefined as Promise<void> | undefined,
+  }
+  await page.route('/open/v1/my-work*', async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    state.asked.push(Object.fromEntries(params))
+    await state.hold
+    if (state.down) {
+      await route.fulfill({ status: 503, json: { code: 'busy', message: '' } })
+      return
+    }
+    if (state.empty) {
+      await route.fulfill({ json: { items: [] } })
+      return
+    }
+    const byDate = params.get('sort') === 'dueDate'
+    const include = params.get('includeCompleted') === 'true'
+    const cursor = params.get('cursor')
+    const next = [byDate ? 'date' : 'project', String(include), 'next'].join(
+      '+',
+    )
+    if (cursor !== null && cursor !== next) {
+      await route.fulfill({
+        status: 400,
+        json: { code: 'invalid_cursor', message: '' },
+      })
+      return
+    }
+    // The drawer and the list see the same changes to the first item.
+    const done = detail.record.status === 'closed'
+    const closed = {
+      ...plan,
+      record: {
+        ...plan.record,
+        status: 'closed',
+        revision: detail.record.revision,
+      },
+      statusName: 'Closed',
+      statusCategory: 'done',
+      statusColor: 'green',
+    }
+    const all = done ? (include ? [closed, ...rest] : rest) : workItems
+    const ordered = byDate
+      ? all
+      : ['trailer.v2', 'apollo', 'voyager'].flatMap((id) =>
+          all.filter(({ project }) => project.id === id),
+        )
+    // Page one ends inside a group in either order.
+    await route.fulfill({
+      json:
+        cursor === null
+          ? {
+              items: ordered.slice(0, 3),
+              nextCursor: next,
+              ...(byDate && {
+                dueDates: done && !include ? dueDates.slice(1) : dueDates,
+              }),
+            }
+          : { items: ordered.slice(3) },
+    })
+  })
+  return state
+}

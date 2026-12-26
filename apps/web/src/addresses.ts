@@ -37,6 +37,7 @@ export const usePath = () =>
 
 export type AppLinks = Places['links'] & {
   readonly inbox: NavTarget
+  readonly myWork: NavTarget
   readonly directory: NavTarget
   readonly recycleBin: NavTarget
   readonly projectMembers: (spaceId: string, projectId: string) => NavTarget
@@ -65,6 +66,7 @@ export function useLinks(onFollowed: () => void): AppLinks {
   return {
     inSpace,
     inbox: link(router.buildLocation({ to: '/inbox' })),
+    myWork: link(router.buildLocation({ to: '/my-work' })),
     directory: link(router.buildLocation({ to: '/members' })),
     spaces: link(router.buildLocation({ to: '/' })),
     recycleBin: link(router.buildLocation({ to: '/recycle-bin' })),

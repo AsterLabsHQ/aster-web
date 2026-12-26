@@ -43,6 +43,7 @@
   "setSpaceMember",
   "removeSpaceMember",
   "querySpaceWorkloadTimeline",
+  "listMyWork",
   "listMemberNotifications",
   "countUnreadMemberNotifications",
   "markMemberNotificationRead",
