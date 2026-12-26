@@ -35,7 +35,6 @@ const unique = z.refine<string[]>(
 )
 const required = new Set<string>([
   'comment_mention',
-  'comment_reply',
   'space_access_review',
   'project_access_review',
   'agent_question',

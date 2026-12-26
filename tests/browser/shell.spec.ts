@@ -12,6 +12,7 @@ import { nodeFlows } from './node-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
 import { myWorkFlows } from './my-work-flows'
+import { sprintFlows } from './sprint-flows'
 import { passwordFlows } from './password-flows'
 import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
@@ -299,6 +300,7 @@ for (const [name, role, run] of [
   ...recycleFlows,
   ...inboxFlows,
   ...myWorkFlows,
+  ...sprintFlows,
   ...searchFlows,
   ...passwordFlows,
   ...accountFlows,

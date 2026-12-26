@@ -4,6 +4,7 @@ import { useState, type ReactNode, type Ref } from 'react'
 import { HintLink } from './app-rail'
 import type { NavTarget } from './nav-target'
 import { ListRow, NoticeGroup, NoticeList } from './notice-list'
+import { ProgressBar } from './progress-bar'
 import { Tag, type TagProps } from './tag'
 import { TooltipPortal } from './tooltip'
 
@@ -29,6 +30,9 @@ export type GroupedLinkRow = {
         readonly tone: 'quiet' | 'danger' | 'strong'
       }
     | undefined
+  // How much of it is done. The text at the end says the same.
+  readonly progress?:
+    { readonly value: number; readonly max: number } | undefined
   // Includes the full text of anything that can be shortened.
   readonly hint: string
 }
@@ -43,6 +47,8 @@ export type GroupedLinkListProps = {
   // The row that gets the focus back, even if it moves to another group.
   readonly opened?: string | undefined
   readonly focusRef?: Ref<HTMLAnchorElement> | undefined
+  // What the rows belong to, in the same column above them.
+  readonly header?: ReactNode
   readonly footer?: ReactNode
 }
 
@@ -70,7 +76,7 @@ function EndText({ tone, text, full }: NonNullable<GroupedLinkRow['end']>) {
 }
 
 function LinkContent({
-  row: { mark, code, title, finished, facts, tag, end },
+  row: { mark, code, title, finished, facts, tag, progress, end },
 }: {
   row: GroupedLinkRow
 }) {
@@ -105,13 +111,18 @@ function LinkContent({
             </span>
           )}
         </span>
-        {(tag !== undefined || end !== undefined) && (
+        {(tag ?? progress ?? end) !== undefined && (
           <span className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-0.5">
             {tag && (
               <span className="inline-flex max-w-24 min-w-0">
                 <Tag hue={tag.hue} variant={tag.variant}>
                   {tag.label}
                 </Tag>
+              </span>
+            )}
+            {progress && (
+              <span className="w-24">
+                <ProgressBar value={progress.value} max={progress.max} />
               </span>
             )}
             {end && <EndText text={end.text} full={end.full} tone={end.tone} />}
@@ -127,11 +138,13 @@ export function GroupedLinkList({
   groups,
   opened,
   focusRef,
+  header,
   footer,
 }: GroupedLinkListProps) {
   const [handle] = useState(() => Tooltip.createHandle<string>())
   return (
     <NoticeList>
+      {header}
       {groups.map(({ id, title, count, rows }) => (
         <NoticeGroup
           key={id}

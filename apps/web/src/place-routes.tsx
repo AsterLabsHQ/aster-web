@@ -145,6 +145,13 @@ export function ProjectRoute({
       projectId={projectId}
       actions={(workspace) => (
         <>
+          {workspace.types.some(({ isSprint = false }) => isSprint) && (
+            <IconButton
+              icon="Rocket"
+              label={t('sprints')}
+              onClick={places.links.projectSprints(spaceId, projectId).onFollow}
+            />
+          )}
           <IconButton
             icon="User"
             label={t('members')}

@@ -33,6 +33,12 @@ function tabPart(
 // The tabs of an item beside its comments and activity, in their order.
 const tabs: readonly Tab[] = [
   {
+    id: 'sprint',
+    text: (t) => t('sprintTab'),
+    shown: ({ isSprint = false }) => isSprint,
+    Content: tabPart(async () => (await import('./sprint')).SprintPart),
+  },
+  {
     id: 'links',
     text: (t) => t('linksTab'),
     Content: tabPart(async () => (await import('./links')).LinksPart),

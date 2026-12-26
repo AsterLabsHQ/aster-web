@@ -401,6 +401,14 @@ Use `GroupedLinkList` for groups of destinations with a short summary each. Foll
 - A metric card is `card` with a `border`, `rounded-md` and 12 × 16 padding.
 - It shows a `muted-foreground` label and a `text-display` value.
 - Risk metrics, such as "已逾期", use `destructive-text` for the value.
+- The same amount in another unit, such as the estimate, stands below the value in `text-caption`.
+
+### Charts
+
+- A chart answers one question. It has one axis that starts at zero, lines of 2 px and a quiet grid in `border-subtle`.
+- The line that answers the question is `primary`. Everything that helps to read it is gray. Never use a hue of a status for a line.
+- Every chart has a table with the same numbers, a legend for two lines or more, and the numbers of a day under the pointer.
+- A gap means that nobody knows the value. Never draw a guess.
 
 ### Workflow node graph
 

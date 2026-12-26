@@ -65,6 +65,7 @@ const recordType: z.ZodMiniType<
     'id' | 'name' | 'isTask' | 'overallSchedule' | 'workTimeTracking'
   > & {
     actionPolicy?: { teamWorkTime?: Record<string, unknown> }
+    sprint?: Record<string, unknown>
     fields: FormField[]
     workflow?: Workflow
   }
@@ -78,6 +79,8 @@ const recordType: z.ZodMiniType<
       teamWorkTime: z.exactOptional(z.object({})),
     }),
   ),
+  // Its items are sprints. The app needs nothing else about that.
+  sprint: z.exactOptional(z.object({})),
   overallSchedule: z.exactOptional(
     z.object({
       dateRangeFieldId: id,
@@ -189,8 +192,9 @@ export function connectPlaces(token: Token) {
           const key = moduleIcons.find((one) => one === icon)
           return { ...rest, ...(key !== undefined && { icon: key }) }
         }),
-        types: parsed.types.map(({ actionPolicy, ...rest }) => ({
+        types: parsed.types.map(({ actionPolicy, sprint, ...rest }) => ({
           ...rest,
+          ...(sprint && { isSprint: true }),
           ...(actionPolicy?.teamWorkTime !== undefined && {
             teamWorkTime: true,
           }),

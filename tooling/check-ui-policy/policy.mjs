@@ -1,4 +1,4 @@
-import { isDependencyPath, writes } from '../deps/capabilities.mjs'
+import { isDrawnPath, writes } from '../deps/capabilities.mjs'
 import { fields, key, scope, unwrap } from '../conflicts/scope.mjs'
 import { parse, read, visit } from '../deps/source.mjs'
 import { edge } from '../deps/policy.mjs'
@@ -239,14 +239,12 @@ export function scan(file, text) {
       n.name.name === 'd' &&
       bindings.parent(n).name.name === 'path' &&
       n.value?.type !== 'Literal' &&
-      ((file !== 'packages/ui/src/timeline-links.tsx' &&
-        file !== 'packages/ui/src/node-flow-parts.tsx') ||
-        !isDependencyPath(n.value?.expression, bindings))
+      !isDrawnPath(file, n.value?.expression, bindings)
     )
       report(
         n,
         'UI-GEOMETRY',
-        'Supply a routed dependency path through DependencyPath',
+        'Draw it with the path component of a file that works out lines',
       )
     if (factory(n, bindings)) report(n, 'UI-STYLE', 'Use checked JSX props')
     if (

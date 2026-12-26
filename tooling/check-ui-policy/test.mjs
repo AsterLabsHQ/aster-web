@@ -92,7 +92,7 @@ for (const [path, input] of [
     ['UI-TRANSITION'],
   )
 const internal = 'packages/ui/src/control.tsx'
-checkPairs('style', 340, (file, src) =>
+checkPairs('style', 341, (file, src) =>
   file.endsWith('.css') ? scanCss(file, src) : scan(file, src).diagnostics,
 )
 assert.deepEqual(

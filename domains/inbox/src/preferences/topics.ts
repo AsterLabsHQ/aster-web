@@ -33,6 +33,7 @@ export const groups: readonly Group[] = [
     title: 'preferenceActivity',
     locked: false,
     topics: [
+      ['comment_reply', 'preferenceReplies', 'preferenceRepliesDetail'],
       ['space_access_result', 'preferenceAccess', 'preferenceAccessDetail'],
       [
         'project_access_result',
@@ -51,7 +52,6 @@ export const groups: readonly Group[] = [
     locked: true,
     topics: [
       ['comment_mention', 'preferenceMentions', 'preferenceMentionsDetail'],
-      ['comment_reply', 'preferenceReplies', 'preferenceRepliesDetail'],
       ['space_access_review', 'preferenceRequests', 'preferenceRequestsDetail'],
       [
         'project_access_review',

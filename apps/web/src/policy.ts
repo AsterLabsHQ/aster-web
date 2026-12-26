@@ -33,6 +33,7 @@ const place = z.strictObject({
   moduleId: z.optional(id),
   viewId: z.optional(id),
   recordId,
+  sprintId: recordId,
 })
 const section = z.strictObject({ section: z.optional(id) })
 const empty = z.strictObject({})

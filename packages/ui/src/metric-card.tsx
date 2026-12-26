@@ -5,7 +5,9 @@ export type MetricCardProps = {
   label: string
   value: number
   format: (value: number) => string
-  tone?: 'default' | 'risk'
+  // More about the value, such as the same in another unit.
+  detail?: string | undefined
+  tone?: 'default' | 'risk' | undefined
   onSelect?: (() => void) | undefined
 }
 
@@ -34,6 +36,7 @@ export function MetricCard({
   label,
   value,
   format,
+  detail,
   tone = 'default',
   onSelect,
 }: MetricCardProps) {
@@ -41,6 +44,11 @@ export function MetricCard({
     <>
       <span className="text-caption text-muted-foreground">{label}</span>
       <span className={metricValue({ tone })}>{format(value)}</span>
+      {detail !== undefined && (
+        <span className="text-caption text-muted-foreground tabular-nums">
+          {detail}
+        </span>
+      )}
     </>
   )
   if (onSelect !== undefined) {
@@ -55,4 +63,32 @@ export function MetricCard({
     )
   }
   return <div className={card({ interactive: false })}>{content}</div>
+}
+
+// Numbers that belong together. They take as many lines as the place needs.
+export function MetricCards({
+  label,
+  cards,
+}: {
+  readonly label: string
+  readonly cards: readonly (Omit<MetricCardProps, 'onSelect'> & {
+    readonly id: string
+  })[]
+}) {
+  return (
+    <section aria-label={label} data-metric-cards="" className="min-w-0">
+      <div className="grid grid-cols-2 gap-3">
+        {cards.map(({ id, label: name, value, format, detail, tone }) => (
+          <MetricCard
+            key={id}
+            label={name}
+            value={value}
+            format={format}
+            detail={detail}
+            tone={tone}
+          />
+        ))}
+      </div>
+    </section>
+  )
 }

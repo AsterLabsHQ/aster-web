@@ -123,5 +123,8 @@
   "completeFileUpload",
   "cancelFileUpload",
   "getWorkItemAttachmentDownload",
-  "listRecordAttachments"
+  "listRecordAttachments",
+  "listProjectSprints",
+  "getSprintReport",
+  "moveSprintItems"
 ]

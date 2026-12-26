@@ -121,6 +121,8 @@ const closedProps = new Map([
     'domains/identity/src/security/page.tsx',
     { 'ConfirmDialog.tone': ['destructive'] },
   ],
+  ['packages/ui/src/trend-chart.tsx', { 'Key.tone': ['guide'] }],
+  ['packages/ui/src/plain-table.tsx', { 'th.scope': ['col', 'row'] }],
   ['packages/ui/src/ordered-list.tsx', { 'IconButton.icon': ['X'] }],
   ['packages/ui/src/file-list.tsx', { 'ProgressBar.size': ['xs'] }],
   [

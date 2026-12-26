@@ -102,6 +102,12 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
   '/s/$spaceId/p/$projectId/members': {
     Page: Members,
   },
+  '/s/$spaceId/p/$projectId/sprints': {
+    Page: later(async () => (await import('./sprints')).SprintsRoute),
+  },
+  '/s/$spaceId/p/$projectId/sprints/$sprintId': {
+    Page: later(async () => (await import('./sprints')).SprintRoute),
+  },
   '/s/$spaceId/p/$projectId/settings': {
     Page: later(
       async () => (await import('./project-settings')).ProjectSettingsRoute,

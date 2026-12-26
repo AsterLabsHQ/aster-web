@@ -1221,6 +1221,8 @@ export interface components {
       triggerActor?: components['schemas']['MemberNotificationActor']
     }
     MemberSession: {
+      /** @description The account has a password that changeOwnPassword accepts. False for personal accounts, which use the account center. */
+      canChangePassword?: boolean
       csrfToken: string
       /** Format: date-time */
       expiresAt: string
@@ -1406,6 +1408,28 @@ export interface components {
      */
     MetricChartUpdateMode: 'live' | 'snapshot'
     MetricDigestChartRef: components['schemas']['MetricChartRef']
+    MoveSprintItemsInput: {
+      /** @description Omit to move every item that is not done. */
+      recordIds?: components['schemas']['WorkItemId'][]
+      /** @description Revision of the sprint that the items leave. */
+      revision: components['schemas']['WorkItemRevision']
+      /** @description A planned or active sprint of the same type. Omit to take the items out of the sprint. */
+      targetSprintId?: components['schemas']['WorkItemId']
+    }
+    MoveSprintItemsResult: {
+      moved: components['schemas']['WorkItemId'][]
+      /** @description Present when more than 200 items were to be moved. Repeat the request with the new revision. */
+      remaining?: number
+      /** @description New revision of the sprint that the items left. */
+      revision: components['schemas']['WorkItemRevision']
+      skipped: components['schemas']['MoveSprintItemsSkipped'][]
+    }
+    MoveSprintItemsSkipped: {
+      /** @description Error code that a change of this item alone would return. */
+      code: string
+      id: components['schemas']['WorkItemId']
+      message: string
+    }
     /** @enum {string} */
     MutableNotificationKind:
       | 'space_access_result'
@@ -1421,6 +1445,7 @@ export interface components {
       | 'work_item_node_assigned'
       | 'work_item_due'
       | 'project_access_result'
+      | 'comment_reply'
     MyWorkPage: {
       /** @description Number of work items for each due date on all pages, the earliest date first and items without a date last. Present on the first page when sort is dueDate, unless there are no items. */
       dueDates?: {
@@ -3294,6 +3319,8 @@ export interface components {
       statusId: components['schemas']['Id']
     }
     RecordComment: {
+      /** @description What the caller may do with this comment. Present in reads. Absent when nothing is allowed, for instance on an archived work item. */
+      actions?: ('update' | 'delete')[]
       authorMemberId?: components['schemas']['Id']
       /** @description Markdown source. Only a deleted root has an empty body. */
       body: string
@@ -3307,6 +3334,8 @@ export interface components {
       /** @description Files in binding order. Field values and listRecordAttachments exclude comment files. */
       files: components['schemas']['RecordCommentFile'][]
       id: components['schemas']['RecordCommentId']
+      /** @description With topLevel=true, up to three newest live replies of the root, oldest first. Use parentId to read all. */
+      latestReplies?: components['schemas']['RecordComment'][]
       /** @description Current mention member identifiers in ascending order. An empty list represents zero mentions. */
       mentionMemberIds: components['schemas']['RecordCommentMentionMemberIds']
       /** @description Root comment ID, present only on replies. */
@@ -3461,6 +3490,21 @@ export interface components {
       /** @description The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes. */
       sprintId?: components['schemas']['WorkItemId']
       status: components['schemas']['RecordStatus']
+      /**
+       * @description Named color of the status in the published workflow, like in lists. Present in item details. Absent when no color was chosen.
+       * @enum {string}
+       */
+      statusColor?:
+        | 'gray'
+        | 'red'
+        | 'orange'
+        | 'yellow'
+        | 'green'
+        | 'teal'
+        | 'blue'
+        | 'purple'
+        | 'pink'
+        | 'brown'
       /** @description Present on a successful creation response when a task template generated child work items. A retry uses the original batch, rechecks visibility and requires active children for application callers. */
       taskTemplateApplication?: {
         /** @description Generated IDs in template item order. */
@@ -4773,9 +4817,105 @@ export interface components {
       useViewDefaults?: false
     }
     SpaceWorkloadTimelinePage: components['schemas']['WorkloadTimelinePage']
+    SprintPage: {
+      items: components['schemas']['SprintSummary'][]
+      nextCursor?: string
+    }
+    SprintReport: {
+      /** @description Items that came after the start, also when they were removed again. */
+      added: components['schemas']['SprintScopeTotals']
+      /** @description Items in the sprint at its start with their estimates at that time. In a planned sprint its present items. */
+      committed: components['schemas']['SprintScopeTotals']
+      completed: components['schemas']['SprintScopeTotals']
+      /**
+       * Format: date-time
+       * @description Time covered by the status projection, capped at the end of the report. Null before the sprint starts or the initial backfill finishes.
+       */
+      currentThrough?: string | null
+      /** @description One entry per local day from the start through today or completion. Empty for a planned sprint. The starting count is committed.itemCount. */
+      dailyTrend?: components['schemas']['SprintReportDay'][]
+      /** @description False if status history is missing, delayed or inferred. */
+      historyComplete?: boolean
+      incomplete: components['schemas']['SprintScopeTotals']
+      items: components['schemas']['SprintReportItem'][]
+      removed: components['schemas']['SprintScopeTotals']
+      sprint: components['schemas']['SprintSummary']
+      /** @description Time zone of the space used for dailyTrend. */
+      timeZone?: string
+    }
+    SprintReportDay: {
+      /** @description Entries after the sprint started, counting every return. */
+      added: number
+      /** Format: date */
+      date: string
+      /** @description Items in the done category at the snapshot. Reopened items leave this count. */
+      done?: number
+      /** @description Items in the sprint at the end of the day, including terminated items. */
+      inScope: number
+      /** @description Items in scope minus done and terminated items. */
+      remaining?: number
+      /** @description Exits during the day, including repeated exits. */
+      removed: number
+      /** @description Items terminated at the snapshot. Resumed items leave this count. */
+      terminated?: number
+    }
+    SprintReportItem: {
+      completed: boolean
+      displayCode?: string
+      estimateMinutes?: number
+      id: components['schemas']['WorkItemId']
+      /** Format: date-time */
+      removedAt?: string
+      /**
+       * @description initial was in the sprint at its start, added came later, removed is no longer in it.
+       * @enum {string}
+       */
+      scope: 'initial' | 'added' | 'removed'
+      /** @description The present status, also in a completed sprint. */
+      status: components['schemas']['Id']
+      /**
+       * @description In a completed sprint the category at its completion. terminated is an item that ended without being completed.
+       * @enum {string}
+       */
+      statusCategory: 'todo' | 'in_progress' | 'done' | 'terminated'
+      title: string
+      typeId: components['schemas']['Id']
+    }
+    SprintScopeTotals: {
+      estimateMinutes: number
+      itemCount: number
+    }
     SprintSettings: {
       /** @description Relations that put work items into a sprint of this type. Each connects the sprint type with another type and allows an item at most one sprint. */
       itemRelationIds: components['schemas']['Id'][]
+    }
+    SprintSummary: {
+      /** Format: date-time */
+      completedAt?: string
+      completedEstimateMinutes: number
+      completedItemCount: number
+      displayCode?: string
+      /** Format: date */
+      dueDate?: string
+      estimateMinutes: number
+      id: components['schemas']['WorkItemId']
+      /** @description Items in the sprint that the caller can read, without terminated ones. After completion the state at that time. */
+      itemCount: number
+      /** Format: date */
+      startDate?: string
+      /**
+       * Format: date-time
+       * @description When the sprint entered the active state.
+       */
+      startedAt?: string
+      /**
+       * @description Follows the category of the status: todo is planned, in_progress is active, done is completed. An active sprint that was terminated counts as completed.
+       * @enum {string}
+       */
+      state: 'planned' | 'active' | 'completed'
+      status: components['schemas']['Id']
+      title: string
+      typeId: components['schemas']['Id']
     }
     /**
      * @description Forward computes from an inclusive start and backward computes from an inclusive finish. Dependent tasks use the next eligible workday at the dependency boundary.
@@ -6039,13 +6179,17 @@ export interface operations {
     responses: {
       /** @description The password was changed. */
       204: {
-        headers: Record<string, unknown>
+        headers: {
+          'Set-Cookie'?: string
+          [name: string]: unknown
+        }
         content?: never
       }
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
       409: components['responses']['Error']
+      429: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -7549,6 +7693,42 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  moveSprintItems: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MoveSprintItemsInput']
+      }
+    }
+    responses: {
+      /** @description What was moved. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MoveSprintItemsResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   restoreRecord: {
     parameters: {
       query?: never
@@ -8093,6 +8273,35 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  getSprintReport: {
+    parameters: {
+      query?: {
+        /** @description Include daily item counts and the coverage of the status history. */
+        includeDailyTrend?: boolean
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The report. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SprintReport']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listWorkTimeEntries: {
     parameters: {
       query?: {
@@ -8445,6 +8654,38 @@ export interface operations {
           'application/json': components['schemas']['RecordBatchUpdatePreview']
         }
       }
+      default: components['responses']['Error']
+    }
+  }
+  listProjectSprints: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor returned by the previous page of this query. */
+        cursor?: components['parameters']['RecordPageCursor']
+        limit?: components['parameters']['RecordPageLimit']
+        /** @description Return the sprints in one state. */
+        state?: 'planned' | 'active' | 'completed'
+        /** @description Return the sprints of one type. */
+        typeId?: components['schemas']['Id']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of sprints. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SprintPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
