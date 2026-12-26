@@ -1,6 +1,7 @@
 import { useMessages } from '@aster/i18n/web'
 import { PlacePage, ready } from '@aster/spaces'
-import { ItemPanel, PageBody, PageSections, PlaceSkeleton } from '@aster/ui'
+import { FormColumn, PageBody, PageSections, PlaceSkeleton } from '@aster/ui'
+import { Settings } from '@aster/ui/icons'
 import { useSearch } from '@tanstack/react-router'
 import { PageFailure } from './page-states'
 import { badSection } from './policy'
@@ -16,14 +17,14 @@ export function PersonalRoute() {
       ? personalSections[0]
       : personalSections.find(({ id }) => id === section)
   if (!current) return <PageFailure error={badSection} />
-  const { Icon, Part } = current
+  const { Part } = current
   const title = t('personalSettings')
   return (
     <PlacePage
       places={places}
       title={title}
       kind={title}
-      mark={<Icon />}
+      mark={<Settings />}
       answer={ready(undefined)}
     >
       {() => (
@@ -45,14 +46,14 @@ export function PersonalRoute() {
               },
             ]}
           >
-            <ItemPanel>
+            <FormColumn>
               <Part
                 key={current.id}
                 waiting={<PlaceSkeleton label={t('placesLoading')} />}
               >
                 {(Section) => <Section />}
               </Part>
-            </ItemPanel>
+            </FormColumn>
           </PageSections>
         </PageBody>
       )}

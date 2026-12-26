@@ -41,6 +41,14 @@ export function ItemPage({
 export function ItemPanel({ children }: { children: ReactNode }) {
   return <div className="grid gap-5 py-4 wrap-anywhere">{children}</div>
 }
+// Forms and switches in a wide page. A control stays near the text it belongs to.
+export function FormColumn({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid w-full max-w-180 gap-5 py-4 wrap-anywhere">
+      {children}
+    </div>
+  )
+}
 export function ItemHeading({ children }: { children: string }) {
   return <h2 className="text-title-lg wrap-anywhere">{children}</h2>
 }
