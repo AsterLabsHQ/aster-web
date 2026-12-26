@@ -418,6 +418,7 @@
   "mineShowFinished": "Show finished",
   "mineFinished": "Finished",
   "mineOverdue": "Overdue",
+  "mineEarlier": "Earlier",
   "mineLater": "Later",
   "mineUndated": "No due date",
   "mineCount_one": "{{count, number}} item",

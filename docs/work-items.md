@@ -193,7 +193,7 @@ Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPag
 
 - **By due date** starts with overdue items, then today, the rest of this week, later and items without dates. The reader’s local day and first day of the week decide the boundaries. A group appears with its first row. Its count sums the first page’s `dueDates` over the entire result.
 - **By project** keeps the server’s order and joins rows of the same project across pages. Project headings have no count. Changing the grouping or **Show finished**, initially off, starts again without a cursor.
-- **Each row** shows the item’s own `dueDate`. The first two node names and the number of others fit in the summary. Hover or focus the link for every node and its date. The status uses the same colors as the item page. A check and quieter title mark a finished item.
+- **Each row** shows the item’s own `dueDate`. The first two node names and the number of others fit in the summary. Hover or focus the link for every node and its date. The status uses the same colors as the item page. A check and quieter title mark a finished item, and its date is never overdue: with finished items the first group is called **Earlier**.
 - **Open a row** to work in the drawer. Closing it returns focus to the link. A modified click or middle click opens the item’s own page. After a change the loaded pages stay in place until a fresh answer arrives. The server decides which items still belong. A failed reading offers another try.
 
 `apps/web/src/my-work.tsx` loads the list separately from the drawer. Unit tests cover week boundaries, counts, reasons and transport. The browser flows cover paging, regrouping, the drawer, a completed item leaving the list, and recovery after a failed reading.

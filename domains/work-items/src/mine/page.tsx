@@ -103,6 +103,7 @@ export function MyWorkPage({
       <TabPanel key={revision} value={sort} focusable={false}>
         <Items
           list={list}
+          includeCompleted={includeCompleted}
           sort={sort}
           linkTo={linkTo}
           opened={opened?.place.recordId}
@@ -127,6 +128,7 @@ export function MyWorkPage({
 
 function Items({
   list,
+  includeCompleted,
   sort,
   linkTo,
   opened,
@@ -134,6 +136,7 @@ function Items({
   onOpen,
 }: {
   list: ReturnType<typeof useMyWork>
+  includeCompleted: boolean
   sort: WorkOrder
   linkTo: MyWorkPageProps['linkTo']
   opened: string | undefined
@@ -181,6 +184,7 @@ function Items({
     linkTo,
     onOpen,
     finishedLabel: t('mineFinished'),
+    includeCompleted,
   })
   return (
     <GroupedLinkList

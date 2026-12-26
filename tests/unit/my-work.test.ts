@@ -90,6 +90,38 @@ it('ends the week on Sunday or Saturday across the year boundary', () => {
   ).toEqual(['overdue', 'today', 'later', 'undated'])
 })
 
+it('counts work that moved into a group after the first page', () => {
+  const { dueDates: _, ...unaware } = first
+  expect(dates([{ ...unaware, dueDates: [] }, next], 1).at(-1)).toEqual([
+    'undated',
+    1,
+    'undated',
+  ])
+})
+
+it('never calls finished work overdue', async () => {
+  const t = await words('en')
+  const late = { ...first.items[0], statusCategory: 'done' }
+  const display = {
+    t,
+    today,
+    date: formatCalendarDate,
+    weekStartsOn: 1,
+    finishedLabel: t('mineFinished'),
+    linkTo: () => ({ href: '', onFollow: () => undefined }),
+    onOpen: () => undefined,
+  } as const
+  const pages = [first, { items: [{ ...friday, ...late }] }]
+  const [all] = rowsOf(pages, 'dueDate', { ...display, includeCompleted: true })
+  expect(all?.title).toBe('Earlier')
+  expect(all?.rows.map(({ end }) => end?.tone)).toEqual(['danger', 'quiet'])
+  const [open] = rowsOf([first], 'dueDate', {
+    ...display,
+    includeCompleted: false,
+  })
+  expect(open?.title).toBe('Overdue')
+})
+
 it('continues the same project across pages and keeps namesakes separate in server order', () => {
   const other = { ...sunday, project: { ...project, id: 'art' } }
   expect(
@@ -165,6 +197,7 @@ it('uses the item date, the shared status palette and the record address for eac
       date: formatCalendarDate,
       weekStartsOn: 0,
       finishedLabel: t('mineFinished'),
+      includeCompleted: false,
       linkTo: (space, id, record) => ({
         href: [space, id, record].join('/'),
         onFollow: () => {

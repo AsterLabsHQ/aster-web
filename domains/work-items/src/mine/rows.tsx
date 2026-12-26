@@ -56,6 +56,8 @@ export function nodeTexts(
 type Display = {
   readonly t: Say
   readonly finishedLabel: string
+  // Finished work of the past is not overdue, and the totals do not tell it apart.
+  readonly includeCompleted: boolean
   readonly today: CalendarDate
   readonly weekStartsOn: 0 | 1
   readonly date: (day: CalendarDate) => string
@@ -70,13 +72,26 @@ type Display = {
 export function rowsOf(
   pages: readonly WorkPage[],
   sort: WorkOrder,
-  { t, today, weekStartsOn, date, linkTo, onOpen, finishedLabel }: Display,
+  {
+    t,
+    today,
+    weekStartsOn,
+    date,
+    linkTo,
+    onOpen,
+    finishedLabel,
+    includeCompleted,
+  }: Display,
 ): GroupedLinkListProps['groups'] {
   const now = formatCalendarDate(today)
   const day = (iso: string) => date(parseCalendarDate(iso))
-  function endOf(dueDate: string | undefined): GroupedLinkRow['end'] {
+  function endOf(
+    dueDate: string | undefined,
+    finished: boolean,
+  ): GroupedLinkRow['end'] {
     if (dueDate === undefined) return
     const text = day(dueDate)
+    if (finished) return { text, full: text, tone: 'quiet' }
     if (dueDate < now)
       return { text, full: t('minePastDue', { date: text }), tone: 'danger' }
     if (dueDate === now)
@@ -96,7 +111,7 @@ export function rowsOf(
     const { title, displayCode } = record
     const finished = statusCategory === 'done'
     const nodes = nodeTexts(item.reasons, t, day)
-    const end = endOf(item.dueDate)
+    const end = endOf(item.dueDate, finished)
     const projectName = sort === 'project' ? undefined : project.name
     const facts = [typeName, nodes?.brief, projectName].filter(
       (text) => text !== undefined,
@@ -147,7 +162,11 @@ export function rowsOf(
       }))
     : byDueDate(pages, today, weekStartsOn).map(({ period, count, items }) => ({
         id: period,
-        title: t(headings[period]),
+        title: t(
+          includeCompleted && period === 'overdue'
+            ? 'mineEarlier'
+            : headings[period],
+        ),
         count: t('mineCount', { count }),
         rows: items.map(row),
       }))

@@ -418,6 +418,7 @@
   "mineShowFinished": "显示已完成",
   "mineFinished": "已完成",
   "mineOverdue": "已逾期",
+  "mineEarlier": "更早",
   "mineLater": "以后",
   "mineUndated": "无到期日",
   "mineCount_one": "{{count, number}} 项",

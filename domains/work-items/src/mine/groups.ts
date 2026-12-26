@@ -30,8 +30,8 @@ export function byDueDate(
   return periods.flatMap((period) => {
     const rows = items.filter((item) => periodOf(item) === period)
     if (rows.length === 0) return []
-    const count = totals.get(period)
-    if (count === undefined) throw Error('MISSING_DUE_DATE_COUNT')
+    // Work can move here after the first page, which has the totals, was read.
+    const count = Math.max(totals.get(period) ?? 0, rows.length)
     return [{ period, count, items: rows }]
   })
 }
