@@ -38,7 +38,8 @@ export function targetReason(
     columnId !== undefined &&
     columnId === own.columnId &&
     (laneId === undefined || laneId === own.laneId)
-  ) return targets.rankReason
+  )
+    return targets.rankReason
   if (columnId !== undefined && columnId !== own.columnId) {
     const column = targets.columns.get(columnId)
     if (column !== undefined && column !== 'allowed') return column.reason
@@ -149,9 +150,10 @@ function knownPosition(
   preferred?: BoardList,
 ) {
   const at = board.locateCard(id, preferred)
-  const position = at && (!preferred || sameList(at, preferred))
-    ? at
-    : original.locateCard(id, preferred)
+  const position =
+    at && (!preferred || sameList(at, preferred))
+      ? at
+      : original.locateCard(id, preferred)
   if (!position || (preferred && !sameList(position, preferred))) return
   const { index } = position
   const count = listCount(board, position)
@@ -282,7 +284,8 @@ export function projectBoard(
     if (
       origin.columnId !== list.columnId &&
       board.moving?.addsCard?.(id, list.columnId, origin.columnId) === false
-    ) continue
+    )
+      continue
     const target = listKey(list)
     let group = insertions.get(target)
     if (!group) {
@@ -304,8 +307,10 @@ export function projectBoard(
   let boundary: number | undefined
   if (place.kind === 'between' && insertions.size > 0) {
     if (!insertions.has(listKey(destination))) return board
-    const before = place.before === undefined ? undefined : locate(place.before, destination)
-    const after = place.after === undefined ? undefined : locate(place.after, destination)
+    const before =
+      place.before === undefined ? undefined : locate(place.before, destination)
+    const after =
+      place.after === undefined ? undefined : locate(place.after, destination)
     if (before && sameList(before, destination)) boundary = before.index
     else if (after && sameList(after, destination)) boundary = after.index + 1
     else return board
@@ -357,9 +362,15 @@ export function projectBoard(
     locateCard(id, preferred) {
       const origin = origins.get(id)
       const moved = inserted.get(id)
-      const other = preferred && origin && !sameList(origin, preferred)
-      if (moved && (!other || !preferred || sameList(moved, preferred))) return moved
-      const at = board.locateCard(id, other ? preferred : (origin ? destination : preferred))
+      const other =
+        preferred !== undefined &&
+        origin !== undefined &&
+        !sameList(origin, preferred)
+      if (moved && (!other || sameList(moved, preferred))) return moved
+      const at = board.locateCard(
+        id,
+        other ? preferred : origin ? destination : preferred,
+      )
       if (!at || sameList(origin, at)) return moved
       const key = listKey(at)
       const group = insertions.get(key)
@@ -424,7 +435,8 @@ export function waitingMove(
     keep(place.after)
     const pending = board.pending
     const neighbor = place.before ?? place.after
-    const edge = neighbor === undefined ? undefined : board.locateCard(neighbor, move.to)
+    const edge =
+      neighbor === undefined ? undefined : board.locateCard(neighbor, move.to)
     const count = listCount(board, move.to)
     if (
       edge &&
@@ -474,7 +486,8 @@ export function projectMoves(
     ...source,
     locateCard: (id, preferred) => {
       const current = source.locateCard(id, preferred)
-      if (current && (!preferred || sameList(current, preferred))) return current
+      if (current && (!preferred || sameList(current, preferred)))
+        return current
       return knownPosition(source, saved, id, preferred) ?? current
     },
   }
@@ -506,7 +519,9 @@ export function sameOrder(
   if (!at || !sameList(at, to)) return false
   if (from && cardIds.some((id) => !sameList(from.get(id), to))) return false
   if (place.kind === 'sorted')
-    return cardIds.every((id) => sameList(board.locateCard(id, from?.get(id)), to))
+    return cardIds.every((id) =>
+      sameList(board.locateCard(id, from?.get(id)), to),
+    )
   if (!cardIds.every((id, i) => board.getCard(to, at.index + i)?.id === id))
     return false
   const end = at.index + cardIds.length

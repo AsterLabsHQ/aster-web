@@ -58,21 +58,25 @@ export function useViewFields({
       id: 'type',
       icon: 'Layers',
       label: t('timelineCardType'),
-      type: {kind: 'text'},
+      type: { kind: 'text' },
       groupable: true,
       sortable: false,
       filterable: false,
     },
     ...fields.flatMap((field): ViewField[] =>
-      field.type.kind === 'tags' ? [{
-        id: field.id,
-        label: field.name,
-        icon: fieldIcon(field, roles),
-        type: {kind: 'text'},
-        groupable: true,
-        sortable: false,
-        filterable: false,
-      }] : [],
+      field.type.kind === 'tags'
+        ? [
+            {
+              id: field.id,
+              label: field.name,
+              icon: fieldIcon(field, roles),
+              type: { kind: 'text' },
+              groupable: true,
+              sortable: false,
+              filterable: false,
+            },
+          ]
+        : [],
     ),
   ]
   return [...all, ...grouping].flatMap((field) => {

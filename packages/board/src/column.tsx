@@ -1,4 +1,10 @@
-import { useCallback, useId, useLayoutEffect, useState, type MouseEvent } from 'react'
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useState,
+  type MouseEvent,
+} from 'react'
 import {
   useObservedRef,
   useRect,
@@ -37,7 +43,7 @@ function Cards({
   prefix: string
 }) {
   const { id, count } = column
-  const { getCard, resultKey } = board
+  const { getCard, locateCard, resultKey } = board
   const key = listKey(boardList(id))
   const [memory] = useState(() => {
     const saved = session.saved.get(id)
@@ -87,7 +93,7 @@ function Cards({
       { items: view.items, cards, count, source: getCard },
       offsets.getSnapshot(),
       height,
-      (cardId) => board.locateCard(cardId, boardList(id)),
+      (cardId) => locateCard(cardId, boardList(id)),
       restorePosition,
     )
   }, [
@@ -99,7 +105,7 @@ function Cards({
     getCard,
     offsets,
     height,
-    board.locateCard,
+    locateCard,
     restorePosition,
   ])
   const [initialOffset] = useState(() => {

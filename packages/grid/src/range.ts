@@ -30,13 +30,21 @@ export function resolveRowById<Row>(
 ): { readonly rowIndex: number; readonly row: Row } | undefined {
   if (hintIndex >= 0 && hintIndex < snapshot.rowCount) {
     const direct = snapshot.getRow(hintIndex)
-    if (direct?.kind === 'item' && direct.id === rowId && direct.groupId === groupId)
+    if (
+      direct?.kind === 'item' &&
+      direct.id === rowId &&
+      direct.groupId === groupId
+    )
       return { rowIndex: hintIndex, row: direct.row }
   }
   for (const index of snapshot.loadedRowIndices) {
     if (index === hintIndex || index < 0 || index >= snapshot.rowCount) continue
     const candidate = snapshot.getRow(index)
-    if (candidate?.kind === 'item' && candidate.id === rowId && candidate.groupId === groupId)
+    if (
+      candidate?.kind === 'item' &&
+      candidate.id === rowId &&
+      candidate.groupId === groupId
+    )
       return { rowIndex: index, row: candidate.row }
   }
   return undefined
@@ -80,7 +88,12 @@ export function corner<Row>(
   const display = source.getRow(row)
   const field = source.columns.at(column - 1)
   if (display?.kind !== 'item' || !field) return
-  return { rowId: display.id, groupId: display.groupId, columnId: field.id, resultKey: source.resultKey }
+  return {
+    rowId: display.id,
+    groupId: display.groupId,
+    columnId: field.id,
+    resultKey: source.resultKey,
+  }
 }
 
 function rectangle(
@@ -111,7 +124,8 @@ function* loadedItems<Row>(
     if (row < 0 || row >= source.rowCount) return
     const display = source.getRow(row)
     if (!display) return
-    if (display.kind === 'item') yield { row, id: display.id, groupId: display.groupId, rows: ++rows }
+    if (display.kind === 'item')
+      yield { row, id: display.id, groupId: display.groupId, rows: ++rows }
   }
 }
 

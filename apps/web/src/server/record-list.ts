@@ -49,12 +49,16 @@ function recordQuery({
 export function openRecordList({ token, guard }: Server): RecordListApi {
   const api = connectRecordList(token)
   const settled = settle(guard, (error) =>
-    error instanceof HttpError && error.recovery === 'rebuild' &&
+    error instanceof HttpError &&
+    error.recovery === 'rebuild' &&
     error.code === 'stale_record_placement'
-      ? 'placement' as const
+      ? ('placement' as const)
       : recordRefusal(error),
   )
-  async function read<Value>(question: RecordQuestion, request: Promise<Value>) {
+  async function read<Value>(
+    question: RecordQuestion,
+    request: Promise<Value>,
+  ) {
     try {
       return await guard(request)
     } catch (error) {
@@ -78,13 +82,20 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
         api.groupRecords(question.projectId, { query, groupBy }, signal),
       )
     },
-    query: async (question, {offset, limit, forBoard}, signal) => {
+    query: async (question, { offset, limit, forBoard }, signal) => {
       const { projectId, typeId } = question
       const { items, total, configRevision } = await read(
         question,
-        api.queryRecords(projectId, {
-          ...recordQuery(question), offset, limit, includeTotal: true,
-        }, signal),
+        api.queryRecords(
+          projectId,
+          {
+            ...recordQuery(question),
+            offset,
+            limit,
+            includeTotal: true,
+          },
+          signal,
+        ),
       )
       if (total === undefined) throw new Error('RECORDS_TOTAL')
       if (items.length === 0) return { items: [], total, configRevision }
@@ -147,7 +158,12 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
           if (!step || step.status !== row.status)
             throw new Error('RECORDS_TARGETS')
           if (step.code === 'record_uses_node_flow')
-            return { ...row, hasNodeFlow: true, batchAllowed: false, targets: [] }
+            return {
+              ...row,
+              hasNodeFlow: true,
+              batchAllowed: false,
+              targets: [],
+            }
           if (!row.actions.transition)
             return { ...row, batchAllowed: false, targets: [] }
           if (step.code !== undefined) throw new Error('RECORDS_TARGETS')
@@ -162,41 +178,65 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
     locate: async (question, recordId, signal) => {
       const { position } = await read(
         question,
-        api.queryRecords(question.projectId, {
-          ...recordQuery(question), limit: 1, includeTotal: false, positionOf: recordId,
-        }, signal),
+        api.queryRecords(
+          question.projectId,
+          {
+            ...recordQuery(question),
+            limit: 1,
+            includeTotal: false,
+            positionOf: recordId,
+          },
+          signal,
+        ),
       )
       return position ?? null
     },
     rank: (projectId, recordIds, placement) =>
-      settled(api.rankRecords(projectId, {recordIds, placement})),
-    changeAll: async (projectId, configRevision, edits, placement, archiveIds) => {
+      settled(api.rankRecords(projectId, { recordIds, placement })),
+    changeAll: async (
+      projectId,
+      configRevision,
+      edits,
+      placement,
+      archiveIds,
+    ) => {
       const batch = { expectedConfigRevision: configRevision }
       const moved = edits.flatMap(({ recordId: id, revision, change }) =>
         change.status === undefined
           ? []
-          : [{
-              id,
-              revision,
-              status: change.status,
-              ...(change.transitionValues && { transitionValues: change.transitionValues }),
-            }],
+          : [
+              {
+                id,
+                revision,
+                status: change.status,
+                ...(change.transitionValues && {
+                  transitionValues: change.transitionValues,
+                }),
+              },
+            ],
       )
       // The server moves items on their own, apart from all other changes.
       if (
         moved.length === 0
           ? placement !== undefined || (archiveIds?.length ?? 0) > 0
-          : edits.some(
-              ({ change: { status, transitionValues: _, ...rest } }) =>
-                status === undefined || Object.keys(rest).length > 0,
-            )
+          : edits.some(({ change }) => {
+              const { status, transitionValues: _, ...rest } = change
+              return status === undefined || Object.keys(rest).length > 0
+            })
       )
         return 'invalid'
       const answer = await settled(
         moved.length > 0
-          ? api.moveRecords(projectId, newKey(), {
-              ...batch, items: moved, ...(placement && {placement}),
-            }, archiveIds)
+          ? api.moveRecords(
+              projectId,
+              newKey(),
+              {
+                ...batch,
+                items: moved,
+                ...(placement && { placement }),
+              },
+              archiveIds,
+            )
           : api.changeRecords(projectId, newKey(), {
               ...batch,
               items: edits.map(({ recordId: id, revision, change }) => {
@@ -209,7 +249,11 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
       if (answer.changed) return answer.changed
       const [first = 'invalid', ...others] = answer.refused.map(batchRefusal)
       // What the list shows is old, which matters more than any other reason.
-      return others.find((one) => one === 'placement' || one === 'stale' || one === 'gone') ?? first
+      return (
+        others.find(
+          (one) => one === 'placement' || one === 'stale' || one === 'gone',
+        ) ?? first
+      )
     },
   }
 }

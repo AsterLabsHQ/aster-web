@@ -602,58 +602,76 @@ test('a board saves its select field and project order without list schedule set
   const first = openView(type)
   const draft: ViewState = {
     ...first,
-    look:'board',
-    query:{...first.query,group:['field/priority']},
+    look: 'board',
+    query: { ...first.query, group: ['field/priority'] },
   }
   const saved = savedDraft(draft)
   expect(saved).toMatchObject({
-    mode:'board', groupFieldId:'priority',
-    fieldSorts:[{property:'manual',direction:'asc'}],
+    mode: 'board',
+    groupFieldId: 'priority',
+    fieldSorts: [{ property: 'manual', direction: 'asc' }],
   })
   expect(saved).not.toHaveProperty('schedule')
-  expect(openView(type,saved)).toEqual(draft)
-  expect(isSorted(type,saved,draft)).toBe(false)
-  expect(changedView(type,saved,draft)).toBe(false)
-  expect(viewQuestion('apollo',type,saved,draft,[])).toMatchObject({
-    viewId:saved.id, sorts:[],
+  expect(openView(type, saved)).toEqual(draft)
+  expect(isSorted(type, saved, draft)).toBe(false)
+  expect(changedView(type, saved, draft)).toBe(false)
+  expect(viewQuestion('apollo', type, saved, draft, [])).toMatchObject({
+    viewId: saved.id,
+    sorts: [],
   })
-  const status = {...draft,query:{...draft.query,group:['status']}}
-  expect(changedView(type,saved,status)).toBe(true)
-  expect(editView(type,saved,status,'Workflow')).toStrictEqual({
-    mode:'board',name:'Workflow',visibility:'private',typeId:type.id,revision:saved.revision,
+  const status = { ...draft, query: { ...draft.query, group: ['status'] } }
+  expect(changedView(type, saved, status)).toBe(true)
+  expect(editView(type, saved, status, 'Workflow')).toStrictEqual({
+    mode: 'board',
+    name: 'Workflow',
+    visibility: 'private',
+    typeId: type.id,
+    revision: saved.revision,
   })
-  const sorted:ViewState = {
-    ...draft,query:{...draft.query,sort:[{fieldId:'title',direction:'ascending'}]},
+  const sorted: ViewState = {
+    ...draft,
+    query: {
+      ...draft.query,
+      sort: [{ fieldId: 'title', direction: 'ascending' }],
+    },
   }
-  expect(editView(type,saved,sorted,'Sorted')).toMatchObject({
-    groupFieldId:'priority',fieldSorts:[{property:'title',direction:'asc'}],
-    replaceCriteria:true,
+  expect(editView(type, saved, sorted, 'Sorted')).toMatchObject({
+    groupFieldId: 'priority',
+    fieldSorts: [{ property: 'title', direction: 'asc' }],
+    replaceCriteria: true,
   })
-  expect(isSorted(type,saved,sorted)).toBe(true)
+  expect(isSorted(type, saved, sorted)).toBe(true)
 })
 
 test('unsupported saved groupings cannot drop their field or masquerade as status', () => {
   const first = openView(type)
-  for (const [look,field] of [
-    ['board','type'],['board','field/flag'],['board','field/color'],
-    ['board','field/team'],['board','field/topics'],['table','field/priority'],
+  for (const [look, field] of [
+    ['board', 'type'],
+    ['board', 'field/flag'],
+    ['board', 'field/color'],
+    ['board', 'field/team'],
+    ['board', 'field/topics'],
+    ['table', 'field/priority'],
   ] as const) {
-    const draft = {...first,look,query:{...first.query,group:[field]}}
-    expect(canSaveGrouping(type,draft)).toBe(false)
-    expect(newView(type,undefined,draft,'Test','shared')).toBeUndefined()
+    const draft = { ...first, look, query: { ...first.query, group: [field] } }
+    expect(canSaveGrouping(type, draft)).toBe(false)
+    expect(newView(type, undefined, draft, 'Test', 'shared')).toBeUndefined()
   }
 })
 
 test('unrepresented orders stay on the server and do not allow manual ranking', () => {
-  for(const order of [
-    {fieldSorts:[{property:'created_at',direction:'asc'}]},
-    {fieldSorts:[{property:'manual',direction:'desc'}]},
-    {formulaSort:{fieldId:'score',direction:'desc'}},
+  for (const order of [
+    { fieldSorts: [{ property: 'created_at', direction: 'asc' }] },
+    { fieldSorts: [{ property: 'manual', direction: 'desc' }] },
+    { formulaSort: { fieldId: 'score', direction: 'desc' } },
   ] satisfies Partial<SavedView>[]) {
-    const saved = {...base,...order}
-    const draft = openView(type,saved)
+    const saved = { ...base, ...order }
+    const draft = openView(type, saved)
     expect(draft.query.sort).toEqual([])
-    expect(isSorted(type,saved,draft)).toBe(true)
-    expect(viewQuestion('apollo',type,saved,draft,[])).toMatchObject({viewId:saved.id,sorts:[]})
+    expect(isSorted(type, saved, draft)).toBe(true)
+    expect(viewQuestion('apollo', type, saved, draft, [])).toMatchObject({
+      viewId: saved.id,
+      sorts: [],
+    })
   }
 })

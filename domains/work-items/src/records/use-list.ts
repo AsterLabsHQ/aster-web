@@ -41,7 +41,6 @@ import type {
   WorkItemSchema,
 } from '../types'
 
-
 // A row keeps its item for as long as the server says the same about it.
 const items = new WeakMap<RecordType, WeakMap<RecordRow, RecordItem>>()
 function itemOf(row: RecordRow, type: RecordType) {
@@ -103,7 +102,11 @@ export function useRecordList({
   readOnly,
   calendar,
   calendarFields,
-  field, board, members, schema, sorted,
+  field,
+  board,
+  members,
+  schema,
+  sorted,
 }: {
   api: Pick<RecordsApi, 'change' | 'readStep'> & RecordListApi
   field: string | undefined
@@ -139,10 +142,20 @@ export function useRecordList({
       ? forDays(question, type, range, calendarFields)
       : undefined
   const list = useRecordWindows({
-    api, type, question: daysQuestion ?? question, revision, field, board, schema, members,
-    opened, readOnly, onUnavailable, onQuickMissing,
+    api,
+    type,
+    question: daysQuestion ?? question,
+    revision,
+    field,
+    board,
+    schema,
+    members,
+    opened,
+    readOnly,
+    onUnavailable,
+    onQuickMissing,
   })
-  const {total, visible} = list
+  const { total, visible } = list
   const statuses = statusOptions(type)
   const done = statuses.find((status) => status.done)
   // Use the actual displayed window, even while another query is on its way.
@@ -184,10 +197,18 @@ export function useRecordList({
       if (patch.status !== undefined) {
         const target = allowedStep(row, patch.status, batch)
         const step = card.steps.get(id)
-        if (!target || (target.willArchive === true && !card.archiveIds.includes(id)) ||
-          ((target.requiresForm === true || target.hasForm === true) && step?.status !== patch.status))
-          return t('itemsNoStep', {title: row.title})
-        return { recordId: id, revision: row.revision, change: step ?? { status: patch.status } }
+        if (
+          !target ||
+          (target.willArchive === true && !card.archiveIds.includes(id)) ||
+          ((target.requiresForm === true || target.hasForm === true) &&
+            step?.status !== patch.status)
+        )
+          return t('itemsNoStep', { title: row.title })
+        return {
+          recordId: id,
+          revision: row.revision,
+          change: step ?? { status: patch.status },
+        }
       }
     }
     const refusal = denied(row, patch, batch)
@@ -238,7 +259,13 @@ export function useRecordList({
     const revision = list.newest()?.configRevision
     const ids = edits.map(({ recordId }) => recordId)
     if (revision === undefined) return refused(refusalText('stale'), ids)
-    const result = await api.changeAll(projectId, revision, edits, card?.placement, card?.archiveIds)
+    const result = await api.changeAll(
+      projectId,
+      revision,
+      edits,
+      card?.placement,
+      card?.archiveIds,
+    )
     if (result === 'placement') return refused(t('itemsStalePlace'), ids)
     if (typeof result === 'string') return refused(refusalText(result), ids)
     for (const { id, revision } of result) {
@@ -274,7 +301,8 @@ export function useRecordList({
     const saved: WorkItemChange[] = []
     for (const group of batch ? batches(real) : [real]) {
       const [only] = group
-      const reason = only && !batch ? await sendOne(only, card) : await sendAll(group, card)
+      const reason =
+        only && !batch ? await sendOne(only, card) : await sendAll(group, card)
       if (reason !== undefined)
         return saved.length > 0 ? { reason, saved } : reason
       saved.push(...group)
@@ -296,7 +324,12 @@ export function useRecordList({
       chainOf(id).join(row?.revision)
     }
     return enqueue(() =>
-      send(changes, changes.length > 1 || (card ? card.placement !== undefined : rows.length > 0), card),
+      send(
+        changes,
+        changes.length > 1 ||
+          (card ? card.placement !== undefined : rows.length > 0),
+        card,
+      ),
     ).finally(() => {
       for (const { id } of changes)
         if (chainOf(id).leave() === 0) {
@@ -311,7 +344,8 @@ export function useRecordList({
       if (readOnly) return refusalText('forbidden')
       if (sorted) return t('itemsSortedOrder')
       if (ids.length > mostMoved) return t('itemsMoveLimit')
-      if (ids.includes(placement.beforeId ?? placement.afterId)) return t('itemsStalePlace')
+      if (ids.includes(placement.beforeId ?? placement.afterId))
+        return t('itemsStalePlace')
       const result = await api.rank(projectId, ids, placement)
       await list.refresh()
       if (result === 'placement') return t('itemsStalePlace')
@@ -321,10 +355,21 @@ export function useRecordList({
   async function order(selection: GridSelection, placement: RecordPlacement) {
     if (selectionSize(selection, total) > mostMoved) return t('itemsMoveLimit')
     const ordered = await selectedRows(list, selection, undefined, true)
-    return rank(ordered.map(({id}) => id), placement)
+    return rank(
+      ordered.map(({ id }) => id),
+      placement,
+    )
   }
   const cards = useRecordBoard({
-    list, schema, field: field ?? 'status', projectId, readOnly, sorted, shown, save, rank,
+    list,
+    schema,
+    field: field ?? 'status',
+    projectId,
+    readOnly,
+    sorted,
+    shown,
+    save,
+    rank,
   })
   const rules: ListRules = {
     current: (item) => rowStatus(displayed(item)),
@@ -386,9 +431,11 @@ export function useRecordList({
   const rows: WorkItemRows = {
     ...list.tableRows(shown),
     sorted,
-    onRank: readOnly ? undefined : async (selection, placement) => {
-      await report(order(selection, placement))
-    },
+    onRank: readOnly
+      ? undefined
+      : async (selection, placement) => {
+          await report(order(selection, placement))
+        },
   }
   return {
     ...cards,

@@ -89,10 +89,14 @@ export function sectionWindows<Question>(
   size: number,
 ) {
   return sections.flatMap(({ id, question, start, end, total }) =>
-    start >= end || start >= total ? [] :
-      windowsAround(start, end, size, total).map((index) => ({
-        section: id, question, index, enabled: true,
-      })),
+    start >= end || start >= total
+      ? []
+      : windowsAround(start, end, size, total).map((index) => ({
+          section: id,
+          question,
+          index,
+          enabled: true,
+        })),
   )
 }
 
@@ -161,7 +165,10 @@ export function useWindows<
   const [shown, setShown] = useState<Shown<Question>>()
   if (sections && shown) setShown(undefined)
   const answered = shown?.key === key
-  const first = useQuery({ ...part(question, 0), enabled: !sections && !answered })
+  const first = useQuery({
+    ...part(question, 0),
+    enabled: !sections && !answered,
+  })
   if (!sections && first.data && !answered)
     setShown({
       key,
@@ -180,33 +187,39 @@ export function useWindows<
   ].slice(0, Math.max(mostKept, view.length))
   const requests = sections
     ? sectionWindows(sections, size)
-    : shown ? indices.map((index) => ({
-      section: undefined, index, question: shown.question, enabled: view.includes(index),
-    })) : []
+    : shown
+      ? indices.map((index) => ({
+          section: undefined,
+          index,
+          question: shown.question,
+          enabled: view.includes(index),
+        }))
+      : []
   const parts = useQueries({
-    queries: requests.map(({question: of, index, enabled}) => ({
-          ...part(of, index),
-          enabled,
-          // The first window was read just now.
-          refetchOnMount: ({ state }: { state: { isInvalidated: boolean } }) =>
-            state.isInvalidated,
-        })),
+    queries: requests.map(({ question: of, index, enabled }) => ({
+      ...part(of, index),
+      enabled,
+      // The first window was read just now.
+      refetchOnMount: ({ state }: { state: { isInvalidated: boolean } }) =>
+        state.isInvalidated,
+    })),
   })
   const held = new Map<string | undefined, Map<number, Answer>>()
   const positions = new Map<string, Map<string | undefined, number>>()
   // Multiple occurrences point at the same row in the newest mounted window.
-  const current = new Map<string, {item: Item; time: number}>()
-  requests.forEach(({section, index}, at) => {
+  const current = new Map<string, { item: Item; time: number }>()
+  requests.forEach(({ section, index }, at) => {
     const result = parts.at(at)
     if (!result?.data) return
     const windows = held.get(section) ?? new Map<number, Answer>()
     held.set(section, windows.set(index, result.data))
     result.data.items.forEach((item, offset) => {
-      const places = positions.get(item.id) ?? new Map<string | undefined, number>()
+      const places =
+        positions.get(item.id) ?? new Map<string | undefined, number>()
       if (!places.has(section)) places.set(section, index * size + offset)
       positions.set(item.id, places)
       if ((current.get(item.id)?.time ?? -1) < result.dataUpdatedAt)
-        current.set(item.id, {item, time: result.dataUpdatedAt})
+        current.set(item.id, { item, time: result.dataUpdatedAt })
     })
   })
   const find = (id: string, section?: string) => positions.get(id)?.get(section)
@@ -217,7 +230,11 @@ export function useWindows<
       shown && opened !== undefined
         ? place(shown.question, opened, signal)
         : null,
-    enabled: !sections && shown !== undefined && opened !== undefined && near === undefined,
+    enabled:
+      !sections &&
+      shown !== undefined &&
+      opened !== undefined &&
+      near === undefined,
     staleTime: 0,
     // The place from an earlier visit can be another one now.
     gcTime: 0,
@@ -246,7 +263,7 @@ export function useWindows<
   return {
     // The question that the items answer. Without one there is no answer yet.
     shown: sections ? question : shown?.question,
-    key: sections ? key : shown?.key ?? key,
+    key: sections ? key : (shown?.key ?? key),
     // Another answer is on its way.
     busy: !sections && shown !== undefined && !answered && first.isFetching,
     // The newest window. Every one says what holds for the whole answer.
@@ -254,12 +271,16 @@ export function useWindows<
     // Goes up with every answer.
     revision: newest?.dataUpdatedAt ?? 0,
     item: (index: number, section?: string) => {
-      const item = held.get(section)?.get(Math.floor(index / size))?.items.at(index % size)
+      const item = held
+        .get(section)
+        ?.get(Math.floor(index / size))
+        ?.items.at(index % size)
       return item && current.get(item.id)?.item
     },
     visible: (id: string) => current.get(id)?.item,
     locate: (id: string, section?: string) =>
-      find(id, section) ?? (!sections && id === opened ? (far.data ?? undefined) : undefined),
+      find(id, section) ??
+      (!sections && id === opened ? (far.data ?? undefined) : undefined),
     // Something is missing or old. What is there stays.
     onRetry:
       failed.length > 0 && !failed.some(({ isFetching }) => isFetching)
@@ -286,8 +307,11 @@ export function useWindows<
     },
     // The items from `start` to before `end`, also the ones that nobody has seen.
     range: async (start: number, end: number, section?: string) => {
-      const of = sections ? sections.find(({id}) => id === section)?.question : shown?.question
-      if (!of || end <= start) return []
+      const answer = sections
+        ? sections.find(({ id }) => id === section)
+        : shown
+      if (!answer || end <= start) return []
+      const of = answer.question
       const from = Math.floor(start / size)
       const count = Math.floor((end - 1) / size) - from + 1
       const windows: Answer[] = []

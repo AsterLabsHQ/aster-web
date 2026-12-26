@@ -108,6 +108,7 @@ export function dragStore() {
   let stopBlur: (() => void) | undefined
   let stopPress: (() => void) | undefined
   let refresh: (() => void) | undefined
+  let step: ((action: Action, targets: Targets) => void) | undefined
   function publish(next?: Preview) {
     preview = next
     for (const listener of listeners) listener()
@@ -151,15 +152,23 @@ export function dragStore() {
         listeners.delete(listener)
       }
     },
-    bind(next: () => void, onHold: () => void) {
+    bind(
+      next: () => void,
+      onHold: () => void,
+      onTargets: (action: Action, targets: Targets) => void,
+    ) {
       hold = onHold
+      step = onTargets
       refresh = next
     },
     refresh: () => {
       refresh?.()
     },
     position(id: string, board: BoardProps, columnId?: string) {
-      const at = board.locateCard(id, columnId === undefined ? undefined : {columnId})
+      const at = board.locateCard(
+        id,
+        columnId === undefined ? undefined : { columnId },
+      )
       const track = at && tracks.get(listKey(at))
       const row = track?.items().find((item) => item.index === at?.index)
       if (!track || !row) return
@@ -211,17 +220,24 @@ export function dragStore() {
         targets = result
         update(result)
         refresh?.()
+        if (action) step?.(action, result)
       }
       function resolve(ready: Action) {
         if (job.signal.aborted) return
-        const { ids, from } = orderedOrigins(ready.original, ready.ids, ready.from)
+        const { ids, from } = orderedOrigins(
+          ready.original,
+          ready.ids,
+          ready.from,
+        )
         action = { ...ready, ids, from }
         show(action)
         refresh?.()
         if (ready.denied !== undefined) {
-          const blocked = {reason: ready.denied}
+          const blocked = { reason: ready.denied }
           receive({
-            columns: new Map(ready.original.columns.map(({id}) => [id, blocked])),
+            columns: new Map(
+              ready.original.columns.map(({ id }) => [id, blocked]),
+            ),
             rankReason: blocked.reason,
           })
           return
@@ -247,7 +263,8 @@ export function dragStore() {
                 if (
                   isSelected(selection, id) &&
                   (!preferred || sameList(preferred, source.list))
-                ) positions.set(id, { ...source.list, index })
+                )
+                  positions.set(id, { ...source.list, index })
               })
           })
           const ids =

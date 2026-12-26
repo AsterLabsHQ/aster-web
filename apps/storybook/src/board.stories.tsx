@@ -734,10 +734,12 @@ export const Loading: Story = {
     await expect(
       await canvas.findByRole('option', { name: /WEB-1\b/ }),
     ).toBeVisible()
-    const [create] = canvas.getAllByText(/^(New item|??)$/)
+    const [create] = canvas.getAllByText(/^(New item|新建)$/)
     if (!create) throw Error('BOARD_ADD')
     await userEvent.click(create)
-    await expect(canvas.getByText(/In progress|???/, { selector: 'output' })).toBeVisible()
+    await expect(
+      canvas.getByText(/In progress|进行中/, { selector: 'output' }),
+    ).toBeVisible()
   },
 }
 export const Narrow: Story = {

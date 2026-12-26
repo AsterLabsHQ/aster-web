@@ -112,7 +112,9 @@ export function boardGesture({
         const id = press.card.id
         const at = board.locateCard(
           id,
-          press.columnId === undefined ? undefined : { columnId: press.columnId },
+          press.columnId === undefined
+            ? undefined
+            : { columnId: press.columnId },
         )
         if (!at || board.getCard(listOf(at), at.index)?.id !== id) return
         focus({ ...at, id }, true)

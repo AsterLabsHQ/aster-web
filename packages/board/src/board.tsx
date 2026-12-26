@@ -79,9 +79,15 @@ function useMoves(source: BoardProps, activeId: string | undefined) {
   const { waiting, answers } = queue
   const board = useMemo(() => projectMoves(source, waiting), [source, waiting])
   const focus = moveFocus(activeId, waiting, answers)
-  const refusedFrom = activeId === undefined ? undefined : answers.find(
-    ({result, request}) => result === 'refused' && request.move.cardIds.includes(activeId),
-  )?.request.move.from?.get(activeId)
+  const refusedFrom =
+    activeId === undefined
+      ? undefined
+      : answers
+          .find(
+            ({ result, request }) =>
+              result === 'refused' && request.move.cardIds.includes(activeId),
+          )
+          ?.request.move.from?.get(activeId)
   function submit(next: Submission) {
     const moving = source.moving
     if (!moving) return
@@ -205,7 +211,7 @@ function Result({
   const nav = navigation(board, limits)
   const opened = nav.opened(board.opened)
   const active = nav.reconcile(
-    cursor && moves.refusedFrom ? {...cursor, ...moves.refusedFrom} : cursor,
+    cursor && moves.refusedFrom ? { ...cursor, ...moves.refusedFrom } : cursor,
   )
   if (!sameActive(cursor, active)) dispatch({ cursor: active })
   const current = columns.findIndex((c) => c.id === active?.columnId)
@@ -450,7 +456,9 @@ function Result({
       return start
         ? item.position()
         : session.drag.position(
-            item.card.id, board, item.move.from?.get(item.card.id)?.columnId,
+            item.card.id,
+            board,
+            item.move.from?.get(item.card.id)?.columnId,
           )
     }
     function widthRef(element: HTMLDivElement | null) {

@@ -9,7 +9,7 @@ type Choice = {
   readonly id: string
   readonly label: string
   readonly hue?: Group['hue']
-  readonly disabled?: boolean
+  readonly disabled?: boolean | undefined
 }
 
 function configured(
@@ -26,13 +26,23 @@ function configured(
     case 'options':
       return field.type.options
     case 'person':
-      return members.map(({ id, name }) => ({ id, label: name }))
+      return members
+        .map(({ id, name }) => ({ id, label: name }))
         .toSorted((a, b) => a.label.localeCompare(b.label))
     case 'flag': {
       const { on, off } = flagsOf(t)
-      return [{ ...on, id: 'true' }, { ...off, id: 'false' }]
+      return [
+        { ...on, id: 'true' },
+        { ...off, id: 'false' },
+      ]
     }
-    default:
+    // The items themselves tell which tags there are.
+    case 'tags':
+    case 'text':
+    case 'number':
+    case 'date':
+    case 'dateRange':
+    case undefined:
       return []
   }
 }
@@ -57,7 +67,9 @@ export function columnsOf(
     const counted = counts.get(key)
     counts.delete(key)
     if (!counted && choice?.disabled === true) return
-    const accepts = id === 'status' || field?.type.kind === 'tags' ||
+    const accepts =
+      id === 'status' ||
+      field?.type.kind === 'tags' ||
       (choice !== undefined && choice.disabled !== true)
     const status = counted?.statusCategory
     result.push({
@@ -68,7 +80,10 @@ export function columnsOf(
       addable: id !== 'status' && accepts,
       title: counted?.statusName ?? choice?.label ?? key,
       count: counted?.count ?? 0,
-      hue: status === undefined ? choice?.hue : statusHue(counted?.statusColor, status),
+      hue:
+        status === undefined
+          ? choice?.hue
+          : statusHue(counted?.statusColor, status),
     })
   }
   for (const choice of configured(type, schema, field, id, members, t))
@@ -82,7 +97,9 @@ export function columnsOf(
       blank: true,
       accepts: field !== undefined && field.required !== true,
       addable: field !== undefined && field.required !== true,
-      title: t(field?.type.kind === 'person' ? 'boardUnassigned' : 'itemsNoValue'),
+      title: t(
+        field?.type.kind === 'person' ? 'boardUnassigned' : 'itemsNoValue',
+      ),
       count: empty?.count ?? 0,
     })
   return result
@@ -91,7 +108,10 @@ export function columnsOf(
 export type GroupRange = { readonly start: number; readonly end: number }
 
 // Only the headings and their offsets are materialized, even for a six-figure list.
-export function groupLayout(groups: readonly Group[], closed: readonly string[]) {
+export function groupLayout(
+  groups: readonly Group[],
+  closed: readonly string[],
+) {
   let size = 0
   let position = 0
   const headings = groups.flatMap((group) => {
@@ -117,7 +137,9 @@ export function groupLayout(groups: readonly Group[], closed: readonly string[])
     return headings.flatMap(({ group, collapsed, index }) => {
       const first = Math.max(0, start - index - 1)
       const last = Math.min(group.count, end - index - 1)
-      return collapsed || first >= last ? [] : [{ id: group.id, start: first, end: last }]
+      return collapsed || first >= last
+        ? []
+        : [{ id: group.id, start: first, end: last }]
     })
   }
   return { headings, size, at, ranges }

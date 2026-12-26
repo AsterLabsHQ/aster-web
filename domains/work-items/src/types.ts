@@ -144,7 +144,9 @@ export type WorkItemSchema = {
 // The answer to one query, in the order of the server. The table and the Gantt chart share it.
 export type WorkItemRows = {
   readonly sorted?: boolean
-  readonly onRank?: ((selection: GridSelection, placement: RecordPlacement) => Promise<void>) | undefined
+  readonly onRank?:
+    | ((selection: GridSelection, placement: RecordPlacement) => Promise<void>)
+    | undefined
   readonly key: string
   readonly revision: string | number
   readonly rowCount: number
@@ -180,7 +182,11 @@ export type WorkItemBoard = {
   readonly sorted?: boolean
   readonly readOnly?: boolean
   readonly selectionLimit?: { readonly count: number; readonly reason: string }
-  readonly addsCard?: (id: string, destination: string, source: string) => boolean
+  readonly addsCard?: (
+    id: string,
+    destination: string,
+    source: string,
+  ) => boolean
   readonly field: string
   readonly laneField?: string | undefined
   readonly columns: readonly WorkItemGroup[]

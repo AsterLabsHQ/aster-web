@@ -8,7 +8,7 @@ import { allowedStep, writable } from './rights'
 
 export const mostMoved = 50
 
-export type StepAnswers = ReadonlyMap<string, RecordChange>
+type StepAnswers = ReadonlyMap<string, RecordChange>
 export type CardSave = {
   readonly placement: RecordPlacement | undefined
   readonly archiveIds: readonly string[]
@@ -30,16 +30,23 @@ export function replaceValue(
   destination: string | undefined,
 ): WorkItemValue | undefined {
   if (field.type.kind === 'flag')
-    return destination === undefined ? undefined : {kind: 'flag', on: destination === 'true'}
+    return destination === undefined
+      ? undefined
+      : { kind: 'flag', on: destination === 'true' }
   const ids = idsIn(before)
   const other = ids.filter((id) => id !== source)
-  if (destination === undefined || other.includes(destination)) return idsValue(other)
+  if (destination === undefined || other.includes(destination))
+    return idsValue(other)
   const index = source === undefined ? -1 : ids.indexOf(source)
-  return idsValue(index < 0 ? [...other, destination] : ids.with(index, destination))
+  return idsValue(
+    index < 0 ? [...other, destination] : ids.with(index, destination),
+  )
 }
 
 export function gainsCard(
-  value: WorkItemValue | undefined, source: Group, destination: Group,
+  value: WorkItemValue | undefined,
+  source: Group,
+  destination: Group,
 ) {
   if (source.id === destination.id) return true
   const ids = idsIn(value)
@@ -55,9 +62,14 @@ export function moveTargets(
   sorted: boolean,
   t: Translate,
 ): BoardTargets {
-  const blocked = origins.length === 0 ? t('placeGone') :
-    origins.length > mostMoved ? t('itemsMoveLimit') :
-    origins.some(({row}) => row.hasNodeFlow === true) ? t('itemsNodeMove') : undefined
+  const blocked =
+    origins.length === 0
+      ? t('placeGone')
+      : origins.length > mostMoved
+        ? t('itemsMoveLimit')
+        : origins.some(({ row }) => row.hasNodeFlow === true)
+          ? t('itemsNodeMove')
+          : undefined
   const rankReason = blocked ?? (sorted ? t('itemsSortedOrder') : undefined)
   function reason(to: Group) {
     if (blocked !== undefined) return blocked
@@ -65,10 +77,10 @@ export function moveTargets(
     if (changes.length === 0) return rankReason
     if (!to.accepts) return t('itemsRetiredGroup')
     const batch = changes.length > 1
-    for (const {row} of changes) {
+    for (const { row } of changes) {
       if (field === 'status') {
         if (to.value === undefined || !allowedStep(row, to.value, batch))
-          return t('itemsNoStep', {title: row.title})
+          return t('itemsNoStep', { title: row.title })
       } else if (!writable(row, field) || (batch && !row.actions.batchUpdate))
         return t('recordForbidden')
     }
@@ -76,30 +88,38 @@ export function moveTargets(
   }
   return {
     rankReason,
-    columns: new Map(groups.map((group) => {
-      const message = reason(group)
-      return [group.id, message === undefined ? 'allowed' : { reason: message }]
-    })),
+    columns: new Map(
+      groups.map((group) => {
+        const message = reason(group)
+        return [
+          group.id,
+          message === undefined ? 'allowed' : { reason: message },
+        ]
+      }),
+    ),
   }
 }
 
 export function cardChanges(
-  origins: readonly Origin[], field: WorkItemField | undefined, to: Group,
+  origins: readonly Origin[],
+  field: WorkItemField | undefined,
+  to: Group,
 ) {
   const changes: WorkItemChange[] = []
   const archiveIds: string[] = []
   const forms: string[] = []
-  for (const {row, from, value} of origins) {
+  for (const { row, from, value } of origins) {
     if (from.id === to.id) continue
-    const {id} = row
+    const { id } = row
     if (field) {
       const next = replaceValue(field, value, from.value, to.value)
-      changes.push({id, patch: {values: new Map([[field.id, next]])}})
+      changes.push({ id, patch: { values: new Map([[field.id, next]]) } })
     } else if (to.value !== undefined) {
-      const target = row.targets.find(({status}) => status === to.value)
+      const target = row.targets.find(({ status }) => status === to.value)
       if (target?.willArchive === true) archiveIds.push(id)
-      if (target?.hasForm === true || target?.requiresForm === true) forms.push(id)
-      changes.push({id, patch: {status: to.value}})
+      if (target?.hasForm === true || target?.requiresForm === true)
+        forms.push(id)
+      changes.push({ id, patch: { status: to.value } })
     }
   }
   return { changes, forms, archiveIds }
@@ -123,7 +143,9 @@ export async function placementOf(
   const first = place.kind === 'start'
   const length = Math.min(count, cardIds.length + 1)
   const edge = await read(first ? 0 : count - length, first ? length : count)
-  const anchor = (first ? edge : edge.toReversed()).find(({id}) => !cardIds.includes(id))
+  const anchor = (first ? edge : edge.toReversed()).find(
+    ({ id }) => !cardIds.includes(id),
+  )
   if (!anchor) return
   return first ? { beforeId: anchor.id } : { afterId: anchor.id }
 }

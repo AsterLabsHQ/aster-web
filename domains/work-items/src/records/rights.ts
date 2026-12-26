@@ -6,12 +6,21 @@ import type { WorkItemChange } from '../types'
 // A transition can be allowed independently of an ordinary edit.
 export function canMove(row: RecordRow, to: string, batch: boolean) {
   const target = allowedStep(row, to, batch)
-  return target !== undefined && target.requiresForm !== true && target.willArchive !== true
+  return (
+    target !== undefined &&
+    target.requiresForm !== true &&
+    target.willArchive !== true
+  )
 }
 
 export function allowedStep(row: RecordRow, to: string, batch: boolean) {
-  if (!itemAccess(row, false).edit || row.hasNodeFlow === true || !row.actions.transition ||
-      (batch && (!row.batchAllowed || !row.actions.batchUpdate))) return
+  if (
+    !itemAccess(row, false).edit ||
+    row.hasNodeFlow === true ||
+    !row.actions.transition ||
+    (batch && (!row.batchAllowed || !row.actions.batchUpdate))
+  )
+    return
   return row.targets.find(({ status, allowed }) => status === to && allowed)
 }
 

@@ -1,22 +1,43 @@
 import { describe, expect, it } from 'vitest'
-import { corner, resolveCursor, resolveRange } from '../../packages/grid/src/range'
+import {
+  corner,
+  resolveCursor,
+  resolveRange,
+} from '../../packages/grid/src/range'
 import {
   movingRow,
   placement,
   rowDrop,
   rowStep,
 } from '../../packages/grid/src/row-order'
-import { clearSelection, headerState, setRows } from '../../packages/grid/src/row-selection'
+import {
+  clearSelection,
+  headerState,
+  setRows,
+} from '../../packages/grid/src/row-selection'
 import type { DisplayRow, GridColumn } from '../../packages/grid/src/types'
 import { write } from '../../packages/grid/src/write'
 
 function item(id: string, groupId: string): DisplayRow<string> {
   return {
-    kind: 'item', id, groupId, row: id, depth: 0, expanded: false, expandable: false,
+    kind: 'item',
+    id,
+    groupId,
+    row: id,
+    depth: 0,
+    expanded: false,
+    expandable: false,
   }
 }
 function group(id: string, count: number): DisplayRow<string> {
-  return { kind: 'group', id, label: id, count, countLabel: String(count), collapsed: false }
+  return {
+    kind: 'group',
+    id,
+    label: id,
+    count,
+    countLabel: String(count),
+    collapsed: false,
+  }
 }
 const rows = [
   group('one', 4),
@@ -29,15 +50,17 @@ const rows = [
   item('x', 'two'),
   undefined,
 ]
-const columns: GridColumn<string>[] = [{
-  id: 'title',
-  header: 'Title',
-  width: 128,
-  minWidth: 96,
-  maxWidth: 320,
-  cell: (text) => ({ kind: 'text', text }),
-  edit: { kind: 'text', value: (text) => text },
-}]
+const columns: GridColumn<string>[] = [
+  {
+    id: 'title',
+    header: 'Title',
+    width: 128,
+    minWidth: 96,
+    maxWidth: 320,
+    cell: (text) => ({ kind: 'text', text }),
+    edit: { kind: 'text', value: (text) => text },
+  },
+]
 const source = {
   resultKey: 'work',
   rowCount: rows.length,
@@ -89,19 +112,40 @@ describe('an item in several groups', () => {
     const far = { row: 6, column: 1 }
     const identity = corner(source, far)
     expect(resolveRange(source, start, identity)).toEqual({
-      far, rows: 4, top: 2, bottom: 6, left: 1, right: 1,
+      far,
+      rows: 4,
+      top: 2,
+      bottom: 6,
+      left: 1,
+      right: 1,
     })
-    expect(resolveCursor(source, { ...start, identity }, false)).toEqual({ ...far, identity })
+    expect(resolveCursor(source, { ...start, identity }, false)).toEqual({
+      ...far,
+      identity,
+    })
   })
 
   it('counts each ID only once for selection and writes', () => {
     expect(headerState(picked, 2, () => ['b', 'b'])).toBe('mixed')
     expect(headerState(picked, 2, () => ['b', 'b', 'c'])).toBe(true)
-    const snapshot = { ...source, enabled: true, canEdit: () => true, cellStatus: undefined }
+    const snapshot = {
+      ...source,
+      enabled: true,
+      canEdit: () => true,
+      cellStatus: undefined,
+    }
     const first = { rowIndex: 2, columnIndex: 1, value: 'new' }
     const second = { ...first, rowIndex: 6 }
     expect(write(snapshot, [first, second])).toEqual({
-      cells: [{ rowId: 'b', columnId: 'title', kind: 'text', previous: 'b', value: 'new' }],
+      cells: [
+        {
+          rowId: 'b',
+          columnId: 'title',
+          kind: 'text',
+          previous: 'b',
+          value: 'new',
+        },
+      ],
       skipped: [],
     })
     expect(write(snapshot, [first, { ...second, value: 'other' }])).toEqual({

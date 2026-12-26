@@ -74,12 +74,15 @@ export function onGridKey<Row>(
     return
   if (event.key === 'Escape') onOrderKey('cancel')
   if (
-    !event.ctrlKey && !event.metaKey &&
-    ((event.altKey && !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    ((event.altKey &&
+      !event.shiftKey &&
       (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
       onOrderKey(event.key === 'ArrowUp' ? -1 : 1)) ||
       (!event.altKey &&
-        (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) &&
+        (event.key === 'ContextMenu' ||
+          (event.shiftKey && event.key === 'F10')) &&
         onOrderKey('menu')))
   ) {
     event.preventDefault()

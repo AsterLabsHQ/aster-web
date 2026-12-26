@@ -3,7 +3,13 @@ import type { RecordFilter, RecordQuestion, RecordType } from '../record/api'
 import { fieldPrefix } from '../record/definition'
 import type { WorkItemView } from '../types'
 import { firstLook, isCalendar, layoutOf } from '../view-looks'
-import { criteriaOf, groupBy, intersection, toQuestion, withManualOrder } from './question'
+import {
+  criteriaOf,
+  groupBy,
+  intersection,
+  toQuestion,
+  withManualOrder,
+} from './question'
 import { empty, readFilter, readSort } from './view-criteria'
 import type {
   NewView,
@@ -64,14 +70,16 @@ function storedGroup(type: RecordType, saved?: SavedView) {
 }
 
 // Grouping queries can name many more fields than the board setting can store.
-function groupSetting(type: RecordType, {look,query}: ViewState) {
+function groupSetting(type: RecordType, { look, query }: ViewState) {
   const [field] = query.group
   if (field === undefined) return {}
   if (look !== 'board' || query.group.length > 1) return
   const key = groupBy(type, field)
   if (!key) return
   if ('property' in key) return key.property === 'status' ? {} : undefined
-  if (type.fields.some(({id, kind}) => id === key.fieldId && kind === 'select'))
+  if (
+    type.fields.some(({ id, kind }) => id === key.fieldId && kind === 'select')
+  )
     return { groupFieldId: key.fieldId }
   return
 }
@@ -100,9 +108,12 @@ export function openView(type: RecordType, saved?: SavedView): ViewState {
       sort: base && !protectedView ? readSort(type, base) : [],
       group: storedGroup(type, saved),
     },
-    look: saved?.mode === 'board'
-      ? 'board'
-      : saved?.stale === true && !hasDates ? firstLook : layout,
+    look:
+      saved?.mode === 'board'
+        ? 'board'
+        : saved?.stale === true && !hasDates
+          ? firstLook
+          : layout,
     calendar,
     quickFilters: saved?.quickFilters ?? [],
     foreign: filter === undefined,
@@ -124,7 +135,8 @@ function changes(type: RecordType, saved: SavedView, draft: ViewState) {
   const layout =
     initial.look !== draft.look ||
     JSON.stringify(initial.query.group) !== JSON.stringify(draft.query.group) ||
-    (draft.look !== 'board' && JSON.stringify(initial.calendar) !== JSON.stringify(draft.calendar))
+    (draft.look !== 'board' &&
+      JSON.stringify(initial.calendar) !== JSON.stringify(draft.calendar))
   return {
     filter,
     search,
@@ -157,8 +169,7 @@ export function canSaveView(
   saved: SavedView,
   draft: ViewState,
 ) {
-  if (!canEditQuickFilters(saved) || !canSaveGrouping(type, draft))
-    return false
+  if (!canEditQuickFilters(saved) || !canSaveGrouping(type, draft)) return false
   if (!changes(type, saved, draft).criteria) return true
   return saved.canReplaceCriteria && canCopyView(saved, draft)
 }
@@ -178,15 +189,24 @@ function combined(
 }
 
 // A saved order can be absent from the toolbar, for example a formula.
-export function isSorted(type: RecordType, saved: SavedView | undefined, draft: ViewState) {
+export function isSorted(
+  type: RecordType,
+  saved: SavedView | undefined,
+  draft: ViewState,
+) {
   if (draft.query.sort.length > 0) return true
   if (!saved || changes(type, saved, draft).sort) return false
   if (protectedCriteria(saved)) return draft.foreign || saved.scope === 'fixed'
   if (saved.formulaSort) return true
   const [first, ...others] = saved.fieldSorts ?? []
-  return first !== undefined && (
-    others.length > 0 ||
-    !('property' in first && first.property === 'manual' && first.direction === 'asc')
+  return (
+    first !== undefined &&
+    (others.length > 0 ||
+      !(
+        'property' in first &&
+        first.property === 'manual' &&
+        first.direction === 'asc'
+      ))
   )
 }
 
@@ -227,10 +247,13 @@ export function viewQuestion(
         differences.filter ? query.filter : undefined,
         ...local.map(({ filter }) => filter),
       ]),
-      sorts: !differences.sort && (
-        protectedCriteria(saved) || saved.formulaSort ||
-        (saved.fieldSorts?.length ?? 0) > 0
-      ) ? [] : query.sorts,
+      sorts:
+        !differences.sort &&
+        (protectedCriteria(saved) ||
+          saved.formulaSort ||
+          (saved.fieldSorts?.length ?? 0) > 0)
+          ? []
+          : query.sorts,
     }
   }
   return {
@@ -243,7 +266,8 @@ export function viewQuestion(
       !differences.sort &&
       (saved.formulaSort
         ? { sorts: [], formulaSort: saved.formulaSort }
-        : saved.fieldSorts && saved.fieldSorts.length > 0 && { sorts: saved.fieldSorts })),
+        : saved.fieldSorts &&
+          saved.fieldSorts.length > 0 && { sorts: saved.fieldSorts })),
   }
 }
 
@@ -264,18 +288,23 @@ function settings(
     visibility,
     typeId: type.id,
     mode: layout === undefined ? 'board' : 'list',
-    ...(layout !== undefined && (layout !== firstLook ||
-      saved?.schedule !== undefined ||
-      calendar !== undefined) && { schedule: {
-        ...rest,
-        layout,
-        ...(calendar && { calendar }),
-      } }),
+    ...(layout !== undefined &&
+      (layout !== firstLook ||
+        saved?.schedule !== undefined ||
+        calendar !== undefined) && {
+        schedule: {
+          ...rest,
+          layout,
+          ...(calendar && { calendar }),
+        },
+      }),
     ...(saved?.columns !== undefined && { columns: saved.columns }),
     ...group,
-    ...(layout !== undefined && saved?.mode === 'list' && saved.groupFieldId !== undefined && {
-      groupFieldId: saved.groupFieldId,
-    }),
+    ...(layout !== undefined &&
+      saved?.mode === 'list' &&
+      saved.groupFieldId !== undefined && {
+        groupFieldId: saved.groupFieldId,
+      }),
     ...((draft.quickFilters.length > 0 ||
       saved?.quickFilters !== undefined) && {
       quickFilters: draft.quickFilters,

@@ -99,7 +99,11 @@ export function OrderPanel({
   function first(choice: Choice) {
     update(
       [{ ...pending, fieldId: choice.id }],
-      sorting ? { id: pending.id, kind: 'direction' } : single ? fieldTarget(pending) : { kind: 'add' },
+      sorting
+        ? { id: pending.id, kind: 'direction' }
+        : single
+          ? fieldTarget(pending)
+          : { kind: 'add' },
       next + 1,
     )
   }
@@ -219,7 +223,15 @@ export function OrderPanel({
     )
   }
   if (single)
-    return <Box className="flex flex-col gap-2 p-3">{items.map((item) => <Box key={item.id} className="flex items-center gap-2">{render(item)}</Box>)}</Box>
+    return (
+      <FilterLayout>
+        {items.map((item) => (
+          <Box key={item.id} className="flex items-center gap-2">
+            {render(item)}
+          </Box>
+        ))}
+      </FilterLayout>
+    )
   const full = rows.length >= 3
   const foot = (
     <Button

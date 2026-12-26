@@ -24,7 +24,13 @@ import {
   type Registry,
   type Schemas,
 } from './operations'
-import { readGroups, recordGrouping, recordPage, recordQuery, type Query } from './record-query'
+import {
+  readGroups,
+  recordGrouping,
+  recordPage,
+  recordQuery,
+  type Query,
+} from './record-query'
 export { connectSavedViews } from './saved-views'
 
 function records(max: number) {
@@ -75,16 +81,22 @@ const transitionTargets: z.ZodMiniType<Schemas['RecordTransitionTargets']> =
         ...reason,
         status: z.exactOptional(id),
         batchAllowed: z.boolean(),
-        targets: z.array(
-          z.object({
-            status: id,
-            allowed: z.boolean(),
-            hasForm: z.exactOptional(z.boolean()),
-            requiresForm: z.exactOptional(z.boolean()),
-            willArchive: z.exactOptional(z.boolean()),
-            ...reason,
-          }),
-        ).check(z.refine((targets) => distinct(targets.map(({status}) => status)))),
+        targets: z
+          .array(
+            z.object({
+              status: id,
+              allowed: z.boolean(),
+              hasForm: z.exactOptional(z.boolean()),
+              requiresForm: z.exactOptional(z.boolean()),
+              willArchive: z.exactOptional(z.boolean()),
+              ...reason,
+            }),
+          )
+          .check(
+            z.refine((targets) =>
+              distinct(targets.map(({ status }) => status)),
+            ),
+          ),
       }),
     ),
   })
@@ -104,18 +116,20 @@ type Placement = z.output<typeof placement>
 function anchor(place: Placement) {
   return 'beforeId' in place ? place.beforeId : place.afterId
 }
-const recordRank = z.strictObject({
-  recordIds: z.array(recordId).check(
-    z.minLength(1), z.maxLength(50), z.refine(distinct),
-  ),
-  placement,
-}).check(z.refine((input) => !input.recordIds.includes(anchor(input.placement)))) satisfies z.ZodMiniType<Body<'rankRecords'>>
+const recordRank = z
+  .strictObject({
+    recordIds: z
+      .array(recordId)
+      .check(z.minLength(1), z.maxLength(50), z.refine(distinct)),
+    placement,
+  })
+  .check(
+    z.refine((input) => !input.recordIds.includes(anchor(input.placement))),
+  ) satisfies z.ZodMiniType<Body<'rankRecords'>>
 
 const batchItem = { id: recordId, revision: recordRevision }
 const values = z.exactOptional(
-  changedValues.check(
-    z.refine((entries) => Object.keys(entries).length <= 80),
-  ),
+  changedValues.check(z.refine((entries) => Object.keys(entries).length <= 80)),
 )
 const update: z.ZodMiniType<Update> = z
   .strictObject({
@@ -135,7 +149,9 @@ const update: z.ZodMiniType<Update> = z
     ),
   )
 const move: z.ZodMiniType<Move> = z.strictObject({
-  ...batchItem, status: id, transitionValues: values,
+  ...batchItem,
+  status: id,
+  transitionValues: values,
 })
 function uniqueIds(items: readonly { id: string }[]) {
   return distinct(items.map(({ id }) => id))
@@ -201,11 +217,14 @@ const together = (action: string, schema: z.ZodMiniType): Operation => ({
 const registry: Registry = [
   ['queryRecords', send('POST', path + ':query', recordQuery)],
   ['groupRecords', send('POST', path + ':group', recordGrouping)],
-  ['rankRecords', {
-    ...send('POST', path + ':rank', recordRank),
-    ...empty,
-    conflicts: { stale_record_placement: 'rebuild' },
-  }],
+  [
+    'rankRecords',
+    {
+      ...send('POST', path + ':rank', recordRank),
+      ...empty,
+      conflicts: { stale_record_placement: 'rebuild' },
+    },
+  ],
   [
     'listRecordCapabilities',
     send('POST', path + ':capabilities', records(100)),
@@ -222,16 +241,15 @@ const registry: Registry = [
       idempotency: true,
     },
   ],
-  [
-    'previewRecordBatchTransition',
-    together('transition:preview', movePreview),
-  ],
+  ['previewRecordBatchTransition', together('transition:preview', movePreview)],
   [
     'applyRecordBatchTransition',
     {
       ...together(
         'transition:apply',
-        z.extend(recordTransitions, { previewHash }).check(z.refine(validPlacement)),
+        z
+          .extend(recordTransitions, { previewHash })
+          .check(z.refine(validPlacement)),
       ),
       idempotency: true,
     },
@@ -330,16 +348,18 @@ export function connectRecordList(token: Token) {
       body: z.output<typeof recordGrouping>,
       signal: Cancellation,
     ) => {
-      const {value} = await request('groupRecords', {
-        params: {projectId}, body, signal,
+      const { value } = await request('groupRecords', {
+        params: { projectId },
+        body,
+        signal,
       })
-      return readGroups(value,body)
+      return readGroups(value, body)
     },
     rankRecords: async (
       projectId: string,
       body: { recordIds: readonly string[]; placement: Placement },
     ) => {
-      await request('rankRecords', { params: {projectId}, body })
+      await request('rankRecords', { params: { projectId }, body })
       return undefined
     },
     queryRecords: async (
@@ -388,6 +408,14 @@ export function connectRecordList(token: Token) {
       key: string,
       batch: Batch<Move> & { placement?: Placement },
       archiveIds?: readonly string[],
-    ) => changeTogether('Transition', movePreview, projectId, key, batch, archiveIds),
+    ) =>
+      changeTogether(
+        'Transition',
+        movePreview,
+        projectId,
+        key,
+        batch,
+        archiveIds,
+      ),
   }
 }

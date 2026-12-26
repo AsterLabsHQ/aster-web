@@ -123,7 +123,8 @@ export function useViewTools(
     current.canEdit &&
     !conflict &&
     canSaveView(type, base, draft)
-  const canCopy = canStoreGroup && base !== undefined && canCopyView(base, draft)
+  const canCopy =
+    canStoreGroup && base !== undefined && canCopyView(base, draft)
   const showMenu =
     current !== undefined &&
     !fixed &&

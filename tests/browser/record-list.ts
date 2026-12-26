@@ -8,10 +8,12 @@ type Row = Omit<Api['WorkItemQuerySnapshot'], 'canEdit'> & {
   hasNewWorkflowVersion: boolean
 }
 type Change = Api['UpdateRecord']
-type BatchItem = Api['RecordBatchUpdateItem'] & Pick<Change, 'status'>
+type BatchItem = Api['RecordBatchUpdateItem'] &
+  Pick<Change, 'status' | 'transitionValues'>
 type Batch = {
   items: BatchItem[]
   expectedConfigRevision: number
+  placement?: Api['RecordPlacement']
   previewHash?: string
 }
 
@@ -123,16 +125,66 @@ function matches(row: Row, filter: Api['RecordQueryFilter']): boolean {
       return operand.startDate <= day && day <= operand.endDate
     throw Error('LIST_UNEXPECTED_DATE')
   }
-  const value =
-    property === 'status'
-      ? row.status
-      : filter.fieldId === undefined
-        ? undefined
-        : row.values[filter.fieldId]
-  if (operator !== 'any_of' || !Array.isArray(operand))
-    throw Error('LIST_UNEXPECTED_FILTER')
-  const options: readonly unknown[] = operand
-  return options.includes(value)
+  const held = heldBy(row, { property, fieldId: filter.fieldId })
+  if (operator === 'is_empty') return held.length === 0
+  if (operator === 'eq' || operator === 'contains')
+    return held.some((one) => one === operand)
+  if (operator === 'any_of' && Array.isArray(operand)) {
+    const options: readonly unknown[] = operand
+    return held.some((one) => options.includes(one))
+  }
+  throw Error('LIST_UNEXPECTED_FILTER')
+}
+
+// Every value that an item has for a criterion. It is in the group of each.
+function heldBy(
+  row: Row,
+  by: { property?: string | undefined; fieldId?: string | undefined },
+): readonly unknown[] {
+  if (by.property === 'status') return [row.status]
+  if (by.property === 'type') return [row.typeId]
+  if (by.property === 'assignee') return row.assigneeIds
+  const value: unknown =
+    by.fieldId === undefined ? undefined : row.values[by.fieldId]
+  if (Array.isArray(value)) return value
+  return value === undefined || value === null ? [] : [value]
+}
+
+function groupsOf(
+  rows: readonly Row[],
+  by: Api['RecordGroupInput']['groupBy'],
+) {
+  const choices = recordForm.fields.find(({ id }) => id === by.fieldId)?.options
+  const found = new Map<string | undefined, Row[]>()
+  for (const row of rows) {
+    const keys = heldBy(row, by).map(String)
+    for (const key of keys.length > 0 ? keys : [undefined])
+      found.set(key, [...(found.get(key) ?? []), row])
+  }
+  const order =
+    by.property === 'status'
+      ? workflow.statuses.map(({ id }) => id)
+      : choices
+        ? choices.map(({ id }) => id)
+        : Array.from(found.keys())
+  const place = (key: string | undefined) =>
+    key === undefined ? Infinity : order.indexOf(key)
+  return Array.from(found)
+    .toSorted(([a], [b]) => (place(a) < place(b) ? -1 : 1))
+    .map(([key, members]): Api['RecordGroup'] => {
+      const [first] = members
+      if (!first) throw Error('LIST_EMPTY_GROUP')
+      const status = by.property === 'status' ? statusOf(first) : undefined
+      return {
+        ...(key !== undefined && { key }),
+        count: members.length,
+        ...(status && {
+          statusName: status.id === 'open' ? 'Open' : status.name,
+          statusCategory: status.category,
+          statusColor: status.color,
+        }),
+      }
+    })
 }
 
 function idsOf(route: Route, limit: number) {
@@ -158,6 +210,13 @@ export async function serveList(page: Page, role = 'editor') {
     detailUnavailable: false,
     fixedMembers: new Map<string, ReadonlySet<string>>(),
     questions: [] as Api['RecordQueryInput'][],
+    groupings: [] as Api['RecordGroupInput'][],
+    ranks: [] as Api['RecordRankInput'][],
+    // Closing one of these takes it out of the project.
+    archiving: new Set<string>(),
+    archived: new Set<string>(),
+    // Items that a person may not take as an anchor any more.
+    hidden: new Set<string>(),
     capabilities: [] as string[][],
     targets: [] as string[][],
     changes: [] as Change[],
@@ -171,7 +230,10 @@ export async function serveList(page: Page, role = 'editor') {
   }
   const byId = new Map(state.rows.map((row) => [row.id, row]))
   function archived(id: string) {
-    return id === record.id && item.record.archivedAt !== undefined
+    return (
+      state.archived.has(id) ||
+      (id === record.id && item.record.archivedAt !== undefined)
+    )
   }
   // Make the other person's change after the client has chosen its revision.
   function changeBehind() {
@@ -225,6 +287,8 @@ export async function serveList(page: Page, role = 'editor') {
           allowed: actions.includes('transition') && id !== idOf(5),
           ...(id === record.id &&
             to === 'closed' && { hasForm: true, requiresForm: true }),
+          ...(state.archiving.has(id) &&
+            to === 'closed' && { willArchive: true }),
         })),
     }
   }
@@ -254,21 +318,17 @@ export async function serveList(page: Page, role = 'editor') {
       },
     }),
   )
-  await page.route(base + ':query', async (route) => {
-    const question = route.request().postDataJSON() as Api['RecordQueryInput']
-    state.questions.push(question)
+  // The items of a question in their order, or why there is no answer.
+  async function find(
+    route: Route,
+    question: Partial<Api['RecordQueryInput']> = {},
+  ) {
     await state.hold
     if (state.failing) {
       await route.fulfill({ status: 503, json: { code: 'busy', message: '' } })
       return
     }
-    const {
-      search = '',
-      filter,
-      offset = 0,
-      viewId,
-      quickFilterIds = [],
-    } = question
+    const { search = '', filter, viewId, quickFilterIds = [] } = question
     const view = viewId === undefined ? undefined : state.views.get(viewId)
     if (viewId !== undefined && view?.canQuery !== true) {
       await route.fulfill({
@@ -328,6 +388,14 @@ export async function serveList(page: Page, role = 'editor') {
           a.title.toLowerCase().localeCompare(b.title.toLowerCase(), 'en') *
           (titleOrder === 'title_asc' ? 1 : -1),
       )
+    return rows
+  }
+  await page.route(base + ':query', async (route) => {
+    const question = route.request().postDataJSON() as Api['RecordQueryInput']
+    state.questions.push(question)
+    const rows = await find(route, question)
+    if (!rows) return
+    const { offset = 0 } = question
     const position = rows.findIndex(({ id }) => id === question.positionOf)
     await route.fulfill({
       json: {
@@ -337,6 +405,51 @@ export async function serveList(page: Page, role = 'editor') {
         ...(position >= 0 && { position }),
       } satisfies Api['RecordQueryPage'],
     })
+  })
+  await page.route(base + ':group', async (route) => {
+    const input = route.request().postDataJSON() as Api['RecordGroupInput']
+    state.groupings.push(input)
+    // The counts take the conditions of the windows and nothing of their paging.
+    for (const key of ['limit', 'offset', 'includeTotal', 'fieldIds'])
+      expect(input.query).not.toHaveProperty(key)
+    const rows = await find(route, input.query)
+    if (!rows) return
+    await route.fulfill({
+      json: {
+        configRevision,
+        total: rows.length,
+        unreadable: 0,
+        groups: groupsOf(rows, input.groupBy),
+      } satisfies Api['RecordGroupResult'],
+    })
+  })
+  // The project has one order, also for items that the question leaves out.
+  function reorder(ids: readonly string[], place: Api['RecordPlacement']) {
+    const anchor = place.beforeId ?? place.afterId
+    expect(ids).not.toContain(anchor)
+    if (anchor === undefined || !byId.has(anchor) || state.hidden.has(anchor))
+      return false
+    const rest = state.rows.filter(({ id }) => !ids.includes(id))
+    const at =
+      rest.findIndex(({ id }) => id === anchor) +
+      (place.afterId === undefined ? 0 : 1)
+    const moved = ids.flatMap((id) => byId.get(id) ?? [])
+    state.rows = [...rest.slice(0, at), ...moved, ...rest.slice(at)]
+    return true
+  }
+  await page.route(base + ':rank', async (route) => {
+    const request = route.request()
+    expect(request.headers()['x-csrf-token']).toBe(member.csrfToken)
+    const input = request.postDataJSON() as Api['RecordRankInput']
+    state.ranks.push(input)
+    changeBehind()
+    if (reorder(input.recordIds, input.placement))
+      await route.fulfill({ status: 204 })
+    else
+      await route.fulfill({
+        status: 409,
+        json: { code: 'stale_record_placement', message: '' },
+      })
   })
   await page.route(base + ':capabilities', (route) => {
     const ids = idsOf(route, 100)
@@ -366,7 +479,8 @@ export async function serveList(page: Page, role = 'editor') {
     if (body.status !== undefined) {
       const target = moves(id).targets.find((one) => one.status === body.status)
       if (target?.allowed !== true) return 'forbidden'
-      if (target.requiresForm === true) return 'transition_required_field'
+      if (target.requiresForm === true && !body.transitionValues)
+        return 'transition_required_field'
     }
     if (
       !actions.includes('update') &&
@@ -390,7 +504,10 @@ export async function serveList(page: Page, role = 'editor') {
   function change(row: Row, body: Change) {
     row.title = body.title ?? row.title
     row.status = body.status ?? row.status
-    for (const [key, value] of Object.entries(body.values ?? {}))
+    for (const [key, value] of Object.entries({
+      ...body.values,
+      ...body.transitionValues,
+    }))
       if (value === null) Reflect.deleteProperty(row.values, key)
       else row.values[key] = value
     if (body.assigneeIds) row.assigneeIds = body.assigneeIds
@@ -413,9 +530,13 @@ export async function serveList(page: Page, role = 'editor') {
       const request = route.request()
       const { previewHash, ...batch } = request.postDataJSON() as Batch
       changeBehind()
-      const { items } = batch
+      const { items, placement } = batch
       const moving = request.url().includes('batch-transition:')
-      expect(batch).toEqual({ expectedConfigRevision: configRevision, items })
+      expect(batch).toEqual({
+        expectedConfigRevision: configRevision,
+        items,
+        ...(moving && placement && { placement }),
+      })
       expect(items.length).toBeGreaterThan(0)
       expect(items.length).toBeLessThanOrEqual(moving ? 50 : 500)
       expect(new Set(items.map(({ id }) => id)).size).toBe(items.length)
@@ -426,12 +547,17 @@ export async function serveList(page: Page, role = 'editor') {
             id: body.id,
             revision: body.revision,
             status: body.status,
+            ...(body.transitionValues && {
+              transitionValues: body.transitionValues,
+            }),
           })
         const code = refusal(body.id, body, true)
         return {
           id: body.id,
           allowed: code === undefined,
           ...(code !== undefined && { code }),
+          ...(body.status === 'closed' &&
+            state.archiving.has(body.id) && { willArchive: true }),
         }
       })
       const canApply = checked.every(({ allowed }) => allowed)
@@ -463,6 +589,19 @@ export async function serveList(page: Page, role = 'editor') {
         return
       }
       expect(batch).toEqual(confirmed.get(previewHash))
+      if (
+        placement &&
+        !reorder(
+          items.map(({ id }) => id),
+          placement,
+        )
+      ) {
+        await route.fulfill({
+          status: 409,
+          json: { code: 'stale_record_placement', message: '' },
+        })
+        return
+      }
       state.batches.push(items)
       await route.fulfill({
         json: {
@@ -470,6 +609,8 @@ export async function serveList(page: Page, role = 'editor') {
           items: items.map((body) => {
             const row = byId.get(body.id)
             if (!row) throw Error('LIST_MISSING_RECORD')
+            if (body.status === 'closed' && state.archiving.has(row.id))
+              state.archived.add(row.id)
             return change(row, body)
           }),
         } satisfies Api['WorkItemBatchResult'],

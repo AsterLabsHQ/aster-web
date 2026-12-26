@@ -1,5 +1,11 @@
 import * as z from 'zod/mini'
-import { distinct, optionColor, recordFields, recordRevision, statusCategory } from './fields'
+import {
+  distinct,
+  optionColor,
+  recordFields,
+  recordRevision,
+  statusCategory,
+} from './fields'
 import {
   id,
   moment,
@@ -11,19 +17,19 @@ import {
 import { fieldSorts, formulaSort, recordFilter } from './record-criteria'
 
 const statusColor = z.exactOptional(
-    z.enum([
-      'gray',
-      'red',
-      'orange',
-      'yellow',
-      'green',
-      'teal',
-      'blue',
-      'purple',
-      'pink',
-      'brown',
-    ]),
-  )
+  z.enum([
+    'gray',
+    'red',
+    'orange',
+    'yellow',
+    'green',
+    'teal',
+    'blue',
+    'purple',
+    'pink',
+    'brown',
+  ]),
+)
 const count = z.int().check(z.nonnegative())
 type Snapshot = Schemas['WorkItemQuerySnapshot']
 const recordRow: z.ZodMiniType<
@@ -84,7 +90,10 @@ const criteria = {
   filter: z.exactOptional(recordFilter),
   fieldSorts: z.exactOptional(fieldSorts),
 }
-type RecordSet = Omit<Query, 'fieldIds' | 'limit' | 'offset' | 'positionOf' | 'includeTotal'>
+type RecordSet = Omit<
+  Query,
+  'fieldIds' | 'limit' | 'offset' | 'positionOf' | 'includeTotal'
+>
 function validSet(query: RecordSet) {
   return (
     (query.quickFilterIds === undefined || query.viewId !== undefined) &&
@@ -116,7 +125,9 @@ export const recordGrouping = z.strictObject({
 }) satisfies z.ZodMiniType<GroupInput>
 
 // A new color is still a readable group. Its category and key carry the meaning.
-type Group = Omit<Schemas['RecordGroup'], 'statusColor'> & { statusColor?: string }
+type Group = Omit<Schemas['RecordGroup'], 'statusColor'> & {
+  statusColor?: string
+}
 type Groups = Omit<Schemas['RecordGroupResult'], 'groups'> & { groups: Group[] }
 const groupResult: z.ZodMiniType<Groups> = z.object({
   configRevision: positiveRevision,
@@ -124,38 +135,55 @@ const groupResult: z.ZodMiniType<Groups> = z.object({
   total: count,
   unreadable: count,
   hasMore: z.exactOptional(z.boolean()),
-  groups: z.array(z.object({
-    key: z.exactOptional(z.string().check(z.minLength(1))),
-    count: z.int().check(z.positive()),
-    statusName: z.exactOptional(z.string().check(z.minLength(1))),
-    statusCategory: z.exactOptional(statusCategory),
-    statusColor: optionColor,
-  })).check(z.maxLength(1000)),
+  groups: z
+    .array(
+      z.object({
+        key: z.exactOptional(z.string().check(z.minLength(1))),
+        count: z.int().check(z.positive()),
+        statusName: z.exactOptional(z.string().check(z.minLength(1))),
+        statusCategory: z.exactOptional(statusCategory),
+        statusColor: optionColor,
+      }),
+    )
+    .check(z.maxLength(1000)),
 })
 
-export function readGroups(value: unknown, {groupBy}: z.output<typeof recordGrouping>) {
-  const {hasMore, ...result} = groupResult.parse(value)
-  const {groups, total, unreadable} = result
+export function readGroups(
+  value: unknown,
+  { groupBy }: z.output<typeof recordGrouping>,
+) {
+  const { hasMore, ...result } = groupResult.parse(value)
+  const { groups, total, unreadable } = result
   const readable = total - unreadable
   const property = 'property' in groupBy ? groupBy.property : undefined
   const keys = new Set<string | undefined>()
   let entries = 0
   for (const group of groups) {
-    const {key} = group
+    const { key } = group
     if (
-      keys.has(key) || group.count > readable ||
+      keys.has(key) ||
+      group.count > readable ||
       (key === undefined && group !== groups.at(-1)) ||
-      (property !== undefined && key !== undefined && !id.safeParse(key).success) ||
+      (property !== undefined &&
+        key !== undefined &&
+        !id.safeParse(key).success) ||
       (property === 'type' && key === undefined) ||
-      (property === 'status' && (key === undefined || group.statusName === undefined || group.statusCategory === undefined))
-    ) throw new Error('RECORDS_GROUP')
+      (property === 'status' &&
+        (key === undefined ||
+          group.statusName === undefined ||
+          group.statusCategory === undefined))
+    )
+      throw new Error('RECORDS_GROUP')
     keys.add(key)
     entries += group.count
   }
   // Multiple assignees, options or tags can put one item in several groups.
   if (
-    hasMore === true || readable < 0 || entries < readable ||
+    hasMore === true ||
+    readable < 0 ||
+    entries < readable ||
     ((property === 'status' || property === 'type') && entries !== readable)
-  ) throw new Error('RECORDS_GROUP_COUNTS')
+  )
+    throw new Error('RECORDS_GROUP_COUNTS')
   return result
 }

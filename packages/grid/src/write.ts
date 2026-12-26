@@ -261,7 +261,12 @@ export function write<Row>(
     const key = cellKey(rowId, columnId)
     if (seen.has(key)) {
       const earlier = seen.get(key)
-      if (earlier !== value && (earlier === undefined || value === undefined || !sameValue(earlier, value)))
+      if (
+        earlier !== value &&
+        (earlier === undefined ||
+          value === undefined ||
+          !sameValue(earlier, value))
+      )
         conflicts.add(key)
       continue
     }

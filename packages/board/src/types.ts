@@ -97,7 +97,10 @@ export type BoardProps = (
   readonly onOpen: (cardId: string) => void
   readonly onColumnToggle: (columnId: string) => void
   readonly onAdd?:
-    | ((preset: Partial<BoardList>, opener?: FormDialogProps['returnFocus']) => void)
+    | ((
+        preset: Partial<BoardList>,
+        opener?: FormDialogProps['returnFocus'],
+      ) => void)
     | undefined
   readonly selection: GridSelection
   readonly onSelectionChange: (selection: GridSelection) => void

@@ -13,7 +13,8 @@ export function selectedOrigins() {
       return
     }
     for (const id of sources.keys()) if (!next.ids.has(id)) sources.delete(id)
-    for (const id of next.ids) if (!sources.has(id)) sources.set(id, listOf(anchor))
+    for (const id of next.ids)
+      if (!sources.has(id)) sources.set(id, listOf(anchor))
   }
   function selectionFor(board: BoardProps, id: string, columnId?: string) {
     const { selection, moving } = board
@@ -21,11 +22,13 @@ export function selectedOrigins() {
     const count = selected ? selectedCount(selection, itemCount(board)) : 1
     const limit = moving?.selectionLimit
     const denied = limit && count > limit.count ? limit.reason : undefined
-    const members = selected && selection.mode === 'some' && denied === undefined
-      ? selection.ids
-      : new Set([id])
+    const members =
+      selected && selection.mode === 'some' && denied === undefined
+        ? selection.ids
+        : new Set([id])
     const from = new Map<string, BoardList>()
-    const source = board.lanes || columnId === undefined ? undefined : { columnId }
+    const source =
+      board.lanes || columnId === undefined ? undefined : { columnId }
     let missing = false
     for (const member of members) {
       const preferred = member === id ? source : sources.get(member)
@@ -34,8 +37,8 @@ export function selectedOrigins() {
       if (origin) from.set(member, listOf(origin))
       if (!at || (preferred && !sameList(at, preferred))) missing = true
     }
-    const incomplete = selected && denied === undefined &&
-      (selection.mode === 'all' || missing)
+    const incomplete =
+      selected && denied === undefined && (selection.mode === 'all' || missing)
     return { from, members, denied, count, ids: incomplete ? [] : [...members] }
   }
   return { selectionFor, rememberSelection }
@@ -56,7 +59,7 @@ export function orderedOrigins(
     from.set(id, listOf(at))
   }
   if (ids.length < 2 || board.lanes) return { from, ids }
-  const columns = new Map(board.columns.map(({id}, index) => [id, index]))
+  const columns = new Map(board.columns.map(({ id }, index) => [id, index]))
   return {
     from,
     ids: ids.toSorted((a, b) => {
@@ -65,7 +68,8 @@ export function orderedOrigins(
       if (!first || !other) return 0
       return first.columnId === other.columnId
         ? first.index - other.index
-        : (columns.get(first.columnId) ?? 0) - (columns.get(other.columnId) ?? 0)
+        : (columns.get(first.columnId) ?? 0) -
+            (columns.get(other.columnId) ?? 0)
     }),
   }
 }

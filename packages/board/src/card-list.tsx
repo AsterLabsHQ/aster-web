@@ -145,7 +145,8 @@ export function CardList({
         selected={!!card && isSelected(selection, card.id)}
         pending={!!card && busy === card.id}
         dragging={
-          !!card && drag.dragging?.has(card.id) === true &&
+          !!card &&
+          drag.dragging?.has(card.id) === true &&
           drag.sources?.get(card.id)?.columnId === list.columnId
         }
         moving={

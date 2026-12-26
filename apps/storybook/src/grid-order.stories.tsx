@@ -10,7 +10,7 @@ import { useRowSelection } from './grid-selection'
 import { StoryLocale, useCountFormat, useRangeLabels } from './story-locale'
 
 const titles = ['gridPlan', 'gridDashboard', 'gridFilters'] as const
-type Title = typeof titles[number]
+type Title = (typeof titles)[number]
 
 function ManualGrid() {
   const t = useMessages()
@@ -45,15 +45,17 @@ function ManualGrid() {
   return (
     <Grid
       label={t('gridByStatus')}
-      columns={[{
-        id: 'title',
-        header: t('gridTitle'),
-        rowHeader: true,
-        width,
-        minWidth: 180,
-        maxWidth: 560,
-        cell: (text: string) => ({ kind: 'text', text }),
-      }]}
+      columns={[
+        {
+          id: 'title',
+          header: t('gridTitle'),
+          rowHeader: true,
+          width,
+          minWidth: 180,
+          maxWidth: 560,
+          cell: (text: string) => ({ kind: 'text', text }),
+        },
+      ]}
       resultKey="planned"
       layoutRevision={items.join(',') + String(collapsed)}
       onColumnResize={(_id, size) => {
@@ -66,7 +68,9 @@ function ManualGrid() {
           const moving = items.filter((id) => isSelected(chosen, id))
           const others = items.filter((id) => !isSelected(chosen, id))
           const before = 'beforeId' in place
-          const at = others.findIndex((id) => id === (before ? place.beforeId : place.afterId))
+          const at = others.findIndex(
+            (id) => id === (before ? place.beforeId : place.afterId),
+          )
           others.splice(before ? at : at + 1, 0, ...moving)
           setItems(others)
           return Promise.resolve()
@@ -119,17 +123,23 @@ export const Grouped: StoryObj<typeof meta> = {
   play: async ({ canvas, userEvent, args }) => {
     const zh = args.locale === 'zh-CN'
     const name = zh ? '制定发布计划' : 'Prepare the release plan'
-    const row = await canvas.findByRole('row', { name: /制定发布计划|Prepare the release plan/ })
+    const row = await canvas.findByRole('row', {
+      name: /制定发布计划|Prepare the release plan/,
+    })
     const grid = canvas.getByRole('grid')
     await userEvent.click(within(row).getByText(name))
     await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}')
     await waitFor(async () => {
       await expect(within(grid).getAllByRole('row').at(3)).toBe(row)
     })
-    await userEvent.click(within(row).getByRole('button', {
-      name: zh ? '移动' + name : 'Move ' + name,
-    }))
-    await userEvent.click(await canvas.findByRole('menuitem', { name: zh ? '上移' : 'Move up' }))
+    await userEvent.click(
+      within(row).getByRole('button', {
+        name: zh ? '移动' + name : 'Move ' + name,
+      }),
+    )
+    await userEvent.click(
+      await canvas.findByRole('menuitem', { name: zh ? '上移' : 'Move up' }),
+    )
     await waitFor(async () => {
       await expect(within(grid).getAllByRole('row').at(2)).toBe(row)
       await expect(grid).toHaveFocus()

@@ -21,7 +21,12 @@ import type { RecordListApi, RecordsApi, RecordType } from '../record/api'
 import { describeType } from '../record/definition'
 import { peopleOf } from '../record/members'
 import type { OpenedWork } from '../record/opened'
-import type { WorkItemDays, WorkItemPreset, WorkItemSchema, WorkItemStart } from '../types'
+import type {
+  WorkItemDays,
+  WorkItemPreset,
+  WorkItemSchema,
+  WorkItemStart,
+} from '../types'
 import { useSaves } from '../use-saves'
 import { isSorted } from './view'
 import { MoveDialog } from './move-dialog'
@@ -113,7 +118,9 @@ export function RecordListPage({
   })
   const directory = members.state === 'ready' ? members.value : []
   const board = view === 'board'
-  const field = isCalendar(view) ? undefined : query.group[0] ?? (board ? 'status' : undefined)
+  const field = isCalendar(view)
+    ? undefined
+    : (query.group[0] ?? (board ? 'status' : undefined))
   const schema: WorkItemSchema = {
     ...describeType(
       type,
@@ -229,7 +236,11 @@ export function RecordListPage({
           <>
             {tools.notice}
             {list.unreadable > 0 && (
-              <NoticeBar label={t('viewGroup')} icon="CircleAlert" text={t('itemsUnreadableGroup', {count: list.unreadable})}>
+              <NoticeBar
+                label={t('viewGroup')}
+                icon="CircleAlert"
+                text={t('itemsUnreadableGroup', { count: list.unreadable })}
+              >
                 {null}
               </NoticeBar>
             )}
@@ -241,8 +252,12 @@ export function RecordListPage({
         <MoveDialog
           prompt={list.prompt}
           context={{
-            api, type, people: schema.people, members: directory, returnFocus: focus.ref,
-            page: { locale, today, calendar: {isNonWorking: isWeekend} },
+            api,
+            type,
+            people: schema.people,
+            members: directory,
+            returnFocus: focus.ref,
+            page: { locale, today, calendar: { isNonWorking: isWeekend } },
           }}
         />
       )}

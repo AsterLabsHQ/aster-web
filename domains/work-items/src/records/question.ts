@@ -63,7 +63,10 @@ function groupable(kind: Field['kind']): boolean {
   }
 }
 
-export function groupBy(type: RecordType, id: string): RecordGroupBy | undefined {
+export function groupBy(
+  type: RecordType,
+  id: string,
+): RecordGroupBy | undefined {
   if (id === 'status' || id === 'type') return { property: id }
   if (id === task.owner && type.isTask) return { property: 'assignee' }
   const field = type.fields.find((one) => id === fieldPrefix + one.id)
@@ -77,17 +80,29 @@ export function inGroup(
   by: RecordGroupBy,
   value: string | undefined,
 ): RecordQuestion {
-  const field = 'fieldId' in by ? type.fields.find((one) => one.id === by.fieldId) : undefined
-  if (field?.kind === 'boolean' && value !== undefined && value !== 'true' && value !== 'false')
+  const field =
+    'fieldId' in by
+      ? type.fields.find((one) => one.id === by.fieldId)
+      : undefined
+  if (
+    field?.kind === 'boolean' &&
+    value !== undefined &&
+    value !== 'true' &&
+    value !== 'false'
+  )
     throw Error('RECORDS_BOOLEAN_KEY')
-  const test: Test = value === undefined
-    ? { operator: 'is_empty' }
-    : field?.kind === 'boolean'
-      ? { operator: 'eq', value: value === 'true' }
-      : field?.kind === 'tags'
-        ? { operator: 'contains', value }
-        : { operator: 'any_of', value: [value] }
-  return { ...question, filter: intersection([question.filter, { ...by, ...test }]) }
+  const test: Test =
+    value === undefined
+      ? { operator: 'is_empty' }
+      : field?.kind === 'boolean'
+        ? { operator: 'eq', value: value === 'true' }
+        : field?.kind === 'tags'
+          ? { operator: 'contains', value }
+          : { operator: 'any_of', value: [value] }
+  return {
+    ...question,
+    filter: intersection([question.filter, { ...by, ...test }]),
+  }
 }
 
 // What the server can put the items in order by.

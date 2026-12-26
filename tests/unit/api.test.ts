@@ -502,9 +502,15 @@ const answers = new Map<string, unknown>([
       total: 1,
     },
   ],
-  ['groupRecords', {
-    configRevision: 1, total: 1, unreadable: 0, groups: [{key:'web', count:1}],
-  }],
+  [
+    'groupRecords',
+    {
+      configRevision: 1,
+      total: 1,
+      unreadable: 0,
+      groups: [{ key: 'web', count: 1 }],
+    },
+  ],
   ['listRecordCapabilities', { configRevision: 1, items: [capability] }],
   ['listRecordTransitionTargets', { configRevision: 1, items: [target] }],
   ['previewRecordBatchUpdate', allowed],
@@ -935,17 +941,26 @@ it('sends every listed operation as the contract describes it', async () => {
     total: 1,
   })
   expect(
-    await api.groupRecords('apollo', {
-      query: { typeIds: ['story'] },
-      groupBy: { fieldId: 'area' },
-    }, signal),
-  ).toEqual({configRevision: 1, total:1, unreadable:0, groups:[{key:'web', count:1}]})
-  expect(
-    await api.rankRecords('apollo', {
+    await api.groupRecords(
+      'apollo',
+      {
+        query: { typeIds: ['story'] },
+        groupBy: { fieldId: 'area' },
+      },
+      signal,
+    ),
+  ).toEqual({
+    configRevision: 1,
+    total: 1,
+    unreadable: 0,
+    groups: [{ key: 'web', count: 1 }],
+  })
+  await expect(
+    api.rankRecords('apollo', {
       recordIds: [recordId],
-      placement: {beforeId: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e91'},
+      placement: { beforeId: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e91' },
     }),
-  ).toBeUndefined()
+  ).resolves.toBeUndefined()
   expect(
     await api.listRecordCapabilities('apollo', [recordId], signal),
   ).toEqual({

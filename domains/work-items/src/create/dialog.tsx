@@ -145,11 +145,16 @@ export function NewItemDialog({
     setRequest('idle')
     setCanStart(true)
   } else if (open && canStart && preset && described) {
-    const field = entry.fields.find(({id}) => id === preset.id)
+    const field = entry.fields.find(({ id }) => id === preset.id)
     if (field && field.readOnly !== true) {
-      const allowed = field.type.kind !== 'options' || field.type.options.some(({id, disabled}) =>
-        disabled !== true && preset.value?.kind === 'ids' && preset.value.ids.includes(id),
-      )
+      const allowed =
+        field.type.kind !== 'options' ||
+        field.type.options.some(
+          ({ id, disabled }) =>
+            disabled !== true &&
+            preset.value?.kind === 'ids' &&
+            preset.value.ids.includes(id),
+        )
       if (preset.value === undefined ? field.required !== true : allowed)
         entry.change(field.id, preset.value)
     }

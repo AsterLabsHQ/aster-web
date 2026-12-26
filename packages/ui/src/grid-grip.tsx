@@ -44,22 +44,30 @@ export function GridGrip({
         >
           <GripVertical size="sm" />
         </Tooltip.Trigger>
-        <span className="hidden" id={id}>{sorted}</span>
+        <span className="hidden" id={id}>
+          {sorted}
+        </span>
       </>
     )
 
   // The grid owns pointer capture. It opens the menu on a click without a drag.
-  function press(event: Parameters<NonNullable<Menu.Trigger.Props['onPointerDown']>>[0]) {
+  function press(
+    event: Parameters<NonNullable<Menu.Trigger.Props['onPointerDown']>>[0],
+  ) {
     event.preventBaseUIHandler()
     event.stopPropagation()
     if (event.button !== 0) return
     event.preventDefault()
     onPress(event)
   }
-  function mouseDown(event: Parameters<NonNullable<Menu.Trigger.Props['onMouseDown']>>[0]) {
+  function mouseDown(
+    event: Parameters<NonNullable<Menu.Trigger.Props['onMouseDown']>>[0],
+  ) {
     event.preventBaseUIHandler()
   }
-  function click(event: Parameters<NonNullable<Menu.Trigger.Props['onClick']>>[0]) {
+  function click(
+    event: Parameters<NonNullable<Menu.Trigger.Props['onClick']>>[0],
+  ) {
     if (event.detail > 0) event.preventBaseUIHandler()
   }
   return (
@@ -83,8 +91,12 @@ export function GridGrip({
         </Menu.Trigger>
       }
     >
-      <MenuItem disabled={!onUp} onSelect={onUp}>{up}</MenuItem>
-      <MenuItem disabled={!onDown} onSelect={onDown}>{down}</MenuItem>
+      <MenuItem disabled={!onUp} onSelect={onUp}>
+        {up}
+      </MenuItem>
+      <MenuItem disabled={!onDown} onSelect={onDown}>
+        {down}
+      </MenuItem>
     </MenuParts>
   )
 }

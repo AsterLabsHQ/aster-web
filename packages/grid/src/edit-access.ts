@@ -23,7 +23,13 @@ export function resolveEditableCell<Row>(
   if (display?.kind !== 'item') return undefined
   const edit = editableColumn(snapshot, display.row, column)
   if (!edit) return undefined
-  return { rowId: display.id, groupId: display.groupId, row: display.row, column, edit }
+  return {
+    rowId: display.id,
+    groupId: display.groupId,
+    row: display.row,
+    column,
+    edit,
+  }
 }
 
 export function isCellEditable<Row>(

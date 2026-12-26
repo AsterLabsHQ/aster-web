@@ -61,7 +61,10 @@ export function GridCount({
   return (
     <>
       {count === 0 ? (
-        <span aria-hidden="true" className="text-caption text-muted-foreground tabular-nums">
+        <span
+          aria-hidden="true"
+          className="text-caption text-muted-foreground tabular-nums"
+        >
           {format(count, false)}
         </span>
       ) : (

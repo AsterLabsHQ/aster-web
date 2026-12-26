@@ -1,4 +1,4 @@
-import { useEffectEvent, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import {
   BoardPicture,
   BoardIndicator,
@@ -319,10 +319,53 @@ export function useDrag(
             !board.lanes.some((l) => l.id === anchor.laneId && !l.collapsed)) ||
           board.getCard(listOf(anchor), anchor.index)?.id !==
             active.card.id)) ||
-      (active.ids.length > 0 && !dragValid(board, active.ids, active.original, active.from)))
+      (active.ids.length > 0 &&
+        !dragValid(board, active.ids, active.original, active.from)))
   if (invalid) {
     setActive(undefined)
     setTargets(undefined)
+  }
+  function send(action: Action, request: BoardMove) {
+    const move = { ...request, from: action.from }
+    if (
+      action.denied !== undefined ||
+      !move.cardIds.length ||
+      !dragValid(board, move.cardIds, action.original, action.from)
+    )
+      return
+    const destination = columns.find((c) => c.id === move.to.columnId)
+    if (!destination || sameOrder(board, move)) return
+    if (destination.collapsed) board.onColumnToggle(destination.id)
+    submit({
+      card: action.card,
+      menu: action.menu,
+      ...waitingMove(board, move, action.original),
+    })
+  }
+  function step(
+    action: Action,
+    direction: number,
+    answer: Targets | undefined,
+  ) {
+    if (!answer || answer.rankReason !== undefined) return
+    return stepMove(board, action.card.id, direction, {
+      cardIds: action.ids,
+      from: action.from,
+    })
+  }
+  function perform(
+    action: Action,
+    direction: number,
+    answer: Targets | undefined,
+  ) {
+    const move = step(action, direction, answer)
+    cancel()
+    if (move) send(action, move)
+  }
+  // A key asks for a step before it is known if there may be one.
+  function stepByKey(action: Action, answer: Targets) {
+    if (action.direction !== undefined && answer.rankReason === undefined)
+      perform(action, action.direction, answer)
   }
   const gesture = boardGesture({
     store,
@@ -336,7 +379,7 @@ export function useDrag(
     move: edge.move,
   })
   useLayoutEffect(() => {
-    store.bind(refresh, gesture.start)
+    store.bind(refresh, gesture.start, stepByKey)
     if (!active && store.action()) {
       edge.stop()
       store.reset()
@@ -363,7 +406,11 @@ export function useDrag(
       return
     const original = store.press()?.original ?? board
     const picked = store.selectionFor(original, card.id, columnId)
-    if (picked.ids.length && !dragValid(board, picked.ids, original, picked.from)) return
+    if (
+      picked.ids.length &&
+      !dragValid(board, picked.ids, original, picked.from)
+    )
+      return
     select(card, menu, picked.from.get(card.id))
     store.begin(
       { card, original, menu, direction, ...picked },
@@ -374,46 +421,14 @@ export function useDrag(
     const point = store.point()
     if (point) edge.move(point.x, point.y)
   }
-  function send(action: Action, request: BoardMove) {
-    const move = { ...request, from: action.from }
-    if (
-      action.denied !== undefined ||
-      !move.cardIds.length ||
-      !dragValid(board, move.cardIds, action.original, action.from)
-    )
-      return
-    const destination = columns.find((c) => c.id === move.to.columnId)
-    if (!destination || sameOrder(board, move)) return
-    if (destination.collapsed) board.onColumnToggle(destination.id)
-    submit({
-      card: action.card,
-      menu: action.menu,
-      ...waitingMove(board, move, action.original),
-    })
-  }
-  function step(action: Action, direction: number) {
-    if (targets === undefined || targets.rankReason !== undefined) return
-    return stepMove(board, action.card.id, direction, {
-      cardIds: action.ids, from: action.from,
-    })
-  }
-  function perform(action: Action, direction: number) {
-    const move = step(action, direction)
-    cancel()
-    if (move) send(action, move)
-  }
-  const moveByKey = useEffectEvent(perform)
-  useLayoutEffect(() => {
-    if (active?.direction !== undefined && targets && targets.rankReason === undefined)
-      moveByKey(active, active.direction)
-  }, [active, targets])
   function reason(id: string) {
     if (active?.menu === true && !active.ids.length) return board.labels.loading
     return targetReason(targets, { columnId: id }, own)
   }
   const manual = moving?.order === 'manual'
   const menu: BoardMoveMenu | undefined =
-    active?.menu === true && moving &&
+    active?.menu === true &&
+    moving &&
     (active.direction === undefined || targets?.rankReason !== undefined)
       ? {
           label: moving.labels.moveTo,
@@ -436,10 +451,13 @@ export function useDrag(
             })
           },
           step(direction) {
-            perform(active, direction)
+            perform(active, direction, targets)
           },
           canStep(direction) {
-            return active.ids.length > 0 && step(active, direction) !== undefined
+            return (
+              active.ids.length > 0 &&
+              step(active, direction, targets) !== undefined
+            )
           },
         }
       : undefined
@@ -460,7 +478,12 @@ export function useDrag(
       targetReason(targets, { laneId }, own) !== undefined,
     forbidden: (id: string) =>
       !!active && !active.menu && reason(id) !== undefined,
-    key(key: string, alt: boolean, card: BoardCard | undefined, columnId?: string) {
+    key(
+      key: string,
+      alt: boolean,
+      card: BoardCard | undefined,
+      columnId?: string,
+    ) {
       if (store.press() || store.action()) {
         if (key === 'Escape') cancel()
         return true

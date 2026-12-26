@@ -16,7 +16,11 @@ import { toPerson, useOwnerOf } from '../people'
 import type { WorkItem, WorkItemField, WorkItemGroup } from '../types'
 import { datesOf } from '../values'
 import { useJoinValues } from '../join-values'
-import { currentStatus, type BoardContext, type ViewContext } from '../view-props'
+import {
+  currentStatus,
+  type BoardContext,
+  type ViewContext,
+} from '../view-props'
 import { useFieldCell } from './cell-content'
 import { useSelection } from './selection'
 
@@ -121,10 +125,7 @@ export default function BoardView({
   const selected = useSelection(board.key, itemCount, props, board.revision)
   const [closed, setClosed] = useState(emptyIds)
   const [closedLanes, setClosedLanes] = useState(emptyIds)
-  function mark(
-    field: string,
-    group: WorkItemGroup,
-  ): BoardColumn['mark'] {
+  function mark(field: string, group: WorkItemGroup): BoardColumn['mark'] {
     const { blank, hue } = group
     if (hue !== undefined) return { kind: 'option', hue }
     const id = group.value ?? group.id
@@ -162,7 +163,9 @@ export default function BoardView({
   const sorted = query.sort.flatMap(({ fieldId }) =>
     fields.filter(({ id }) => id === fieldId).map(({ label }) => label),
   )
-  const columns = board.columns.map((column) => head(column, board.field, closed))
+  const columns = board.columns.map((column) =>
+    head(column, board.field, closed),
+  )
   function getCard(list: BoardList, index: number) {
     const item = board.item(list, index)
     return item && card(item)
@@ -171,49 +174,52 @@ export default function BoardView({
     setClosed((previous) => toggled(previous, id))
   }
   const hasSort = board.sorted ?? sorted.length > 0
-  const moving: BoardProps['moving'] = board.readOnly === true ? undefined : {
-      order: hasSort ? 'sorted' : 'manual',
-      selectionLimit: board.selectionLimit,
-      addsCard: board.addsCard,
-      targets: board.targets,
-      onMove: board.onMove,
-      labels: {
-        moveTo: t('boardMoveTo'),
-        up: t('reorderUp'),
-        down: t('reorderDown'),
-        sortedBy:
-          sorted.length > 0
-            ? t('boardSorted', { fields: joinValues(sorted) })
-            : t('itemsSortedOrder'),
-        pending: t('boardMoving'),
-        moved(
-          { key, count }: { key: string; count: number },
-          { column, lane }: { column?: string; lane?: string },
-        ) {
-          const record = count > 1 ? t('gridItems', { count }) : key
-          if (column === undefined)
-            return t('boardMovedLane', { record, lane: lane ?? '' })
-          return lane === undefined
-            ? t('boardMoved', { record, column })
-            : t('boardMovedBoth', { record, column, lane })
-        },
-      },
-    }
+  const moving: BoardProps['moving'] =
+    board.readOnly === true
+      ? undefined
+      : {
+          order: hasSort ? 'sorted' : 'manual',
+          selectionLimit: board.selectionLimit,
+          addsCard: board.addsCard,
+          targets: board.targets,
+          onMove: board.onMove,
+          labels: {
+            moveTo: t('boardMoveTo'),
+            up: t('reorderUp'),
+            down: t('reorderDown'),
+            sortedBy:
+              sorted.length > 0
+                ? t('boardSorted', { fields: joinValues(sorted) })
+                : t('itemsSortedOrder'),
+            pending: t('boardMoving'),
+            moved(
+              { key, count }: { key: string; count: number },
+              { column, lane }: { column?: string; lane?: string },
+            ) {
+              const record = count > 1 ? t('gridItems', { count }) : key
+              if (column === undefined)
+                return t('boardMovedLane', { record, lane: lane ?? '' })
+              return lane === undefined
+                ? t('boardMoved', { record, column })
+                : t('boardMovedBoth', { record, column, lane })
+            },
+          },
+        }
   const labels = {
-      addItem: props.rules ? t('itemsNew') : undefined,
-      showMore: (count: number) => t('boardShowMore', { count }),
-      loading: t('boardLoading'),
-      unassigned: t('boardUnassigned'),
-      empty: t('boardEmpty'),
-      add: (column: string) => t('boardAdd', { column }),
-      expand: (column: string) => t('boardExpand', { column }),
-      collapse: (column: string) => t('boardCollapse', { column }),
-      count: (count: number, limit?: number) =>
-        limit === undefined
-          ? t('badgeCount', { count })
-          : t('boardLimit', { count, limit }),
-      overLimit: (count: number, limit: number) =>
-        t('boardExceeded', { count, over: count - limit }),
+    addItem: props.rules ? t('itemsNew') : undefined,
+    showMore: (count: number) => t('boardShowMore', { count }),
+    loading: t('boardLoading'),
+    unassigned: t('boardUnassigned'),
+    empty: t('boardEmpty'),
+    add: (column: string) => t('boardAdd', { column }),
+    expand: (column: string) => t('boardExpand', { column }),
+    collapse: (column: string) => t('boardCollapse', { column }),
+    count: (count: number, limit?: number) =>
+      limit === undefined
+        ? t('badgeCount', { count })
+        : t('boardLimit', { count, limit }),
+    overLimit: (count: number, limit: number) =>
+      t('boardExceeded', { count, over: count - limit }),
   }
   return lanes ? (
     <Board
