@@ -1,5 +1,6 @@
 import {
   useAnswer,
+  useRefreshOf,
   type CancellationSignal,
   type Reading,
 } from '@aster/platform'
@@ -43,18 +44,8 @@ export type Module = {
   readonly icon?: ModuleIconKey
   readonly hidden?: boolean
 }
-// A type of work item, as the project defines it.
-type ItemType = {
-  readonly id: string
-  readonly name: string
-  readonly isTask: boolean
-  readonly workTimeTracking?: 'disabled' | 'work_item' | 'node' | 'all'
-  readonly teamWorkTime?: boolean
-  readonly overallSchedule?: {
-    readonly dateRangeFieldId: string
-    readonly estimateFieldId: string
-  }
-}
+// A type of work item. The pages of a space only name it. The application knows more.
+export type ItemType = { readonly id: string; readonly name: string }
 // How items of one type belong to those of another, or of the same.
 type Relation = {
   readonly id: string
@@ -64,15 +55,17 @@ type Relation = {
   readonly sourceTypeId: string
   readonly targetTypeId: string
 }
-export type Workspace = {
+export type Workspace<Type extends ItemType = ItemType> = {
   readonly project: Project
+  // Goes up when somebody changes the types.
+  readonly configRevision?: number
   // What this person may do in it.
   readonly role: 'admin' | 'editor' | 'viewer'
-  readonly types: readonly ItemType[]
+  readonly types: readonly Type[]
   readonly modules: readonly Module[]
   readonly relations: readonly Relation[]
 }
-export type SpacesApi = {
+export type SpacesApi<Type extends ItemType = ItemType> = {
   readonly listSpaces: (signal: CancellationSignal) => Promise<readonly Space[]>
   readonly listProjects: (
     signal: CancellationSignal,
@@ -81,7 +74,7 @@ export type SpacesApi = {
   readonly readWorkspace: (
     projectId: string,
     signal: CancellationSignal,
-  ) => Promise<Workspace | null>
+  ) => Promise<Workspace<Type> | null>
   readonly createSpace: (
     key: string,
     name: string,
@@ -149,7 +142,10 @@ export function useProjects(api: SpacesApi, spaceId: string) {
   })
 }
 
-export function useWorkspace(api: SpacesApi, projectId: string) {
+export function useWorkspace<Type extends ItemType>(
+  api: SpacesApi<Type>,
+  projectId: string,
+) {
   return useAnswer({
     kind: kept.kind,
     staleTime: kept.staleTime,
@@ -157,4 +153,10 @@ export function useWorkspace(api: SpacesApi, projectId: string) {
     read: (signal) => api.readWorkspace(projectId, signal),
     select: all,
   })
+}
+
+// Reads a project again. What is on the screen stays there meanwhile.
+export function useWorkspaceRefresh(projectId: string) {
+  const refreshOf = useRefreshOf()
+  return () => refreshOf({ kind: kept.kind, name: ['workspace', projectId] })
 }

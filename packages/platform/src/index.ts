@@ -15,3 +15,4 @@ export {
   type Reading,
 } from './query-scope'
 export { useSendKey } from './send-key'
+export { useWindows } from './windows'

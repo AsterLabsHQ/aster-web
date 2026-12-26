@@ -1,10 +1,4 @@
-import {
-  useAnswer,
-  useKept,
-  useQueue,
-  useRefresh,
-  useRefreshOf,
-} from '@aster/platform'
+import { useAnswer, useKept, useQueue, useRefresh } from '@aster/platform'
 import {
   settingsReading,
   type Decision,
@@ -22,12 +16,11 @@ export function useProjectSettings(api: ProjectSettingsApi, projectId: string) {
   const reading = settingsReading(api, projectId)
   const answer = useAnswer({ ...reading, select: (settings) => settings })
   const kept = useKept(reading)
-  const readAgain = useRefreshOf(reading)
   const refresh = useRefresh()
   const enqueue = useQueue()
   // Somebody else was faster. The page shows what they did before the next try.
   async function heed<Result>(result: Result | Refusal) {
-    if (result === 'stale') await readAgain()
+    if (result === 'stale') await kept.refresh()
     return result
   }
   async function store(

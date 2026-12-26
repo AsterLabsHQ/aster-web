@@ -2,7 +2,7 @@ import type { Choice, NavTarget } from '@aster/ui'
 import type { IconName } from '@aster/ui/icons'
 import type { ReactNode } from 'react'
 import type { Person } from './data/members'
-import type { Space, SpaceIconKey, SpacesApi } from './data/places'
+import type { ItemType, Space, SpaceIconKey, SpacesApi } from './data/places'
 
 export function personChoice({
   id,
@@ -13,12 +13,18 @@ export function personChoice({
 }
 
 // What the shell gives to every page. The pages know no addresses.
-export type Places = {
-  readonly api: SpacesApi
+export type Places<Type extends ItemType = ItemType> = {
+  readonly api: SpacesApi<Type>
   readonly links: {
     readonly spaces: NavTarget
     readonly space: (spaceId: string) => NavTarget
     readonly project: (spaceId: string, projectId: string) => NavTarget
+    // The items of one type in a project.
+    readonly module: (
+      spaceId: string,
+      projectId: string,
+      moduleId: string,
+    ) => NavTarget
     readonly record: (
       spaceId: string,
       projectId: string,

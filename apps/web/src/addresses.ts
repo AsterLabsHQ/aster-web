@@ -93,6 +93,13 @@ export function useLinks(onFollowed: () => void): AppLinks {
           search: { ...(section !== undefined && { section }) },
         }),
       ),
+    module: (spaceId, projectId, moduleId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/p/$projectId/m/$moduleId',
+          params: { spaceId, projectId, moduleId },
+        }),
+      ),
     record: (spaceId, projectId, recordId) =>
       link(
         router.buildLocation({

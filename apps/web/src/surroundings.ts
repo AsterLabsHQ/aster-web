@@ -1,11 +1,15 @@
 import type { Places, Workspace } from '@aster/spaces'
 import { createContext, useContext } from 'react'
 import type { AppLinks } from './addresses'
-import type { Api } from './composition'
+import type { Api, ProjectType } from './composition'
 
+// A project with its types, as the pages of its items need them.
+export type Project = Workspace<ProjectType>
 // What the frame gives to every page.
 export type Surroundings = {
-  readonly places: Omit<Places, 'links'> & { readonly links: AppLinks }
+  readonly places: Omit<Places<ProjectType>, 'links'> & {
+    readonly links: AppLinks
+  }
   readonly api: Api
   readonly me: string
   readonly tenantAdmin: boolean
@@ -13,8 +17,8 @@ export type Surroundings = {
 
 // An item on the screen, with the part of its project that it needs.
 export type OpenedRecord = {
-  readonly workspace: Workspace
-  readonly type: Workspace['types'][number]
+  readonly workspace: Project
+  readonly type: ProjectType
   readonly recordId: string
 }
 

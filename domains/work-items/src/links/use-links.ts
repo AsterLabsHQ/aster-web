@@ -21,11 +21,7 @@ export function useLinks(api: LinksApi, place: RecordPlace) {
   const isOnScreen = useOnScreen()
   const enqueue = useQueue()
   const refreshAll = useRefresh()
-  // Computed fields of the item can depend on its links.
-  const refreshItem = useRefreshOf({
-    kind: 'detail',
-    name: ['record', place.projectId, place.recordId],
-  })
+  const refreshOf = useRefreshOf()
   const [notes, setNotes] = useState<ReadonlyMap<string, Note>>(new Map())
   const pages = usePages({
     kind: 'detail',
@@ -37,7 +33,11 @@ export function useLinks(api: LinksApi, place: RecordPlace) {
     setNotes((all) => new Map(all).set(id, next))
   }
   async function refresh() {
-    void refreshItem()
+    // Computed fields of the item can depend on its links.
+    void refreshOf({
+      kind: 'detail',
+      name: ['record', place.projectId, place.recordId],
+    })
     await pages.refresh()
   }
   // The page showed something that is not so any more.

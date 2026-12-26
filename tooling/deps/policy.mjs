@@ -145,6 +145,7 @@ const loaders = new Map([
       './audit',
       './directory',
       './inbox',
+      './list',
       './members',
       './project-settings',
       './record',
@@ -155,6 +156,7 @@ const loaders = new Map([
   ],
   ['apps/web/src/account.tsx', ['./password']],
   ['apps/web/src/inbox.tsx', ['./work']],
+  ['apps/web/src/list.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
   ['apps/web/src/new-place.tsx', ['./create-place']],
   ['apps/web/src/place-routes.tsx', ['./recycle-bin']],
@@ -297,7 +299,7 @@ export function edge(file, spec, dynamic = false, types = false) {
     return
   // The pages with work items load later. The rest of the app knows only its types.
   if (owner === 'web' && spec === '@aster/work-items')
-    return /^apps\/web\/src\/(?:create|record|schedule|work)\.tsx$/.test(
+    return /^apps\/web\/src\/(?:create|list|record|schedule|work)\.tsx$/.test(
       file,
     ) ||
       (types &&

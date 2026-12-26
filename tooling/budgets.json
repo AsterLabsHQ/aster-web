@@ -22,7 +22,7 @@
         "jsKiB": 9
       }
     },
-    "jsKiB": 271,
+    "jsKiB": 273,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -61,7 +61,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 167,
+      "jsKiB": 170,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -97,7 +97,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 88,
+      "jsKiB": 90,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -130,7 +130,7 @@
       }
     },
     "src/members.tsx": {
-      "jsKiB": 55,
+      "jsKiB": 57,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -317,7 +317,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 164,
+      "jsKiB": 167,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -338,12 +338,71 @@
     },
     "../../domains/work-items/src/views/people-chart.tsx": {
       "parent": "src/schedule.tsx",
-      "jsKiB": 165,
+      "jsKiB": 172,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
       "entries": {
         "packages/ui": ["@base-ui/react/slider", "@base-ui/react/toolbar"],
+        "packages/grid": ["@tanstack/react-table", "@tanstack/virtual-core"]
+      }
+    },
+    "src/list.tsx": {
+      "jsKiB": 132,
+      "owners": [
+        "domains/work-items",
+        "packages/view-query",
+        "packages/editor"
+      ],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/select",
+          "@base-ui/react/toolbar"
+        ]
+      }
+    },
+    "../../domains/work-items/src/views/table-view.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 90,
+      "owners": ["domains/work-items", "packages/grid"],
+      "heavy": ["packages/grid"],
+      "workers": ["packages/grid/src/worker/entry.ts"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/toolbar"],
+        "packages/grid": ["@tanstack/react-table", "@tanstack/virtual-core"]
+      }
+    },
+    "../../domains/work-items/src/views/gantt-view.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 158,
+      "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
+      "heavy": ["packages/timeline", "packages/grid"],
+      "workers": ["packages/grid/src/worker/entry.ts"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/slider", "@base-ui/react/toolbar"],
+        "packages/grid": ["@tanstack/react-table", "@tanstack/virtual-core"]
+      }
+    },
+    "../../domains/work-items/src/views/board-view.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 69,
+      "owners": ["domains/work-items", "packages/board", "packages/grid"],
+      "heavy": ["packages/board", "packages/grid"],
+      "workers": ["packages/grid/src/worker/entry.ts"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/fieldset", "@base-ui/react/toolbar"],
+        "packages/grid": ["@tanstack/react-table", "@tanstack/virtual-core"]
+      }
+    },
+    "../../domains/work-items/src/views/calendar-view.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 27,
+      "owners": ["domains/work-items", "packages/calendar", "packages/grid"],
+      "heavy": ["packages/calendar", "packages/grid"],
+      "workers": ["packages/grid/src/worker/entry.ts"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/fieldset", "@base-ui/react/toolbar"],
         "packages/grid": ["@tanstack/react-table", "@tanstack/virtual-core"]
       }
     },

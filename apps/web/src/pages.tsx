@@ -93,6 +93,9 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
       async () => (await import('./project-settings')).ProjectSettingsRoute,
     ),
   },
+  '/s/$spaceId/p/$projectId/m/$moduleId': {
+    Page: later(async () => (await import('./list')).ListRoute),
+  },
   // Until the pages of views exist, the address of a view shows its project.
   '/s/$spaceId/p/$projectId/v/$viewId': { Page: ProjectRoute, first: true },
   '/s/$spaceId/p/$projectId/r/$recordId': {

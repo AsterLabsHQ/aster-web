@@ -11,6 +11,7 @@ import {
   validAddress,
   validPlace,
 } from '../../apps/web/src/policy'
+import { recordId } from '../browser/records'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -18,8 +19,16 @@ afterEach(() => {
 })
 
 it('limits the initial URL to the route-specific allowlist', () => {
-  const valid = { pathname: '/s/a/p/b/v/c', search: '?record=001', hash: '' }
+  const valid = {
+    pathname: '/s/a/p/b/v/c',
+    search: '?record=' + recordId,
+    hash: '',
+  }
   expect(validAddress(valid)).toBe(true)
+  const list = { ...valid, pathname: '/s/a/p/b/m/c' }
+  expect(validAddress(list)).toBe(true)
+  expect(validAddress({ ...list, search: '?section=types' })).toBe(false)
+  expect(validAddress({ ...list, search: '?record=001' })).toBe(false)
   expect(validAddress({ ...valid, pathname: '/' })).toBe(false)
   expect(validAddress({ ...valid, hash: '#draft' })).toBe(false)
   expect(validAddress({ ...valid, search: '?ticket=x' })).toBe(false)
@@ -44,10 +53,13 @@ it('reads the token only from an exact invitation link', () => {
 })
 
 it('accepts only opaque drawer keys and valid route identifiers', () => {
-  expect(validateDrawer(parseSearch('?record=001'))).toEqual({ record: '001' })
+  expect(validateDrawer(parseSearch('?record=' + recordId))).toEqual({
+    record: recordId,
+  })
   expect(validateEmpty(parseSearch(''))).toEqual({})
   for (const raw of [
-    '?record=a&record=b',
+    '?record=001',
+    `?record=${recordId}&record=${recordId}`,
     '?record=',
     '?ticket=x',
     '?record=%2Fsecret',
@@ -58,6 +70,7 @@ it('accepts only opaque drawer keys and valid route identifiers', () => {
   expect(validPlace({})).toBe(true)
   expect(validPlace({ spaceId: 'a' })).toBe(true)
   expect(validPlace({ spaceId: 'a', projectId: 'b', viewId: 'c' })).toBe(true)
+  expect(validPlace({ spaceId: 'a', projectId: 'b', moduleId: 'c' })).toBe(true)
   expect(validPlace({ spaceId: 'a', projectId: 'b.v2' })).toBe(true)
   expect(validPlace({ spaceId: 'a', projectId: '..' })).toBe(false)
 })

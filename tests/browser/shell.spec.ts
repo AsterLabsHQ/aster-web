@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { auditFlows } from './audit-flows'
 import { createFlows } from './create-flows'
+import { listFlows } from './list-flows'
 import { directoryFlows } from './directory-flows'
 import { linkFlows } from './link-flows'
 import { nodeFlows } from './node-flows'
@@ -171,7 +172,8 @@ test('sign-in opens the requested address and sign-out leaves it', async ({
   page,
 }) => {
   await prepare(page, { signedOut: true })
-  const address = '/s/design/p/apollo/v/c?record=001'
+  const address =
+    '/s/design/p/apollo/v/c?record=01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90'
   await open(page, address)
   await expect(heading(page)).toHaveAccessibleName('Sign in to Aster')
   await expect(page).toHaveTitle('Sign in to Aster')
@@ -267,6 +269,7 @@ for (const [name, role, run] of [
   ...timeFlows,
   ...peopleFlows,
   ...createFlows,
+  ...listFlows,
   ...placeFlows,
   ...memberFlows,
   ...settingsFlows,

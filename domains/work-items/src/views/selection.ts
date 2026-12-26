@@ -7,7 +7,7 @@ import {
 } from '@aster/grid'
 import { useMessages } from '@aster/i18n/work-items'
 import { useToast } from '@aster/ui'
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import type { WorkItemChange } from '../types'
 import { fieldOf } from '../fields'
 import { useRefusalToast } from '../use-saves'
@@ -28,7 +28,12 @@ function same(a: GridSelection, b: GridSelection) {
 export function useSelection(
   key: string,
   itemCount: number,
-  { schema, onBulkChange }: Pick<ViewContext, 'schema' | 'onBulkChange'>,
+  {
+    schema,
+    onBulkChange,
+    rules,
+  }: Pick<ViewContext, 'schema' | 'onBulkChange' | 'rules'>,
+  revision?: string | number,
 ) {
   const t = useMessages()
   const { show } = useToast()
@@ -41,6 +46,40 @@ export function useSelection(
     if (selection.mode === 'all') onSelectionChange(clearSelection())
   }
   const count = selectedCount(selection, itemCount)
+  const [allowed, setAllowed] = useState<{
+    selection: GridSelection
+    key: string
+    revision: string | number | undefined
+    toFinish: number
+    mine: boolean
+  }>()
+  const check = useEffectEvent((current: () => boolean) =>
+    rules?.selection(selection, current),
+  )
+  const needsCheck =
+    rules !== undefined && onBulkChange !== undefined && count > 0
+  useEffect(() => {
+    if (!needsCheck) return
+    let current = true
+    void check(() => current)?.then(
+      (actions) => {
+        if (current) setAllowed({ selection, key, revision, ...actions })
+      },
+      () => {
+        if (current) setAllowed(undefined)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [needsCheck, selection, key, revision])
+  const grants =
+    allowed?.selection === selection &&
+    allowed.key === key &&
+    allowed.revision === revision
+      ? allowed
+      : undefined
+  const toFinish = rules ? (grants?.toFinish ?? 0) : count
   async function change(patch: WorkItemChange['patch']) {
     if (!onBulkChange) return
     setBusy(true)
@@ -51,7 +90,12 @@ export function useSelection(
       onSelectionChange((current) =>
         same(current, selection) ? clearSelection() : current,
       )
-      show({ tone: 'success', title: t('itemsChanged', { count }) })
+      show({
+        tone: 'success',
+        title: t('itemsChanged', {
+          count: patch.status === undefined ? count : toFinish,
+        }),
+      })
     }
   }
   function action(
@@ -72,11 +116,16 @@ export function useSelection(
   const done = schema.statuses.find((status) => status.done)
   const owner = fieldOf(schema, schema.roles.owner)
   const actions: BulkAction[] = []
-  if (onBulkChange && done)
+  if (onBulkChange && done && toFinish > 0)
     actions.push(
       action('done', t('bulkDone'), 'CircleCheck', { status: done.id }),
     )
-  if (onBulkChange && owner && owner.readOnly !== true)
+  if (
+    onBulkChange &&
+    owner &&
+    owner.readOnly !== true &&
+    (!rules || grants?.mine === true)
+  )
     actions.push(
       action('mine', t('itemsAssignMe'), 'User', {
         values: new Map([[owner.id, idsValue([schema.people.me])]]),

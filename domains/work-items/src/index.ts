@@ -5,6 +5,7 @@ export {
   type RecordProject,
 } from './record/drawer'
 export { RecordPage, type RecordPageProps } from './record/page'
+export { RecordListPage, type RecordListPageProps } from './records/page'
 export { PeopleSchedulePage, type PeopleSchedulePageProps } from './people/page'
 export type { OpenedWork } from './record/opened'
 export { NewItemDialog, type NewItemProps } from './create/dialog'
@@ -12,8 +13,10 @@ export type { WorkloadApi } from './people/api'
 export type {
   RecordComment,
   RecordDetail,
+  RecordQuestion,
   RecordRefusal,
   RecordType,
+  RecordListApi,
   RecordsApi,
 } from './record/api'
 export { useViewLabels } from './view-labels'

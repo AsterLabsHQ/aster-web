@@ -21,6 +21,7 @@ export type Variables = {
   createMissing: { fields: string }
   itemsRangeStart: { field: string }
   itemsRangeEnd: { field: string }
+  itemsNoStep: { title: string }
   activityLatest: { count: number }
   composerBytesLeft: { count: number }
   composerBytesOver: { count: number }

@@ -1,14 +1,16 @@
+import type { CalendarDate } from '@aster/ui'
 import type { NewRecord, RecordCreateForm, RecordType } from '../record/api'
 import {
   describeField,
   fieldPrefix,
+  task,
   taskFields,
   toRecordChange,
   type TaskFieldNames,
 } from '../record/definition'
 import { roleField } from '../record/roles'
 import type { WorkItemField, WorkItemValue } from '../types'
-import { textOf, type FieldValues } from '../values'
+import { datesValue, textOf, type FieldValues } from '../values'
 
 type FormField = RecordCreateForm['fields'][number]
 type Conditional = Pick<FormField, 'requiredWhen'>
@@ -109,6 +111,19 @@ export function describeCreateForm(
   }
   return {
     suggested,
+    // The calendar supplies an edit. The project's suggestion stays the comparison value.
+    startOn: (day: CalendarDate) => {
+      const id = type.isTask
+        ? task.schedule
+        : known.find(
+            ({ field }) =>
+              field.id === type.overallSchedule?.dateRangeFieldId &&
+              field.kind === 'date_range',
+          )?.shown.id
+      if (id !== undefined)
+        return { id, value: datesValue({ start: day, end: day }) }
+      return
+    },
     // One field can be required because of what another one holds.
     fieldsFor: (current: FieldValues): readonly WorkItemField[] => [
       ...known.map(({ field, shown }) => ({
