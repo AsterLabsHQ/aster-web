@@ -3214,6 +3214,60 @@ export interface components {
       memberId?: components['schemas']['Id']
       note?: string
     }
+    RecordGroup: {
+      count: number
+      /** @description The status, type, option or member ID, the tag, or true or false. Absent for items without a value. */
+      key?: string
+      /**
+       * @description Category of the status, from the same workflow as statusName.
+       * @enum {string}
+       */
+      statusCategory?: 'todo' | 'in_progress' | 'done'
+      /**
+       * @description Named color of the status in the published version of that workflow. Absent when no color was chosen.
+       * @enum {string}
+       */
+      statusColor?:
+        | 'gray'
+        | 'red'
+        | 'orange'
+        | 'yellow'
+        | 'green'
+        | 'teal'
+        | 'blue'
+        | 'purple'
+        | 'pink'
+        | 'brown'
+      /** @description Name of the status when grouping by status. Different types and workflow versions can give one ID several names; the latest version that has an item with this status decides. */
+      statusName?: string
+    }
+    /** @description A custom field or a built-in property. Custom fields need one effective work item type and a select, multi_select, member, multi_member, boolean or tags kind. */
+    RecordGroupBy: {
+      fieldId?: components['schemas']['Id']
+      /** @enum {string} */
+      property?: 'status' | 'type' | 'assignee'
+    }
+    RecordGroupInput: {
+      groupBy: components['schemas']['RecordGroupBy']
+      /** @description Return only the first groups. hasMore tells whether there are others. */
+      limit?: number
+      /** @description The items to group. Omit to group every active item. The sort has no effect. */
+      query?: components['schemas']['RecordSetQuery']
+      /** @description Return only the tags that contain this text, ignoring case. Only for a tags field. The total still counts every matching item. */
+      search?: string
+    }
+    RecordGroupResult: {
+      configRevision: components['schemas']['Revision']
+      /** @description Groups that have items, in the order of the statuses, types or options, or by member name. Tags are ordered by their number of items, the most used first. The group without a value comes last. */
+      groups: components['schemas']['RecordGroup'][]
+      /** @description True when the limit left out groups. Omitted otherwise. */
+      hasMore?: boolean
+      /** @description The number of matching items. An item with several assignees or options counts once here and once in each of its groups. */
+      total: number
+      /** @description Matching items whose value of the field the caller cannot read. They are in no group. */
+      unreadable: number
+      viewRevision?: components['schemas']['ProjectViewReadRevision']
+    }
     /** @description The visible and active parent linked by a hierarchy relation, when present. */
     RecordHierarchyParent: {
       id: components['schemas']['WorkItemId']
@@ -3720,6 +3774,11 @@ export interface components {
     }
     /** @enum {string} */
     RecordQuerySort: 'created_desc' | 'created_asc' | 'title_asc' | 'title_desc'
+    RecordRankInput: {
+      placement: components['schemas']['RecordPlacement']
+      /** @description The items to move, in the order they take. The anchor cannot be one of them. */
+      recordIds: components['schemas']['WorkItemId'][]
+    }
     RecordRecycleBinEntry: {
       /** Format: date-time */
       archivedAt?: string
@@ -3839,6 +3898,8 @@ export interface components {
       name?: string
       statuses: components['schemas']['WorkflowStatus'][]
     }
+    /** @description The conditions and the order of a record query, without its paging members. */
+    RecordSetQuery: components['schemas']['RecordQueryInput']
     /** @description A stable status ID in the record's workflow. */
     RecordStatus: components['schemas']['Id']
     RecordTermination: {
@@ -6370,6 +6431,31 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  groupRecords: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordGroupInput']
+      }
+    }
+    responses: {
+      /** @description Group sizes in display order, counted in one snapshot. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordGroupResult']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
   queryRecords: {
     parameters: {
       query?: never
@@ -6391,6 +6477,29 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  rankRecords: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordRankInput']
+      }
+    }
+    responses: {
+      /** @description The items are at the requested place. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
       default: components['responses']['Error']
     }
   }

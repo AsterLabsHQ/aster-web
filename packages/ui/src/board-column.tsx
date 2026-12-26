@@ -1,7 +1,8 @@
-import { ChevronRight } from '@aster/ui/icons'
+import { ChevronRight, Plus } from '@aster/ui/icons'
 import { Button } from '@base-ui/react/button'
 import { Tooltip } from '@base-ui/react/tooltip'
-import { useContext, useState, type Ref } from 'react'
+import { useContext, useState, type MouseEvent, type Ref } from 'react'
+import { cardColumn } from './board-actions'
 import { IconButtonControl } from './icon-button'
 import type { Part, BoardColumnData, BoardLabels } from './board-data'
 import {
@@ -49,10 +50,11 @@ export function BoardColumnFrame({
   onFocus: (header: boolean) => void
   onBlur: () => void
   onToggle: () => void
-  onAdd?: (() => void) | undefined
+  onAdd?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined
 }) {
   const { title, count, limit, collapsed, mark, addable } = column
   const empty = count === 0
+  const footer = !headingOnly && labels.addItem !== undefined
   const { values } = useHints()
   const over =
     limit !== undefined && count > limit
@@ -180,7 +182,7 @@ export function BoardColumnFrame({
                   }}
                 />
               </span>
-              {addable && onAdd && (
+              {addable && onAdd && !footer && (
                 <IconButtonControl
                   muted
                   tabIndex={headerTabIndex}
@@ -211,8 +213,24 @@ export function BoardColumnFrame({
               onFocus={listFocus}
               onBlur={blur}
             >
-              {children}
+              <cardColumn.Provider value={column.id}>
+                {children}
+              </cardColumn.Provider>
             </WindowPart>
+          )}
+          {addable && onAdd && footer && (
+            <Button
+              tabIndex={headerTabIndex}
+              aria-label={labels.add(title)}
+              onFocus={headerFocus}
+              onBlur={blur}
+              onKeyDown={buttonKey}
+              onClick={onAdd}
+              className="flex h-control-lg w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <Plus size="sm" />
+              {labels.addItem}
+            </Button>
           )}
         </div>
       )}

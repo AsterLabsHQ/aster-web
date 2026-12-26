@@ -2854,6 +2854,28 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records:rank": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "rankRecords",
+        "tags": ["Records"],
+        "summary": "Move work items in the project's saved order",
+        "description": "Places the items next to an anchor item. The caller needs write access to the project and must see every item and the anchor. The order is shared by everyone in the project and appears in queries that sort by the property manual. It is not part of an item's revision or history. A missing or hidden anchor returns stale_record_placement and changes nothing. When two people move items at the same time, the last command wins. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordRankInput" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "The items are at the requested place." },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records/{recordId}/followers": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -3175,6 +3197,35 @@
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records:group": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "groupRecords",
+        "tags": ["Records"],
+        "summary": "Count the work items of each group of a query",
+        "description": "Gives a board its columns and a grouped table its group rows. To read the items of a group, send the same query to queryRecords with the group's status, type, assignee or field value, and with an offset. Grouped by a tags field, it also suggests the tags that are in use: send the typed text as search and a small limit. Without a limit, more than 1000 groups return too_many_record_groups. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordGroupInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Group sizes in display order, counted in one snapshot.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordGroupResult" }
+              }
+            }
+          },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -13683,6 +13734,22 @@
           }
         }
       },
+      "RecordRankInput": {
+        "type": "object",
+        "required": ["recordIds", "placement"],
+        "properties": {
+          "recordIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "The items to move, in the order they take. The anchor cannot be one of them.",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true
+          },
+          "placement": { "$ref": "#/components/schemas/RecordPlacement" }
+        },
+        "additionalProperties": false
+      },
       "RecordFollowerPage": {
         "type": "object",
         "required": ["items"],
@@ -14908,6 +14975,126 @@
           "sprintId": {
             "$ref": "#/components/schemas/WorkItemId",
             "description": "The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes."
+          }
+        }
+      },
+      "RecordGroupInput": {
+        "type": "object",
+        "required": ["groupBy"],
+        "properties": {
+          "query": {
+            "$ref": "#/components/schemas/RecordSetQuery",
+            "description": "The items to group. Omit to group every active item. The sort has no effect."
+          },
+          "groupBy": { "$ref": "#/components/schemas/RecordGroupBy" },
+          "search": {
+            "type": "string",
+            "description": "Return only the tags that contain this text, ignoring case. Only for a tags field. The total still counts every matching item.",
+            "maxLength": 200
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Return only the first groups. hasMore tells whether there are others.",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordSetQuery": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RecordQueryInput" },
+          {
+            "not": {
+              "anyOf": [
+                { "required": ["cursor"] },
+                { "required": ["limit"] },
+                { "required": ["fieldIds"] },
+                { "required": ["includeTotal"] },
+                { "required": ["offset"] },
+                { "required": ["positionOf"] }
+              ]
+            }
+          }
+        ],
+        "description": "The conditions and the order of a record query, without its paging members."
+      },
+      "RecordGroupBy": {
+        "type": "object",
+        "properties": {
+          "fieldId": { "$ref": "#/components/schemas/Id" },
+          "property": {
+            "type": "string",
+            "enum": ["status", "type", "assignee"]
+          }
+        },
+        "description": "A custom field or a built-in property. Custom fields need one effective work item type and a select, multi_select, member, multi_member, boolean or tags kind.",
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["fieldId"] }, { "required": ["property"] }]
+      },
+      "RecordGroupResult": {
+        "type": "object",
+        "required": ["configRevision", "total", "unreadable", "groups"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "viewRevision": {
+            "$ref": "#/components/schemas/ProjectViewReadRevision"
+          },
+          "total": {
+            "type": "integer",
+            "description": "The number of matching items. An item with several assignees or options counts once here and once in each of its groups.",
+            "minimum": 0
+          },
+          "unreadable": {
+            "type": "integer",
+            "description": "Matching items whose value of the field the caller cannot read. They are in no group.",
+            "minimum": 0
+          },
+          "groups": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordGroup" },
+            "description": "Groups that have items, in the order of the statuses, types or options, or by member name. Tags are ordered by their number of items, the most used first. The group without a value comes last.",
+            "maxItems": 1000
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "True when the limit left out groups. Omitted otherwise."
+          }
+        }
+      },
+      "RecordGroup": {
+        "type": "object",
+        "required": ["count"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The status, type, option or member ID, the tag, or true or false. Absent for items without a value."
+          },
+          "count": { "type": "integer", "minimum": 1 },
+          "statusName": {
+            "type": "string",
+            "description": "Name of the status when grouping by status. Different types and workflow versions can give one ID several names; the latest version that has an item with this status decides."
+          },
+          "statusCategory": {
+            "type": "string",
+            "enum": ["todo", "in_progress", "done"],
+            "description": "Category of the status, from the same workflow as statusName."
+          },
+          "statusColor": {
+            "type": "string",
+            "enum": [
+              "gray",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "teal",
+              "blue",
+              "purple",
+              "pink",
+              "brown"
+            ],
+            "description": "Named color of the status in the published version of that workflow. Absent when no color was chosen."
           }
         }
       },

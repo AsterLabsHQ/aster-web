@@ -44,6 +44,7 @@ async function scrolls(page: Page) {
   )
   expect(state.questions[0]).toEqual({
     typeIds: ['story'],
+    fieldSorts: [{ property: 'manual', direction: 'asc' }],
     offset: 0,
     limit: 100,
     includeTotal: true,
@@ -367,6 +368,7 @@ async function opens(page: Page) {
     state.questions.find(({ positionOf }) => positionOf === far.id),
   ).toEqual({
     typeIds: ['story'],
+    fieldSorts: [{ property: 'manual', direction: 'asc' }],
     limit: 1,
     includeTotal: false,
     positionOf: far.id,

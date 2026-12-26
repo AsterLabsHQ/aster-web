@@ -26,7 +26,7 @@ import type {
 import { peopleOf, toMention } from '../record/members'
 import { useFieldForm } from '../use-field-form'
 import { datesValue, textOf, textValue } from '../values'
-import type { WorkItemDays } from '../types'
+import type { WorkItemDays, WorkItemPreset } from '../types'
 import { describeCreateForm, titleField, toNewRecord } from './definition'
 
 export type NewItemProps = {
@@ -43,6 +43,7 @@ export type NewItemProps = {
   readonly open: boolean
   // The day where a person asked for this item in the calendar.
   readonly day?: CalendarDate | undefined
+  readonly preset?: WorkItemPreset | undefined
   readonly calendarFields?: WorkItemDays['calendar']
   readonly onClose: () => void
   // `stays`: the dialog is there for the next one, and names this one itself.
@@ -101,6 +102,7 @@ export function NewItemDialog({
   me,
   open,
   day,
+  preset,
   calendarFields,
   onClose,
   onCreated,
@@ -142,6 +144,21 @@ export function NewItemDialog({
     forget()
     setRequest('idle')
     setCanStart(true)
+  } else if (open && canStart && preset && described) {
+    const field = entry.fields.find(({ id }) => id === preset.id)
+    if (field && field.readOnly !== true) {
+      const allowed =
+        field.type.kind !== 'options' ||
+        field.type.options.some(
+          ({ id, disabled }) =>
+            disabled !== true &&
+            preset.value?.kind === 'ids' &&
+            preset.value.ids.includes(id),
+        )
+      if (preset.value === undefined ? field.required !== true : allowed)
+        entry.change(field.id, preset.value)
+    }
+    setCanStart(false)
   } else if (open && canStart && day && described) {
     // Wait for the form, then let the person change or clear these dates.
     if (calendarFields) {
@@ -209,8 +226,9 @@ export function NewItemDialog({
     <FormDialog
       open={open}
       onOpenChange={() => {
-        // Reopening a draft on another day keeps what the person wrote.
-        setCanStart(entry.edits.size === 0)
+        // A draft keeps what the person wrote. The day or the column is the one
+        // where they ask for it the next time.
+        setCanStart(true)
         forgetRefusal()
         setMade(undefined)
         onClose()

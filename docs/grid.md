@@ -1033,6 +1033,31 @@ The grid only selects. Every bulk action belongs to the caller: it asks the serv
 - **Browser flows for rows:** the header checkbox, `Shift`-click across loaded and unloaded rows, canceling that request, `Space` with a range, the bar by keyboard, its menu in a narrow grid, and the focus after clearing.
 - **Browser flows:** ranges by mouse and keyboard, with scrolling at both edges, and links, in three engines. Copy and paste with real keys in Chromium, also while other text on the page is selected. Playwright's Firefox does not press the browser's own copy key, and its WebKit for Windows reads an empty clipboard back, so both get synthetic events. Copying to and from Excel, and between tabs in Firefox and Safari, stays a manual release check.
 
+## G4: rows in order by hand
+
+```ts
+// GridProps, only on a grid of its own
+readonly ordering?: {
+  readonly labels: ReorderLabels
+  readonly name: (row: Row) => string
+} & (
+  | { readonly sorted: string } // why a person cannot order rows now
+  | {
+      readonly onMove: (
+        selection: GridSelection,
+        placement: { readonly beforeId: string } | { readonly afterId: string },
+      ) => Promise<void>
+    }
+)
+```
+
+- **The grip** stands before the number of the row. Dragging it 4 px starts a move. A press opens a menu with "Move up" and "Move down". With `sorted` the grip explains why the order is fixed.
+- **From the keyboard** `Alt` + `ArrowUp` and `Alt` + `ArrowDown` move the active row by one place, and the context menu key or `Shift` + `F10` opens the menu. Focus follows the row, and its new position is announced.
+- **A selected row takes the whole selection along.** Another row moves alone.
+- **The place is a neighbor.** The line shows the gap, and the caller gets the row before or after it. A row stays within its group.
+- **The rows move with the answer.** The line stays until `onMove` settles, and no other move starts meanwhile. The caller explains a refusal and always resolves the promise. `Escape`, a new `resultKey` or a lost capture ends a drag without a move.
+- **Story `UI/GridOrder`** moves a row in a group from the keyboard and from the menu. The browser flow of the project list drags one.
+
 ## T1: read-only timeline
 
 ### Public API

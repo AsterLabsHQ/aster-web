@@ -164,7 +164,7 @@ type ViewToolbarProps = {
 ```
 
 - **One row,** 44 px high and never wrapped: Filter, Sort, Group, the chips, then the search field and `trailing` at the end.
-- **Buttons** are `sm` ghost buttons with an icon. An active one has the `selected` fill and shows its count. Group is there only if a field can be grouped. Filter counts conditions only. Groups still use a place in the limit. Below 720 px of available toolbar width after trailing controls they show only the icon and the count, with a tooltip.
+- **Buttons** are `sm` ghost buttons with an icon. An active one has the `selected` fill and shows its count. Group is there only if a field can be grouped. Filter counts conditions only. Groups still use a place in the limit. Below 720 px of available toolbar width after trailing controls they show only the icon and the count, with a tooltip. Longer labels, as in another language, ask for that earlier: the toolbar measures the labels, the overflow button and a short search field.
 - **Search** is a field of 200 px. Below 720 px it is an icon button. A press turns it into the field, which takes the room of the chips until the focus leaves it while it is empty. The text filters by title and key. The X clears it by pointer. `Escape` clears it, and a second `Escape` leaves it.
 - **Busy.** While results load, a spinner replaces the icon of the Filter button after 300 ms. Nothing moves and nothing is disabled.
 - **Keyboard.** An APG `toolbar` with one tab stop from Filter to the search field. Arrow keys, `Home` and `End` move inside it. Inside the search field they move the caret, and `ArrowLeft` at its start goes back to the control before it. `trailing` is beside the toolbar and keeps its own keys.
@@ -216,6 +216,7 @@ One press never opens two popups. While a filter, a sort or a grouping is empty,
 - **Sort panel.** A popover of 400 px with up to 3 rows: a grip, the field, the direction and a remove button. The first row decides first. A field can be used once.
 - **The direction** is worded for the kind of field: "A → Z", "1 → 9", "Earliest first", or "First to last" for options in their own order.
 - **Group panel.** The same with up to 3 levels and without a direction. The order of the groups follows the field.
+- **A single group.** A caller whose server counts one field at a time passes `singleGroup`. The panel then holds one field and its remove button. `groupHint` stands below it, for example when a view cannot keep the grouping.
 - **Both panels** start with the field list while they are empty. Only rows with a field reach the caller. At three rows, Add is disabled and the panel explains the limit. An unknown field appears in `destructive-text` and can only be removed.
 - **`ReorderList`** in `@aster/ui` holds the rows. Drag the grip, open its move menu, or focus it and use `ArrowUp` and `ArrowDown`. The dragged row follows the pointer, and the others make room with `transition-transform` in `duration-base`. `Escape` cancels a drag. The list scrolls at its edges. A move is announced, such as "Due date, position 1 of 3". Reduced motion moves the rows without a transition.
 - **A click on a column header** replaces the whole sort, and the toolbar shows it. The caller wires this.

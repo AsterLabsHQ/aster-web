@@ -81,7 +81,15 @@ export const record = {
   ],
   revision: revision(1),
 }
-const field = (id: string, name: string, kind: string, more = {}) => ({
+const field = (
+  id: string,
+  name: string,
+  kind: string,
+  more: {
+    options?: { id: string; label: string; color: string; disabled?: boolean }[]
+    [key: string]: unknown
+  } = {},
+) => ({
   id,
   key: id,
   name,

@@ -38,12 +38,14 @@ import {
 import type { DisplayRow, GridProps } from './types'
 import { useEditing } from './use-editing'
 import { useGrid, type SurfaceProps } from './use-grid'
+import { useRowOrder } from './use-row-order'
 
 function rowReactKey<Row>(
   display: DisplayRow<Row> | undefined,
   index: number,
 ): string {
-  if (display?.kind === 'item') return 'item-' + display.id
+  if (display?.kind === 'item')
+    return JSON.stringify([display.groupId, display.id])
   if (display?.kind === 'group') return 'group-' + display.id
   return 'unloaded-' + String(index)
 }
@@ -143,6 +145,7 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
     resultKey,
   }
   const cursor = useCellCursor({ props, grid, source, announce })
+  const order = useRowOrder(props, grid, cursor, announce)
   const { range, reveal, revealActive, bindAnchor, goTo } = cursor
   const commit = useCommits(props, grid, announce)
   const writes = useGridWrites(
@@ -171,7 +174,12 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
   })
   useFollowOpened(props, grid, cursor)
 
+  function onRangeMove(event: PointerEvent) {
+    order.track(event)
+    range.move(event)
+  }
   function onRangeEnd(event: PointerEvent) {
+    order.end(event)
     const gesture = range.end(event)
     if (gesture) writes.fill(gesture.range, gesture.extended)
   }
@@ -222,6 +230,7 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
       snapshot,
       cursor,
       onWriteKey: writes.key,
+      onOrderKey: order.key,
       dispatch,
       onResize,
     })
@@ -338,10 +347,12 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
       const { index } = position
 
       const rowKey =
-        props.onCommit === undefined ? index : rowReactKey(display, index)
+        !props.onCommit && !props.ordering ? index : rowReactKey(display, index)
       return (
         <MountedRow
           key={rowKey}
+          grip={order.grip(index, display)}
+          line={order.line?.index === index ? order.line.side : undefined}
           opened={display?.kind === 'item' && display.id === opened?.id}
           actions={actions}
           embedded={embedded}
@@ -392,6 +403,7 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
       sampleRef={metrics.sample}
       embedded={embedded}
       announcement={announcement}
+      ordering={props.ordering !== undefined}
       announcementKey={sequence}
       number={
         props.rowNumbers === true
@@ -412,7 +424,7 @@ function GridSurface<Row>({ value: props }: { value: SurfaceProps<Row> }) {
         tree={tree}
         activeId={editing ? undefined : cellId(prefix, activeRow, activeColumn)}
         onKey={onKey}
-        onRangeMove={range.move}
+        onRangeMove={onRangeMove}
         onRangeEnd={onRangeEnd}
         onFocus={onTableFocus}
         editingInvalid={editingInvalid}

@@ -307,6 +307,7 @@ function ModuleItems({
           me={me}
           open={state.open}
           day={state.day}
+          preset={state.preset}
           calendarFields={state.calendarFields}
           returnFocus={state.returnFocus}
           onClose={state.onClose}

@@ -300,7 +300,7 @@ function formTo(
 }
 
 // Without a field that the page can show there is nothing to ask for.
-function stepForm(
+export function stepForm(
   status: string,
   record: RecordSnapshot,
   type: RecordType,
@@ -428,6 +428,15 @@ export function applyPatch(
   }
 }
 
+// What a person takes in at a glance on a card: who, when and which.
+const glances: ReadonlySet<WorkItemField['type']['kind']> = new Set([
+  'person',
+  'options',
+  'date',
+  'dateRange',
+])
+const cardFields = 4
+
 // How a list shows the items of a type.
 export function describeType(
   type: RecordType,
@@ -436,31 +445,35 @@ export function describeType(
   readOnly: boolean,
 ): Pick<WorkItemSchema, 'fields' | 'statuses' | 'roles' | 'card'> {
   const { overallSchedule: overall } = type
+  const own = type.fields.flatMap((field): WorkItemField[] => {
+    const kind = kindOf(field, isEstimate(type, field), undefined)
+    return kind
+      ? [
+          {
+            id: fieldPrefix + field.id,
+            name: field.name,
+            type: kind.type,
+            required: field.required,
+            readOnly: readOnly || field.kind === 'formula',
+          },
+        ]
+      : []
+  })
   return {
     statuses: statusOptions(type),
-    fields: [
-      ...(type.isTask ? taskFields(names, readOnly) : []),
-      ...type.fields.flatMap((field): WorkItemField[] => {
-        const kind = kindOf(field, isEstimate(type, field), undefined)
-        return kind
-          ? [
-              {
-                id: fieldPrefix + field.id,
-                name: field.name,
-                type: kind.type,
-                required: field.required,
-                readOnly: readOnly || field.kind === 'formula',
-              },
-            ]
-          : []
-      }),
-    ],
+    fields: [...(type.isTask ? taskFields(names, readOnly) : []), ...own],
     roles: {
       owner: type.isTask ? task.owner : undefined,
       schedule: type.isTask ? task.schedule : idOf(overall?.dateRangeFieldId),
       estimate: type.isTask ? task.estimate : idOf(overall?.estimateFieldId),
     },
-    card: [],
+    card: own
+      .filter(
+        ({ id, type: { kind } }) =>
+          glances.has(kind) && id !== idOf(overall?.dateRangeFieldId),
+      )
+      .slice(0, cardFields)
+      .map(({ id }) => id),
   }
 }
 

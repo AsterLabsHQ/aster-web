@@ -5,10 +5,8 @@ import {
   conflicts,
   distinct,
   lifecycleGrants,
-  recordFields,
   recordRevision,
   schedule,
-  statusCategory,
 } from './fields'
 import {
   createTransport,
@@ -17,8 +15,8 @@ import {
   type Token,
 } from './index'
 import {
+  empty,
   id,
-  moment,
   positiveRevision,
   recordId,
   send,
@@ -26,97 +24,14 @@ import {
   type Registry,
   type Schemas,
 } from './operations'
-import { fieldSorts, formulaSort, recordFilter } from './record-criteria'
+import {
+  readGroups,
+  recordGrouping,
+  recordPage,
+  recordQuery,
+  type Query,
+} from './record-query'
 export { connectSavedViews } from './saved-views'
-
-const count = z.int().check(z.nonnegative())
-type Snapshot = Schemas['WorkItemQuerySnapshot']
-const recordRow: z.ZodMiniType<
-  Pick<
-    Snapshot,
-    | keyof typeof recordFields
-    | 'title'
-    | 'createdAt'
-    | 'canEdit'
-    | 'hasNewWorkflowVersion'
-    | 'statusColor'
-  > &
-    Required<Pick<Snapshot, 'statusName' | 'statusCategory'>>
-> = z.object({
-  ...recordFields,
-  title: z.string(),
-  createdAt: moment,
-  canEdit: z.boolean(),
-  hasNewWorkflowVersion: z.exactOptional(z.boolean()),
-  // The project query includes the name and category from the pinned workflow.
-  statusName: z.string().check(z.minLength(1)),
-  statusCategory,
-  statusColor: z.exactOptional(
-    z.enum([
-      'gray',
-      'red',
-      'orange',
-      'yellow',
-      'green',
-      'teal',
-      'blue',
-      'purple',
-      'pink',
-      'brown',
-    ]),
-  ),
-})
-const recordPage = z.object({
-  configRevision: positiveRevision,
-  items: z.array(recordRow).check(z.maxLength(100)),
-  total: z.exactOptional(count),
-  position: z.exactOptional(count),
-})
-type Query = Pick<
-  Body<'queryRecords'>,
-  | 'typeIds'
-  | 'viewId'
-  | 'quickFilterIds'
-  | 'fieldIds'
-  | 'formulaSort'
-  | 'sort'
-  | 'search'
-  | 'filter'
-  | 'fieldSorts'
-  | 'limit'
-  | 'offset'
-  | 'includeTotal'
-  | 'positionOf'
->
-const recordQuery: z.ZodMiniType<Query> = z
-  .strictObject({
-    typeIds: z.array(id).check(z.length(1)),
-    viewId: z.exactOptional(id),
-    quickFilterIds: z.exactOptional(
-      z.array(id).check(z.maxLength(10), z.refine(distinct)),
-    ),
-    fieldIds: z.exactOptional(z.array(id).check(z.maxLength(84))),
-    sort: z.exactOptional(
-      z.enum(['created_desc', 'created_asc', 'title_asc', 'title_desc']),
-    ),
-    formulaSort: z.exactOptional(formulaSort),
-    search: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
-    filter: z.exactOptional(recordFilter),
-    fieldSorts: z.exactOptional(fieldSorts),
-    limit: z.int().check(z.gte(1), z.lte(100)),
-    offset: z.exactOptional(z.int().check(z.gte(0), z.lte(1_000_000))),
-    includeTotal: z.boolean(),
-    positionOf: z.exactOptional(recordId),
-  })
-  .check(
-    z.refine(
-      (query) =>
-        (query.quickFilterIds === undefined || query.viewId !== undefined) &&
-        [query.sort, query.formulaSort, query.fieldSorts].filter(
-          (order) => order !== undefined,
-        ).length <= 1,
-    ),
-  )
 
 function records(max: number) {
   return z.strictObject({
@@ -166,16 +81,22 @@ const transitionTargets: z.ZodMiniType<Schemas['RecordTransitionTargets']> =
         ...reason,
         status: z.exactOptional(id),
         batchAllowed: z.boolean(),
-        targets: z.array(
-          z.object({
-            status: id,
-            allowed: z.boolean(),
-            hasForm: z.exactOptional(z.boolean()),
-            requiresForm: z.exactOptional(z.boolean()),
-            willArchive: z.exactOptional(z.boolean()),
-            ...reason,
-          }),
-        ),
+        targets: z
+          .array(
+            z.object({
+              status: id,
+              allowed: z.boolean(),
+              hasForm: z.exactOptional(z.boolean()),
+              requiresForm: z.exactOptional(z.boolean()),
+              willArchive: z.exactOptional(z.boolean()),
+              ...reason,
+            }),
+          )
+          .check(
+            z.refine((targets) =>
+              distinct(targets.map(({ status }) => status)),
+            ),
+          ),
       }),
     ),
   })
@@ -186,20 +107,35 @@ type Batch<Item> = {
   items: Item[]
 }
 type Update = Schemas['RecordBatchUpdateItem']
-type Move = Pick<
-  Schemas['RecordBatchTransitionItem'],
-  'id' | 'revision' | 'status'
->
+type Move = Schemas['RecordBatchTransitionItem']
+const placement = z.union([
+  z.strictObject({ beforeId: recordId }),
+  z.strictObject({ afterId: recordId }),
+]) satisfies z.ZodMiniType<Schemas['RecordPlacement']>
+type Placement = z.output<typeof placement>
+function anchor(place: Placement) {
+  return 'beforeId' in place ? place.beforeId : place.afterId
+}
+const recordRank = z
+  .strictObject({
+    recordIds: z
+      .array(recordId)
+      .check(z.minLength(1), z.maxLength(50), z.refine(distinct)),
+    placement,
+  })
+  .check(
+    z.refine((input) => !input.recordIds.includes(anchor(input.placement))),
+  ) satisfies z.ZodMiniType<Body<'rankRecords'>>
+
 const batchItem = { id: recordId, revision: recordRevision }
+const values = z.exactOptional(
+  changedValues.check(z.refine((entries) => Object.keys(entries).length <= 80)),
+)
 const update: z.ZodMiniType<Update> = z
   .strictObject({
     ...batchItem,
     title: z.exactOptional(changedTitle),
-    values: z.exactOptional(
-      changedValues.check(
-        z.refine((values) => Object.keys(values).length <= 80),
-      ),
-    ),
+    values,
     schedule: z.exactOptional(schedule),
     assigneeIds: z.exactOptional(z.array(id)),
   })
@@ -212,7 +148,11 @@ const update: z.ZodMiniType<Update> = z
         (values !== undefined && Object.keys(values).length > 0),
     ),
   )
-const move: z.ZodMiniType<Move> = z.strictObject({ ...batchItem, status: id })
+const move: z.ZodMiniType<Move> = z.strictObject({
+  ...batchItem,
+  status: id,
+  transitionValues: values,
+})
 function uniqueIds(items: readonly { id: string }[]) {
   return distinct(items.map(({ id }) => id))
 }
@@ -227,7 +167,13 @@ const recordTransitions = z.strictObject({
   items: z
     .array(move)
     .check(z.minLength(1), z.maxLength(50), z.refine(uniqueIds)),
+  placement: z.exactOptional(placement),
 })
+function validPlacement(batch: z.output<typeof recordTransitions>) {
+  const place = batch.placement
+  return !place || !batch.items.some((item) => item.id === anchor(place))
+}
+const movePreview = recordTransitions.check(z.refine(validPlacement))
 const previewHash = z.string().check(z.regex(/^[0-9a-f]{64}$/))
 const issue = { code: z.string(), message: z.string() }
 const fieldError = z.union([
@@ -265,10 +211,20 @@ const together = (action: string, schema: z.ZodMiniType): Operation => ({
     ...conflicts,
     stale_config_revision: 'diff',
     invalid_record_batch_preview: 'diff',
+    stale_record_placement: 'rebuild',
   },
 })
 const registry: Registry = [
   ['queryRecords', send('POST', path + ':query', recordQuery)],
+  ['groupRecords', send('POST', path + ':group', recordGrouping)],
+  [
+    'rankRecords',
+    {
+      ...send('POST', path + ':rank', recordRank),
+      ...empty,
+      conflicts: { stale_record_placement: 'rebuild' },
+    },
+  ],
   [
     'listRecordCapabilities',
     send('POST', path + ':capabilities', records(100)),
@@ -285,16 +241,15 @@ const registry: Registry = [
       idempotency: true,
     },
   ],
-  [
-    'previewRecordBatchTransition',
-    together('transition:preview', recordTransitions),
-  ],
+  ['previewRecordBatchTransition', together('transition:preview', movePreview)],
   [
     'applyRecordBatchTransition',
     {
       ...together(
         'transition:apply',
-        z.extend(recordTransitions, { previewHash }),
+        z
+          .extend(recordTransitions, { previewHash })
+          .check(z.refine(validPlacement)),
       ),
       idempotency: true,
     },
@@ -344,11 +299,13 @@ export function connectRecordList(token: Token) {
     projectId: string,
     idempotencyKey: string,
     input: Batch<Update | Move>,
+    archiveIds?: readonly string[],
   ) {
     // Keep the exact input the server will confirm, even if the caller edits again.
     const parsed = schema.safeParse(input)
     if (!parsed.success) throw new Error('TRANSPORT_BODY')
     const batch = parsed.data
+    const confirmed = new Set(archiveIds)
     const params = { projectId }
     const session = token()
     const checked = await request('previewRecordBatch' + action, {
@@ -360,7 +317,8 @@ export function connectRecordList(token: Token) {
     if (
       !preview.canApply ||
       preview.items.some(
-        ({ allowed, willArchive }) => !allowed || willArchive === true,
+        ({ id, allowed, willArchive }) =>
+          !allowed || (willArchive === true) !== confirmed.has(id),
       )
     )
       return {
@@ -385,6 +343,25 @@ export function connectRecordList(token: Token) {
     return { changed: result.items }
   }
   return {
+    groupRecords: async (
+      projectId: string,
+      body: z.output<typeof recordGrouping>,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('groupRecords', {
+        params: { projectId },
+        body,
+        signal,
+      })
+      return readGroups(value, body)
+    },
+    rankRecords: async (
+      projectId: string,
+      body: { recordIds: readonly string[]; placement: Placement },
+    ) => {
+      await request('rankRecords', { params: { projectId }, body })
+      return undefined
+    },
     queryRecords: async (
       projectId: string,
       body: Query,
@@ -426,7 +403,19 @@ export function connectRecordList(token: Token) {
       ),
     changeRecords: (projectId: string, key: string, batch: Batch<Update>) =>
       changeTogether('Update', recordUpdates, projectId, key, batch),
-    moveRecords: (projectId: string, key: string, batch: Batch<Move>) =>
-      changeTogether('Transition', recordTransitions, projectId, key, batch),
+    moveRecords: (
+      projectId: string,
+      key: string,
+      batch: Batch<Move> & { placement?: Placement },
+      archiveIds?: readonly string[],
+    ) =>
+      changeTogether(
+        'Transition',
+        movePreview,
+        projectId,
+        key,
+        batch,
+        archiveIds,
+      ),
   }
 }

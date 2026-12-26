@@ -205,6 +205,7 @@ const loaders = new Map([
   ['domains/work-items/src/record/actions.tsx', ['./dialogs']],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
   ['domains/work-items/src/records/view-tools.tsx', ['./view-editor']],
+  ['domains/work-items/src/records/page.tsx', ['./move-dialog']],
   [
     'domains/work-items/src/fields/formatted-part.ts',
     ['../views/formatted-text'],

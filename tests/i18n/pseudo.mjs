@@ -736,6 +736,21 @@ try {
         },
       ],
     },
+    '/open/v1/projects/test/records/batch-transition:targets': {
+      configRevision: 1,
+      items: [
+        { id: recordId, status: 'open', batchAllowed: true, targets: [] },
+      ],
+    },
+    '/open/v1/projects/test/records:group': {
+      groups: [
+        { key: 'true', count: 1 },
+        { key: 'false', count: 2 },
+      ],
+      total: 4,
+      unreadable: 1,
+      configRevision: 1,
+    },
     '/open/v1/projects/test/members': {
       items: [
         {
@@ -1314,6 +1329,19 @@ try {
       await inspect('savedNew')
       await button('savedAs').click()
       await inspect('savedAsNew')
+      await button('viewGroup').click()
+      await page
+        .getByRole('option', { name: mark('project'), exact: true })
+        .click()
+      await page.getByText(mark('savedGroupUnsupported')).waitFor()
+      await check('group panel')
+      await page.keyboard.press('Escape')
+      await check('grouped table')
+      await page
+        .getByRole('tab', { name: mark('tabBoard'), exact: true })
+        .click()
+      await page.getByRole('option').first().waitFor()
+      await check('board')
       return
     }
     for (const [action, title, role] of [

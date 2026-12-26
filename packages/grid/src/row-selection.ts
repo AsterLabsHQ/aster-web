@@ -60,12 +60,12 @@ export function headerState(
   if (selectedCount(selection, itemCount) === 0) return false
   if (selection.mode === 'all') return selection.except.size === 0 || 'mixed'
   if (itemCount === 0 || selection.ids.size < itemCount) return 'mixed'
-  let count = 0
+  const distinct = new Set<string>()
   for (const id of loadedIds()) {
     if (!selection.ids.has(id)) return 'mixed'
-    count++
+    distinct.add(id)
   }
-  return count === itemCount || 'mixed'
+  return distinct.size === itemCount || 'mixed'
 }
 
 type RowAt = (

@@ -109,12 +109,13 @@ export function openEdits({
   guard,
 }: Server): Pick<
   RecordsApi,
-  'members' | 'readCreateForm' | 'create' | 'change' | 'newKey'
+  'members' | 'readStep' | 'readCreateForm' | 'create' | 'change' | 'newKey'
 > {
   const api = connectRecords(token)
   const people = connectPeople(token)
   const settled = settle(guard, recordRefusal)
   return {
+    readStep: (place, signal) => orNull(guard(api.readRecord(place, signal))),
     members: (projectId, signal) =>
       guard(people.listMembers(projectId, signal)),
     readCreateForm: (projectId, typeId, signal) =>

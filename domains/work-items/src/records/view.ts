@@ -1,8 +1,15 @@
 import type { ViewQuery } from '@aster/view-query'
 import type { RecordFilter, RecordQuestion, RecordType } from '../record/api'
+import { fieldPrefix } from '../record/definition'
 import type { WorkItemView } from '../types'
 import { firstLook, isCalendar, layoutOf } from '../view-looks'
-import { criteriaOf, intersection, toQuestion } from './question'
+import {
+  criteriaOf,
+  groupBy,
+  intersection,
+  toQuestion,
+  withManualOrder,
+} from './question'
 import { empty, readFilter, readSort } from './view-criteria'
 import type {
   NewView,
@@ -56,6 +63,31 @@ function calendarOf(type: RecordType, saved: SavedView | undefined) {
     : undefined
 }
 
+function storedGroup(type: RecordType, saved?: SavedView) {
+  if (saved?.mode !== 'board' || saved.groupFieldId === undefined) return []
+  const id = fieldPrefix + saved.groupFieldId
+  return saved.stale === true && !groupBy(type, id) ? [] : [id]
+}
+
+// Grouping queries can name many more fields than the board setting can store.
+function groupSetting(type: RecordType, { look, query }: ViewState) {
+  const [field] = query.group
+  if (field === undefined) return {}
+  if (look !== 'board' || query.group.length > 1) return
+  const key = groupBy(type, field)
+  if (!key) return
+  if ('property' in key) return key.property === 'status' ? {} : undefined
+  if (
+    type.fields.some(({ id, kind }) => id === key.fieldId && kind === 'select')
+  )
+    return { groupFieldId: key.fieldId }
+  return
+}
+
+export function canSaveGrouping(type: RecordType, draft: ViewState) {
+  return groupSetting(type, draft) !== undefined
+}
+
 export function openView(type: RecordType, saved?: SavedView): ViewState {
   // Fixed membership and its criteria stay on the server. The panel can only narrow them.
   const base = saved?.scope === 'fixed' ? undefined : saved
@@ -74,9 +106,14 @@ export function openView(type: RecordType, saved?: SavedView): ViewState {
       text: protectedView ? '' : (base?.search ?? ''),
       filter: filter ?? empty,
       sort: base && !protectedView ? readSort(type, base) : [],
-      group: [],
+      group: storedGroup(type, saved),
     },
-    look: saved?.stale === true && !hasDates ? firstLook : layout,
+    look:
+      saved?.mode === 'board'
+        ? 'board'
+        : saved?.stale === true && !hasDates
+          ? firstLook
+          : layout,
     calendar,
     quickFilters: saved?.quickFilters ?? [],
     foreign: filter === undefined,
@@ -97,7 +134,9 @@ function changes(type: RecordType, saved: SavedView, draft: ViewState) {
     JSON.stringify(initial.quickFilters) !== JSON.stringify(draft.quickFilters)
   const layout =
     initial.look !== draft.look ||
-    JSON.stringify(initial.calendar) !== JSON.stringify(draft.calendar)
+    JSON.stringify(initial.query.group) !== JSON.stringify(draft.query.group) ||
+    (draft.look !== 'board' &&
+      JSON.stringify(initial.calendar) !== JSON.stringify(draft.calendar))
   return {
     filter,
     search,
@@ -130,8 +169,7 @@ export function canSaveView(
   saved: SavedView,
   draft: ViewState,
 ) {
-  if (!canEditQuickFilters(saved) || layoutOf(draft.look) === undefined)
-    return false
+  if (!canEditQuickFilters(saved) || !canSaveGrouping(type, draft)) return false
   if (!changes(type, saved, draft).criteria) return true
   return saved.canReplaceCriteria && canCopyView(saved, draft)
 }
@@ -148,6 +186,28 @@ function combined(
   return saved && draft.foreign
     ? intersection([storedFilter(saved), filter])
     : filter
+}
+
+// A saved order can be absent from the toolbar, for example a formula.
+export function isSorted(
+  type: RecordType,
+  saved: SavedView | undefined,
+  draft: ViewState,
+) {
+  if (draft.query.sort.length > 0) return true
+  if (!saved || changes(type, saved, draft).sort) return false
+  if (protectedCriteria(saved)) return draft.foreign || saved.scope === 'fixed'
+  if (saved.formulaSort) return true
+  const [first, ...others] = saved.fieldSorts ?? []
+  return (
+    first !== undefined &&
+    (others.length > 0 ||
+      !(
+        'property' in first &&
+        first.property === 'manual' &&
+        first.direction === 'asc'
+      ))
+  )
 }
 
 // Explicit filters only narrow a view. Once a criterion changes we must detach
@@ -187,9 +247,13 @@ export function viewQuestion(
         differences.filter ? query.filter : undefined,
         ...local.map(({ filter }) => filter),
       ]),
-      sorts: differences.sort ? query.sorts : [],
-      ...(differences.sort &&
-        query.sorts.length === 0 && { sort: 'created_desc' }),
+      sorts:
+        !differences.sort &&
+        (protectedCriteria(saved) ||
+          saved.formulaSort ||
+          (saved.fieldSorts?.length ?? 0) > 0)
+          ? []
+          : query.sorts,
     }
   }
   return {
@@ -200,12 +264,10 @@ export function viewQuestion(
     ]),
     ...(!protectedCriteria(saved) &&
       !differences.sort &&
-      query.sorts.length === 0 &&
       (saved.formulaSort
-        ? { formulaSort: saved.formulaSort }
-        : saved.fieldSorts && saved.fieldSorts.length > 0
-          ? { sorts: saved.fieldSorts }
-          : { sort: saved.descending ? 'title_desc' : 'title_asc' })),
+        ? { sorts: [], formulaSort: saved.formulaSort }
+        : saved.fieldSorts &&
+          saved.fieldSorts.length > 0 && { sorts: saved.fieldSorts })),
   }
 }
 
@@ -217,26 +279,32 @@ function settings(
   visibility: NewView['visibility'],
 ): NewView | undefined {
   const layout = layoutOf(draft.look)
-  if (layout === undefined) return
+  const group = groupSetting(type, draft)
+  if (!group) return
   const { calendar: _, ...rest } = saved?.schedule ?? {}
   const calendar = draft.calendar
-  const schedule: ViewSchedule = {
-    ...rest,
-    layout,
-    ...(calendar && { calendar }),
-  }
   return {
     name: name.trim(),
     visibility,
     typeId: type.id,
-    mode: 'list',
-    ...((layout !== firstLook ||
-      saved?.schedule !== undefined ||
-      calendar !== undefined) && { schedule }),
+    mode: layout === undefined ? 'board' : 'list',
+    ...(layout !== undefined &&
+      (layout !== firstLook ||
+        saved?.schedule !== undefined ||
+        calendar !== undefined) && {
+        schedule: {
+          ...rest,
+          layout,
+          ...(calendar && { calendar }),
+        },
+      }),
     ...(saved?.columns !== undefined && { columns: saved.columns }),
-    ...(saved?.groupFieldId !== undefined && {
-      groupFieldId: saved.groupFieldId,
-    }),
+    ...group,
+    ...(layout !== undefined &&
+      saved?.mode === 'list' &&
+      saved.groupFieldId !== undefined && {
+        groupFieldId: saved.groupFieldId,
+      }),
     ...((draft.quickFilters.length > 0 ||
       saved?.quickFilters !== undefined) && {
       quickFilters: draft.quickFilters,
@@ -270,16 +338,11 @@ function criteria(
     ...(saved && differences?.sort === false && !protectedCriteria(saved)
       ? {
           descending: saved.descending,
-          ...(saved.formulaSort && { formulaSort: saved.formulaSort }),
-          ...(saved.fieldSorts &&
-            saved.fieldSorts.length > 0 && { fieldSorts: saved.fieldSorts }),
+          ...(saved.formulaSort
+            ? { formulaSort: saved.formulaSort }
+            : { fieldSorts: withManualOrder(saved.fieldSorts ?? []) }),
         }
-      : {
-          fieldSorts:
-            sorts.length > 0
-              ? sorts
-              : [{ property: 'created_at', direction: 'desc' }],
-        }),
+      : { fieldSorts: withManualOrder(sorts) }),
   }
 }
 
@@ -321,8 +384,9 @@ function clean(type: RecordType, fields: NewView): NewView {
     ...(groupFieldId !== undefined &&
       present(groupFieldId) && { groupFieldId }),
     ...(kept && { filter: kept }),
-    ...(formulaSort && present(formulaSort.fieldId) && { formulaSort }),
-    ...(sorts && sorts.length > 0 && { fieldSorts: sorts }),
+    ...(formulaSort && present(formulaSort.fieldId)
+      ? { formulaSort }
+      : { fieldSorts: withManualOrder(sorts ?? []) }),
     ...(quickFilters && {
       quickFilters: quickFilters.flatMap((quick) =>
         remaining(quick.filter).map((one) => ({ ...quick, filter: one })),

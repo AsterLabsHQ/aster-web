@@ -102,7 +102,7 @@ test('a query without conditions asks for everything', () => {
     typeId: 'story',
     search: '',
     filter: undefined,
-    sorts: [],
+    sorts: [{ property: 'manual', direction: 'asc' }],
   })
   expect(
     toQuestion(

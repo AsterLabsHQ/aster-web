@@ -119,6 +119,7 @@ export function sameSelection<Row>(
       a.column === b.column &&
       first !== undefined &&
       first.rowId === last?.rowId &&
+      first.groupId === last.groupId &&
       first.columnId === last.columnId
     )
   }
@@ -163,6 +164,7 @@ export function pasteWindow<Row>(
       )
         return false
       if (before.kind !== 'item' || after.kind !== 'item') continue
+      if (before.groupId !== after.groupId) return false
       for (let i = left - 1; i < right; i++) {
         const a = source.columns.at(i),
           b = latest.columns.at(i)

@@ -64,6 +64,8 @@
   "updateSavedView",
   "deleteSavedView",
   "queryRecords",
+  "groupRecords",
+  "rankRecords",
   "listRecordCapabilities",
   "listRecordTransitionTargets",
   "previewRecordBatchUpdate",

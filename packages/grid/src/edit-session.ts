@@ -18,6 +18,7 @@ type SessionBase = {
   readonly rowIndex: number
   readonly columnIndex: number
   readonly rowId: string
+  readonly groupId?: string | undefined
   readonly columnId: string
   readonly header: string
   readonly origin: EditOrigin

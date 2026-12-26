@@ -90,6 +90,7 @@ function createCommands() {
     publish(next: Commands) {
       current = next
     },
+    selection: () => read().selection,
     click: (index: number, id: string, shift: boolean) => {
       read().click(index, id, shift)
     },
@@ -109,6 +110,7 @@ function createCommands() {
 }
 
 type Commands = {
+  selection: GridSelection
   click: (index: number, id: string, shift: boolean) => void
   key: (row: number, range: CellRange | undefined, force: boolean) => void
   toggle: () => void
@@ -192,7 +194,7 @@ export function useRowSelection<Row>(props: GridProps<Row>) {
     select(interval, id, checked, props.rowIds)
   }
   useLayoutEffect(() => {
-    commands.publish({ key, all, toggle, click, cancel })
+    commands.publish({ selection, key, all, toggle, click, cancel })
   })
   return {
     busy,

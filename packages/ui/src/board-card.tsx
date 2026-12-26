@@ -17,7 +17,7 @@ import { Tag } from './tag'
 import { TypeIcon } from './type-icon'
 import type { BoardFact, BoardCardData } from './board-data'
 import { useHints } from './board-hints'
-import { actions } from './board-actions'
+import { actions, cardColumn } from './board-actions'
 import { NobodyAvatar } from './board-mark'
 
 export type Press = (mode: 'open' | 'toggle' | 'extend') => void
@@ -93,6 +93,7 @@ export function Card({
   onPress?: Press
 }) {
   const commands = useContext(actions)
+  const columnId = useContext(cardColumn)
   const { titles } = useHints()
   const density = useDensity()
   const { theme } = useScope()
@@ -114,6 +115,7 @@ export function Card({
         event,
         card,
         position(event.currentTarget, event.clientX, event.clientY),
+        columnId,
       )
       return
     }
@@ -123,7 +125,7 @@ export function Card({
     const gesture = commands?.get()
     if (!gesture) return
     event.preventDefault()
-    if (moving === undefined) gesture.context(card)
+    if (moving === undefined) gesture.context(card, columnId)
   }
   function cancel() {
     setPointer(undefined)

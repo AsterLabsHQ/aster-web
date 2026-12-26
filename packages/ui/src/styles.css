@@ -1009,7 +1009,7 @@
     > td:not(
       [data-grid-root]:is(:focus-within, [data-pane-focused]) [data-active]
     )
-    > [data-grid-checkbox='ready']:has(+ span) {
+    [data-grid-checkbox='ready']:has(+ span) {
     @variant can-hover {
       opacity: 0;
       & + span {

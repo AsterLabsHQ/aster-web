@@ -13,6 +13,8 @@ export type Variables = {
   itemFrozenBy: { name: string; date: string }
   itemTerminatedBy: { name: string; date: string }
   itemsChanged: { count: number }
+  itemsArchiveCount: { count: number }
+  itemsUnreadableGroup: { count: number }
   calendarJoined: { first: string; second: string }
   calendarMore: { count: number }
   calendarAdd: { day: string }

@@ -304,6 +304,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
   const { dates, fields, server } = useBoardSource(locale, swimlanes)
   const labels = useViewLabels()
   const [boardLabels] = useState<BoardProps['labels']>(() => ({
+    addItem: example === 'loading' ? t('itemsNew') : undefined,
     showMore: (count) => t('boardShowMore', { count }),
     loading: t('boardLoading'),
     unassigned: t('boardUnassigned'),
@@ -569,6 +570,7 @@ function Example({ locale, example }: Pick<Args, 'locale' | 'example'>) {
     label: t('boardLabel'),
     columns,
     resultKey,
+    itemCount: result.itemCount,
     getCard,
     cardIds: result.cardIds,
     locateCard: (id) =>
@@ -728,9 +730,15 @@ export const Board: Story = {
 }
 export const Loading: Story = {
   args: { example: 'loading' },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     await expect(
       await canvas.findByRole('option', { name: /WEB-1\b/ }),
+    ).toBeVisible()
+    const [create] = canvas.getAllByText(/^(New item|新建)$/)
+    if (!create) throw Error('BOARD_ADD')
+    await userEvent.click(create)
+    await expect(
+      canvas.getByText(/In progress|进行中/, { selector: 'output' }),
     ).toBeVisible()
   },
 }

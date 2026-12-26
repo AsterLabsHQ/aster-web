@@ -42,6 +42,7 @@ export type BoardCardData = {
 }
 
 export type BoardLabels = {
+  readonly addItem?: string | undefined
   readonly showMore: (count: number) => string
   readonly loading: string
   readonly empty: string
