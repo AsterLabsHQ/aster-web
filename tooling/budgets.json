@@ -192,6 +192,14 @@
         "packages/ui": ["@base-ui/react/select"]
       }
     },
+    "../../domains/project-settings/src/actions/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 6,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
     "../../domains/project-settings/src/new-items/section.tsx": {
       "parent": "src/project-settings.tsx",
       "jsKiB": 8,

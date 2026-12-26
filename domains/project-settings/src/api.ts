@@ -43,6 +43,28 @@ export type FieldBinding = {
   readonly writeGroupIds?: readonly string[]
 }
 
+export type ActionRule = {
+  readonly projectEditors?: boolean
+  readonly creator?: boolean
+  readonly assignees?: boolean
+  readonly applications?: boolean
+  readonly roleIds?: readonly string[]
+  readonly groupIds?: readonly string[]
+}
+
+export type ActionName =
+  | 'create'
+  | 'update'
+  | 'batchUpdate'
+  | 'transition'
+  | 'archive'
+  | 'restore'
+  | 'delete'
+  | 'recover'
+  | 'export'
+
+export type ActionPolicy = Partial<Record<ActionName, ActionRule>>
+
 export type ItemType = {
   readonly id: string
   // The public API calls the type by it. It never changes.
@@ -54,6 +76,8 @@ export type ItemType = {
   readonly disabled?: boolean
   // Who sees its items: everybody in the project, or whoever takes part in one.
   readonly visibility?: 'project' | 'participants'
+  // Who may do what with its items.
+  readonly actionPolicy?: ActionPolicy
   readonly fieldBindings: readonly FieldBinding[]
   // What a new item asks for. Without it, for every field.
   readonly createFormId?: string

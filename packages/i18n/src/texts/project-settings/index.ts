@@ -38,6 +38,10 @@ export type Variables = {
   accessLimits: { who: string; count: number }
   accessRead: { name: string }
   accessWrite: { name: string }
+  actionsEdit: { type: string }
+  actionRules: { count: number }
+  actionWho: { name: string }
+  actionRoles: { name: string }
   stepFormUses: { count: number }
   stepFormDetail: { fields: string; steps: string }
   stepNode: { workflow: string; name: string }

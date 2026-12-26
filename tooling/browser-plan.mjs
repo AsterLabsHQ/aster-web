@@ -45,6 +45,7 @@ const shell = [
   'an administrator adds a role and removes another',
   'an administrator says how items belong together',
   'an administrator says who sees and changes what',
+  'an administrator says who may do what with items',
   'an administrator says what a step asks for',
   'an administrator chooses what a new item asks for',
   'an administrator arranges the page of an item',

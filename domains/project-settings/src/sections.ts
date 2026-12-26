@@ -99,6 +99,13 @@ export const sectionGroups: readonly [Group, ...Group[]] = [
         ),
       },
       {
+        id: 'actions',
+        text: (t) => t('actions'),
+        Content: laterSection(
+          async () => (await import('./actions/section')).ActionsSection,
+        ),
+      },
+      {
         id: 'versions',
         text: (t) => t('versions'),
         Content: laterSection(
