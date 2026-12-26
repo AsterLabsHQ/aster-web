@@ -573,7 +573,7 @@ async function flags(page: Page, book: string) {
   await page.keyboard.press('Escape')
   const yes = column(page, 'Yes')
   await expect(yes).toBeVisible()
-  await yes.getByRole('button', { name: /^Add/ }).click()
+  await yes.getByRole('button', { name: /^New item/ }).click()
   await expect(
     button(page.getByRole('dialog'), 'Edit Regression Yes'),
   ).toBeVisible()
