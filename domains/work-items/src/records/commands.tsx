@@ -17,7 +17,8 @@ import {
 } from '@aster/ui'
 import { useRef, useState } from 'react'
 import { exportQuery } from '../export/list'
-import { commands, selections, type Command } from './registry'
+import { selections } from '../bulk/selections'
+import { commands, type Command } from './registry'
 import { PartLoader } from '../part-loader'
 import type { RecordQuestion } from '../record/api'
 import type { WorkItemSchema } from '../types'
@@ -207,7 +208,7 @@ export function useListCommands(
     async function read() {
       const next = await latest().catch(() => undefined)
       const revision = windows.newest()?.configRevision
-      if (next?.length && revision !== undefined)
+      if (next !== undefined && next.length > 0 && revision !== undefined)
         return { opening, rows: next, configRevision: revision }
       return
     }

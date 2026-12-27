@@ -15,12 +15,8 @@ import type {
   RecordSort,
   RecordType,
 } from '../record/api'
-import {
-  decimalText,
-  describeField,
-  minutesOf,
-  task,
-} from '../record/definition'
+import { decimalText, describeField, minutesOf } from '../record/definition'
+import { task } from '../record/names'
 import { sprintField } from '../sprints/choices'
 import type { WorkItemFieldType } from '../types'
 import { canFilter, sortKey } from './question'

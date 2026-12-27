@@ -21,7 +21,8 @@ import type {
   RecordSortKey,
   RecordType,
 } from '../record/api'
-import { fieldPrefix, isEstimate, minutesOf, task } from '../record/definition'
+import { isEstimate, minutesOf } from '../record/definition'
+import { fieldPrefix, task } from '../record/names'
 import { sprintField } from '../sprints/choices'
 import type { ViewSchedule } from './view-types'
 

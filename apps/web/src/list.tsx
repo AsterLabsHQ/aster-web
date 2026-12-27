@@ -2,20 +2,13 @@ import { useMessages } from '@aster/i18n/web'
 import { ProjectGate, useWorkspaceRefresh } from '@aster/spaces'
 import { EmptyState, EntryIcon, PageHeader } from '@aster/ui'
 import {
-  ArchiveSelection as ArchiveActions,
   RecordListPage,
   type RecordListPageProps,
   useSavedViews,
 } from '@aster/work-items'
 import { Navigate } from '@tanstack/react-router'
-import { newKey } from '@aster/platform/browser'
 import { useListAddress, type ListPlace } from './list-address'
-import {
-  useEffect,
-  useLayoutEffect,
-  useState,
-  type ComponentProps,
-} from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { viewAddress } from './addresses'
 import { creationTypes } from './creation'
 import { NewItemPart } from './new-item'
@@ -32,34 +25,6 @@ import { openRecordList } from './server/record-list'
 import { openEdits } from './server/records'
 import { openSprintChoices } from './server/sprint-choices'
 import { useFrame, type Project } from './surroundings'
-
-type ArchiveProps = Omit<ComponentProps<typeof ArchiveActions>, 'api'> & {
-  spaceId: string
-}
-export function ArchiveSelection({
-  spaceId,
-  projectId,
-  items,
-  configRevision,
-  source,
-  list,
-  refresh,
-}: ArchiveProps) {
-  const { places, api, runBeside } = useFrame()
-  const [bulk] = useState(() => openBulk(api.server))
-  const linkTo = (id: string) => places.links.record(spaceId, projectId, id)
-  return (
-    <ArchiveActions
-      api={{ newKey, bulk, watch: runBeside, linkTo }}
-      projectId={projectId}
-      items={items}
-      configRevision={configRevision}
-      source={source}
-      list={list}
-      refresh={refresh}
-    />
-  )
-}
 
 // The table needs no reader of Markdown, so the item loads by itself.
 const bring = async () => (await import('./work')).WorkDrawer

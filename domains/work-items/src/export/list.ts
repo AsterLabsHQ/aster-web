@@ -1,6 +1,6 @@
 import { kindOf } from '../fields'
 import type { RecordQuestion } from '../record/api'
-import { fieldPrefix, task } from '../record/definition'
+import { fieldPrefix, task } from '../record/names'
 import { tableColumns } from '../table-columns'
 import type { WorkItemField } from '../types'
 

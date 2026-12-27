@@ -37,18 +37,11 @@ import { rulesOn } from './conditions'
 import { statusHue } from './hues'
 import { assignmentsAfter, roleField, roleValues } from './roles'
 import { itemAccess } from './access'
+import { fieldPrefix, task } from './names'
 
 export type RecordItem = Omit<WorkItem, 'type'>
 
-// The parts that every task has beside the fields of its type. No ID of the
-// server has a slash, so neither these nor the prefix can meet one.
-export const task = {
-  owner: 'task/owner',
-  schedule: 'task/schedule',
-  estimate: 'task/estimate',
-} as const
 export type TaskFieldNames = Readonly<Record<keyof typeof task, string>>
-export const fieldPrefix = 'field/'
 function idOf(field: string | undefined) {
   return field === undefined ? undefined : fieldPrefix + field
 }

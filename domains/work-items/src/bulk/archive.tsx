@@ -12,7 +12,7 @@ import {
 } from '@aster/ui'
 import { useRef, useState } from 'react'
 import { PartLoader } from '../part-loader'
-import { selections } from '../records/registry'
+import { selections } from './selections'
 import type { Operations, TargetItem } from './context'
 import { useBatches } from './jobs/watch'
 import type { SelectionCommand } from './registry'

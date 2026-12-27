@@ -131,7 +131,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 206,
+      "jsKiB": 207,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -210,7 +210,7 @@
     },
     "src/nodes.tsx": {
       "parent": "src/record.tsx",
-      "jsKiB": 23,
+      "jsKiB": 24,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": [
@@ -283,7 +283,7 @@
       }
     },
     "src/handover-dialog.tsx": {
-      "jsKiB": 61,
+      "jsKiB": 62,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox"]
@@ -541,8 +541,14 @@
       }
     },
     "src/archive.tsx": {
-      "jsKiB": 37,
+      "jsKiB": 38,
       "owners": ["domains/spaces"],
+      "entries": {}
+    },
+    "src/archive-selection.tsx": {
+      "parent": "src/archive.tsx",
+      "jsKiB": 22,
+      "owners": ["domains/work-items"],
       "entries": {}
     },
     "src/recycle-bin.tsx": {
@@ -591,7 +597,7 @@
       }
     },
     "src/directory.tsx": {
-      "jsKiB": 40,
+      "jsKiB": 43,
       "owners": ["domains/identity"],
       "entries": {
         "packages/ui": ["@base-ui/react/alert-dialog"]
@@ -599,7 +605,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 206,
+      "jsKiB": 207,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -630,7 +636,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 180,
+      "jsKiB": 195,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -666,7 +672,7 @@
     },
     "../../domains/work-items/src/views/table-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 95,
+      "jsKiB": 98,
       "owners": ["domains/work-items", "packages/grid"],
       "heavy": ["packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -677,7 +683,7 @@
     },
     "../../domains/work-items/src/views/gantt-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 164,
+      "jsKiB": 167,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -688,7 +694,7 @@
     },
     "../../domains/work-items/src/views/board-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 70,
+      "jsKiB": 73,
       "owners": ["domains/work-items", "packages/board", "packages/grid"],
       "heavy": ["packages/board", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -699,7 +705,7 @@
     },
     "../../domains/work-items/src/views/calendar-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 27,
+      "jsKiB": 28,
       "owners": ["domains/work-items", "packages/calendar", "packages/grid"],
       "heavy": ["packages/calendar", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -738,7 +744,7 @@
       }
     },
     "src/organization.tsx": {
-      "jsKiB": 16,
+      "jsKiB": 17,
       "owners": ["domains/organization"],
       "entries": {
         "packages/ui": ["@base-ui/react/button"]
@@ -772,7 +778,7 @@
     },
     "src/organization-work-calendar.tsx": {
       "parent": "src/organization.tsx",
-      "jsKiB": 68,
+      "jsKiB": 78,
       "owners": ["domains/organization"],
       "entries": {
         "packages/ui": [
@@ -870,25 +876,25 @@
     },
     "../../domains/work-items/src/bulk/jobs/dialog.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 9,
+      "jsKiB": 14,
       "owners": ["domains/work-items"],
       "entries": { "packages/ui": ["@base-ui/react/alert-dialog"] }
     },
     "../../domains/work-items/src/bulk/edit.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 14,
+      "jsKiB": 32,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": { "packages/ui": ["@base-ui/react/alert-dialog"] }
     },
     "../../domains/work-items/src/bulk/workflow-dialog.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 25,
+      "jsKiB": 36,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": { "packages/ui": ["@base-ui/react/alert-dialog"] }
     },
     "../../domains/work-items/src/bulk/lifecycle.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 14,
+      "jsKiB": 17,
       "owners": ["domains/work-items"],
       "entries": { "packages/ui": ["@base-ui/react/alert-dialog"] }
     },

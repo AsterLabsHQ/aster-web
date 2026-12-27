@@ -9,7 +9,7 @@ import {
   TextTable,
 } from '@aster/ui'
 import { useState } from 'react'
-import { fieldPrefix } from '../record/definition'
+import { fieldPrefix } from '../record/names'
 import { usePickerLabels } from '../picker-labels'
 import type { ListCommandContext } from '../records/command-context'
 import { useListLabels } from '../records/use-list-labels'

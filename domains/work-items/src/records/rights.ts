@@ -1,5 +1,5 @@
 import type { RecordRow } from '../record/api'
-import { fieldPrefix, task } from '../record/definition'
+import { fieldPrefix, task } from '../record/names'
 import { itemAccess } from '../record/access'
 import type { WorkItemChange } from '../types'
 

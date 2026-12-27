@@ -7,12 +7,8 @@ import type {
   RecordSnapshot,
   RecordType,
 } from '../../record/api'
-import {
-  fieldPrefix,
-  statusesIn,
-  statusOptions,
-  stepForm,
-} from '../../record/definition'
+import { statusesIn, statusOptions, stepForm } from '../../record/definition'
+import { fieldPrefix } from '../../record/names'
 import { allowedStep } from '../../records/rights'
 import type { WorkItemField } from '../../types'
 import type { FieldValues } from '../../values'

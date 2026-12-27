@@ -13,7 +13,7 @@ import {
 import { createSubmission } from '../../domains/work-items/src/bulk/submission'
 import { describeType } from '../../domains/work-items/src/record/definition'
 import { peopleOf } from '../../domains/work-items/src/record/members'
-import { selections } from '../../domains/work-items/src/records/registry'
+import { selections } from '../../domains/work-items/src/bulk/selections'
 import { createPresence } from '../../packages/platform/src/presence'
 import { createQueue } from '../../packages/platform/src/queue'
 import { row, story } from './bulk-workflow-fixtures'

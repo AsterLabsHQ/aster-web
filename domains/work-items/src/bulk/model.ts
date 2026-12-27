@@ -5,7 +5,8 @@ import type {
   BatchItem,
   BatchSelection,
 } from './api'
-import { task, fieldPrefix, toRecordChange } from '../record/definition'
+import { toRecordChange } from '../record/definition'
+import { task, fieldPrefix } from '../record/names'
 import type { RecordType, RecordRow } from '../record/api'
 import type { FieldValues } from '../values'
 

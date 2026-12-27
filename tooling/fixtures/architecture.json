@@ -780,10 +780,12 @@
   },
   "domains/work-items/src/records/registry.ts": {
     "ARCH-LOADER import(\"../import/dialog\")": "^import(\"../import/api\")",
-    "ARCH-LOADER import(\"../export/dialog\")": "^import(\"../export/api\")",
-    "ARCH-LOADER import(\"../bulk/edit\")": "^import(\"../bulk/api\")",
-    "ARCH-LOADER import(\"../bulk/workflow-dialog\")": "^import(\"../bulk/workflow\")",
-    "ARCH-LOADER import(\"../bulk/lifecycle\")": "^import(\"../bulk/review\")"
+    "ARCH-LOADER import(\"../export/dialog\")": "^import(\"../export/api\")"
+  },
+  "domains/work-items/src/bulk/selections.ts": {
+    "ARCH-LOADER import(\"./edit\")": "^import(\"./api\")",
+    "ARCH-LOADER import(\"./workflow-dialog\")": "^import(\"./workflow\")",
+    "ARCH-LOADER import(\"./lifecycle\")": "^import(\"./review\")"
   },
   "domains/work-items/src/import/dialog.tsx": {
     "ARCH-DEEP import \"@aster/i18n/record-files\"": "^import \"@aster/i18n/work-items\""
@@ -1181,7 +1183,7 @@
     "ARCH-HEAVY import \"@aster/grid\"": "^import \"@aster/grid/src\""
   },
   "apps/web/src/archive.tsx": {
-    "ARCH-LOADER import(\"./list\")": "^import(\"./record\")"
+    "ARCH-LOADER import(\"./archive-selection\")": "^import(\"./list\")"
   },
   "domains/work-items/src/bulk/jobs/watch.tsx": {
     "ARCH-LOADER import(\"./dialog\")": "^import(\"./refused\")"

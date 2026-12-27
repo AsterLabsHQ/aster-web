@@ -7,7 +7,9 @@ import type { PlaceAt } from './addresses'
 import { openArchive } from './server/archive'
 import { useFrame } from './surroundings'
 
-const Actions = part(async () => (await import('./list')).ArchiveSelection)
+const Actions = part(
+  async () => (await import('./archive-selection')).ArchiveSelection,
+)
 
 export function ArchiveRoute({
   place: { spaceId, projectId },

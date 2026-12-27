@@ -19,12 +19,11 @@ import type {
 import {
   applyPatch,
   describeRow,
-  fieldPrefix,
   rowStatus,
   statusOptions,
-  task,
   type RecordItem,
 } from '../record/definition'
+import { fieldPrefix, task } from '../record/names'
 import { useItemEdits } from './use-item-edits'
 import { useRefusals } from '../record/use-record'
 import type { ListRules } from '../view-props'
