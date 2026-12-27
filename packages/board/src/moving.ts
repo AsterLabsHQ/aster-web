@@ -282,8 +282,8 @@ export function projectBoard(
     // A multi-valued field can already contain its destination, or keep
     // other values after this one was cleared.
     if (
-      origin.columnId !== list.columnId &&
-      board.moving?.addsCard?.(id, list.columnId, origin.columnId) === false
+      !sameList(origin, list) &&
+      board.moving?.addsCard?.(id, list, listOf(origin)) === false
     )
       continue
     const target = listKey(list)

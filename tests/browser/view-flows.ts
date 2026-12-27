@@ -339,6 +339,58 @@ async function looks(page: Page) {
     .toEqual({ property: 'assignee' })
 }
 
+async function divides(page: Page) {
+  const { state, edits } = await serveViews(page)
+  await open(page)
+  await page.getByRole('tab', { name: 'Board', exact: true }).click()
+  const board = page.getByRole('group', { name: 'Work item board' })
+  async function setting(role: 'menuitem' | 'menuitemradio', name: string) {
+    await button(page, 'Board settings').click()
+    await page.getByRole(role, { name }).click()
+  }
+  await setting('menuitemradio', 'Area')
+  // The server counts every cell with one question.
+  await expect(board.getByRole('group', { name: 'Web 40' })).toBeVisible()
+  await expect(board.getByRole('group', { name: 'App 40' })).toBeVisible()
+  expect(state.groupings.at(-1)).toMatchObject({
+    query: { viewId: 'doing' },
+    groupBy: { property: 'status' },
+    swimlaneBy: { fieldId: 'area' },
+  })
+  await setting('menuitem', 'Work in progress limits')
+  const dialog = page.getByRole('dialog', { name: 'Work in progress limits' })
+  const limit = dialog.getByRole('textbox', { name: 'In progress' })
+  await limit.fill('0')
+  await button(dialog, 'Done').click()
+  await expect(limit).toHaveAccessibleDescription(
+    'Enter a whole number above zero.',
+  )
+  await limit.fill('60')
+  await button(dialog, 'Done').click()
+  await expect(dialog).toBeHidden()
+  await expect(board.getByText('80 items, 20 over the limit')).toBeAttached()
+  await confirmSave(page)
+  await expect(dirty(page)).toBeHidden()
+  expect(edits[0]).toMatchObject({
+    mode: 'board',
+    replaceCriteria: true,
+    board: {
+      swimlaneBy: { fieldId: 'area' },
+      columnLimits: [{ statusId: 'doing', limit: 60 }],
+    },
+  })
+  await page.reload()
+  await expect(board.getByRole('group', { name: 'Web 40' })).toBeVisible({
+    timeout: 20_000,
+  })
+  await setting('menuitemradio', 'None')
+  await confirmSave(page)
+  await expect(dirty(page)).toBeHidden()
+  expect(edits[1]?.board).toEqual({
+    columnLimits: [{ statusId: 'doing', limit: 60 }],
+  })
+}
+
 export const viewFlows = [
   ['a saved view opens, resets and replaces its criteria', 'admin', edits],
   ['a list becomes a personal or shared view', 'admin', creates],
@@ -357,4 +409,5 @@ export const viewFlows = [
   ['a viewer can read a saved or fixed list', 'viewer', reads],
   ['a saved view remembers its layout', 'admin', layout],
   ['a saved view keeps its scale, color and group', 'admin', looks],
+  ['a saved board keeps its lanes and limits', 'admin', divides],
 ] as const

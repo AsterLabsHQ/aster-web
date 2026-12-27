@@ -10,6 +10,8 @@ import {
   type ViewBarProps,
 } from '@aster/ui'
 import { useState } from 'react'
+import { BoardMenu } from './board-menu'
+import { laneFields } from './question'
 import { createPart } from '../part'
 import { PartLoader } from '../part-loader'
 import { usePickerLabels } from '../picker-labels'
@@ -23,6 +25,7 @@ import {
   canSaveView,
   changedView,
   editView,
+  hasStatusColumns,
   openView,
   viewQuestion,
   type ViewState,
@@ -189,6 +192,7 @@ export function useViewTools(
       (next === 'rename' ||
         next === 'delete' ||
         next === 'quick' ||
+        next === 'limits' ||
         next === 'save')
     )
       setEdit({ base: current, draft })
@@ -331,6 +335,18 @@ export function useViewTools(
     dialog: panel !== 'menu' && editing,
     trailing: (
       <>
+        {hasStatusColumns(draft) && (
+          <BoardMenu
+            fields={laneFields(type, t('gridOwner'))}
+            lane={draft.lane}
+            onLaneChange={(lane) => {
+              change({ ...draft, lane })
+            }}
+            onLimits={() => {
+              show('limits')
+            }}
+          />
+        )}
         {draft.foreign && (
           <FilterChip
             text={t('savedElsewhere')}

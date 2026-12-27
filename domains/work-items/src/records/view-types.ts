@@ -2,6 +2,7 @@ import type { CancellationSignal } from '@aster/platform'
 import type {
   RecordFilter,
   RecordGroupBy,
+  RecordLaneBy,
   RecordQuestion,
   RecordSort,
 } from '../record/api'
@@ -34,10 +35,20 @@ export type ViewSchedule = {
   readonly colorBy?: RecordGroupBy
 }
 
+// Only for a board with columns by status.
+export type ViewBoard = {
+  readonly swimlaneBy?: RecordLaneBy
+  readonly columnLimits?: readonly {
+    readonly statusId: string
+    readonly limit: number
+  }[]
+}
+
 type ViewFields = Pick<RecordQuestion, 'formulaSort'> & {
   readonly name: string
   readonly visibility: 'private' | 'shared'
   readonly schedule?: ViewSchedule
+  readonly board?: ViewBoard
   readonly search?: string
   readonly statusId?: string
   readonly assigneeId?: string

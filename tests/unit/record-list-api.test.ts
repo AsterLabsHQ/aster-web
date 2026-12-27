@@ -358,7 +358,7 @@ it('counts the same visible set once without a projection, paging or extra reque
     sorts: [{ property: 'manual' as const, direction: 'asc' as const }],
   }
   const groupBy = { fieldId: 'tags' }
-  expect(await list.group(saved, groupBy, signal)).toStrictEqual(answer)
+  expect(await list.group(saved, { groupBy }, signal)).toStrictEqual(answer)
   expect(sent).toStrictEqual([
     {
       path: base + ':group',
@@ -387,7 +387,11 @@ it('requires complete, unique group counts and a pinned status identity', async 
   }
   const grouped = { configRevision, total: 2, unreadable: 0, groups: [status] }
   const readStatus = (value: object) =>
-    serve([value]).list.group(question, { property: 'status' }, signal)
+    serve([value]).list.group(
+      question,
+      { groupBy: { property: 'status' } },
+      signal,
+    )
   expect(await readStatus(grouped)).toEqual(grouped)
   const newHue = {
     ...grouped,
@@ -417,7 +421,7 @@ it('requires complete, unique group counts and a pinned status identity', async 
     await expect(readStatus({ ...grouped, ...wrong })).rejects.toThrow()
   const { list, sent } = serve([])
   await expect(
-    list.group(question, { fieldId: 'invalid/field' }, signal),
+    list.group(question, { groupBy: { fieldId: 'invalid/field' } }, signal),
   ).rejects.toThrow('TRANSPORT_BODY')
   expect(sent).toHaveLength(0)
 })
@@ -559,4 +563,60 @@ it('binds form answers, archive consent and placement to the same confirmed batc
     ),
   ).toBe('invalid')
   expect(sent).toHaveLength(3)
+})
+
+it('takes lanes only when their cells add up', async () => {
+  const status = (key: string, count: number) => ({
+    key,
+    count,
+    statusName: key,
+    statusCategory: 'todo',
+  })
+  // One item has two people, and the person of another one is hidden.
+  const answer = {
+    configRevision,
+    total: 4,
+    unreadable: 1,
+    groups: [status('open', 3), status('doing', 1)],
+    swimlanes: [
+      { key: 'liam', count: 2 },
+      { key: 'maya', count: 1 },
+      { count: 1 },
+    ],
+    cells: [
+      { statusId: 'open', laneKey: 'liam', count: 1 },
+      { statusId: 'open', laneKey: 'maya', count: 1 },
+      { statusId: 'open', count: 1 },
+      { statusId: 'doing', laneKey: 'liam', count: 1 },
+    ],
+  }
+  const grouping = {
+    groupBy: { property: 'status' as const },
+    swimlaneBy: { property: 'assignee' as const },
+  }
+  const read = (value: object) => serve([value])
+  const { list, sent } = read(answer)
+  expect(await list.group(question, grouping, signal)).toEqual(answer)
+  expect(sent[0]?.body).toMatchObject(grouping)
+  const [first, ...others] = answer.cells
+  for (const wrong of [
+    { swimlanes: undefined },
+    { cells: undefined },
+    { cells: others },
+    { cells: [...answer.cells, first] },
+    { cells: [{ ...first, laneKey: 'noor' }, ...others] },
+    { cells: [{ ...first, statusId: 'closed' }, ...others] },
+    { swimlanes: answer.swimlanes.toReversed() },
+    { unreadable: 0, total: 5 },
+  ])
+    await expect(
+      read({ ...answer, ...wrong }).list.group(question, grouping, signal),
+    ).rejects.toThrow()
+  await expect(
+    read(answer).list.group(
+      question,
+      { ...grouping, groupBy: { property: 'type' } },
+      signal,
+    ),
+  ).rejects.toThrow('TRANSPORT_BODY')
 })

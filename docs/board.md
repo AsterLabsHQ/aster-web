@@ -200,7 +200,7 @@ readonly moving?: {
 
 ## B3: swimlanes
 
-The second level of grouping gives the lanes, such as one lane per person. A lane holds the same columns as the board. Where a lane meets a column there is a **cell**. A third level of grouping has no meaning on a board and is ignored.
+A second field gives the lanes, such as one lane per person. The list of a project chooses it in its [board settings](work-items.md). In the stories it is the second level of grouping. A lane holds the same columns as the board. Where a lane meets a column there is a **cell**. A third level of grouping has no meaning on a board and is ignored.
 
 ### Interface
 

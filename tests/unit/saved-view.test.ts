@@ -783,3 +783,57 @@ test('unrepresented orders stay on the server and do not allow manual ranking', 
     })
   }
 })
+
+test('lanes and limits belong to a board by status', () => {
+  const steps: RecordType = {
+    ...type,
+    workflow: {
+      statuses: [{ id: 'open', name: 'Open', category: 'todo' }],
+      transitions: [],
+    },
+  }
+  const limits = [{ statusId: 'open', limit: 3 }]
+  const draft: ViewState = {
+    ...openView(steps),
+    look: 'board',
+    lane: 'field/priority',
+    limits,
+  }
+  const saved = savedDraft(draft, steps)
+  const board = {
+    swimlaneBy: { fieldId: 'priority' },
+    columnLimits: limits,
+  }
+  expect(saved.board).toEqual(board)
+  expect(openView(steps, saved)).toEqual(draft)
+  expect(changedView(steps, saved, draft)).toBe(false)
+  // Everything taken away has to be said. A missing board keeps what is there.
+  const plain = { ...draft, lane: undefined, limits: [] }
+  expect(editView(steps, saved, plain, 'Board')).toMatchObject({
+    board: {},
+    replaceCriteria: true,
+  })
+  const reader = { ...saved, canReplaceCriteria: false }
+  expect(canSaveView(steps, reader, plain)).toBe(false)
+  expect(canSaveView(steps, reader, { ...draft, look: 'table' })).toBe(false)
+  expect(editView(steps, reader, draft, 'Renamed')?.board).toEqual(board)
+  // Other columns have neither.
+  const byPriority = {
+    ...draft,
+    query: { ...draft.query, group: ['field/priority'] },
+  }
+  for (const other of [byPriority, { ...draft, look: 'table' as const }])
+    expect(editView(steps, saved, other, 'Board')).not.toHaveProperty('board')
+  // An old view keeps only what still exists.
+  const stale: SavedView = {
+    ...saved,
+    stale: true,
+    board: {
+      swimlaneBy: { fieldId: 'gone' },
+      columnLimits: [...limits, { statusId: 'gone', limit: 1 }],
+    },
+  }
+  expect(
+    editView(steps, stale, openView(steps, stale), 'Cleaned')?.board,
+  ).toEqual({ columnLimits: limits })
+})

@@ -14,12 +14,21 @@ import {
 import { useState } from 'react'
 import { canCopyView, editView, newView, openView, quickFilter } from './view'
 import type { RecordType } from '../record/api'
+import { LimitsEditor } from './limits-editor'
 import type { ViewCommand } from './use-views'
 import type { ViewState } from './view'
 import type { NewView, SavedView, ViewQuickFilter } from './view-types'
 
 type Panel =
-  'menu' | 'new' | 'saveAs' | 'copy' | 'rename' | 'save' | 'delete' | 'quick'
+  | 'menu'
+  | 'new'
+  | 'saveAs'
+  | 'copy'
+  | 'rename'
+  | 'save'
+  | 'delete'
+  | 'quick'
+  | 'limits'
 export type ViewEditorContext = {
   readonly panel: Panel
   readonly type: RecordType
@@ -349,6 +358,17 @@ export default function ViewEditor({ context }: Props) {
   if (panel === 'menu' && saved)
     return <Actions context={context} saved={saved} />
   if (panel === 'quick') return <QuickEditor context={context} />
+  if (panel === 'limits')
+    return (
+      <LimitsEditor
+        type={context.type}
+        draft={context.draft}
+        onChange={context.onChange}
+        onClose={() => {
+          context.onPanel(undefined)
+        }}
+      />
+    )
   if ((panel === 'save' || panel === 'delete') && saved)
     return <Confirm context={context} saved={saved} />
   return <Naming context={context} />

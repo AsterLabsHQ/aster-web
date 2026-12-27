@@ -8,6 +8,7 @@ import { selectedRows, selectionSize } from './selection'
 import { useRecordWindows, windowSize } from './use-windows'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type {
+  RecordChange,
   RecordEdit,
   RecordMember,
   RecordPlacement,
@@ -103,6 +104,8 @@ export function useRecordList({
   calendar,
   calendarFields,
   field,
+  lane,
+  limits,
   board,
   members,
   schema,
@@ -110,6 +113,8 @@ export function useRecordList({
 }: {
   api: Pick<RecordsApi, 'change' | 'readStep'> & RecordListApi
   field: string | undefined
+  lane: string | undefined
+  limits: ReadonlyMap<string, number>
   board: boolean
   sorted: boolean
   schema: WorkItemSchema
@@ -147,6 +152,7 @@ export function useRecordList({
     question: daysQuestion ?? question,
     revision,
     field,
+    lane,
     board,
     schema,
     members,
@@ -204,13 +210,28 @@ export function useRecordList({
             step?.status !== patch.status)
         )
           return t('itemsNoStep', { title: row.title })
-        return {
-          recordId: id,
-          revision: row.revision,
-          change: step ?? { status: patch.status },
-        }
+        // The lane of the card changes with its status.
+        const { status, ...others } = patch
+        const rest = others.values ? valuesOf(row, others, batch) : {}
+        return typeof rest === 'string'
+          ? rest
+          : {
+              recordId: id,
+              revision: row.revision,
+              change: { ...rest, ...(step ?? { status }) },
+            }
       }
     }
+    const change = valuesOf(row, patch, batch)
+    return typeof change === 'string'
+      ? change
+      : { recordId: id, revision: row.revision, change }
+  }
+  function valuesOf(
+    row: RecordRow,
+    patch: WorkItemChange['patch'],
+    batch: boolean,
+  ): RecordChange | string {
     const refusal = denied(row, patch, batch)
     if (readOnly || refusal === 'forbidden') return refusalText('forbidden')
     if (refusal === 'step') return t('itemsNoStep', { title: row.title })
@@ -220,8 +241,7 @@ export function useRecordList({
       patch,
     )
     if (change === 'moved') return t('stepMoved')
-    if (!change) return t('itemsBothDates')
-    return { recordId: id, revision: row.revision, change }
+    return change ?? t('itemsBothDates')
   }
   // Both acceptance and refusal can change a row's place, values, workflow and rights.
   async function reread(ids: readonly string[]) {
@@ -364,6 +384,8 @@ export function useRecordList({
     list,
     schema,
     field: field ?? 'status',
+    lane,
+    limits,
     projectId,
     readOnly,
     sorted,

@@ -152,7 +152,7 @@ function heldBy(
 
 function groupsOf(
   rows: readonly Row[],
-  by: Api['RecordGroupInput']['groupBy'],
+  by: { property?: string; fieldId?: string },
 ) {
   const choices = recordForm.fields.find(({ id }) => id === by.fieldId)?.options
   const found = new Map<string | undefined, Row[]>()
@@ -420,6 +420,20 @@ export async function serveList(page: Page, role = 'editor') {
         total: rows.length,
         unreadable: 0,
         groups: groupsOf(rows, input.groupBy),
+        ...(input.swimlaneBy && {
+          swimlanes: groupsOf(rows, input.swimlaneBy),
+          cells: groupsOf(rows, input.groupBy).flatMap(
+            ({ key: statusId = '' }) =>
+              groupsOf(
+                rows.filter((row) => row.status === statusId),
+                input.swimlaneBy ?? {},
+              ).map(({ key, count }) => ({
+                statusId,
+                ...(key !== undefined && { laneKey: key }),
+                count,
+              })),
+          ),
+        }),
       } satisfies Api['RecordGroupResult'],
     })
   })
