@@ -266,10 +266,6 @@ const closedProps = new Map([
     },
   ],
   [
-    'domains/work-items/src/views/chart-toolbar.tsx',
-    { 'MenuRadioItem.value': ['type', 'status'] },
-  ],
-  [
     'packages/ui/src/bulk-bar.tsx',
     { 'MenuParts.side': ['top'], 'MenuParts.align': ['end'] },
   ],

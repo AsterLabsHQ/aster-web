@@ -8,7 +8,8 @@ export type CalendarItem = {
   readonly type: WorkItemType
   readonly start: CalendarDate
   readonly end: CalendarDate
-  readonly status?:
+  // What its color stands for, such as a status.
+  readonly color?:
     { readonly label: string; readonly hue: OptionHue } | undefined
   // This member may move it.
   readonly editable: boolean

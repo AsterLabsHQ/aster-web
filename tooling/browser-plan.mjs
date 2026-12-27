@@ -80,6 +80,7 @@ const shell = [
   'a module opens its default and can leave a missing view',
   'a viewer can read a saved or fixed list',
   'a saved view remembers its layout',
+  'a saved view keeps its scale, color and group',
   'creating a space opens it and lists it in the switcher',
   'creating a project chooses a template and retries with the same key',
   'an administrator changes and removes members',

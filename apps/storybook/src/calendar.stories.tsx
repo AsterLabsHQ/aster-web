@@ -76,7 +76,7 @@ function useItems(locked: boolean) {
       id,
       title: titles.at(index % titles.length) ?? id,
       type,
-      status: statuses.at(status),
+      color: statuses.at(status),
       start,
       end: addDays(start, days - 1),
       editable: !locked && index !== 3,

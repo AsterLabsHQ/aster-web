@@ -826,18 +826,24 @@ async function charting(page: Page, book: string) {
     .toBeGreaterThan(width / 7 - 2)
 
   // The look stays while the view changes.
-  await button(page, 'Display').click()
-  await page.getByRole('menuitemradio', { name: 'Color first' }).click()
+  await button(page, 'Color').click()
+  await page.getByRole('menuitemradio', { name: 'Priority' }).click()
   await button(page, 'Zoom out').click()
   await expect(zoom).toHaveAttribute('aria-valuetext', 'Week')
   await tab(page, 'Table').click()
   await tab(page, 'Gantt').click()
   await expect(zoom).toHaveAttribute('aria-valuetext', 'Week')
-  await button(page, 'Display').click()
+  await button(page, 'Color: Priority').click()
   await expect(
-    page.getByRole('menuitemradio', { name: 'Color first' }),
+    page.getByRole('menuitemradio', { name: 'Priority' }),
   ).toBeChecked()
   await page.keyboard.press('Escape')
+  // The color never stands alone.
+  await bar.hover()
+  const card = page.getByRole('dialog').filter({ hasText: 'Estimate' })
+  await expect(card.getByText('Priority', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
   await button(page, 'Show all dates').click()
   await expect(button(page, 'Dates All dates')).toBeFocused()
 

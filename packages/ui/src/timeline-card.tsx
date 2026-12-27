@@ -42,6 +42,10 @@ export type TimelineItemCardPayload = {
   readonly nodeFieldLabel?: string | undefined
   readonly nodeLabel?: string | undefined
   readonly nodeHue?: OptionHue | undefined
+  // What the fill of the bar stands for, unless it is the node.
+  readonly colorFieldLabel?: string | undefined
+  readonly colorLabel?: string | undefined
+  readonly colorHue?: OptionHue | undefined
   readonly countFieldLabel?: string | undefined
   readonly countValue?: string | undefined
   readonly filterFieldLabel?: string | undefined

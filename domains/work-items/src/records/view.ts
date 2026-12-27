@@ -1,11 +1,16 @@
 import type { ViewQuery } from '@aster/view-query'
-import type { RecordFilter, RecordQuestion, RecordType } from '../record/api'
-import { fieldPrefix } from '../record/definition'
-import type { WorkItemView } from '../types'
+import type {
+  RecordFilter,
+  RecordGroupBy,
+  RecordQuestion,
+  RecordType,
+} from '../record/api'
+import type { WorkItemDisplay, WorkItemView } from '../types'
 import { firstLook, isCalendar, layoutOf } from '../view-looks'
 import {
   criteriaOf,
   groupBy,
+  groupedField,
   intersection,
   toQuestion,
   withManualOrder,
@@ -23,6 +28,7 @@ import type {
 export type ViewState = {
   readonly query: ViewQuery
   readonly look: WorkItemView
+  readonly display: WorkItemDisplay
   readonly calendar: ViewSchedule['calendar']
   readonly quickFilters: readonly ViewQuickFilter[]
   readonly foreign: boolean
@@ -63,29 +69,47 @@ function calendarOf(type: RecordType, saved: SavedView | undefined) {
     : undefined
 }
 
+// Fields that are gone, and those that this type never had, have no place in the toolbar.
+function shownField(type: RecordType, by: RecordGroupBy | undefined) {
+  const id = by && groupedField(by)
+  return id !== undefined && groupBy(type, id) ? id : undefined
+}
+
 function storedGroup(type: RecordType, saved?: SavedView) {
-  if (saved?.mode !== 'board' || saved.groupFieldId === undefined) return []
-  const id = fieldPrefix + saved.groupFieldId
-  return saved.stale === true && !groupBy(type, id) ? [] : [id]
+  const former =
+    saved?.mode === 'board' && saved.groupFieldId !== undefined
+      ? { fieldId: saved.groupFieldId }
+      : undefined
+  const id = shownField(type, saved?.groupBy ?? former)
+  return id === undefined ? [] : [id]
 }
 
-// Grouping queries can name many more fields than the board setting can store.
-function groupSetting(type: RecordType, { look, query }: ViewState) {
-  const [field] = query.group
-  if (field === undefined) return {}
-  if (look !== 'board' || query.group.length > 1) return
-  const key = groupBy(type, field)
-  if (!key) return
-  if ('property' in key) return key.property === 'status' ? {} : undefined
-  if (
-    type.fields.some(({ id, kind }) => id === key.fieldId && kind === 'select')
+function settingOf(type: RecordType, id: string | undefined) {
+  return id === undefined ? undefined : groupBy(type, id)
+}
+
+// The scales that a view can keep.
+function zoomOf({ scale }: WorkItemDisplay): ViewSchedule['zoom'] {
+  switch (scale) {
+    case 'two-months':
+    case 'half-year':
+      return undefined
+    case 'day':
+    case 'week':
+    case 'month':
+    case 'quarter':
+    case 'year':
+    case undefined:
+      return scale
+  }
+}
+
+export function canSaveScale({ look, display }: ViewState) {
+  return (
+    look === 'board' ||
+    display.scale === undefined ||
+    zoomOf(display) !== undefined
   )
-    return { groupFieldId: key.fieldId }
-  return
-}
-
-export function canSaveGrouping(type: RecordType, draft: ViewState) {
-  return groupSetting(type, draft) !== undefined
 }
 
 export function openView(type: RecordType, saved?: SavedView): ViewState {
@@ -114,14 +138,28 @@ export function openView(type: RecordType, saved?: SavedView): ViewState {
         : saved?.stale === true && !hasDates
           ? firstLook
           : layout,
+    display: {
+      scale: saved?.schedule?.zoom,
+      color: shownField(type, saved?.schedule?.colorBy),
+    },
     calendar,
     quickFilters: saved?.quickFilters ?? [],
     foreign: filter === undefined,
   }
 }
 
+// A board without a field stands by status.
+function groupOf({ look, query: { group } }: ViewState) {
+  const [field] = group
+  return look === 'board' && field === 'status' ? undefined : field
+}
+
 // Compare the server meanings. Panel row IDs and equivalent decimal spellings don't count.
-function changes(type: RecordType, saved: SavedView, draft: ViewState) {
+function changes(
+  type: RecordType,
+  saved: SavedView | undefined,
+  draft: ViewState,
+) {
   const initial = openView(type, saved)
   const before = criteriaOf(type, initial.query)
   const after = criteriaOf(type, draft.query)
@@ -132,12 +170,21 @@ function changes(type: RecordType, saved: SavedView, draft: ViewState) {
   const sort = JSON.stringify(before.sorts) !== JSON.stringify(after.sorts)
   const quick =
     JSON.stringify(initial.quickFilters) !== JSON.stringify(draft.quickFilters)
+  const board = draft.look === 'board'
+  const group =
+    initial.query.group[0] !== draft.query.group[0] &&
+    groupOf(initial) !== groupOf(draft)
+  const zoom = zoomOf(draft.display)
+  const scale = !board && zoom !== undefined && zoom !== initial.display.scale
+  const color = !board && initial.display.color !== draft.display.color
   const layout =
     initial.look !== draft.look ||
-    JSON.stringify(initial.query.group) !== JSON.stringify(draft.query.group) ||
-    (draft.look !== 'board' &&
+    (!board &&
       JSON.stringify(initial.calendar) !== JSON.stringify(draft.calendar))
   return {
+    group,
+    scale,
+    color,
     filter,
     search,
     sort,
@@ -152,8 +199,7 @@ export function changedView(
   saved: SavedView,
   draft: ViewState,
 ) {
-  const { criteria, quick, layout } = changes(type, saved, draft)
-  return criteria || quick || layout
+  return Object.values(changes(type, saved, draft)).some(Boolean)
 }
 
 export function canEditQuickFilters(saved: SavedView) {
@@ -164,13 +210,26 @@ export function canCopyView(saved: SavedView, draft: ViewState) {
   return saved.scope !== 'fixed' && !(protectedCriteria(saved) && draft.foreign)
 }
 
+// Without a replacement the server keeps what an edit leaves out, and refuses another
+// grouping, a first schedule and the end of one.
+function replaces(type: RecordType, saved: SavedView, draft: ViewState) {
+  const { criteria, group, color } = changes(type, saved, draft)
+  const { schedule } = settings(type, saved, draft, '', saved.visibility)
+  return (
+    criteria ||
+    group ||
+    (schedule === undefined) !== (saved.schedule === undefined) ||
+    (color && schedule?.colorBy === undefined)
+  )
+}
+
 export function canSaveView(
   type: RecordType,
   saved: SavedView,
   draft: ViewState,
 ) {
-  if (!canEditQuickFilters(saved) || !canSaveGrouping(type, draft)) return false
-  if (!changes(type, saved, draft).criteria) return true
+  if (!canEditQuickFilters(saved)) return false
+  if (!replaces(type, saved, draft)) return true
   return saved.canReplaceCriteria && canCopyView(saved, draft)
 }
 
@@ -277,12 +336,16 @@ function settings(
   draft: ViewState,
   name: string,
   visibility: NewView['visibility'],
-): NewView | undefined {
+): NewView {
   const layout = layoutOf(draft.look)
-  const group = groupSetting(type, draft)
-  if (!group) return
-  const { calendar: _, ...rest } = saved?.schedule ?? {}
+  const change = changes(type, saved, draft)
+  const [field] = draft.query.group
+  const groupBy = settingOf(type, field)
+  const { calendar: _, zoom, colorBy, ...rest } = saved?.schedule ?? {}
   const calendar = draft.calendar
+  // What nobody changed goes back as it came, also when this page cannot show it.
+  const scale = change.scale ? zoomOf(draft.display) : zoom
+  const color = change.color ? settingOf(type, draft.display.color) : colorBy
   return {
     name: name.trim(),
     visibility,
@@ -291,20 +354,26 @@ function settings(
     ...(layout !== undefined &&
       (layout !== firstLook ||
         saved?.schedule !== undefined ||
-        calendar !== undefined) && {
+        calendar !== undefined ||
+        scale !== undefined ||
+        color !== undefined) && {
         schedule: {
           ...rest,
           layout,
           ...(calendar && { calendar }),
+          ...(scale && { zoom: scale }),
+          ...(color && { colorBy: color }),
         },
       }),
     ...(saved?.columns !== undefined && { columns: saved.columns }),
-    ...group,
-    ...(layout !== undefined &&
-      saved?.mode === 'list' &&
-      saved.groupFieldId !== undefined && {
-        groupFieldId: saved.groupFieldId,
-      }),
+    ...(change.group || !saved
+      ? groupBy && { groupBy }
+      : {
+          ...(saved.groupBy && { groupBy: saved.groupBy }),
+          ...(saved.groupFieldId !== undefined && {
+            groupFieldId: saved.groupFieldId,
+          }),
+        }),
     ...((draft.quickFilters.length > 0 ||
       saved?.quickFilters !== undefined) && {
       quickFilters: draft.quickFilters,
@@ -351,6 +420,8 @@ function criteria(
 function clean(type: RecordType, fields: NewView): NewView {
   const present = (id: string) => type.fields.some((field) => field.id === id)
   const column = (id: string) => id.startsWith('__') || present(id)
+  const kept = (by: RecordGroupBy | undefined) =>
+    by && (!('fieldId' in by) || present(by.fieldId)) ? by : undefined
   function remaining(node: RecordFilter): RecordFilter[] {
     if ('operator' in node)
       return 'fieldId' in node && !present(node.fieldId) ? [] : [node]
@@ -360,6 +431,7 @@ function clean(type: RecordType, fields: NewView): NewView {
   }
   const {
     groupFieldId,
+    groupBy,
     filter,
     formulaSort,
     fieldSorts,
@@ -368,7 +440,10 @@ function clean(type: RecordType, fields: NewView): NewView {
     schedule,
     ...rest
   } = fields
-  const [kept] = filter ? remaining(filter) : []
+  const [left] = filter ? remaining(filter) : []
+  const { colorBy, ...shown } = schedule ?? {}
+  const group = kept(groupBy)
+  const color = kept(colorBy)
   const sorts = fieldSorts?.filter(
     (key) => !('fieldId' in key) || present(key.fieldId),
   )
@@ -377,13 +452,15 @@ function clean(type: RecordType, fields: NewView): NewView {
     ...(columns && { columns: columns.filter(column) }),
     ...(schedule && {
       schedule: {
-        ...schedule,
+        ...shown,
+        ...(color && { colorBy: color }),
         ...(schedule.columns && { columns: schedule.columns.filter(column) }),
       },
     }),
     ...(groupFieldId !== undefined &&
       present(groupFieldId) && { groupFieldId }),
-    ...(kept && { filter: kept }),
+    ...(group && { groupBy: group }),
+    ...(left && { filter: left }),
     ...(formulaSort && present(formulaSort.fieldId)
       ? { formulaSort }
       : { fieldSorts: withManualOrder(sorts ?? []) }),
@@ -404,7 +481,6 @@ export function newView(
 ): NewView | undefined {
   if (saved && !canCopyView(saved, draft)) return
   const fields = settings(type, saved, draft, name, visibility)
-  if (!fields) return
   const copy = { ...fields, ...criteria(type, saved, draft) }
   return saved?.stale === true ? clean(type, copy) : copy
 }
@@ -417,10 +493,9 @@ export function editView(
 ): ViewEdit | undefined {
   if (!canSaveView(type, saved, draft)) return
   const fields = settings(type, saved, draft, name, saved.visibility)
-  if (!fields) return
   const change = changes(type, saved, draft)
   const replace =
-    change.criteria ||
+    replaces(type, saved, draft) ||
     (saved.canReplaceCriteria &&
       canCopyView(saved, draft) &&
       (change.quick || saved.stale === true))

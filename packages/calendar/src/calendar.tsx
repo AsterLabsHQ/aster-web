@@ -160,7 +160,7 @@ export function Calendar({
     const { item, fromBefore, goesOn } = bar
     const place = placeOf(bar)
     if (!place) return null
-    const { start, end, status } = item
+    const { start, end, color } = item
     const name = labels.join(item.title, labels.dates(start, end))
     return (
       <CalendarBar
@@ -176,9 +176,9 @@ export function Calendar({
           onReschedule !== undefined && item.editable && item.pending !== true
         }
         title={item.title}
-        name={status ? labels.join(name, status.label) : name}
+        name={color ? labels.join(name, color.label) : name}
         type={item.type}
-        status={status?.hue}
+        color={color?.hue}
         onPress={() => {
           setDrag(undefined)
           onOpen(item.id)
@@ -280,11 +280,11 @@ export function Calendar({
         items={(date) =>
           items
             .filter((item) => onDay(item, date))
-            .map(({ id, title, type, start, end, status }) => ({
+            .map(({ id, title, type, start, end, color }) => ({
               id,
               title,
               type,
-              status,
+              color,
               dates: labels.dates(start, end),
             }))
         }

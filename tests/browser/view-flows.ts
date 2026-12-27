@@ -41,6 +41,11 @@ async function confirmSave(page: Page) {
   await button(confirmation, 'Save').click()
   await expect(confirmation).toBeHidden()
 }
+async function groupBy(page: Page, field: string) {
+  await button(page, 'Group').click()
+  await page.getByRole('option', { name: field, exact: true }).click()
+  await page.keyboard.press('Escape')
+}
 async function edits(page: Page) {
   const { state, edits, initial, reads } = await serveViews(page)
   await open(page)
@@ -88,6 +93,12 @@ async function creates(page: Page) {
   const { creates } = await serveViews(page)
   await open(page, modulePath)
   await button(table(page), 'Title').click()
+  // Closing the dialog keeps what the person set up.
+  await button(page, 'Save as view').click()
+  await button(page.getByRole('dialog'), 'Cancel').click()
+  await expect(
+    table(page).getByRole('columnheader', { name: 'Title' }),
+  ).toHaveAttribute('aria-sort', 'ascending')
   await button(page, 'Save as view').click()
   await nameView(page, 'To read', false)
   await expect(page).toHaveURL(project + '/v/new-1')
@@ -291,6 +302,42 @@ async function layout(page: Page) {
   await page.reload()
   await expect(selected(page, 'Table')).toBeVisible()
 }
+async function looks(page: Page) {
+  const { state, edits } = await serveViews(page)
+  await page.goto(project + '/v/tasks')
+  await expect(selected(page, 'Gantt')).toBeVisible({ timeout: 20_000 })
+  const scale = page.getByRole('slider', { name: 'Time scale' })
+  await expect(scale).toHaveAttribute('aria-valuetext', 'Day')
+  await button(page, 'Zoom out').click()
+  await button(page, 'Color').click()
+  await page.getByRole('menuitemradio', { name: 'Status' }).click()
+  await confirmSave(page)
+  await expect(dirty(page)).toBeHidden()
+  expect(edits[0]?.schedule).toMatchObject({
+    layout: 'gantt',
+    zoom: 'week',
+    colorBy: { property: 'status' },
+  })
+  expect(edits[0]?.replaceCriteria).toBeUndefined()
+  await page.reload()
+  await expect(scale).toHaveAttribute('aria-valuetext', 'Week')
+  await expect(button(page, 'Color: Status')).toBeVisible()
+  // A group is part of what the view asks the server for.
+  await page.getByRole('tab', { name: 'Table' }).click()
+  await groupBy(page, 'Assignee')
+  await confirmSave(page)
+  await expect(dirty(page)).toBeHidden()
+  expect(edits[1]).toMatchObject({
+    replaceCriteria: true,
+    groupBy: { property: 'assignee' },
+    schedule: { layout: 'table', zoom: 'week' },
+  })
+  await page.reload()
+  await expect(button(page, 'Group 1 level')).toBeVisible()
+  await expect
+    .poll(() => state.groupings.at(-1)?.groupBy)
+    .toEqual({ property: 'assignee' })
+}
 
 export const viewFlows = [
   ['a saved view opens, resets and replaces its criteria', 'admin', edits],
@@ -309,4 +356,5 @@ export const viewFlows = [
   ],
   ['a viewer can read a saved or fixed list', 'viewer', reads],
   ['a saved view remembers its layout', 'admin', layout],
+  ['a saved view keeps its scale, color and group', 'admin', looks],
 ] as const

@@ -23,7 +23,10 @@ const draft = {
     columns: [],
     showTasks: true,
     nodeFilter: { statuses: ['active'], scheduled: true },
+    zoom: 'quarter',
+    colorBy: { fieldId: 'area' },
   },
+  groupBy: { property: 'assignee' },
   filter: {
     all: [
       { property: 'status', operator: 'any_of', value: ['doing'] },
@@ -122,6 +125,10 @@ it('keeps capability bits, saved criteria and closed schedule objects strict', a
     { schedule: { columns: ['title', 'title'] } },
     { schedule: { levels: [{ level: 2, columns: [] }] } },
     { schedule: { nodeFilter: { statuses: ['unknown'] } } },
+    { schedule: { zoom: 'half-year' } },
+    { schedule: { colorBy: { property: 'priority' } } },
+    { groupBy: { fieldId: 'area', property: 'status' } },
+    { groupFieldId: 'area' },
     { quickFilters: [{ ...draft.quickFilters[0], name: '' }] },
     { quickFilters: [{ ...draft.quickFilters[0], name: 'x'.repeat(61) }] },
     {
@@ -201,6 +208,8 @@ it('refuses invalid criteria, output-only properties and malformed preconditions
     { filter: { operator: 'lt' } },
     { name: '' },
     { schedule: { layout: 'other' } },
+    { schedule: { zoom: 'hour' } },
+    { groupFieldId: 'area' },
     { fieldSorts: [] },
     {
       quickFilters: Array.from({ length: 11 }, (_, index) => ({
@@ -266,14 +275,14 @@ it('passes only valid default view ids through the module projection', async () 
 })
 
 it('writes boards with a group and manual order, never with list schedule settings', async () => {
-  const { schedule, ...rest } = draft
+  const { schedule, groupBy: _by, ...rest } = draft
   const board = {
     ...rest,
     mode: 'board',
     groupFieldId: 'area',
     fieldSorts: [{ property: 'manual', direction: 'asc' }],
   } satisfies NewView
-  const { schedule: _, ...shown } = view
+  const { schedule: _, groupBy: _shown, ...shown } = view
   const saved = { ...shown, ...board }
   answer(saved, 201)
   expect(await api.createSavedView(project, board)).toEqual(saved)

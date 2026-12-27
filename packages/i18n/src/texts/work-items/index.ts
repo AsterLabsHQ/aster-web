@@ -20,6 +20,8 @@ export type Variables = {
   calendarMore: { count: number }
   calendarAdd: { day: string }
   chartTooLong: { count: number }
+  chartColorOf: { name: string }
+  chartColorValue: { name: string; value: string }
   historyChanged: { field: string }
   historyChanges: { count: number }
   itemsHours: { hours: string }

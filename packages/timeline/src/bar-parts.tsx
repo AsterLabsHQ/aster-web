@@ -66,6 +66,9 @@ export function itemCardPayload(
     nodeFieldLabel: bar.node !== undefined ? detail.nodeFieldLabel : undefined,
     nodeLabel: bar.node?.label,
     nodeHue: bar.node?.hue,
+    colorFieldLabel: bar.color?.field?.name,
+    colorLabel: bar.color?.field?.value,
+    colorHue: bar.color?.hue,
     countFieldLabel:
       bar.trailingCount !== undefined ? detail.countFieldLabel : undefined,
     countValue: bar.trailingCount !== undefined ? detail.countText : undefined,

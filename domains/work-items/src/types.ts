@@ -2,6 +2,7 @@ import type { ComposerMessage, MentionCandidate } from '@aster/editor'
 import type { BoardList, BoardMove, BoardTargets } from '@aster/board'
 import type { DisplayRow, GridOptionChoice, GridSelection } from '@aster/grid'
 import type { FlowEdge, FlowNode } from '@aster/node-flow'
+import type { TimelineScale } from '@aster/timeline'
 import type {
   ActivityComment,
   CommentReaction,
@@ -316,6 +317,14 @@ export type WorkItemStart = Partial<BoardList> & {
   readonly day?: CalendarDate | undefined
 }
 
+// How the items look in the views that show days. A saved view keeps it.
+export type WorkItemDisplay = {
+  // Without one each view has its own first scale.
+  readonly scale?: TimelineScale | undefined
+  // The field that colors the items: `status`, or one with options.
+  readonly color?: string | undefined
+}
+
 // Each one has its entry in `view-looks.ts`.
 export type WorkItemView = NonNullable<ViewSchedule['layout']> | 'board'
 
@@ -333,6 +342,8 @@ export type WorkItemsSource = {
   readonly schema: WorkItemSchema
   readonly view: WorkItemView
   readonly onViewChange: (view: WorkItemView) => void
+  readonly display: WorkItemDisplay
+  readonly onDisplayChange: (display: WorkItemDisplay) => void
   readonly query: ViewQuery
   readonly onQueryChange: (query: ViewQuery) => void
   readonly busy: boolean

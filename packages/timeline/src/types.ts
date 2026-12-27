@@ -227,6 +227,14 @@ export type TimelineBar = {
   readonly type?: WorkItemType | undefined
   readonly typeLabel: string
   readonly typeHue: OptionHue
+  // Fills the bar. Its card names the field that the color stands for, also when it is empty.
+  readonly color?:
+    | {
+        readonly hue: OptionHue | undefined
+        readonly field?:
+          { readonly name: string; readonly value: string } | undefined
+      }
+    | undefined
   readonly milestone?: boolean | undefined
   readonly critical?: boolean | undefined
   readonly editable?: boolean | undefined
@@ -326,8 +334,6 @@ type TimelineBaseProps = {
   readonly split: TimelineSplitConfig
   readonly toolbar?: ReactNode
   readonly tabPanelValue?: string | undefined
-  // `status` fills each bar with the color of its node, `type` only marks its start.
-  readonly barColor?: 'type' | 'status' | undefined
   // Opens an item from its bar: the row of an item, or the bar of a lane.
   // Without it a press shows the card.
   readonly onOpen?: ((id: string) => void) | undefined
