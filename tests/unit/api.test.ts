@@ -61,6 +61,12 @@ import {
   lifecycleRequest,
 } from './lifecycle-requests'
 import { callFiles, fileAnswers, uploadId } from './file-requests'
+import {
+  callChannels,
+  channelRequest,
+  channelAnswers,
+  channelId,
+} from './channel-requests'
 import { callImports, importAnswers, importId } from './import-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
 import { accessAnswers, accessQueries, callAccess } from './access-requests'
@@ -540,6 +546,7 @@ const answers = new Map<string, unknown>([
   ...groupAnswers,
   ...organizationAnswers,
   ...automationAnswers,
+  ...channelAnswers,
   ['getMemberSession', session],
   ['renewMemberSession', session],
   [
@@ -801,6 +808,7 @@ function serve() {
           .replace('{installationId}', installationId)
           .replace('{teamId}', teamId)
           .replace('{groupId}', groupId)
+          .replace('{channelId}', channelId)
           .replace('{ruleId}', ruleId)
           .replace('{presetId}', presetId)
           .replace('{revision}', '4')
@@ -943,6 +951,7 @@ function serve() {
                                     groupQueries.get(id) ??
                                     automationRequest(id, body) ??
                                     organizationRequest(id, body) ??
+                                    channelRequest(id, body) ??
                                     sprintQueries.get(id) ??
                                     lifecycleRequest(id, init, body)),
     )
@@ -1171,6 +1180,7 @@ it('sends every listed operation as the contract describes it', async () => {
   await callGroups(api.token, signal)
   await callAutomation(api.token, signal)
   await callOrganization(api.token, signal)
+  await callChannels(api.token, signal)
   const time = await api.listMyWorkTime(
     { startDate: '2026-12-21', endDate: '2026-12-22' },
     signal,

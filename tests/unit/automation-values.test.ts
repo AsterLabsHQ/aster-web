@@ -44,6 +44,7 @@ const fields: readonly Field[] = [
 ]
 const context: Context = {
   definition: {
+    channels: [],
     fields,
     types: [
       {
@@ -156,7 +157,7 @@ it('keeps field and property conditions distinct and round trips each comparison
     ]),
   ).toStrictEqual([
     { fieldId: 'estimate', operator: 'eq', equals: 0 },
-    { fieldId: 'done', equals: false },
+    { fieldId: 'done', value: false },
   ])
 })
 

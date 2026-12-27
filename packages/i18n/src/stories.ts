@@ -4,6 +4,7 @@ import { loadTexts } from './index'
 import type * as organization from './texts/organization'
 import type * as applications from './texts/applications'
 import type * as planningTeams from './texts/planning-teams'
+import type * as events from './texts/automation-events'
 import type * as automation from './texts/automation'
 import type * as identity from './texts/identity'
 import type * as inbox from './texts/inbox'
@@ -113,6 +114,7 @@ type StoryVariables = {
 }
 type Product = applications.Variables &
   planningTeams.Variables &
+  events.Variables &
   automation.Variables &
   identity.Variables &
   inbox.Variables &

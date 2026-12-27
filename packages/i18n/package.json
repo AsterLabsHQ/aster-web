@@ -12,6 +12,7 @@
     "./applications": "./src/texts/applications/index.ts",
     "./planning-teams": "./src/texts/planning-teams/index.ts",
     "./automation": "./src/texts/automation/index.ts",
+    "./automation-events": "./src/texts/automation-events/index.ts",
     "./record-files": "./src/texts/record-files/index.ts",
     "./space-settings": "./src/texts/space-settings/index.ts",
     "./search": "./src/texts/search/index.ts",

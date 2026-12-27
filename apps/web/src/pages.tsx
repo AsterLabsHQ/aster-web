@@ -111,6 +111,9 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
   '/s/$spaceId/groups': {
     Page: later(async () => (await import('./groups')).GroupsRoute),
   },
+  '/s/$spaceId/channels': {
+    Page: later(async () => (await import('./channels')).ChannelsRoute),
+  },
   '/s/$spaceId/settings': {
     Page: later(async () => (await import('./settings')).SettingsRoute),
   },

@@ -165,6 +165,7 @@ type PageHeaderProps = {
 | `/s/<space>/p/<project>/m/<module>` | [The list of a project](work-items.md#the-list-of-a-project) at its readable default or All       |
 | `/s/<space>/members`                | [The members of the space](#members)                                                              |
 | `/s/<space>/groups`                 | [Groups of the space](#groups-of-a-space)                                                         |
+| `/s/<space>/channels`               | [Notification channels](#notification-channels)                                                   |
 | `/s/<space>/settings`               | [The settings of the space](#space-settings)                                                      |
 | `/s/<space>/audit`                  | [The log of a space](#the-log-of-a-space)                                                         |
 | `/s/<space>/p/<project>/v/<view>`   | [A saved list](work-items.md#saved-views) with optional quick filters                             |
@@ -240,11 +241,20 @@ Space administrators open **Groups** between **Members** and **Settings**. Openi
 
 The page and its server calls load from `apps/web/src/groups.tsx` on demand. The dialogs use the same named department picker. The app’s member picker shows only active choices and keeps a configured member who is no longer eligible visible for removal.
 
+## Notification channels
+
+Space administrators open **Channels** between **Groups** and **Settings**. The page, its texts and its calls load on demand. The page hides the directory immediately if access is revoked. Enabled channels are available in [project automation](project-settings.md#automation).
+
+- **New channel** creates a Webhook or a Feishu bot. Use a public HTTPS address on port 443 without a query or fragment. The directory shows the host and signing status. Leave the address blank when editing to keep the current one.
+- **Signing** works differently for the two kinds. Copy the Webhook secret as soon as you create the channel or confirm **Rotate secret**. It appears once, in that dialog only. For Feishu, enter the bot’s own secret. Leave it blank to keep the current one or explicitly remove it to turn off signing.
+- **Edits** keep the revision you saw. If someone else saves first, the dialog shows the current settings alongside your edits. Review them and save again. Rotating or deleting requires a fresh confirmation after a conflict.
+- **Delivery** stops for queued messages when you disable or delete a channel or replace its address or signing credentials. Messages already on their way may still arrive. The channel directory does not list the rules that use a channel.
+
 ## Space settings
 
 Under **Access requests**, a space administrator chooses up to 50 members who can approve or reject requests. People in the organization can request access while at least one approver is active. Save an empty list to close new submissions. This block saves separately from the general settings and keeps the policy revision from the start of an edit. If someone else saves first, review their latest list and make the change again.
 
-- "Settings" stands below "Groups" in the sidebar, for administrators of the space. Everybody else who opens the address learns who can change them.
+- "Settings" stands below "Channels" in the sidebar, for administrators of the space. Everybody else who opens the address learns who can change them.
 - The page (`domains/spaces/src/settings`) loads on demand. It is one `PageForm` with the name, the icon, the time zone and whether late nodes are marked. Enter in the name saves like the button.
 - The form keeps only what differs from the server. When somebody else saved first, nothing is sent again by itself: the own changes stay, the rest shows what is new, and the form asks to look at it.
 - After saving, the app reads everything on the screen again, because the name and the icon stand in many places.
@@ -285,6 +295,7 @@ Open **More → Archive and recycle bin** in a project header. This page loads o
 
 ## Stories and tests
 
+- `tests/browser/channel-flows.ts` covers a refused address, copying and rotating a one-time secret, competing edits and deletion, and access by a non-administrator.
 - `tests/browser/group-flows.ts` covers the directory, department search, conflict recovery, deactivation, the last administrator, groups in project rules and access by a non-administrator.
 - `tests/browser/account-flows.ts` covers opening personal settings, saving and reverting a notification choice, changing appearance from both places, ending sessions, linking and unlinking services, and renewing an active session.
 - **Story `UI/App shell`, `Workspace`:** the whole frame with the rail, a sidebar with the features, pinned views and personal views, a page header with view tabs, and the board or the table below. Links change the page inside the story. **`Long`:** 60 views, long names, a folded section with the current view, three-digit counts. **`NoSidebar`:** the inbox. **`States`:** rail and sidebar interactions on one sheet.
