@@ -85,16 +85,10 @@ export function openProjectSettings({
         throw error
       }
     },
-    readRequests: (projectId, signal) =>
+    readBasics: (projectId, signal) =>
       guard(settingsApi.readProjectSettings(projectId, signal)),
-    saveRequests: (projectId, { name, accessRequestsEnabled }) =>
-      settled(
-        settingsApi.changeProjectSettings(projectId, {
-          name,
-          expectedName: name,
-          accessRequestsEnabled,
-        }),
-      ),
+    saveBasics: (projectId, change) =>
+      settled(settingsApi.changeProjectSettings(projectId, change)),
     read: (projectId, signal) =>
       guard(
         Promise.all([

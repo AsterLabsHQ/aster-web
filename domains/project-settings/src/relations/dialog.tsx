@@ -7,13 +7,14 @@ import { editOf } from '../edit-of'
 import { PartDialog } from '../part-dialog'
 import type { PartDialogProps } from '../part-list'
 import type { SectionProps } from '../section-props'
+import { plannedType, sprintOf } from '../types/sprint'
 import { isComplete, putRelation, relationOf, valuesOf } from './form'
 import { LimitChoice } from './limit'
 
 // Makes a new relation, or changes the one that it gets.
 export function RelationDialog({
   dialog,
-  definition: { types },
+  definition,
   newId,
   save,
 }: {
@@ -22,6 +23,7 @@ export function RelationDialog({
   readonly newId: () => string
 } & Pick<SectionProps, 'save'>) {
   const t = useMessages()
+  const { types } = definition
   const { item: relation } = dialog
   const [values, setValues] = useState(() => valuesOf(relation))
   const { sourceTypeId, targetTypeId, reverseName, hierarchy } = values
@@ -29,6 +31,8 @@ export function RelationDialog({
   const source = nameOf(sourceTypeId)
   const target = nameOf(targetTypeId)
   const problem = nameProblem(reverseName)
+  const sprints = relation && sprintOf(definition, relation.id)
+  const changed = relationOf(values, relation, newId)
   // Nobody can make items of the others any more.
   const choicesFor = (typeId: string) =>
     types
@@ -49,6 +53,12 @@ export function RelationDialog({
       onChange={setValues}
       invalid={
         !isComplete(values) || source === undefined || target === undefined
+      }
+      problem={
+        // Otherwise the sprints would lose their items.
+        sprints && plannedType(changed, sprints.id) === undefined
+          ? t('relationSprintLimit', { type: sprints.name })
+          : undefined
       }
       commit={commit}
       save={save}

@@ -70,7 +70,7 @@ const recordType: z.ZodMiniType<
     | 'workTimeTracking'
   > & {
     actionPolicy?: { teamWorkTime?: Record<string, unknown> }
-    sprint?: Record<string, unknown>
+    sprint?: Schemas['SprintSettings']
     fields: FormField[]
     workflow?: Workflow
   }
@@ -85,8 +85,8 @@ const recordType: z.ZodMiniType<
       teamWorkTime: z.exactOptional(z.object({})),
     }),
   ),
-  // Its items are sprints. The app needs nothing else about that.
-  sprint: z.exactOptional(z.object({})),
+  // Its items are sprints, and these relations put the items of other types into them.
+  sprint: z.exactOptional(z.object({ itemRelationIds: z.array(id) })),
   overallSchedule: z.exactOptional(
     z.object({
       dateRangeFieldId: id,
@@ -191,6 +191,17 @@ export function connectPlaces(token: Token) {
         signal,
       })
       const parsed = workspace.parse(value)
+      const plans = new Set(
+        parsed.types.flatMap(({ sprint }) => sprint?.itemRelationIds ?? []),
+      )
+      const planned = new Set(
+        parsed.relations
+          .filter((relation) => plans.has(relation.id))
+          .flatMap(({ sourceTypeId, targetTypeId }) => [
+            sourceTypeId,
+            targetTypeId,
+          ]),
+      )
       return {
         ...parsed,
         // Only show symbols the UI knows. Settings validate the keys they write separately.
@@ -200,7 +211,9 @@ export function connectPlaces(token: Token) {
         }),
         types: parsed.types.map(({ actionPolicy, sprint, ...rest }) => ({
           ...rest,
-          ...(sprint && { isSprint: true }),
+          ...(sprint
+            ? { isSprint: true }
+            : planned.has(rest.id) && { inSprints: true }),
           ...(actionPolicy?.teamWorkTime !== undefined && {
             teamWorkTime: true,
           }),

@@ -115,6 +115,8 @@ export type ItemType = {
   // Who may do what with its items.
   readonly actionPolicy?: ActionPolicy
   readonly terminationReasons?: readonly TerminationReason[]
+  // Its items are sprints, and these relations put the items of other types into them.
+  readonly sprint?: { readonly itemRelationIds: readonly string[] }
   readonly fieldBindings: readonly FieldBinding[]
   // What a new item asks for. Without it, for every field.
   readonly createFormId?: string
@@ -438,7 +440,7 @@ export type VersionDetail = {
   }
 }
 
-type RequestSettings = {
+export type Basics = {
   readonly name: string
   readonly accessRequestsEnabled: boolean
 }
@@ -448,14 +450,19 @@ export type ProjectSettingsApi = {
     projectId: string,
     signal: CancellationSignal,
   ) => Promise<readonly PermissionGroup[] | null>
-  readonly readRequests: (
+  readonly readBasics: (
     projectId: string,
     signal: CancellationSignal,
-  ) => Promise<RequestSettings>
-  readonly saveRequests: (
+  ) => Promise<Basics>
+  readonly saveBasics: (
     projectId: string,
-    settings: RequestSettings,
-  ) => Promise<RequestSettings | Refusal>
+    // The server compares the name that the person saw. What is missing stays.
+    change: {
+      readonly name: string
+      readonly expectedName: string
+      readonly accessRequestsEnabled?: boolean
+    },
+  ) => Promise<Basics | Refusal>
   readonly read: (
     projectId: string,
     signal: CancellationSignal,
@@ -514,15 +521,15 @@ export function groupsReading(
   }
 }
 
-export function requestsReading(
+export function basicsReading(
   api: ProjectSettingsApi,
   projectId: string,
-): Reading<RequestSettings> {
+): Reading<Basics> {
   return {
     kind: 'metadata',
     staleTime: 0,
-    name: ['project-request-settings', projectId],
-    read: (signal) => api.readRequests(projectId, signal),
+    name: ['project-basics', projectId],
+    read: (signal) => api.readBasics(projectId, signal),
   }
 }
 

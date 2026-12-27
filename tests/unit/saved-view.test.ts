@@ -4,7 +4,12 @@ import type {
   RecordType,
 } from '../../domains/work-items/src/record/api'
 import { task } from '../../domains/work-items/src/record/definition'
-import { forDays } from '../../domains/work-items/src/records/question'
+import {
+  canFilter,
+  forDays,
+  groupBy,
+  sortKey,
+} from '../../domains/work-items/src/records/question'
 import {
   canCopyView,
   canSaveScale,
@@ -836,4 +841,34 @@ test('lanes and limits belong to a board by status', () => {
   expect(
     editView(steps, stale, openView(steps, stale), 'Cleaned')?.board,
   ).toEqual({ columnLimits: limits })
+})
+
+test('sprints filter only the types that people plan, also the active ones', () => {
+  const planned: RecordType = { ...type, inSprints: true }
+  for (const row of [
+    {
+      id,
+      fieldId: 'sprint',
+      operator: 'anyOf',
+      values: [{ kind: 'id', id: 'active' }, option],
+    },
+    { id, fieldId: 'sprint', operator: 'noneOf', values: [option] },
+    { id, fieldId: 'sprint', operator: 'empty' },
+    { id, fieldId: 'sprint', operator: 'notEmpty' },
+  ] as const)
+    roundTrip(row, planned)
+  const draft = filtered(
+    { match: 'all', items: [{ id, fieldId: 'sprint', operator: 'empty' }] },
+    planned,
+  )
+  expect(quickFilter(planned, draft)).toEqual({
+    property: 'sprint',
+    operator: 'is_empty',
+  })
+  // For another type the condition stays on the server as it is.
+  const saved = savedDraft(draft, planned)
+  expect(openView(type, saved).foreign).toBe(true)
+  expect(canFilter(type, 'sprint')).toBe(false)
+  expect(sortKey(planned, 'sprint')).toBeUndefined()
+  expect(groupBy(planned, 'sprint')).toBeUndefined()
 })

@@ -69,6 +69,8 @@ export type RecordType = {
   }
   readonly fields: readonly Omit<RecordField, 'readOnly'>[]
   readonly workflow?: RecordWorkflow
+  // People can plan its items into sprints.
+  readonly inSprints?: boolean
 }
 
 type RecordWorkflow = {

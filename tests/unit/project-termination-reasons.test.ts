@@ -48,7 +48,7 @@ it('saves the order, IDs and enabled state in the latest definition', () => {
   const newer = {
     ...story,
     name: 'User story',
-    sprint: { maxActive: 1 },
+    sprint: { itemRelationIds: ['plan'] },
     terminationReasons: [duplicate, { ...retired, name: 'Outdated' }],
   }
   const latest = { ...definition, types: [newer, task] }

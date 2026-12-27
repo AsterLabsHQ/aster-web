@@ -360,7 +360,7 @@
       }
     },
     "src/settings.tsx": {
-      "jsKiB": 55,
+      "jsKiB": 56,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -468,7 +468,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 171,
+      "jsKiB": 173,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -658,6 +658,12 @@
       "parent": "src/list.tsx",
       "jsKiB": 16,
       "owners": ["domains/work-items"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/basics/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 4,
+      "owners": ["domains/project-settings"],
       "entries": {}
     }
   },

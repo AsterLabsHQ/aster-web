@@ -22,6 +22,7 @@ import type {
   RecordType,
 } from '../record/api'
 import { fieldPrefix, isEstimate, minutesOf, task } from '../record/definition'
+import { sprintField } from '../sprints/choices'
 import type { ViewSchedule } from './view-types'
 
 type Field = RecordType['fields'][number]
@@ -165,6 +166,8 @@ export function sortKey(
 function selectorOf(type: RecordType, id: string): RecordSelector | undefined {
   if (id === 'title' || id === 'status') return { property: id }
   if (id === 'key') return { property: 'number' }
+  if (id === sprintField)
+    return type.inSprints === true ? { property: 'sprint' } : undefined
   if (type.isTask) {
     const dates = rangeFields(task.schedule)
     switch (id) {

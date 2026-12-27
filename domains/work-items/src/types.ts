@@ -20,6 +20,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import type { ViewSchedule } from './records/view-types'
 import type { RecordPlacement } from './record/api'
 import type { RecordFile } from './files/api'
+import type { SprintChoice } from './sprints/choices'
 
 export type WorkItemType = ComponentProps<typeof TypeIcon>['type']
 
@@ -156,6 +157,8 @@ export type WorkItemSchema = {
   readonly card: readonly string[]
   // What the type is called.
   readonly kind: string
+  // The sprints that can hold its items. Without them a query does not name sprints.
+  readonly sprints?: readonly SprintChoice[] | undefined
   // What the server can do with a field of a query. Without it, all that its kind allows.
   readonly abilities?: ((id: string) => FieldAbilities) | undefined
   readonly people: WorkItemPeople
