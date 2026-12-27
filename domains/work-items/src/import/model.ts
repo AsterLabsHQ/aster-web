@@ -20,7 +20,9 @@ export function fileKind(
 }
 
 export function targetOf(column: ImportColumn) {
-  return column.ignored || column.status === 'ignored' ? '' : column.target
+  return column.ignored === true || column.status === 'ignored'
+    ? ''
+    : column.target
 }
 
 type Field = { id: string; name: string }
@@ -48,7 +50,14 @@ export function fieldChoices(
     [...builtins, ...fields].map((field) => [field.id, field]),
   )
   for (const { target, targetName, status } of columns) {
-    if (target && targetName && status === 'matched' && !targets.has(target))
+    if (
+      target !== undefined &&
+      target !== '' &&
+      targetName !== undefined &&
+      targetName !== '' &&
+      status === 'matched' &&
+      !targets.has(target)
+    )
       targets.set(target, { id: target, name: targetName })
   }
   return Array.from(targets.values())
@@ -90,7 +99,8 @@ export function previewCount(mode: ImportMode, preview: ImportPreview) {
 }
 export function applyInput(session: ImportSession, preview: ImportPreview) {
   if (
-    !preview.previewHash ||
+    preview.previewHash === undefined ||
+    preview.previewHash === '' ||
     !/^[0-9a-f]{64}$/.test(preview.previewHash) ||
     preview.importId !== session.id ||
     preview.mappingRevision !== session.mappingRevision ||

@@ -251,7 +251,11 @@ export function createTransport(
           ?.split(';')[0]
           ?.trim()
           .toLowerCase()
-        if (!media || !operation.response.media.includes(media))
+        if (
+          media === undefined ||
+          media === '' ||
+          !operation.response.media.includes(media)
+        )
           throw new Error('TRANSPORT_MEDIA')
         value = await response.blob()
       }

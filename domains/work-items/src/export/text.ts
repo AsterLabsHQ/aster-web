@@ -33,5 +33,5 @@ const refusals = new Map<string, Message>([
 ])
 
 export function exportMessage(code: string | undefined): Message {
-  return (code && refusals.get(code)) || 'exportUnknown'
+  return refusals.get(code ?? '') ?? 'exportUnknown'
 }

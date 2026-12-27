@@ -49,13 +49,13 @@ const reasons = new Map<string, Message>([
 ])
 
 export function reason(code: string | undefined): Message {
-  return (code && reasons.get(code)) || 'importUnknown'
+  return reasons.get(code ?? '') ?? 'importUnknown'
 }
 
 export function problem(column: ImportColumn) {
-  if (column.status === 'error' || column.errorCode)
+  if (column.status === 'error' || column.errorCode !== undefined)
     return reason(column.errorCode)
-  if (column.warningCode) return reason(column.warningCode)
+  if (column.warningCode !== undefined) return reason(column.warningCode)
   return
 }
 

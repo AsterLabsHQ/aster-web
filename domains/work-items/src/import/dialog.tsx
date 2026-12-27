@@ -58,7 +58,7 @@ export function ImportDialog({
           </Button>
         )
       }
-      error={error ? t(reason(error)) : undefined}
+      error={error !== undefined ? t(reason(error)) : undefined}
     >
       {state.cancelFailed && (
         <Button onClick={context.onClose}>{t('importLeave')}</Button>
