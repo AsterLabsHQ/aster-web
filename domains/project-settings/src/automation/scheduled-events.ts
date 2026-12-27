@@ -1,5 +1,6 @@
 import { currentDay } from '@aster/i18n'
 import type { Message } from '@aster/i18n/automation-events'
+import { formatCalendarDate } from '@aster/ui'
 import { onlyKeys, type Entry } from './entry'
 import type { Context, Trigger } from './port'
 import { canEditConditions, writeConditions } from './predicates'
@@ -26,7 +27,7 @@ const startCalendar = () => ({
   ...startClock(),
   frequency: 'day' as const,
   every: 1,
-  startDate: currentDay(),
+  startDate: formatCalendarDate(currentDay()),
 })
 const calendarKeys = [
   'localTime',
