@@ -88,7 +88,9 @@ async function read(page: Page) {
     table.getByRole('row').filter({ hasText: record.title }),
   ).toContainText('12.50')
   await expect(button(page, 'View actions')).toHaveCount(0)
-  await expect(table.getByText('Remove from view')).toHaveCount(0)
+  await table.getByRole('checkbox', { name: /^Select Export/ }).click()
+  await expect(button(page, 'Remove from view')).toHaveCount(0)
+  await table.getByRole('checkbox', { name: /^Select Export/ }).click()
   const chosen = await stableColumns(page, table)
   await title.click()
   const drawer = page.getByRole('dialog', { name: 'STORY-42 ' + record.title })
@@ -200,8 +202,12 @@ async function fixed(page: Page) {
       groupGrants: [{ groupId: 'qa', role: 'viewer' }],
     },
   ])
-  const item = grid(page).getByRole('row').filter({ hasText: record.title })
-  await item.getByText('Remove from view').click()
+  await grid(page)
+    .getByRole('checkbox', { name: 'Select ' + record.title })
+    .click()
+  const bar = page.getByRole('toolbar', { name: 'Selected items' })
+  await expect(bar).toContainText('1 selected')
+  await button(bar, 'Remove from view').click()
   const question = page.getByRole('alertdialog')
   await expect(question).toContainText(record.title)
   await button(question, 'Remove from view').click()

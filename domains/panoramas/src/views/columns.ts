@@ -1,5 +1,6 @@
 import type { CellContent, GridColumn } from '@aster/grid'
 import type { useMessages } from '@aster/i18n/panoramas'
+import { optionHue } from '@aster/ui'
 import type { ViewSort } from '@aster/view-query'
 import type {
   Column,
@@ -8,7 +9,6 @@ import type {
   Place,
   SourceType,
 } from '../data/api'
-import { mayRemove } from '../context'
 import { placeOf } from './pages'
 import { toggleSort } from './query'
 
@@ -31,16 +31,6 @@ export function projected(item: PanoramaItem, type?: SourceType): Row {
 
 type Tag = Extract<CellContent, { kind: 'options' }>
 type Hue = Tag['options'][number]['hue']
-const hues: readonly Hue[] = [
-  'gray',
-  'blue',
-  'green',
-  'orange',
-  'purple',
-  'teal',
-  'red',
-  'yellow',
-]
 function tag(t: Say, label: string, hue: Hue, done = false): Tag {
   return {
     kind: 'options',
@@ -55,7 +45,7 @@ function status(t: Say, { item }: Row): CellContent {
   const category = item.statusCategory ?? item.record.statusCategory
   const color = item.statusColor ?? item.record.statusColor
   const hue =
-    hues.find((value) => value === color) ??
+    optionHue(color) ??
     (category === 'done'
       ? 'green'
       : category === 'in_progress'
@@ -122,7 +112,6 @@ type Layout = {
   readonly sort: ViewSort | undefined
   readonly onSort: (sort: ViewSort) => void
   readonly onOpen: (place: Place) => void
-  readonly onRemove: (item: PanoramaItem) => void
   readonly widths: ReadonlyMap<string, number>
 }
 
@@ -145,7 +134,7 @@ function mappedWidth(kind: Column['operationsKind']) {
 
 export function columnsFor(
   t: Say,
-  { view, group, sort, onSort, onOpen, onRemove, widths }: Layout,
+  { view, group, sort, onSort, onOpen, widths }: Layout,
 ) {
   function column(
     id: string,
@@ -232,15 +221,5 @@ export function columnsFor(
       .filter((field) => field !== grouped)
       .map((field) => mapped(field, false)),
   )
-  if (mayRemove(view))
-    result.push(
-      column('actions', t('panoGridActions'), 180, ({ item }) => ({
-        kind: 'link',
-        text: t('panoGridRemoveItem'),
-        onOpen: () => {
-          onRemove(item)
-        },
-      })),
-    )
   return result
 }

@@ -101,7 +101,9 @@ export function ViewDialog({
       tone={commands.tone}
       title={
         command.kind === 'remove'
-          ? t('panoRemoveItem', { name: command.title })
+          ? command.title === undefined
+            ? t('panoRemoveItems', { count: command.places.length })
+            : t('panoRemoveItem', { name: command.title })
           : t('panoDelete', { name: original.name })
       }
       description={
@@ -119,7 +121,7 @@ export function ViewDialog({
       onConfirm={() => {
         if (blocked) return
         if (command.kind === 'remove')
-          send({ kind: commands.remove, place: command.place })
+          send({ kind: commands.remove, places: command.places })
         else send({ kind: commands.delete })
       }}
     />

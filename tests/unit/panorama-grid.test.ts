@@ -12,8 +12,10 @@ import {
 } from '../../domains/panoramas/src/views/columns'
 import {
   checkPart,
+  keyOf,
   layoutOf,
   partOf,
+  placeFrom,
   windowOf,
 } from '../../domains/panoramas/src/views/pages'
 import {
@@ -27,6 +29,7 @@ import {
   usesDefaults,
   type Available,
 } from '../../domains/panoramas/src/views/query'
+import { chosenRows } from '../../domains/panoramas/src/views/selection'
 
 const number: Available = {
   id: 'effort',
@@ -130,18 +133,22 @@ function row(id: string, project = 'design'): PanoramaItem {
   }
 }
 
+const view: Parameters<typeof columnsFor>[1]['view'] = {
+  id: 'release',
+  name: 'Release',
+  visibility: 'private',
+  spaceId: 'design',
+  revision: 'current',
+  canEdit: false,
+  canDelete: false,
+  canManageAccess: false,
+}
+
 describe('cross-project results', () => {
   it('sizes columns by kind and keeps a manual size when grouping moves a column', () => {
     const options: Parameters<typeof columnsFor>[1] = {
       view: {
-        id: 'release',
-        name: 'Release',
-        visibility: 'private',
-        spaceId: 'design',
-        revision: 'current',
-        canEdit: false,
-        canDelete: false,
-        canManageAccess: false,
+        ...view,
         columns: [
           number,
           state,
@@ -157,7 +164,6 @@ describe('cross-project results', () => {
       widths: new Map(),
       onSort: () => undefined,
       onOpen: () => undefined,
-      onRemove: () => undefined,
     }
     const columns = columnsFor(() => '', options)
     expect(columns.map(({ id, width }) => [id, width])).toEqual([
@@ -281,4 +287,38 @@ describe('cross-project results', () => {
     expect(checkPart(page, page)).toBeUndefined()
     expect(checkPart(page, partOf('forbidden'))).toBe('forbidden')
   })
+})
+
+it('a selection names the places of loaded items, also from pages no longer in memory', () => {
+  const places = ['a/1', 'a"2', 'b'].map((recordId) => ({
+    projectId: 'apollo',
+    recordId,
+  }))
+  const ids = places.map(keyOf)
+  const [first = '', second = '', third = ''] = ids
+  expect(ids.map(placeFrom)).toEqual(places)
+  expect(placeFrom('{}')).toBeUndefined()
+  expect(placeFrom('["apollo"]')).toBeUndefined()
+  expect(
+    chosenRows(ids, { mode: 'some', ids: new Set([third, first, 'gone']) }),
+  ).toEqual([first, third])
+  expect(chosenRows(ids, { mode: 'all', except: new Set([second]) })).toEqual([
+    first,
+    third,
+  ])
+})
+
+it('a status keeps every named color', () => {
+  const [status] = columnsFor(() => '', {
+    view,
+    group: undefined,
+    sort: undefined,
+    widths: new Map(),
+    onSort: () => undefined,
+    onOpen: () => undefined,
+  }).filter(({ id }) => id === 'status')
+  const shown = status?.cell(
+    projected({ ...row('open'), statusName: 'Open', statusColor: 'pink' }),
+  )
+  expect(shown).toMatchObject({ options: [{ label: 'Open', hue: 'pink' }] })
 })

@@ -203,7 +203,7 @@ export type PanoramaApi = {
   readonly remove: (
     id: string,
     revision: string,
-    place: Place,
+    places: readonly Place[],
   ) => Answer<PanoramaView>
   readonly delete: (id: string, revision: string) => Answer<undefined>
   readonly access: (id: string, signal: Signal) => Answer<Access>

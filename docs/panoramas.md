@@ -13,7 +13,7 @@ The table uses the shared Grid and its keyboard navigation. Column widths start 
 - Saved operations apply until the reader overrides or explicitly skips them. Local choices never rewrite the view.
 - Reaching the loaded edge requests the next cursor. The table retains up to twelve pages of rows. Returning to an evicted page checks its revision and row identities. A stale cursor starts a new result.
 - The table and editor share one cached schema per project. Up to four schemas load at once. Type marks stay visible for projects already loaded. **Try again** retries only the failed projects. The editor keeps the other sources available and waits for all visible saved sources before enabling column mapping and saving.
-- A fixed view contains particular items. Editors can confirm **Remove from view**. This leaves the item in its project. Adding items from project lists is a separate command for a later release.
+- A fixed view contains particular items. Editors select loaded rows and confirm **Remove from view** in the bar of the selection, up to 500 at once. This leaves the items in their projects. Adding items from project lists is a separate command for a later release.
 
 ## Creating and changing a view
 

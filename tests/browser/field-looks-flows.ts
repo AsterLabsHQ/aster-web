@@ -166,7 +166,9 @@ async function item(page: Page) {
   const effort = page.getByRole('button', { name: /^Edit Effort/ })
   await expect(effort).toContainText('1,250.13 EUR', firstPage)
   await expect(
-    page.getByText('9,007,199,254,740,994.00 EUR', { exact: true }),
+    page
+      .getByRole('definition')
+      .filter({ hasText: '9,007,199,254,740,994.00 EUR' }),
   ).toBeVisible()
   await effort.click()
   const input = page.getByRole('textbox', { name: 'Effort' })

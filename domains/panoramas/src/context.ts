@@ -35,8 +35,9 @@ export type Command =
   | {
       readonly kind: 'remove'
       readonly view: PanoramaView
-      readonly place: Place
-      readonly title: string
+      readonly places: readonly Place[]
+      // The name of the only one, while its page is in memory.
+      readonly title: string | undefined
     }
 export type Dialog = NonNullable<ReturnType<typeof useOpening<Command>>['now']>
 export const commands = {

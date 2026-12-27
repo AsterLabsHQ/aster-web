@@ -11,7 +11,7 @@ import { listReading, viewReading } from './readings'
 
 type Change =
   | { kind: 'edit'; input: EditView | NewView }
-  | { kind: 'remove'; place: Place }
+  | { kind: 'remove'; places: readonly Place[] }
   | { kind: 'delete' }
 type Result = PanoramaView | Refusal | undefined
 
@@ -29,7 +29,7 @@ function send(
   }
   if (!view) return Promise.resolve('stale' as const)
   return change.kind === 'remove'
-    ? api.remove(view.id, view.revision, change.place)
+    ? api.remove(view.id, view.revision, change.places)
     : api.delete(view.id, view.revision)
 }
 

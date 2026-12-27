@@ -8,6 +8,16 @@ export function keyOf({ projectId, recordId }: Place) {
   return JSON.stringify([projectId, recordId])
 }
 
+// A selected row can lie on a page that is no longer in memory.
+export function placeFrom(key: string): Place | undefined {
+  const parsed: unknown = JSON.parse(key)
+  const parts: readonly unknown[] = Array.isArray(parsed) ? parsed : []
+  const [projectId, recordId] = parts
+  return typeof projectId === 'string' && typeof recordId === 'string'
+    ? { projectId, recordId }
+    : undefined
+}
+
 export type Part = {
   readonly cursor: string | undefined
   readonly nextCursor?: string
