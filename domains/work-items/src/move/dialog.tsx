@@ -69,10 +69,12 @@ function Preview({
         options={[
           { value: '', label: t('changeTypeDrop') },
           ...(target?.options ?? [])
-            .filter(({ disabled }) => !disabled)
+            .filter(({ disabled }) => disabled !== true)
             .map(({ id, label: name }) => ({ value: id, label: name })),
         ]}
-        onValueChange={(id) => setOption(option, id)}
+        onValueChange={(id) => {
+          setOption(option, id)
+        }}
       />
     )
   }

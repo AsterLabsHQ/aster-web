@@ -39,7 +39,7 @@ export function previewInput(
     type,
     { values: changed },
   )
-  if (!change || change === 'moved') return
+  if (change === undefined || change === 'moved') return
   const values: NonNullable<TypeInput['values']> = {}
   for (const [id, value] of Object.entries(change.values ?? {}))
     if (value !== null) values[id] = value
@@ -48,7 +48,8 @@ export function previewInput(
     targetTypeId: type.id,
     expectedRevision,
     ...workflow,
-    ...(fieldMappings?.length && { fieldMappings }),
+    ...(fieldMappings !== undefined &&
+      fieldMappings.length > 0 && { fieldMappings }),
     ...(Object.keys(values).length > 0 && { values }),
   }
 }

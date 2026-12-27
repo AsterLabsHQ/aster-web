@@ -103,9 +103,8 @@ function validate(operation: Operation, input: RequestOptions['body']) {
     throw new Error('TRANSPORT_BODY')
   if (!Number.isSafeInteger(operation.timeoutMs) || operation.timeoutMs <= 0)
     throw new Error('TRANSPORT_TIMEOUT')
-  const { payload, body } = operation.multipart
-    ? multipart(input)
-    : encode(input)
+  const { payload, body } =
+    operation.multipart === true ? multipart(input) : encode(input)
   const expected = new Set<string>()
   for (const field of operation.preconditions) {
     const opaque = opaqueRevisions.has(field)
@@ -269,7 +268,11 @@ export function createTransport(
           ?.split(';')[0]
           ?.trim()
           .toLowerCase()
-        if (!media || !operation.response.media.includes(media))
+        if (
+          media === undefined ||
+          media === '' ||
+          !operation.response.media.includes(media)
+        )
           throw new Error('TRANSPORT_MEDIA')
         value = await response.blob()
       }

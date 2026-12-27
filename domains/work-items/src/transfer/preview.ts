@@ -57,6 +57,12 @@ export function confirmation<Input extends object>(
   },
   allowed: boolean,
 ) {
-  if (!allowed || !preview.previewHash || preview.missingFieldIds.length) return
+  if (
+    !allowed ||
+    preview.previewHash === undefined ||
+    preview.previewHash === '' ||
+    preview.missingFieldIds.length
+  )
+    return
   return { ...input, previewHash: preview.previewHash }
 }

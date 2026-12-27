@@ -38,7 +38,7 @@ function Watch({ api, session, visible, finish }: WatchProps) {
   const result = answer.state === 'ready' ? answer.value : undefined
   useEffect(() => {
     if (
-      !result ||
+      result === undefined ||
       result === 'connection' ||
       (typeof result !== 'string' && running(result))
     )

@@ -30,7 +30,8 @@ export function mapField(
   return {
     ...rest,
     ...(fields.length && { fieldMapping: fields }),
-    ...(options?.length && { optionMapping: options }),
+    ...(options !== undefined &&
+      options.length > 0 && { optionMapping: options }),
   }
 }
 
@@ -66,7 +67,8 @@ export function optionChoices(
     const targetFieldId = preview.mappedFields.find(
       (field) => field.sourceFieldId === mapping.sourceFieldId,
     )?.targetFieldId
-    if (targetFieldId) options.push({ ...mapping, targetFieldId })
+    if (targetFieldId !== undefined && targetFieldId !== null)
+      options.push({ ...mapping, targetFieldId })
   }
   return options.map((option) => ({
     option,

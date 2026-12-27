@@ -35,7 +35,7 @@ export function Columns(props: Props) {
       />
     )
   const fields = props.context.fields.flatMap((field) =>
-    !field.readOnly && field.id.startsWith(fieldPrefix)
+    field.readOnly !== true && field.id.startsWith(fieldPrefix)
       ? [{ id: field.id.slice(fieldPrefix.length), name: field.name }]
       : [],
   )
@@ -91,13 +91,17 @@ function Table({
     ].map(option)
     const selected = items.find((item) => item.id === target)
     const message =
-      state.row === index && state.error && state.error !== 'stale_revision'
+      state.row === index &&
+      state.error !== undefined &&
+      state.error !== 'stale_revision'
         ? reason(state.error)
         : problem(column)
     return [
       <Box key={rawHeader}>
         {rawHeader}
-        {labelHeader && labelHeader !== rawHeader && <Box>{labelHeader}</Box>}
+        {labelHeader !== undefined &&
+          labelHeader !== '' &&
+          labelHeader !== rawHeader && <Box>{labelHeader}</Box>}
       </Box>,
       <SearchSelect
         key={index}
@@ -110,7 +114,7 @@ function Table({
         allowClear={false}
         value={
           selected ??
-          (target
+          (target !== undefined && target !== ''
             ? option({ id: target, name: column.targetName ?? target })
             : null)
         }
