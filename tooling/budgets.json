@@ -12,7 +12,14 @@
           "en": "../../packages/i18n/src/en-items.ts",
           "zh-CN": "../../packages/i18n/src/zh-CN-items.ts"
         },
-        "jsKiB": 15
+        "jsKiB": 14
+      },
+      "record-files": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-record-files.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-record-files.ts"
+        },
+        "jsKiB": 6
       },
       "settings": {
         "languages": {
@@ -402,7 +409,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 193,
+      "jsKiB": 194,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -433,7 +440,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 168,
+      "jsKiB": 169,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -604,6 +611,19 @@
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
+      }
+    },
+    "../../domains/work-items/src/import/dialog.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 27,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/field",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
       }
     },
     "../../domains/work-items/src/export/dialog.tsx": {

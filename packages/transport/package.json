@@ -9,6 +9,7 @@
     "./definition": "./src/definition.ts",
     "./development": "./src/development.ts",
     "./export": "./src/export.ts",
+    "./import": "./src/import.ts",
     "./directory": "./src/directory.ts",
     "./files": "./src/files.ts",
     "./inbox": "./src/inbox.ts",

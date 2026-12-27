@@ -5,12 +5,6 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
-  exportAllCount: { count: number }
-  exportSelectedCount: { count: number }
-  exportRows: { count: number }
-  exportProgress: { count: number; written: number }
-  exportExpires: { date: string }
-  exportRemove: { name: string }
   movePlace: { space: string; project: string }
   moveOption: { option: string; field: string }
   moveDone: { project: string }

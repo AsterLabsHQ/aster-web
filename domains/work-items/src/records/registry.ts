@@ -10,7 +10,7 @@ export type Command = {
   readonly icon: IconName
   readonly text: Message
   readonly order: number
-  readonly allowed: (readOnly: boolean) => boolean
+  readonly allowed: (readOnly: boolean, canCreate: boolean) => boolean
   readonly selection?: (
     selection: GridSelection,
   ) => { recordIds: string[] | undefined } | undefined
@@ -25,5 +25,12 @@ export const commands: readonly Command[] = [
     allowed: () => true,
     selection: exportSelection,
     dialog: defer(async () => (await import('../export/dialog')).ExportDialog),
+  },
+  {
+    icon: 'FileText',
+    text: 'importTitle',
+    order: 20,
+    allowed: (readOnly, canCreate) => canCreate || !readOnly,
+    dialog: defer(async () => (await import('../import/dialog')).ImportDialog),
   },
 ]

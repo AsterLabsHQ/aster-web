@@ -338,6 +338,41 @@ try {
   // DateField shows today's ISO date by default in the log work time dialog.
   messages.unshift(today)
   const moment = '2020-03-05T12:00:00Z'
+  const imports = '/open/v1/projects/test/record-imports'
+  const upload = {
+    id: recordId.replace(/.$/, '8'),
+    projectId: 'test',
+    typeId: 'story',
+    mode: 'create',
+    fileName: mark('fileList') + '.csv',
+    sourceFormat: 'ones',
+    fileFormat: 'csv',
+    headerMode: 'name',
+    headerRows: 1,
+    columns: [
+      {
+        index: 0,
+        rawHeader: mark('title'),
+        target: '__title',
+        status: 'matched',
+      },
+    ],
+    mappingRevision: 1,
+    status: 'pending',
+    totalRows: 2,
+    validRows: 0,
+    errorRows: 0,
+    failedRows: 0,
+    createdRows: 0,
+    updatedRows: 0,
+    skippedRows: 0,
+    unchangedRows: 0,
+    createdAt: moment,
+    updatedAt: moment,
+    expiresAt: '2020-03-12T12:00:00Z',
+  }
+  const importPath = imports + '/' + upload.id
+  messages.unshift(upload.fileName)
   const file = {
     id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5f01',
     fieldId: 'contracts',
@@ -870,6 +905,26 @@ try {
     '/open/v1/projects/test/views': { items: [mainView] },
     '/open/v1/projects/test/views/main': mainView,
     '/open/v1/projects/test/record-exports': { items: [] },
+    [importPath + ':preview']: {
+      importId: upload.id,
+      configRevision: 1,
+      mappingRevision: 1,
+      totalRows: 2,
+      creatableRows: 2,
+      updatableRows: 0,
+      unchangedRows: 0,
+      errorRows: 0,
+      columns: upload.columns,
+      columnErrors: [],
+      rowErrors: [],
+      previewHash: 'a'.repeat(64),
+    },
+    [importPath]: {
+      ...upload,
+      status: 'running',
+      validRows: 2,
+      createdRows: 1,
+    },
     '/open/v1/projects/test/records:query': {
       items: [
         {
@@ -1121,6 +1176,14 @@ try {
         },
       ],
       relations: [],
+    },
+    '/open/v1/projects/test/record-types/story/create-form': {
+      typeId: 'story',
+      context: 'create',
+      configRevision: 1,
+      requiredRoleIds: [],
+      canAssignRoles: false,
+      fields: [],
     },
     '/open/v1/projects/other/record-types/story/create-form': {
       typeId: 'story',
@@ -1467,6 +1530,13 @@ try {
           ],
         },
       })
+    if (url.pathname === imports)
+      return route.fulfill({ status: 201, json: upload })
+    if (url.pathname === importPath + ':apply')
+      return route.fulfill({
+        status: 202,
+        json: { ...upload, status: 'running', validRows: 2 },
+      })
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
@@ -1713,6 +1783,34 @@ try {
         .getByRole('menuitem', { name: mark('exportTitle'), exact: true })
         .click()
       await inspect('exportTitle')
+      await button('listActions').click()
+      await page
+        .getByRole('menuitem', { name: mark('importTitle'), exact: true })
+        .click()
+      await button('importNext').waitFor()
+      await check('import file')
+      await dialog.locator('input[type=file]').setInputFiles({
+        name: upload.fileName,
+        mimeType: 'text/csv',
+        buffer: Buffer.from('Title\nFirst\nSecond\n'),
+      })
+      await button('importNext').click()
+      await button('importCheck').waitFor()
+      await check('import columns')
+      await button('importCheck').click()
+      await button('importApply_other').waitFor()
+      await check('import preview')
+      await button('importApply_other').click()
+      await button('importCancel').waitFor()
+      await check('import progress')
+      places[importPath] = {
+        ...upload,
+        status: 'succeeded',
+        validRows: 2,
+        createdRows: 2,
+      }
+      await dialog.getByText(mark('importCreated_other')).waitFor()
+      await inspect('importTitle')
       await button('savedNew').click()
       await dialog.getByRole('textbox').fill(mark('project'))
       await dialog.getByRole('radio', { name: mark('savedShared') }).click()

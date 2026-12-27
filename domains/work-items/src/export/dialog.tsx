@@ -1,5 +1,5 @@
 import { useLocale } from '@aster/i18n'
-import { useMessages } from '@aster/i18n/work-items'
+import { useMessages } from '@aster/i18n/record-files'
 import {
   Box,
   Button,
@@ -18,9 +18,11 @@ import { useState } from 'react'
 import { useFileWords } from '../files/words'
 import { usePickerLabels } from '../picker-labels'
 import type { ListCommandContext } from '../records/command-context'
+import { useListLabels } from '../records/use-list-labels'
 import { useReorderLabels } from '../reorder-labels'
 import { running, type ExportJob } from './api'
 import { exportInput, maxColumns, invalidSelection } from './input'
+import { exportColumns } from './list'
 import { exportMessage, exportState, formats } from './text'
 import { useExport, useProgress, useCancel } from './use-export'
 
@@ -104,7 +106,7 @@ function Columns({
   error,
   disabled,
 }: {
-  options: ListCommandContext['columns']
+  options: ReturnType<typeof exportColumns>['columns']
   ids: readonly string[]
   change: (next: string[]) => void
   error: string | undefined
@@ -117,7 +119,10 @@ function Columns({
   const items = ids.flatMap(
     (id) => options.find((column) => column.id === id) ?? [],
   )
-  function option({ id, name }: ListCommandContext['columns'][number]) {
+  function option({
+    id,
+    name,
+  }: ReturnType<typeof exportColumns>['columns'][number]) {
     return { id, label: name, kind: 'option' as const }
   }
   const choices = options.filter(({ id }) => !ids.includes(id)).map(option)
@@ -175,6 +180,7 @@ export function ExportDialog({
   readonly context: ListCommandContext
 }) {
   const t = useMessages()
+  const labels = useListLabels()
   const scope = useScope(context)
   if (invalidSelection(context.recordIds))
     return (
@@ -182,7 +188,7 @@ export function ExportDialog({
         open={context.open}
         onOpenChange={context.onClose}
         onClosed={context.onClosed}
-        title={t('exportTitle')}
+        title={labels.exportTitle}
         description={scope}
         returnFocus={context.returnFocus}
         submitLabel={t('close')}
@@ -202,10 +208,17 @@ function ExportForm({
   scope: string
 }) {
   const t = useMessages()
+  const labels = useListLabels()
+  const { columns: options, visible } = exportColumns(context.fields, {
+    ...labels,
+    id: t('exportId'),
+    type: t('exportType'),
+    parent: t('exportParent'),
+  })
   const state = useExport(context.projectId, context.api.exports)
   const { sending, current, jobs, loading, error, retry } = state
   const [format, setFormat] = useState<ExportJob['format']>('xlsx')
-  const [columns, setColumns] = useState(context.visible)
+  const [columns, setColumns] = useState(visible)
   const [importable, setImportable] = useState(false)
   const input = exportInput(context, columns, format, importable)
   const recent = jobs.filter((job) => job.id !== current?.id)
@@ -214,10 +227,10 @@ function ExportForm({
       open={context.open}
       onOpenChange={context.onClose}
       onClosed={context.onClosed}
-      title={t('exportTitle')}
+      title={labels.exportTitle}
       description={scope}
       returnFocus={context.returnFocus}
-      submitLabel={current ? t('close') : t('exportTitle')}
+      submitLabel={current ? t('close') : labels.exportTitle}
       cancelLabel={current ? undefined : t('close')}
       blocked={sending || (!current && typeof input === 'string')}
       error={error === undefined ? undefined : t(exportMessage(error))}
@@ -247,7 +260,7 @@ function ExportForm({
           />
           <Columns
             ids={columns}
-            options={context.columns}
+            options={options}
             disabled={sending}
             change={setColumns}
             error={input === 'exportColumnLimit' ? t(input) : undefined}

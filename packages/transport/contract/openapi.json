@@ -3571,6 +3571,383 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/record-import-template": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "downloadRecordImportTemplate",
+        "tags": ["Records"],
+        "summary": "Download a work item batch import template",
+        "description": "Generates an XLSX (default) or CSV template for the specified creatable work item type. Row 1 contains field IDs, row 2 contains field display names, and data starts at row 3. Includes only fields writable by the current caller. XLSX templates lock header rows with protection guidance and store select/multi-select dropdown options in a hidden _options sheet.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "parameters": [
+          {
+            "name": "typeId",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["xlsx", "csv"],
+              "default": "xlsx"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Import template attachment.",
+            "headers": {
+              "Content-Disposition": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": { "type": "string", "format": "binary" }
+              },
+              "text/csv": { "schema": { "type": "string" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "createRecordImport",
+        "tags": ["Records"],
+        "summary": "Upload a CSV or XLSX file to create a work item batch import session",
+        "description": "Streams and parses a UTF-8 CSV or XLSX file (up to 10 MB, 5000 data rows, 200 columns) into row records for the specified creatable work item type without retaining the raw uploaded file. Matches headers by readable field ID (optional 2-row template header) or unique readable field name. Sessions expire after 7 days. With mode update, the rows change existing items instead: map exactly one of the columns __id and __code. missing_identifier_column and conflicting_identifier_mapping report a wrong mapping, duplicate_import_record a second row for the same item. The status of an item is not changed by an import.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["typeId", "file"],
+                "properties": {
+                  "typeId": { "$ref": "#/components/schemas/Id" },
+                  "format": { "type": "string", "enum": ["xlsx", "csv"] },
+                  "sourceFormat": {
+                    "type": "string",
+                    "enum": ["ones"],
+                    "description": "Source format adapter used to match headers and parse cell values. Phase 6 provides only the native ONES template format (`ones`).",
+                    "default": "ones"
+                  },
+                  "file": { "type": "string", "format": "binary" },
+                  "mode": {
+                    "type": "string",
+                    "enum": ["create", "update"],
+                    "description": "create makes a new work item of every row. update changes existing items: each row names one by the column __id or __code, and an empty cell keeps the value. It needs the update and the batch update rights, and an application also the scope work_items:read. A row whose item changed after the preview fails with import_row_changed. A custom field with the ID __code wins over the display code; use __id then. create refuses __id and __code. Fixed for the session.",
+                    "default": "create"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created import session with column recognition and mapping state.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordImportSession" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getRecordImport",
+        "tags": ["Records"],
+        "summary": "Read a work item batch import session, column mappings and progress",
+        "description": "Accessible to the session initiator or a project administrator.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Import session metadata, column mappings, preview summary and execution progress.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordImportSession" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}/mapping": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "put": {
+        "operationId": "updateRecordImportMapping",
+        "tags": ["Records"],
+        "summary": "Update column-to-field mappings or mark columns as ignored on a pending import session",
+        "description": "Only editable by the initiator while the session has not been applied. Increments mappingRevision and invalidates any previous previewHash. Unreadable and unknown mapping targets both produce unknown_column. Readable fields without a matching write grant produce field_write_forbidden.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRecordImportMappingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated import session with re-evaluated column recognition status.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordImportSession" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}:preview": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "previewRecordImport",
+        "tags": ["Records"],
+        "summary": "Validate all rows of a pending import session without creating work items",
+        "description": "Re-evaluates column write permissions against the current configuration and validates field types, parent references, relations and shared CreateRecord or update rules, including form visibleWhen and readOnlyWhen conditions (hidden fields are not required; changing a hidden or locked field reports form_field_hidden or form_field_read_only).\nChecking a relation limit on an existing endpoint requires complete authority for that endpoint.\nConfigured hierarchy parents, including file row references, require project administration. Task owner references use the same rules as task creation.\nReturns previewHash when there are no column errors and at least one creatable row.\n",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validation counts, column errors, per-row errors, configuration revision and previewHash.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordImportPreviewResult"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}:apply": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "schema": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "applyRecordImport",
+        "tags": ["Records"],
+        "summary": "Queue a previewed import session for background batch execution",
+        "description": "Verifies previewHash against the current project configuration and column mapping revisions. A mismatch returns 409 stale_import_preview. Enforces one concurrent import per project and three per tenant and queues resumable 100-row batches using the shared work item creation pipeline. During execution, each row uses the submitting actor's current permissions to read the inputs for cross-project date defaults. Defaults that need administrator review remain pending on the created work item. Supports idempotent replay via Idempotency-Key.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyRecordImportInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Import session queued for background execution.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordImportSession" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}:cancel": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "cancelRecordImport",
+        "tags": ["Records"],
+        "summary": "Cancel a pending or running import session while preserving already created work items",
+        "description": "Marks remaining pending rows as skipped and transitions the import session to canceled. Work items already committed in earlier batches remain preserved.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canceled import session.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordImportSession" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}/errors": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        },
+        {
+          "name": "format",
+          "in": "query",
+          "schema": { "type": "string", "enum": ["csv", "xlsx"] },
+          "required": false
+        }
+      ],
+      "get": {
+        "operationId": "downloadRecordImportErrors",
+        "tags": ["Records"],
+        "summary": "Download failed or skipped import rows with an error description column",
+        "description": "Streams failed and skipped rows (or preview-invalid rows before apply) with their original cells plus an __import_error annotation column so users can fix values and re-import directly.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Error report file in CSV or XLSX format.",
+            "content": {
+              "text/csv": {
+                "schema": { "type": "string", "format": "binary" }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/file-uploads": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -16122,6 +16499,215 @@
             "maxItems": 8
           }
         }
+      },
+      "RecordImportSession": {
+        "type": "object",
+        "required": [
+          "id",
+          "projectId",
+          "typeId",
+          "sourceFormat",
+          "fileFormat",
+          "fileName",
+          "headerMode",
+          "headerRows",
+          "columns",
+          "mappingRevision",
+          "status",
+          "totalRows",
+          "validRows",
+          "errorRows",
+          "createdRows",
+          "failedRows",
+          "skippedRows",
+          "createdAt",
+          "updatedAt",
+          "expiresAt",
+          "mode",
+          "updatedRows",
+          "unchangedRows"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "sourceFormat": {
+            "type": "string",
+            "enum": ["ones"],
+            "description": "Source format adapter used by this import session (`ones` only in Phase 6)."
+          },
+          "fileFormat": { "type": "string", "enum": ["csv", "xlsx"] },
+          "fileName": { "type": "string" },
+          "headerMode": { "type": "string", "enum": ["id", "name"] },
+          "headerRows": { "type": "integer", "enum": [1, 2] },
+          "columns": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordImportColumn" }
+          },
+          "mappingRevision": { "$ref": "#/components/schemas/Revision" },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "partially_succeeded",
+              "failed",
+              "canceled"
+            ]
+          },
+          "totalRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "validRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "errorRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "createdRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "failedRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "skippedRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "previewConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "previewMappingRevision": { "$ref": "#/components/schemas/Revision" },
+          "previewedAt": { "type": "string", "format": "date-time" },
+          "queuedAt": { "type": "string", "format": "date-time" },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "finishedAt": { "type": "string", "format": "date-time" },
+          "canceledAt": { "type": "string", "format": "date-time" },
+          "errorCode": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "mode": { "type": "string", "enum": ["create", "update"] },
+          "updatedRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "unchangedRows": {
+            "type": "integer",
+            "description": "Rows of an update whose values the item had already.",
+            "minimum": 0,
+            "maximum": 5000
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordImportColumn": {
+        "type": "object",
+        "required": ["index", "rawHeader", "status"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "rawHeader": { "type": "string" },
+          "labelHeader": { "type": "string" },
+          "target": { "type": "string" },
+          "targetName": { "type": "string" },
+          "targetKind": { "type": "string" },
+          "ignored": { "type": "boolean" },
+          "status": {
+            "type": "string",
+            "enum": ["matched", "ignored", "error"]
+          },
+          "warningCode": { "type": "string" },
+          "warningMessage": { "type": "string" },
+          "errorCode": { "type": "string" },
+          "errorMessage": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "UpdateRecordImportMappingInput": {
+        "type": "object",
+        "required": ["columns"],
+        "properties": {
+          "expectedMappingRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordImportColumnMappingInput"
+            },
+            "minItems": 1,
+            "maxItems": 200
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordImportColumnMappingInput": {
+        "type": "object",
+        "required": ["index"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "target": { "type": "string", "maxLength": 256 },
+          "ignored": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "RecordImportPreviewResult": {
+        "type": "object",
+        "required": [
+          "importId",
+          "configRevision",
+          "mappingRevision",
+          "totalRows",
+          "creatableRows",
+          "errorRows",
+          "columns",
+          "columnErrors",
+          "rowErrors",
+          "updatableRows",
+          "unchangedRows"
+        ],
+        "properties": {
+          "importId": { "$ref": "#/components/schemas/WorkItemId" },
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "mappingRevision": { "$ref": "#/components/schemas/Revision" },
+          "totalRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "creatableRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "errorRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "columns": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordImportColumn" }
+          },
+          "columnErrors": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordImportColumn" }
+          },
+          "rowErrors": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordImportRowError" }
+          },
+          "previewHash": { "type": "string" },
+          "updatableRows": {
+            "type": "integer",
+            "description": "Rows that change an existing item.",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "unchangedRows": {
+            "type": "integer",
+            "description": "Rows of an update that change nothing.",
+            "minimum": 0,
+            "maximum": 5000
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordImportRowError": {
+        "type": "object",
+        "required": ["rowNumber", "code", "message"],
+        "properties": {
+          "rowNumber": { "type": "integer", "minimum": 1 },
+          "column": { "type": "string" },
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "ApplyRecordImportInput": {
+        "type": "object",
+        "required": ["previewHash"],
+        "properties": {
+          "previewHash": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false
       },
       "FileUploadInput": {
         "type": "object",

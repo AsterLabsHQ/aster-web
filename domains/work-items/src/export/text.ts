@@ -1,4 +1,4 @@
-import type { Message } from '@aster/i18n/work-items'
+import type { Message } from '@aster/i18n/record-files'
 import type { ExportJob } from './api'
 
 export const formats: readonly {

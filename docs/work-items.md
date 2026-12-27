@@ -55,6 +55,14 @@ Excel is the first choice. CSV is also available. Start with the table columns a
 
 The signed-in frame keeps watching each submitted job across page changes. While a job runs, the shared query client reads progress every three seconds in the foreground. A notice offers a download when the file is ready. Reopen the dialog for the latest 20 unexpired exports in this project, to cancel a pending job or to download again. Files expire after 24 hours. Each download asks the server to check access again and sign a fresh address.
 
+## Importing items
+
+Open **List actions** and choose **Import items**. For new items, download an Excel or CSV template for the current type. For changes, include exactly one identifier column (`__id` or `__code`). Empty cells keep existing values and imports never change status. Each file can have up to 5,000 rows and 200 columns and must fit within 10 MB.
+
+Review the recognized columns, correct the field assignments or ignore columns, then choose **Check**. The server reports which rows can be imported and which need attention. Download the rows with problems to correct them. Changing the file or mode starts another session. Changing a mapping invalidates the preview. If a preview expires, review the new counts and confirm again.
+
+One import can run per project and three per organization. Closing the dialog during an import leaves it running across pages. The frame reports completion and refreshes lists. Canceling stops the remaining rows and keeps items already created or changed.
+
 ## Fields
 
 `schema.fields` holds the fields of the type in the order in which the page shows them. An item keeps its values by field ID in `values`. An empty field has no value there. The IDs `title`, `status` and `key` belong to the page.

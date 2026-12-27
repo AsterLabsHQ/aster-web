@@ -53,6 +53,14 @@ it('brings each group in the language of its own page', async () => {
   await en.later.get('items')?.()?.arriving
   await zh.later.get('items')?.()?.arriving
   expect(en.instance.t('inboxUnread')).toBe('Unread')
+  expect(en.instance.t('importTitle')).toBe('Import items')
+  expect(en.instance.t('exportTitle')).toBe('Export')
+  expect(en.instance.exists('exportReady')).toBe(false)
+  await zh.later.get('record-files')?.()?.arriving
+  expect(zh.instance.t('exportReady')).toBe('导出已完成')
+  expect(en.instance.exists('exportReady')).toBe(false)
+  await en.later.get('record-files')?.()?.arriving
+  expect(en.instance.t('exportReady')).toBe('Export ready')
   expect(zh.instance.t('inboxUnread')).toBe('未读')
   expect(en.instance.exists('sections')).toBe(false)
   expect(en.instance.exists('deviceThis')).toBe(false)
@@ -74,6 +82,8 @@ it('makes every group available to examples in both languages', async () => {
   const en = textsOf('en').instance
   const zh = textsOf('zh-CN').instance
   expect(en.t('inboxUnread')).toBe('Unread')
+  expect(en.t('exportReady')).toBe('Export ready')
+  expect(zh.t('exportReady')).toBe('导出已完成')
   expect(en.t('sections')).toBe('Sections of the settings')
   expect(zh.t('inboxUnread')).toBe('未读')
   expect(zh.t('sections')).toBe('设置分区')

@@ -3,6 +3,9 @@ export interface components {
   schemas: {
     /** Format: uuid */
     AgentRunId: string
+    ApplyRecordImportInput: {
+      previewHash: string
+    }
     ArchivedRecordPage: {
       items: (components['schemas']['WorkItemSnapshot'] & {
         /** @description The member who archived the work item. Omitted when an automation rule or an application archived it. */
@@ -3913,6 +3916,106 @@ export interface components {
       comment?: string
       conclusionId: components['schemas']['Id']
     }
+    RecordImportColumn: {
+      errorCode?: string
+      errorMessage?: string
+      ignored?: boolean
+      index: number
+      labelHeader?: string
+      rawHeader: string
+      /** @enum {string} */
+      status: 'matched' | 'ignored' | 'error'
+      target?: string
+      targetKind?: string
+      targetName?: string
+      warningCode?: string
+      warningMessage?: string
+    }
+    RecordImportColumnMappingInput: {
+      ignored?: boolean
+      index: number
+      target?: string
+    }
+    RecordImportPreviewResult: {
+      columnErrors: components['schemas']['RecordImportColumn'][]
+      columns: components['schemas']['RecordImportColumn'][]
+      configRevision: components['schemas']['Revision']
+      creatableRows: number
+      errorRows: number
+      importId: components['schemas']['WorkItemId']
+      mappingRevision: components['schemas']['Revision']
+      previewHash?: string
+      rowErrors: components['schemas']['RecordImportRowError'][]
+      totalRows: number
+      /** @description Rows of an update that change nothing. */
+      unchangedRows: number
+      /** @description Rows that change an existing item. */
+      updatableRows: number
+    }
+    RecordImportRowError: {
+      code: string
+      column?: string
+      message: string
+      rowNumber: number
+    }
+    RecordImportSession: {
+      /** Format: date-time */
+      canceledAt?: string
+      columns: components['schemas']['RecordImportColumn'][]
+      /** Format: date-time */
+      createdAt: string
+      createdRows: number
+      errorCode?: string
+      errorRows: number
+      /** Format: date-time */
+      expiresAt: string
+      failedRows: number
+      /** @enum {string} */
+      fileFormat: 'csv' | 'xlsx'
+      fileName: string
+      /** Format: date-time */
+      finishedAt?: string
+      /** @enum {string} */
+      headerMode: 'id' | 'name'
+      /** @enum {integer} */
+      headerRows: 1 | 2
+      id: components['schemas']['WorkItemId']
+      mappingRevision: components['schemas']['Revision']
+      /** @enum {string} */
+      mode: 'create' | 'update'
+      previewConfigRevision?: components['schemas']['Revision']
+      /** Format: date-time */
+      previewedAt?: string
+      previewHash?: string
+      previewMappingRevision?: components['schemas']['Revision']
+      projectId: components['schemas']['Id']
+      /** Format: date-time */
+      queuedAt?: string
+      skippedRows: number
+      /**
+       * @description Source format adapter used by this import session (`ones` only in Phase 6).
+       * @enum {string}
+       */
+      sourceFormat: 'ones'
+      /** Format: date-time */
+      startedAt?: string
+      /** @enum {string} */
+      status:
+        | 'pending'
+        | 'running'
+        | 'succeeded'
+        | 'partially_succeeded'
+        | 'failed'
+        | 'canceled'
+      totalRows: number
+      typeId: components['schemas']['Id']
+      /** @description Rows of an update whose values the item had already. */
+      unchangedRows: number
+      /** Format: date-time */
+      updatedAt: string
+      updatedRows: number
+      validRows: number
+    }
     RecordLifecycleInput: {
       note?: string
       revision: components['schemas']['WorkItemRevision']
@@ -5505,6 +5608,10 @@ export interface components {
       /** @description Omit to preserve the existing mentions. Supply an empty array to clear them. A supplied list replaces the existing mentions and uses the same eligibility rules as creation. */
       mentionMemberIds?: components['schemas']['RecordCommentMentionMemberIds']
       revision: components['schemas']['Revision']
+    }
+    UpdateRecordImportMappingInput: {
+      columns: components['schemas']['RecordImportColumnMappingInput'][]
+      expectedMappingRevision?: components['schemas']['Revision']
     }
     UpdateSpaceSettings: {
       baseTimeZone: components['schemas']['SpaceBaseTimeZone']
@@ -7792,6 +7899,264 @@ export interface operations {
           'application/json': components['schemas']['RecordExportDownload']
         }
       }
+      default: components['responses']['Error']
+    }
+  }
+  downloadRecordImportTemplate: {
+    parameters: {
+      query: {
+        format?: 'xlsx' | 'csv'
+        typeId: components['schemas']['Id']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Import template attachment. */
+      200: {
+        headers: {
+          'Content-Disposition'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string
+          'text/csv': string
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createRecordImport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /** Format: binary */
+          file: string
+          /** @enum {string} */
+          format?: 'xlsx' | 'csv'
+          /**
+           * @description create makes a new work item of every row. update changes existing items: each row names one by the column __id or __code, and an empty cell keeps the value. It needs the update and the batch update rights, and an application also the scope work_items:read. A row whose item changed after the preview fails with import_row_changed. A custom field with the ID __code wins over the display code; use __id then. create refuses __id and __code. Fixed for the session.
+           * @default create
+           * @enum {string}
+           */
+          mode?: 'create' | 'update'
+          /**
+           * @description Source format adapter used to match headers and parse cell values. Phase 6 provides only the native ONES template format (`ones`).
+           * @default ones
+           * @enum {string}
+           */
+          sourceFormat?: 'ones'
+          typeId: components['schemas']['Id']
+        }
+      }
+    }
+    responses: {
+      /** @description Created import session with column recognition and mapping state. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportSession']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getRecordImport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Import session metadata, column mappings, preview summary and execution progress. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportSession']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  applyRecordImport: {
+    parameters: {
+      query?: never
+      header: {
+        'Idempotency-Key': string
+      }
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ApplyRecordImportInput']
+      }
+    }
+    responses: {
+      /** @description Import session queued for background execution. */
+      202: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportSession']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  cancelRecordImport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Canceled import session. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportSession']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordImport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Validation counts, column errors, per-row errors, configuration revision and previewHash. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportPreviewResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  downloadRecordImportErrors: {
+    parameters: {
+      query?: {
+        format?: 'csv' | 'xlsx'
+      }
+      header?: never
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Error report file in CSV or XLSX format. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string
+          'text/csv': string
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateRecordImportMapping: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateRecordImportMappingInput']
+      }
+    }
+    responses: {
+      /** @description Updated import session with re-evaluated column recognition status. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportSession']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

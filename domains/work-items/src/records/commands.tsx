@@ -9,7 +9,7 @@ import {
   type FormDialogProps,
 } from '@aster/ui'
 import { useRef } from 'react'
-import { exportColumns, exportQuery } from '../export/list'
+import { exportQuery } from '../export/list'
 import { commands, type Command } from './registry'
 import { PartLoader } from '../part-loader'
 import type { RecordQuestion } from '../record/api'
@@ -21,6 +21,7 @@ export function useListCommands(
   api: ListCommandContext['api'],
   schema: WorkItemSchema,
   readOnly: boolean,
+  canCreate: boolean,
   question: RecordQuestion,
   answered: RecordQuestion | undefined,
   total: number | undefined,
@@ -30,7 +31,7 @@ export function useListCommands(
   const more = useRef<NonNullable<MenuProps['triggerRef']>['current']>(null)
   const { start, now } = useOpening<{ command: Command; target: Target }>()
   const available = commands
-    .filter((command) => command.allowed(readOnly))
+    .filter((command) => command.allowed(readOnly, canCreate))
     .toSorted((a, b) => a.order - b.order)
   const label = t('listActions')
   function actions(selection: GridSelection): BulkAction[] {
@@ -97,16 +98,9 @@ export function useListCommands(
         ...now.value.target,
         api,
         projectId: question.projectId,
-        ...exportColumns(schema.fields, {
-          title: t('gridTitle'),
-          status: t('gridStatus'),
-          code: t('gridId'),
-          id: t('exportId'),
-          type: t('exportType'),
-          parent: t('exportParent'),
-          owner: t('gridOwner'),
-          schedule: t('gridSchedule'),
-        }),
+        fields: schema.fields,
+        canCreate,
+        canUpdate: !readOnly,
         open: now.open,
         onClose: now.onClose,
         onClosed: now.onClosed,

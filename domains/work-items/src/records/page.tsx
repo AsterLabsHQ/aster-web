@@ -176,6 +176,7 @@ export function RecordListPage({
     api,
     schema,
     readOnly,
+    canCreate,
     tools.question,
     list.shown,
     list.total,

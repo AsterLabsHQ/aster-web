@@ -1,5 +1,6 @@
 export { WorkItemsPage } from './page'
 export type { ExportApi } from './export/api'
+export type { ImportApi } from './import/api'
 export {
   RecordDrawer,
   type RecordDrawerProps,

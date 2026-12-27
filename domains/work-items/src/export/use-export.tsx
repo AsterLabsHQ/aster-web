@@ -1,5 +1,6 @@
-import { useMessages } from '@aster/i18n/work-items'
-import { useAnswer, useKept, useOnScreen, type Reading } from '@aster/platform'
+import { useMessages } from '@aster/i18n/record-files'
+import { useKept, useOnScreen, type Reading } from '@aster/platform'
+import { useBackgroundJob } from '../records/use-background-job'
 import { useToast } from '@aster/ui'
 import { useEffect, useState } from 'react'
 import {
@@ -10,7 +11,6 @@ import {
 } from './api'
 import { exportMessage } from './text'
 
-const interval = 3000
 function history(
   api: ExportApi,
   projectId: string,
@@ -21,9 +21,6 @@ function history(
     staleTime: 0,
     read: (signal) => api.list(projectId, signal),
   }
-}
-function same<T>(value: T) {
-  return value
 }
 
 type WatchProps = {
@@ -55,11 +52,7 @@ export function useProgress(
   id: string,
   watch = false,
 ) {
-  const answer = useAnswer({
-    ...detail(api, projectId, id),
-    every: watch ? interval : 0,
-    select: same,
-  })
+  const answer = useBackgroundJob(detail(api, projectId, id), watch)
   return answer.state === 'ready' ? answer.value : undefined
 }
 
@@ -120,11 +113,7 @@ export function useExport(projectId: string, api: ExportApi) {
   const [poll, setPoll] = useState(false)
   const reading = history(api, projectId)
   const kept = useKept(reading)
-  const answer = useAnswer({
-    ...reading,
-    every: poll ? interval : 0,
-    select: same,
-  })
+  const answer = useBackgroundJob(reading, poll)
   const value = answer.state === 'ready' ? answer.value : undefined
   const jobs = typeof value === 'string' ? [] : (value ?? [])
   const other = jobs.some((job) => job.id !== created?.id && running(job))

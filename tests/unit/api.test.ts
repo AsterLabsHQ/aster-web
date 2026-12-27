@@ -5,6 +5,7 @@ import { connectFiles } from '@aster/transport/files'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectDevelopment } from '@aster/transport/development'
 import { connectExport } from '@aster/transport/export'
+import { connectImport } from '@aster/transport/import'
 import { connectLinks } from '@aster/transport/links'
 import { connectMyTime } from '@aster/transport/my-time'
 import { connectMyWork } from '@aster/transport/my-work'
@@ -59,6 +60,7 @@ import {
   lifecycleRequest,
 } from './lifecycle-requests'
 import { callFiles, fileAnswers, uploadId } from './file-requests'
+import { callImports, importAnswers, importId } from './import-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
 
 type Schema = {
@@ -67,7 +69,11 @@ type Schema = {
   properties?: Record<string, Schema>
   allOf?: Schema[]
 }
-type RequestBody = { content: { 'application/json': { schema: Schema } } }
+type RequestBody = {
+  content: Partial<
+    Record<'application/json' | 'multipart/form-data', { schema: Schema }>
+  >
+}
 const methods = ['get', 'post', 'put', 'patch', 'delete'] as const
 const answered = comments.map((comment) => ({
   ...comment,
@@ -612,6 +618,7 @@ const answers = new Map<string, unknown>([
   ['getRecordExport', readyExport],
   ['cancelRecordExport', { ...exportJob, status: 'canceled' }],
   ['downloadRecordExport', exportFile],
+  ...importAnswers,
   [
     'reportDevelopmentLink',
     { items: [], rejections: [{ recordId, code: 'development_link_limit' }] },
@@ -759,6 +766,7 @@ function serve() {
           .replace('{viewId}', savedView.id)
           .replace('{recordId}', recordId)
           .replace('{exportId}', exportJob.id)
+          .replace('{importId}', importId)
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
           .replace(
@@ -788,11 +796,16 @@ function serve() {
       request && '$ref' in request
         ? requestBodies[request.$ref.replace('#/components/requestBodies/', '')]
         : request
-    const schema = definition?.content['application/json'].schema
-    const body =
-      typeof init.body === 'string'
-        ? (JSON.parse(init.body) as Record<string, unknown>)
-        : undefined
+    const form = init.body instanceof FormData
+    const schema =
+      definition?.content[form ? 'multipart/form-data' : 'application/json']
+        ?.schema
+    const body: Record<string, unknown> | undefined =
+      init.body instanceof FormData
+        ? Object.fromEntries(init.body)
+        : typeof init.body === 'string'
+          ? (JSON.parse(init.body) as Record<string, unknown>)
+          : undefined
     const sent = Object.keys(body ?? {})
     const { required, properties } = shapeOf(schema)
     expect(sent, id).toEqual(expect.arrayContaining(required))
@@ -818,72 +831,80 @@ function serve() {
     )
     if (id === 'createSpace')
       expect(headers.get('Idempotency-Key')).toBe('space-key')
+    if (id === 'applyRecordImport')
+      expect(headers.get('Idempotency-Key')).toBe('import-key')
     expect([...searchParams], id).toEqual(
-      id === 'listMemberNotifications'
+      id === 'downloadRecordImportTemplate'
         ? [
-            ['limit', '30'],
-            ['cursor', 'a+b'],
+            ['typeId', 'story'],
+            ['format', 'csv'],
           ]
-        : id === 'listSpaceAudit'
+        : id === 'listMemberNotifications'
           ? [
-              ['limit', '20'],
+              ['limit', '30'],
               ['cursor', 'a+b'],
-              ['eventType', 'space.membership_updated'],
-              ['actorMemberId', 'maya'],
-              ['from', '2026-12-20T00:00:00.000Z'],
-              ['to', '2026-12-21T00:00:00.000Z'],
             ]
-          : id === 'listSpaceRecycleBin' ||
-              id === 'listProjectRecycleBin' ||
-              id === 'listWorkTimeEntries'
+          : id === 'listSpaceAudit'
             ? [
                 ['limit', '20'],
                 ['cursor', 'a+b'],
+                ['eventType', 'space.membership_updated'],
+                ['actorMemberId', 'maya'],
+                ['from', '2026-12-20T00:00:00.000Z'],
+                ['to', '2026-12-21T00:00:00.000Z'],
               ]
-            : id === 'deleteProject' || id === 'voidWorkTimeEntry'
-              ? [['revision', '2']]
-              : id === 'deleteSavedView'
-                ? [['revision', savedView.lifecycleRevision]]
-                : id === 'listProjectDefinitionReleases' ||
-                    id === 'getProjectWorkflowUpgrade'
-                  ? [['limit', '1']]
-                  : id === 'workTimeSummary'
-                    ? [['groupBy', 'member']]
-                    : id === 'listRecordLinks'
-                      ? [
-                          ['limit', '50'],
-                          ['cursor', 'a+b'],
-                        ]
-                      : id === 'listRecordComments'
+            : id === 'listSpaceRecycleBin' ||
+                id === 'listProjectRecycleBin' ||
+                id === 'listWorkTimeEntries'
+              ? [
+                  ['limit', '20'],
+                  ['cursor', 'a+b'],
+                ]
+              : id === 'deleteProject' || id === 'voidWorkTimeEntry'
+                ? [['revision', '2']]
+                : id === 'deleteSavedView'
+                  ? [['revision', savedView.lifecycleRevision]]
+                  : id === 'listProjectDefinitionReleases' ||
+                      id === 'getProjectWorkflowUpgrade'
+                    ? [['limit', '1']]
+                    : id === 'workTimeSummary'
+                      ? [['groupBy', 'member']]
+                      : id === 'listRecordLinks'
                         ? [
-                            ['topLevel', 'true'],
+                            ['limit', '50'],
                             ['cursor', 'a+b'],
                           ]
-                        : id === 'deleteRecordComment'
-                          ? [['revision', '1']]
-                          : id === 'listRecordHistory'
-                            ? [['cursor', 'a+b']]
-                            : id === 'listMyWorkTime'
-                              ? [
-                                  ['startDate', '2026-12-21'],
-                                  ['endDate', '2026-12-22'],
-                                  ['limit', '50'],
-                                ]
-                              : id === 'listMyWork'
+                        : id === 'listRecordComments'
+                          ? [
+                              ['topLevel', 'true'],
+                              ['cursor', 'a+b'],
+                            ]
+                          : id === 'deleteRecordComment'
+                            ? [['revision', '1']]
+                            : id === 'listRecordHistory'
+                              ? [['cursor', 'a+b']]
+                              : id === 'listMyWorkTime'
                                 ? [
+                                    ['startDate', '2026-12-21'],
+                                    ['endDate', '2026-12-22'],
                                     ['limit', '50'],
-                                    ['sort', 'dueDate'],
-                                    ['includeCompleted', 'false'],
-                                    ['handlingStates', 'frozen'],
                                   ]
-                                : (sprintQueries.get(id) ??
-                                  lifecycleRequest(id, init, body)),
+                                : id === 'listMyWork'
+                                  ? [
+                                      ['limit', '50'],
+                                      ['sort', 'dueDate'],
+                                      ['includeCompleted', 'false'],
+                                      ['handlingStates', 'frozen'],
+                                    ]
+                                  : (sprintQueries.get(id) ??
+                                    lifecycleRequest(id, init, body)),
     )
     seen.push(id)
     const answer =
       id === 'globalSearch' && typeof body?.query === 'string'
         ? searchAnswer(body.query, true)
         : answers.get(id)
+    if (answer instanceof Blob) return Promise.resolve(new Response(answer))
     return Promise.resolve(
       operation.responses['204']
         ? new Response(null, { status: 204 })
@@ -910,6 +931,7 @@ function createApi() {
     ...connectLinks(token),
     ...connectDevelopment(token),
     ...connectExport(token),
+    ...connectImport(token),
     ...connectMyWork(token),
     ...connectMyTime(token),
     ...connectNodes(token),
@@ -1512,6 +1534,7 @@ it('sends every listed operation as the contract describes it', async () => {
     }),
   ).toEqual({ revision: 5 })
   await callFiles(connectFiles(api.token), signal)
+  await callImports(api, signal)
   await api.signOut()
   expect([...new Set(seen)].sort()).toEqual([...operations.keys()].sort())
 })
