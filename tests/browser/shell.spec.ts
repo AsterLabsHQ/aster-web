@@ -17,6 +17,7 @@ import { completionFlows } from './completion-flows'
 import { fieldLooksFlows } from './field-looks-flows'
 import { workflowSelectionFlows } from './workflow-selection-flows'
 import { nodeFlows } from './node-flows'
+import { panoramaFlows } from './panorama-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
 import { handoverFlows } from './handover-flows'
@@ -356,6 +357,7 @@ for (const [name, role, run] of [
   ...nodeFlows,
   ...recycleFlows,
   ...inboxFlows,
+  ...panoramaFlows,
   ...myWorkFlows,
   ...myTimeFlows,
   ...metricFlows,

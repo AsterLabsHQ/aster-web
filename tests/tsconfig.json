@@ -57,7 +57,7 @@
     },
     { "path": "../domains/metrics" },
     {
-      "path": "../domains/organization"
+      "path": "../domains/panoramas"
     },
     {
       "path": "../domains/project-settings"
@@ -70,6 +70,9 @@
     },
     {
       "path": "../apps/storybook"
+    },
+    {
+      "path": "../domains/organization"
     }
   ]
 }

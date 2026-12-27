@@ -27,6 +27,17 @@ const saved = z.strictObject({
   record: recordId,
   quickFilterIds: z.optional(quickFilterIds),
 })
+const panorama = z
+  .strictObject({
+    project: z.optional(id),
+    record: recordId,
+  })
+  .check(
+    z.refine(
+      ({ project, record }) =>
+        (project === undefined) === (record === undefined),
+    ),
+  )
 const place = z.strictObject({
   spaceId: z.optional(id),
   projectId: z.optional(id),
@@ -40,6 +51,7 @@ const section = z.strictObject({ section: z.optional(id) })
 const empty = z.strictObject({})
 // The addresses that say more than which page they show.
 const searches = [
+  [/^\/views\/[^/]+\/?$/, panorama],
   [/^\/(?:settings|organization)\/?$/, section],
   [/^\/s\/[^/]+\/p\/[^/]+\/m\/[^/]+\/?$/, drawer],
   [/^\/s\/[^/]+\/p\/[^/]+\/v\/[^/]+\/?$/, saved],
@@ -64,6 +76,7 @@ export function providerReturn({
     }
 }
 export const validateDrawer = (value: unknown) => drawer.parse(value)
+export const validatePanorama = (value: unknown) => panorama.parse(value)
 export const validateView = (value: unknown) => saved.parse(value)
 export const validateSection = (value: unknown) => section.parse(value)
 export const validPlace = (params: unknown) => place.safeParse(params).success

@@ -4,6 +4,7 @@ import {
   useAddress,
   usePath,
   moduleAddress,
+  panoramaAddress,
   viewAddress,
   type Address,
   type PlaceAt,
@@ -88,6 +89,14 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
   '/my-work': {
     Page: later(async () => (await import('./my-work')).MyWorkRoute),
     rail: { entry: 'myWork' },
+  },
+  '/views': {
+    Page: later(async () => (await import('./panoramas')).ViewsRoute),
+    rail: { entry: 'panoramas' },
+  },
+  [panoramaAddress]: {
+    Page: later(async () => (await import('./panoramas')).PanoramaRoute),
+    rail: { entry: 'panoramas', below: true },
   },
   '/my-work/time': {
     Page: later(async () => (await import('./my-time')).MyTimeRoute),

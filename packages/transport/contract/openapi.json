@@ -1356,6 +1356,316 @@
         }
       }
     },
+    "/open/v1/panorama-views": {
+      "get": {
+        "operationId": "listPanoramaViews",
+        "tags": ["Views"],
+        "summary": "List personal and space-shared panorama views visible to the member",
+        "description": "Returns only views the caller can access in their current home-space membership. Access grants and fixed membership references are omitted from view summaries.",
+        "responses": {
+          "200": {
+            "description": "View summaries in accessible home spaces.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/PanoramaView" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createPanoramaView",
+        "tags": ["Views"],
+        "summary": "Save a panorama view with one or more work item sources",
+        "description": "Personal views belong to their creator. Sharing a view requires administrator access to its home space. A new shared view defaults to space access. Provide access settings to create a restricted view or delegate editing in the same operation.\nA view supports up to 200 distinct project and work item type sources. Each source requires project and work item type access. A fixed view may start empty or include active, readable work items from its configured sources. Condition scope is the default.\nOptionally save personnel scope and display preferences for the workload timeline. The timeline must still be queried with an explicit date window. The 1 MiB request limit applies to the full payload. An oversized request returns body_too_large (413). Encoded view settings over 1 MiB return panorama_view_limit (400).\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PanoramaViewInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created view with the caller's settings revision.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaView" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/panorama-views/{viewId}": {
+      "parameters": [
+        {
+          "name": "viewId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getPanoramaView",
+        "tags": ["Views"],
+        "summary": "Read the view and permitted authoring settings",
+        "responses": {
+          "200": {
+            "description": "View metadata. Source settings and column mappings are available to editors with the corresponding source access. Fixed membership references are omitted. Workload timeline settings are projected under the caller's current access.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaView" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updatePanoramaView",
+        "tags": ["Views"],
+        "summary": "Save changes to visible panorama view settings",
+        "description": "Supply the settings revision from this caller's view detail. The home space, visibility and scope remain fixed.\nOmitted settings retain their current values. A supplied sources or columns array replaces the caller-visible entries in that section and preserves settings the caller cannot read.\nRemoving a source requires complete management authority for that source and prunes its work items from a fixed view. A new column omits its ID and receives a server-generated ID.\nAn empty defaults object clears that section where the caller has the required authority. Use the access and fixed membership endpoints to update those settings.\nThe 1 MiB limit applies to the request. A stale settings revision returns 409 when the caller's visible settings have changed.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PanoramaViewEditInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved view configuration and revision.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaView" }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "deletePanoramaView",
+        "tags": ["Views"],
+        "summary": "Move a panorama view to the space recycle bin",
+        "description": "Personal view owners and home-space administrators of shared views can delete at the current revision. The deleted view is hidden from regular view and workload endpoints and can be restored through the space recycle bin.",
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PanoramaSettingsRevision"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": { "description": "View moved to the space recycle bin." },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/panorama-views/{viewId}/access": {
+      "parameters": [
+        {
+          "name": "viewId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getPanoramaViewAccess",
+        "tags": ["Views"],
+        "summary": "Read access settings of a shared panorama view",
+        "description": "Requires a current administrator of the view's home space. Returns the access mode, member and permission group grant arrays, and an opaque revision for this administrator's access settings.",
+        "responses": {
+          "200": {
+            "description": "Current access settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanoramaViewAccessResponse"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updatePanoramaViewAccess",
+        "tags": ["Views"],
+        "summary": "Replace access settings of a shared panorama view",
+        "description": "Requires a current home-space administrator and their latest access revision from GET on this resource.\nMember grants name effective home-space members. Permission group grants name tenant-wide groups or groups from the home space.\nOmitting groupGrants keeps the current group grants. Supply an empty array to clear them. The resulting policy permits at most 200 member and group grants combined.\nRestricted access with both rosters empty admits home-space administrators. A collaborator can save view settings subject to current source permissions. Access to each source and its records and fields is evaluated for the current caller.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanoramaViewAccessInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resulting access settings and opaque access revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanoramaViewAccessResponse"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/panorama-views/{viewId}/records": {
+      "parameters": [
+        {
+          "name": "viewId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "patch": {
+        "operationId": "updatePanoramaViewMembership",
+        "tags": ["Views"],
+        "summary": "Add or remove work items in a fixed panorama view",
+        "description": "Requires permission to edit the fixed view and the caller's current panorama settings revision. Supply 1 to 500 distinct project and work item references across the two disjoint lists.\nEach reference must be readable to the caller and match a configured project and work item type source. Additions must be active. Readable archived work items may be removed.\nThe changes are atomic and preserve unsubmitted pins. Additions may leave at most 5000 pins visible through the caller's configured sources. Read selected work items through the view's records query.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanoramaViewMembershipInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved panorama metadata and its resulting revision. The fixed membership roster is omitted.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaView" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/panorama-views/{viewId}/records:query": {
+      "parameters": [
+        {
+          "name": "viewId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "queryPanoramaViewRecords",
+        "tags": ["Views"],
+        "summary": "Read a merged page of currently accessible work items",
+        "description": "Rechecks panorama access and project, type, record and field access in each data source. A fixed view restricts results to its current active work item membership.\nSource filters and effective mapped-column operations apply before pagination. Column values are keyed by the panorama column ID.\nDefaults outside the current read scope are ignored. A stale binding in the authorized scope returns 409 panorama_view_defaults_unavailable. Use skipViewDefaults to inspect authorized rows without those defaults.\nA source administrator encountering an invalid native source filter receives 409 panorama_view_source_unavailable even when skipping defaults. Inaccessible projects are excluded before checking bindings.\nExplicit operations override the defaults and compare select operands with current display names.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "search": { "type": "string", "maxLength": 200 },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 50
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "description": "Continue the same search and requested operations. Changes to effective settings, accessible sources, visible fixed membership, or the mapped pagination anchor can invalidate the cursor.",
+                    "maxLength": 4096
+                  },
+                  "filter": {
+                    "$ref": "#/components/schemas/PanoramaQueryFilter"
+                  },
+                  "sortColumnId": {
+                    "$ref": "#/components/schemas/Id",
+                    "description": "Mapped column with an operationsKind. Missing values appear last. Equal values and queries without a mapped sort use the view's saved work item order."
+                  },
+                  "sortDirection": {
+                    "type": "string",
+                    "enum": ["asc", "desc"],
+                    "default": "asc"
+                  },
+                  "groupColumnId": {
+                    "$ref": "#/components/schemas/Id",
+                    "description": "Mapped column with an operationsKind. Groups appear in ascending order, followed by the empty group. The requested sort applies within each group."
+                  },
+                  "skipViewDefaults": {
+                    "type": "boolean",
+                    "description": "Use the source filters and the supplied mapped-column operations only. Explicit mapped-column operations already override the saved defaults.",
+                    "default": false
+                  }
+                },
+                "additionalProperties": false,
+                "dependentRequired": { "sortDirection": ["sortColumnId"] }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Merged authorized records and optional continuation cursor.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaViewPage" }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/spaces/{spaceId}/workload-timeline:query": {
       "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
       "post": {
@@ -1381,6 +1691,84 @@
                 "schema": {
                   "$ref": "#/components/schemas/SpaceWorkloadTimelinePage"
                 }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/panorama-view-recycle-bin": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        { "$ref": "#/components/parameters/RecordPageLimit" },
+        { "$ref": "#/components/parameters/RecordPageCursor" }
+      ],
+      "get": {
+        "operationId": "listPanoramaViewRecycleBin",
+        "tags": ["Views"],
+        "summary": "List recoverable panorama views in the space",
+        "description": "Current space members can list their own deleted private views. Current space administrators can also list deleted shared views. Returns only deletion metadata, newest first, with descending view ID as tie breaker. Use the nextCursor with the same actor, space and recycle bin.",
+        "responses": {
+          "200": {
+            "description": "Current member's eligible deleted panorama views.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanoramaViewRecycleBinPage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/panorama-view-recycle-bin/{viewId}:restore": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        { "$ref": "#/components/parameters/PanoramaViewId" }
+      ],
+      "post": {
+        "operationId": "restorePanoramaViewFromRecycleBin",
+        "tags": ["Views"],
+        "summary": "Restore a panorama view from the space recycle bin",
+        "description": "The private view owner or the current space administrator for a shared view can restore it using the revision from their current recycle bin entry. A revision mismatch returns stale_panorama_view_revision (409). The restored view retains its ID and follows current access rules.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanoramaViewRecycleBinRestoreInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Restored view projected under the caller's current access, with a settings revision.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaView" }
               }
             }
           },
@@ -4409,6 +4797,23 @@
           "409": { "$ref": "#/components/responses/Error" },
           "413": { "$ref": "#/components/responses/Error" },
           "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/permission-groups": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "listSpacePermissionGroups",
+        "tags": ["Spaces"],
+        "summary": "Discover permission group IDs available to policies in this space",
+        "description": "A space administrator receives tenant-wide and space-owned group metadata. Custom rosters and system groups are managed through the space user group API.",
+        "responses": {
+          "200": { "$ref": "#/components/responses/PermissionGroupSummaries" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -10495,6 +10900,420 @@
           }
         ]
       },
+      "PanoramaView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "spaceId",
+          "visibility",
+          "revision",
+          "canEdit",
+          "canDelete",
+          "canManageAccess"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "visibility": { "type": "string", "enum": ["private", "shared"] },
+          "scope": {
+            "$ref": "#/components/schemas/PanoramaViewScope",
+            "description": "Fixed scope is explicit. Omitted scope means condition."
+          },
+          "accessMode": {
+            "$ref": "#/components/schemas/PanoramaViewAccessMode"
+          },
+          "sort": { "$ref": "#/components/schemas/RecordQuerySort" },
+          "sources": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewSource" }
+          },
+          "columns": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewColumn" }
+          },
+          "revision": {
+            "$ref": "#/components/schemas/PanoramaSettingsRevision"
+          },
+          "canEdit": {
+            "type": "boolean",
+            "description": "The caller can save view settings subject to current source permissions."
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "The caller can delete this view."
+          },
+          "canManageAccess": {
+            "type": "boolean",
+            "description": "The caller can read and replace the shared view's access settings."
+          },
+          "defaultOperations": {
+            "$ref": "#/components/schemas/PanoramaViewOperations",
+            "description": "Saved defaults when available under the caller's current access. List summaries omit these settings."
+          },
+          "workloadTimelineDefaults": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineDefaults",
+            "description": "Saved timeline preferences visible under the caller's current access. List summaries omit the settings."
+          },
+          "hasWorkloadTimelineDefaults": {
+            "type": "boolean",
+            "description": "Indicates that the caller can use the saved workload preferences.",
+            "readOnly": true
+          },
+          "workloadNavigationPublished": {
+            "type": "boolean",
+            "description": "Present when this view is published in the workload navigation of its home space.",
+            "readOnly": true
+          }
+        },
+        "if": { "properties": { "visibility": { "const": "shared" } } },
+        "then": { "required": ["accessMode"] },
+        "else": { "properties": { "accessMode": false } }
+      },
+      "PanoramaViewScope": { "type": "string", "enum": ["condition", "fixed"] },
+      "PanoramaViewAccessMode": {
+        "type": "string",
+        "enum": ["space", "restricted"],
+        "description": "Space mode admits effective home-space members. Restricted mode admits current home-space administrators and effective home-space members with a direct or permission group grant."
+      },
+      "RecordQuerySort": {
+        "type": "string",
+        "enum": ["created_desc", "created_asc", "title_asc", "title_desc"]
+      },
+      "PanoramaSettingsRevision": {
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64,
+        "pattern": "^[a-f0-9]{64}$",
+        "description": "Opaque revision of settings visible to this caller."
+      },
+      "PanoramaViewOperations": {
+        "type": "object",
+        "properties": {
+          "filter": { "$ref": "#/components/schemas/PanoramaQueryFilter" },
+          "sortColumnId": { "$ref": "#/components/schemas/Id" },
+          "sortDirection": {
+            "type": "string",
+            "enum": ["asc", "desc"],
+            "default": "asc"
+          },
+          "groupColumnId": { "$ref": "#/components/schemas/Id" }
+        },
+        "description": "Saving new defaults resolves logical columns to project, type and field IDs. Select comparisons bind the matching option IDs per source.\nRenaming options preserves membership in saved filters. Display, grouping and ordering use current labels.\nUnchanged columns and operands keep their bindings across edits, including changes to sorting and grouping. New operands resolve only in the editor's accessible sources.\nAn operand a partial editor could not resolve requires a rebind by an editor with access to the source. Explicitly mapping an additional source extends the bindings to it.\n",
+        "additionalProperties": false,
+        "dependentRequired": { "sortDirection": ["sortColumnId"] }
+      },
+      "PanoramaWorkloadTimelineDefaults": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": ["personal", "team"],
+            "default": "personal"
+          },
+          "teamIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PlanningTeamUUID" },
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true
+          },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "includeDirectSubtasks": { "type": "boolean", "default": false },
+          "includeUnscheduled": { "type": "boolean", "default": false },
+          "includeNodeTasks": { "type": "boolean", "default": false },
+          "onlyScheduledMembers": { "type": "boolean", "default": false },
+          "nodeFilters": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineNodeFilters"
+          },
+          "memberSort": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineMemberSort"
+          }
+        },
+        "description": "Preset for personnel scope and timeline presentation. An empty object clears the preset. Dates, search, and pagination are supplied to each query.",
+        "additionalProperties": false,
+        "dependentSchemas": {
+          "teamIds": {
+            "required": ["scope"],
+            "properties": { "scope": { "const": "team" } }
+          },
+          "memberIds": {
+            "required": ["scope"],
+            "properties": { "scope": { "const": "team" } }
+          }
+        }
+      },
+      "PanoramaWorkloadTimelineNodeFilters": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["projectId", "typeId", "nodeIds"],
+          "properties": {
+            "projectId": { "$ref": "#/components/schemas/Id" },
+            "typeId": { "$ref": "#/components/schemas/Id" },
+            "nodeIds": {
+              "type": "array",
+              "items": { "$ref": "#/components/schemas/Id" },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 200,
+        "uniqueItems": true,
+        "description": "Filter specified sources to nodes with the listed pinned workflow node IDs. Each projectId and typeId pair must be distinct and currently eligible for the query. Saved panorama queries require each pair to be configured on the view. A filtered source contributes only matching node rows. Other sources are unaffected."
+      },
+      "PanoramaWorkloadTimelineMemberSort": {
+        "type": "string",
+        "enum": [
+          "allocated_minutes_asc",
+          "allocated_minutes_desc",
+          "scheduled_work_items_asc",
+          "scheduled_work_items_desc"
+        ],
+        "description": "Member order by allocated minutes or distinct scheduled work items over the full filtered window. Missing minutes sort last for both directions, and memberId breaks ties. Omit for memberId order."
+      },
+      "PanoramaViewInput": {
+        "type": "object",
+        "required": ["name", "spaceId", "visibility", "sources"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "visibility": { "type": "string", "enum": ["private", "shared"] },
+          "scope": {
+            "$ref": "#/components/schemas/PanoramaViewScope",
+            "description": "Omission means condition scope."
+          },
+          "access": {
+            "$ref": "#/components/schemas/PanoramaViewAccessSettings",
+            "description": "Create-only access settings for a shared panorama view. Omission uses space access with empty grant rosters."
+          },
+          "records": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewRecordRef" },
+            "description": "Create-only seed for a fixed panorama view. References must name active, readable work items from configured sources.",
+            "maxItems": 500,
+            "uniqueItems": true
+          },
+          "sort": { "$ref": "#/components/schemas/RecordQuerySort" },
+          "sources": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewSource" },
+            "description": "Distinct project and work item type pairs. A project may supply multiple types.",
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                { "$ref": "#/components/schemas/PanoramaViewColumn" },
+                {
+                  "required": ["mappings"],
+                  "properties": {
+                    "operationsKind": false,
+                    "unavailable": false
+                  }
+                }
+              ]
+            },
+            "maxItems": 20
+          },
+          "defaultOperations": {
+            "$ref": "#/components/schemas/PanoramaViewOperations",
+            "description": "Saved mapped-column operations for readers."
+          },
+          "workloadTimelineDefaults": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineDefaults",
+            "description": "Saved workload timeline personnel, node filtering and display preferences. These preferences are used when a timeline query opts in. A node filter source must be configured and readable when saved, or the write returns invalid_panorama_workload_defaults (400)."
+          }
+        },
+        "additionalProperties": false,
+        "dependentSchemas": {
+          "access": { "properties": { "visibility": { "const": "shared" } } },
+          "records": {
+            "required": ["scope"],
+            "properties": { "scope": { "const": "fixed" } }
+          }
+        }
+      },
+      "PanoramaViewAccessSettings": {
+        "type": "object",
+        "required": ["mode", "grants"],
+        "properties": {
+          "mode": { "$ref": "#/components/schemas/PanoramaViewAccessMode" },
+          "grants": { "$ref": "#/components/schemas/ViewAccessGrants" },
+          "groupGrants": {
+            "$ref": "#/components/schemas/ViewAccessGroupGrants",
+            "description": "Optional permission group grants at creation. Omission starts with an empty array."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PanoramaViewRecordRef": {
+        "type": "object",
+        "required": ["projectId", "recordId"],
+        "properties": {
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" }
+        },
+        "additionalProperties": false
+      },
+      "PanoramaViewEditInput": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": {
+            "$ref": "#/components/schemas/PanoramaSettingsRevision"
+          },
+          "rebindFields": {
+            "type": "boolean",
+            "description": "Set true with defaultOperations to resolve unchanged operands against current accessible mappings and option names. Hidden mappings retain their bindings. Rebinding a view leaves existing chart bindings unchanged.",
+            "default": false
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "sort": { "$ref": "#/components/schemas/RecordQuerySort" },
+          "sources": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewSource" },
+            "description": "Desired visible sources. Omit to retain existing sources.",
+            "maxItems": 200
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "Existing visible column ID. Omit when adding a column."
+                },
+                "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "mappings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["projectId", "typeId", "fieldId"],
+                    "properties": {
+                      "projectId": { "$ref": "#/components/schemas/Id" },
+                      "typeId": { "$ref": "#/components/schemas/Id" },
+                      "fieldId": { "$ref": "#/components/schemas/Id" }
+                    },
+                    "additionalProperties": false
+                  },
+                  "description": "Visible mappings to retain or replace. Omit to preserve existing mappings.",
+                  "maxItems": 200
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                { "required": ["id"] },
+                { "required": ["name", "mappings"] }
+              ]
+            },
+            "description": "Desired visible columns. Omit to retain existing columns.",
+            "maxItems": 20
+          },
+          "defaultOperations": {
+            "$ref": "#/components/schemas/PanoramaViewOperations"
+          },
+          "workloadTimelineDefaults": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineDefaults"
+          }
+        },
+        "additionalProperties": false,
+        "if": {
+          "required": ["rebindFields"],
+          "properties": { "rebindFields": { "const": true } }
+        },
+        "then": { "required": ["defaultOperations"] }
+      },
+      "PanoramaViewAccessResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PanoramaViewAccessInput" },
+          { "required": ["groupGrants"] }
+        ]
+      },
+      "PanoramaViewAccessInput": {
+        "type": "object",
+        "required": ["mode", "grants", "revision"],
+        "properties": {
+          "mode": { "$ref": "#/components/schemas/PanoramaViewAccessMode" },
+          "grants": { "$ref": "#/components/schemas/ViewAccessGrants" },
+          "groupGrants": {
+            "$ref": "#/components/schemas/ViewAccessGroupGrants",
+            "description": "Omission preserves the current permission group grants. An empty array clears them."
+          },
+          "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "additionalProperties": false
+      },
+      "PanoramaViewMembershipInput": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "addRecords": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewRecordRef" },
+            "maxItems": 500,
+            "uniqueItems": true
+          },
+          "removeRecords": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewRecordRef" },
+            "maxItems": 500,
+            "uniqueItems": true
+          }
+        },
+        "description": "The combined number of distinct projectId and recordId pairs must be between 1 and 500. The two lists must be disjoint.",
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": ["addRecords"],
+            "properties": { "addRecords": { "minItems": 1 } }
+          },
+          {
+            "required": ["removeRecords"],
+            "properties": { "removeRecords": { "minItems": 1 } }
+          }
+        ]
+      },
+      "PanoramaViewPage": {
+        "type": "object",
+        "required": ["items", "viewRevision"],
+        "properties": {
+          "viewRevision": {
+            "$ref": "#/components/schemas/PanoramaReadRevision"
+          },
+          "nextCursor": { "type": "string" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewItem" }
+          }
+        }
+      },
+      "PanoramaReadRevision": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "Opaque revision of the effective settings and authorized sources for this read. It is stable across pages of the same query and cannot be used to update settings."
+      },
+      "PanoramaViewItem": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MetricSourceRecord" },
+          { "required": ["project"] }
+        ]
+      },
       "SpaceWorkloadTimelineInput": {
         "allOf": [
           { "$ref": "#/components/schemas/WorkloadTimelineInput" },
@@ -10607,39 +11426,6 @@
         },
         "description": "Calendar date window of 1 to 366 days, with both endpoints included and the start no later than the end.",
         "additionalProperties": false
-      },
-      "PanoramaWorkloadTimelineNodeFilters": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "required": ["projectId", "typeId", "nodeIds"],
-          "properties": {
-            "projectId": { "$ref": "#/components/schemas/Id" },
-            "typeId": { "$ref": "#/components/schemas/Id" },
-            "nodeIds": {
-              "type": "array",
-              "items": { "$ref": "#/components/schemas/Id" },
-              "minItems": 1,
-              "maxItems": 100,
-              "uniqueItems": true
-            }
-          },
-          "additionalProperties": false
-        },
-        "minItems": 1,
-        "maxItems": 200,
-        "uniqueItems": true,
-        "description": "Filter specified sources to nodes with the listed pinned workflow node IDs. Each projectId and typeId pair must be distinct and currently eligible for the query. Saved panorama queries require each pair to be configured on the view. A filtered source contributes only matching node rows. Other sources are unaffected."
-      },
-      "PanoramaWorkloadTimelineMemberSort": {
-        "type": "string",
-        "enum": [
-          "allocated_minutes_asc",
-          "allocated_minutes_desc",
-          "scheduled_work_items_asc",
-          "scheduled_work_items_desc"
-        ],
-        "description": "Member order by allocated minutes or distinct scheduled work items over the full filtered window. Missing minutes sort last for both directions, and memberId breaks ties. Omit for memberId order."
       },
       "SpaceWorkloadTimelinePage": {
         "allOf": [{ "$ref": "#/components/schemas/WorkloadTimelinePage" }],
@@ -10959,6 +11745,51 @@
             "plannedDueDate"
           ]
         }
+      },
+      "PanoramaViewRecycleBinPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "visibility", "revision", "deletedAt"],
+              "properties": {
+                "id": { "$ref": "#/components/schemas/Id" },
+                "name": { "type": "string" },
+                "visibility": {
+                  "type": "string",
+                  "enum": ["private", "shared"]
+                },
+                "revision": {
+                  "$ref": "#/components/schemas/PanoramaRecycleRevision"
+                },
+                "deletedAt": { "type": "string", "format": "date-time" },
+                "deletedByMemberId": { "$ref": "#/components/schemas/Id" }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "PanoramaRecycleRevision": {
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64,
+        "pattern": "^[a-f0-9]{64}$",
+        "description": "Current deleted view revision from this caller's recycle bin."
+      },
+      "PanoramaViewRecycleBinRestoreInput": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/PanoramaRecycleRevision" }
+        },
+        "additionalProperties": false
       },
       "GlobalSearchInput": {
         "type": "object",
@@ -22830,10 +23661,6 @@
           ]
         }
       },
-      "RecordQuerySort": {
-        "type": "string",
-        "enum": ["created_desc", "created_asc", "title_asc", "title_desc"]
-      },
       "RecordQueryPage": {
         "type": "object",
         "required": ["configRevision", "items"],
@@ -25253,6 +26080,25 @@
           }
         }
       },
+      "PermissionGroupSummaries": {
+        "description": "Permission group metadata available in the requested scope.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["items"],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TenantPermissionGroupSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "PermissionGroupResult": {
         "description": "Permission group metadata and roster for the authorized scope.",
         "content": {
@@ -25360,12 +26206,6 @@
         "schema": { "$ref": "#/components/schemas/Id" },
         "required": true
       },
-      "RecordId": {
-        "name": "recordId",
-        "in": "path",
-        "schema": { "$ref": "#/components/schemas/WorkItemId" },
-        "required": true
-      },
       "RecordPageLimit": {
         "name": "limit",
         "in": "query",
@@ -25376,17 +26216,29 @@
           "default": 50
         }
       },
-      "AutomationRuleId": {
-        "name": "ruleId",
-        "in": "path",
-        "schema": { "$ref": "#/components/schemas/Id" },
-        "required": true
-      },
       "RecordPageCursor": {
         "name": "cursor",
         "in": "query",
         "schema": { "type": "string", "maxLength": 512 },
         "description": "Opaque nextCursor returned by the previous page of this query."
+      },
+      "PanoramaViewId": {
+        "name": "viewId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/Id" },
+        "required": true
+      },
+      "RecordId": {
+        "name": "recordId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/WorkItemId" },
+        "required": true
+      },
+      "AutomationRuleId": {
+        "name": "ruleId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/Id" },
+        "required": true
       },
       "ProjectDefinitionRevision": {
         "name": "definitionRevision",

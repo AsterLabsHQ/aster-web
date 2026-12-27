@@ -77,6 +77,11 @@ import {
   metricAnswers,
   metricRequest,
 } from './metric-requests'
+import {
+  callPanoramas,
+  panoramaAnswers,
+  panoramaRequest,
+} from './panorama-requests'
 import { accessAnswers, accessQueries, callAccess } from './access-requests'
 import {
   callOrganization,
@@ -600,6 +605,7 @@ const answers = new Map<string, unknown>([
   ...fileAnswers,
   ...sprintAnswers,
   ...metricAnswers,
+  ...panoramaAnswers,
   ...accessAnswers,
   ...groupAnswers,
   ...handoverAnswers,
@@ -1017,6 +1023,7 @@ function serve() {
                                     groupQueries.get(id) ??
                                     automationRequest(id, body) ??
                                     metricRequest(id, body) ??
+                                    panoramaRequest(id, body) ??
                                     organizationRequest(id, body) ??
                                     channelRequest(id, body) ??
                                     sprintQueries.get(id) ??
@@ -1248,6 +1255,7 @@ it('sends every listed operation as the contract describes it', async () => {
   await callGroups(api.token, signal)
   await callHandover(api.token, signal)
   await callAutomation(api.token, signal)
+  await callPanoramas(api.token, signal)
   await callOrganization(api.token, signal)
   await callChannels(api.token, signal)
   const time = await api.listMyWorkTime(

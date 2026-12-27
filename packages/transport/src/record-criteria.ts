@@ -127,8 +127,9 @@ export type Conditions<Leaf> =
   { all: Conditions<Leaf>[] } | { any: Conditions<Leaf>[] } | Leaf
 export type Filter = Conditions<z.output<typeof leaf>>
 
-// Metric and record queries share the limits on groups, with different predicates.
-export function groupedFilter<Leaf extends { operator: string }>(
+// Lists, charts and views over several projects compare different things, with one tree and
+// the same limits.
+export function groupedFilter<Leaf extends { operator?: string }>(
   predicate: z.ZodMiniType<Leaf>,
 ) {
   function filterAt(level: number): z.ZodMiniType<Conditions<Leaf>> {
@@ -143,8 +144,8 @@ export function groupedFilter<Leaf extends { operator: string }>(
     ])
   }
   function nodes(filter: Conditions<Leaf>): number {
-    if ('operator' in filter) return 1
-    const children = 'all' in filter ? filter.all : filter.any
+    const children =
+      'all' in filter ? filter.all : 'any' in filter ? filter.any : []
     return children.reduce((total, item) => total + nodes(item), 1)
   }
   return filterAt(1).check(z.refine((filter) => nodes(filter) <= 64))

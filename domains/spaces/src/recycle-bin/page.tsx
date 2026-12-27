@@ -12,7 +12,7 @@ import {
   type ActionRow,
 } from '@aster/ui'
 import { FolderKanban } from '@aster/ui/icons'
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { useSpaces } from '../data/places'
 import {
   recycledProjectsReading,
@@ -33,7 +33,9 @@ type Note = { readonly pending?: string; readonly error?: string }
 export function RecycleBinPage({
   places,
   api,
+  children,
 }: {
+  readonly children?: ReactNode
   readonly places: Places
   readonly api: RecycleBinApi
 }) {
@@ -129,6 +131,8 @@ export function RecycleBinPage({
     spacesPages.answer.state === 'loading' &&
     projectsPages.answer.state === 'loading'
   const nothing =
+    (children === undefined ||
+      (activeSpaces.state === 'ready' && activeSpaces.value.length === 0)) &&
     !restored &&
     !spacesPages.more &&
     !projectsPages.more &&
@@ -256,6 +260,7 @@ export function RecycleBinPage({
                 }
               />
             </SectionBody>
+            {children}
           </div>
         </PageBody>
       )}

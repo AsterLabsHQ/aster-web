@@ -2,7 +2,6 @@ import * as z from 'zod/mini'
 import {
   conflicts,
   distinct,
-  schemaField,
   lifecycleNote,
   recordRevision,
   workflowStatus,
@@ -34,9 +33,10 @@ import {
   requestedRecord,
   type RecordParams,
 } from './record-snapshot'
+import { readableField } from './schema-field'
 import { terminationReasons } from './termination-reasons'
 
-// Moves, status colors and termination reasons use the published, readable schema.
+// Views, moves and termination reasons use the published, readable schema.
 const schemaType = z.strictObject({
   id,
   key: id,
@@ -46,7 +46,10 @@ const schemaType = z.strictObject({
   workTimeTracking: z.exactOptional(displayKind),
   overallSchedule: z.exactOptional(z.object({})),
   visibility: z.enum(['project', 'participants']),
-  fields: z.array(schemaField).check(z.maxLength(80)),
+  fields: z.array(readableField).check(
+    z.maxLength(80),
+    z.refine((items) => distinct(items.map((item) => item.id))),
+  ),
   publicFilterFieldIds: z.exactOptional(z.array(id).check(z.refine(distinct))),
   workflows: z.array(
     z.strictObject({
@@ -185,10 +188,22 @@ export function connectLifecycle(token: Token) {
       return {
         configRevision,
         types: types.map(
-          ({ id, name, workflows, disabled, terminationReasons }) => ({
+          ({
             id,
             name,
+            isTask,
             workflows,
+            fields,
+            publicFilterFieldIds,
+            disabled,
+            terminationReasons,
+          }) => ({
+            id,
+            name,
+            isTask,
+            workflows,
+            fields,
+            ...(publicFilterFieldIds && { publicFilterFieldIds }),
             ...(disabled !== undefined && { disabled }),
             ...(terminationReasons !== undefined && { terminationReasons }),
           }),

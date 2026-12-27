@@ -194,32 +194,6 @@ export const fieldParts = {
 }
 export const field = z.object(fieldParts).check(z.refine(acceptsFormat))
 
-export const schemaField = z
-  .strictObject({
-    ...fieldParts,
-    key: id,
-    name: fieldName,
-    required: z.boolean(),
-    helpText: z.exactOptional(
-      z.string().check(z.refine((text) => Array.from(text).length <= 500)),
-    ),
-    helpLinks: z.exactOptional(
-      z
-        .array(
-          z.strictObject({
-            label: z.string().check(
-              z.minLength(1),
-              z.refine((text) => Array.from(text).length <= 100),
-            ),
-            url: z.string().check(z.minLength(1), z.maxLength(2048)),
-          }),
-        )
-        .check(z.maxLength(8)),
-    ),
-    compoundLayout: z.exactOptional(z.enum(['list', 'form'])),
-  })
-  .check(z.refine(acceptsFormat))
-
 // What the requests for items have in common.
 export const recordRevision = z.string().check(z.regex(/^[0-9a-f]{64}$/))
 export const previewHash = z.string().check(z.regex(/^[0-9a-f]{64}$/))

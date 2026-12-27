@@ -362,7 +362,9 @@
     "ARCH-LOADER import(\"./organization\")": "^import(\"./frame\")",
     "ARCH-HEAVY import type {A} from \"./organization\"": "^import \"./organization\"",
     "ARCH-LOADER import(\"./channels\")": "^import(\"./other\")",
-    "ARCH-HEAVY import type {A} from \"./channels\"": "^import {A} from \"./channels\""
+    "ARCH-HEAVY import type {A} from \"./channels\"": "^import {A} from \"./channels\"",
+    "ARCH-LOADER import(\"./panoramas\")": "^import(\"./server/panoramas\")",
+    "ARCH-HEAVY import type {A} from \"./panoramas\"": "^import {A} from \"./panoramas\""
   },
   "apps/web/src/search-layer.tsx": {
     "ARCH-HEAVY import type {A} from \"./search\"": "^import {A} from \"./search.js\"",
@@ -979,7 +981,8 @@
     "ARCH-LOADER import(\"./zh-CN-account\")": "^import(\"./zh-CN-extra\")",
     "ARCH-LOADER import(\"./en-organization\"); import(\"./zh-CN-organization\")": "^import(\"./en-org\")",
     "ARCH-LOADER import(\"./en-field-settings\"); import(\"./zh-CN-field-settings\")": "^import(\"./en-fields\")",
-    "ARCH-LOADER import(\"./en-item-workflow\"); import(\"./zh-CN-item-workflow\")": "^import(\"./en-node\")"
+    "ARCH-LOADER import(\"./en-item-workflow\"); import(\"./zh-CN-item-workflow\")": "^import(\"./en-node\")",
+    "ARCH-LOADER import(\"./en-panoramas\"); import(\"./zh-CN-panoramas\")": "^import(\"./en-panorama\")"
   },
   "packages/i18n/src/zh-CN-items.ts": {
     "ARCH-HEAVY import a from \"./texts/search/zh-CN.json\"": "^import a from \"./texts/search/en.json\""
@@ -1102,5 +1105,24 @@
   "packages/transport/src/places.ts": {
     "ARCH-LOADER import(\"./workspace\")": "^import(\"./fields\")",
     "ARCH-HEAVY import type {A} from \"./workspace\"": "^import \"./workspace\""
+  },
+  "apps/web/src/panoramas.tsx": {
+    "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
+    "ARCH-DEEP import \"@aster/panoramas\"": "^import \"@aster/panoramas/page\""
+  },
+  "apps/web/src/recycle-bin.tsx": {
+    "ARCH-LOADER import(\"./panorama-bin\")": "^import(\"./server/panoramas\")"
+  },
+  "domains/panoramas/src/page.tsx": {
+    "ARCH-LOADER import(\"./views/table\")": "^import(\"./views/grid\")",
+    "ARCH-HEAVY import type {A} from \"./views/table\"": "^import {A} from \"./views/table\"",
+    "ARCH-DEEP import \"@aster/i18n/panoramas\"": "^import \"@aster/i18n/work-items\""
+  },
+  "domains/panoramas/src/dialogs.tsx": {
+    "ARCH-LOADER import(\"./edit/dialog\")": "^import(\"./edit/form\")",
+    "ARCH-LOADER import(\"./access/dialog\")": "^import(\"./access/form\")"
+  },
+  "domains/panoramas/src/views/results.tsx": {
+    "ARCH-HEAVY import \"@aster/grid\"": "^import \"@aster/grid/src\""
   }
 }

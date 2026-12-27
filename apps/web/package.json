@@ -21,6 +21,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "zod": "catalog:",
-    "@aster/organization": "workspace:*"
+    "@aster/organization": "workspace:*",
+    "@aster/panoramas": "workspace:*"
   }
 }

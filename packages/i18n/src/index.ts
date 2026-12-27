@@ -68,6 +68,14 @@ export async function loadTexts(locale: Locale, failed: () => Error) {
       ),
     ],
     [
+      'panoramas',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-panoramas')
+          : import('./zh-CN-panoramas'),
+      ),
+    ],
+    [
       'organization',
       group('on-demand', () =>
         locale === 'en'

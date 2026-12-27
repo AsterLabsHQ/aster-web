@@ -131,6 +131,10 @@ export async function serveSpaces(
     '/open/v1/me/notifications/unread-count',
     answer(() => ({ unreadCount: 0 })),
   )
+  await page.route(
+    '**/open/v1/spaces/*/panorama-view-recycle-bin*',
+    answer(() => ({ items: [] })),
+  )
   // Opening an item is reported there.
   await page.route('/open/v1/me/recent-items', async (route) => {
     if (route.request().method() === 'POST')

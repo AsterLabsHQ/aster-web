@@ -293,7 +293,7 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 
 ## My work
 
-Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPage` from `@aster/work-items/mine` reads `listMyWork` across all projects the signed-in member can see. An item appears once, whether assigned directly, through an active workflow node or both. The server also says what an item waits for: the member, other people, the execution of a submitted step, or nothing while it is frozen.
+Open **My work** after Inbox in the rail. Choose [Cross-project views](panoramas.md) next to it for a list that can include items assigned to other people. At `/my-work`, `MyWorkPage` from `@aster/work-items/mine` reads `listMyWork` across all projects the signed-in member can see. An item appears once, whether assigned directly, through an active workflow node or both. The server also says what an item waits for: the member, other people, the execution of a submitted step, or nothing while it is frozen.
 
 - **By due date** starts with overdue items, then today, the rest of this week, later and items without dates. The reader’s local day and first day of the week decide the boundaries. A group appears with its first row. Its count sums the first page’s `dueDates` over the entire result.
 - **By project** keeps the server’s order and joins rows of the same project across pages. Project headings have no count. Changing the grouping or **Show finished**, initially off, starts again without a cursor.

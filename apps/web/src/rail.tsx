@@ -5,7 +5,8 @@ import type { AppLinks } from './addresses'
 import type { Api } from './composition'
 
 // The entries of the rail. Each page belongs to one of them.
-export type RailEntry = 'inbox' | 'myWork' | 'spaces' | 'directory' | 'account'
+export type RailEntry =
+  'inbox' | 'panoramas' | 'myWork' | 'spaces' | 'directory' | 'account'
 
 type Current = NonNullable<RailItem['current']>
 
@@ -57,6 +58,13 @@ export function useRailItems({
       icon: 'SquareCheck',
       text: t('shellWork'),
       current: at('myWork'),
+    },
+    {
+      ...links.panoramas,
+      id: 'panoramas',
+      icon: 'Layers',
+      text: t('railPanoramas'),
+      current: at('panoramas'),
     },
     {
       ...links.spaces,

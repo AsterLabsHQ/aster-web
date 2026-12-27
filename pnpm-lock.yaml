@@ -402,6 +402,9 @@ importers:
       '@aster/organization':
         specifier: workspace:*
         version: link:../../domains/organization
+      '@aster/panoramas':
+        specifier: workspace:*
+        version: link:../../domains/panoramas
       '@aster/platform':
         specifier: workspace:*
         version: link:../../packages/platform
@@ -495,6 +498,27 @@ importers:
       '@aster/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+
+  domains/panoramas:
+    dependencies:
+      '@aster/grid':
+        specifier: workspace:*
+        version: link:../../packages/grid
+      '@aster/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@aster/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@aster/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@aster/view-query':
+        specifier: workspace:*
+        version: link:../../packages/view-query
       react:
         specifier: 'catalog:'
         version: 19.3.1

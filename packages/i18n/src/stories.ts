@@ -3,6 +3,7 @@ import { addTexts, createMessages, type Locale, type Plain } from './catalog'
 import { loadTexts } from './index'
 import type * as fieldSettings from './texts/field-settings'
 import type * as itemWorkflow from './texts/item-workflow'
+import type * as panoramas from './texts/panoramas'
 import type * as organization from './texts/organization'
 import type * as applications from './texts/applications'
 import type * as planningTeams from './texts/planning-teams'
@@ -118,6 +119,7 @@ type StoryVariables = {
 type Product = applications.Variables &
   fieldSettings.Variables &
   itemWorkflow.Variables &
+  panoramas.Variables &
   planningTeams.Variables &
   events.Variables &
   automation.Variables &
@@ -137,6 +139,7 @@ type Product = applications.Variables &
 export type Message =
   | fieldSettings.Message
   | itemWorkflow.Message
+  | panoramas.Message
   | organization.Message
   | applications.Message
   | planningTeams.Message

@@ -2684,6 +2684,59 @@ export interface components {
       /** @description Omit for presence predicates. Dates use YYYY-MM-DD. Choice comparisons use the source option's displayed label. */
       value?: string | number | boolean
     }
+    /** @description Opaque revision of the effective settings and authorized sources for this read. It is stable across pages of the same query and cannot be used to update settings. */
+    PanoramaReadRevision: string
+    /** @description Current deleted view revision from this caller's recycle bin. */
+    PanoramaRecycleRevision: string
+    /** @description Opaque revision of settings visible to this caller. */
+    PanoramaSettingsRevision: string
+    PanoramaView: {
+      accessMode?: components['schemas']['PanoramaViewAccessMode']
+      /** @description The caller can delete this view. */
+      canDelete: boolean
+      /** @description The caller can save view settings subject to current source permissions. */
+      canEdit: boolean
+      /** @description The caller can read and replace the shared view's access settings. */
+      canManageAccess: boolean
+      columns?: components['schemas']['PanoramaViewColumn'][]
+      /** @description Saved defaults when available under the caller's current access. List summaries omit these settings. */
+      defaultOperations?: components['schemas']['PanoramaViewOperations']
+      /** @description Indicates that the caller can use the saved workload preferences. */
+      readonly hasWorkloadTimelineDefaults?: boolean
+      id: components['schemas']['Id']
+      name: string
+      revision: components['schemas']['PanoramaSettingsRevision']
+      /** @description Fixed scope is explicit. Omitted scope means condition. */
+      scope?: components['schemas']['PanoramaViewScope']
+      sort?: components['schemas']['RecordQuerySort']
+      sources?: components['schemas']['PanoramaViewSource'][]
+      spaceId: components['schemas']['Id']
+      /** @enum {string} */
+      visibility: 'private' | 'shared'
+      /** @description Present when this view is published in the workload navigation of its home space. */
+      readonly workloadNavigationPublished?: boolean
+      /** @description Saved timeline preferences visible under the caller's current access. List summaries omit the settings. */
+      workloadTimelineDefaults?: components['schemas']['PanoramaWorkloadTimelineDefaults']
+    }
+    PanoramaViewAccessInput: {
+      grants: components['schemas']['ViewAccessGrants']
+      /** @description Omission preserves the current permission group grants. An empty array clears them. */
+      groupGrants?: components['schemas']['ViewAccessGroupGrants']
+      mode: components['schemas']['PanoramaViewAccessMode']
+      revision: string
+    }
+    /**
+     * @description Space mode admits effective home-space members. Restricted mode admits current home-space administrators and effective home-space members with a direct or permission group grant.
+     * @enum {string}
+     */
+    PanoramaViewAccessMode: 'space' | 'restricted'
+    PanoramaViewAccessResponse: components['schemas']['PanoramaViewAccessInput']
+    PanoramaViewAccessSettings: {
+      grants: components['schemas']['ViewAccessGrants']
+      /** @description Optional permission group grants at creation. Omission starts with an empty array. */
+      groupGrants?: components['schemas']['ViewAccessGroupGrants']
+      mode: components['schemas']['PanoramaViewAccessMode']
+    }
     PanoramaViewColumn: {
       /** @description Stable logical column ID. Project and work item type mappings use field IDs. Reusing a field key never replaces a retired mapping. */
       id: components['schemas']['Id']
@@ -2703,6 +2756,102 @@ export interface components {
       /** @description True for an editor administering a source with a broken mapping. Only accessible mappings are returned. Submit a replacement field ID in columns to repair the mapping. */
       readonly unavailable?: boolean
     }
+    PanoramaViewEditInput: {
+      /** @description Desired visible columns. Omit to retain existing columns. */
+      columns?: {
+        /** @description Existing visible column ID. Omit when adding a column. */
+        id?: components['schemas']['Id']
+        /** @description Visible mappings to retain or replace. Omit to preserve existing mappings. */
+        mappings?: {
+          fieldId: components['schemas']['Id']
+          projectId: components['schemas']['Id']
+          typeId: components['schemas']['Id']
+        }[]
+        name?: string
+      }[]
+      defaultOperations?: components['schemas']['PanoramaViewOperations']
+      name?: string
+      /**
+       * @description Set true with defaultOperations to resolve unchanged operands against current accessible mappings and option names. Hidden mappings retain their bindings. Rebinding a view leaves existing chart bindings unchanged.
+       * @default false
+       */
+      rebindFields: boolean
+      revision: components['schemas']['PanoramaSettingsRevision']
+      sort?: components['schemas']['RecordQuerySort']
+      /** @description Desired visible sources. Omit to retain existing sources. */
+      sources?: components['schemas']['PanoramaViewSource'][]
+      workloadTimelineDefaults?: components['schemas']['PanoramaWorkloadTimelineDefaults']
+    }
+    PanoramaViewInput: {
+      /** @description Create-only access settings for a shared panorama view. Omission uses space access with empty grant rosters. */
+      access?: components['schemas']['PanoramaViewAccessSettings']
+      columns?: components['schemas']['PanoramaViewColumn'][]
+      /** @description Saved mapped-column operations for readers. */
+      defaultOperations?: components['schemas']['PanoramaViewOperations']
+      name: string
+      /** @description Create-only seed for a fixed panorama view. References must name active, readable work items from configured sources. */
+      records?: components['schemas']['PanoramaViewRecordRef'][]
+      /** @description Omission means condition scope. */
+      scope?: components['schemas']['PanoramaViewScope']
+      sort?: components['schemas']['RecordQuerySort']
+      /** @description Distinct project and work item type pairs. A project may supply multiple types. */
+      sources: components['schemas']['PanoramaViewSource'][]
+      spaceId: components['schemas']['Id']
+      /** @enum {string} */
+      visibility: 'private' | 'shared'
+      /** @description Saved workload timeline personnel, node filtering and display preferences. These preferences are used when a timeline query opts in. A node filter source must be configured and readable when saved, or the write returns invalid_panorama_workload_defaults (400). */
+      workloadTimelineDefaults?: components['schemas']['PanoramaWorkloadTimelineDefaults']
+    }
+    PanoramaViewItem: components['schemas']['MetricSourceRecord']
+    /** @description The combined number of distinct projectId and recordId pairs must be between 1 and 500. The two lists must be disjoint. */
+    PanoramaViewMembershipInput: {
+      addRecords?: components['schemas']['PanoramaViewRecordRef'][]
+      removeRecords?: components['schemas']['PanoramaViewRecordRef'][]
+      revision: string
+    }
+    /**
+     * @description Saving new defaults resolves logical columns to project, type and field IDs. Select comparisons bind the matching option IDs per source.
+     *     Renaming options preserves membership in saved filters. Display, grouping and ordering use current labels.
+     *     Unchanged columns and operands keep their bindings across edits, including changes to sorting and grouping. New operands resolve only in the editor's accessible sources.
+     *     An operand a partial editor could not resolve requires a rebind by an editor with access to the source. Explicitly mapping an additional source extends the bindings to it.
+     */
+    PanoramaViewOperations: {
+      filter?: components['schemas']['PanoramaQueryFilter']
+      groupColumnId?: components['schemas']['Id']
+      sortColumnId?: components['schemas']['Id']
+      /**
+       * @default asc
+       * @enum {string}
+       */
+      sortDirection: 'asc' | 'desc'
+    }
+    PanoramaViewPage: {
+      items: components['schemas']['PanoramaViewItem'][]
+      nextCursor?: string
+      viewRevision: components['schemas']['PanoramaReadRevision']
+    }
+    PanoramaViewRecordRef: {
+      projectId: components['schemas']['Id']
+      recordId: components['schemas']['WorkItemId']
+    }
+    PanoramaViewRecycleBinPage: {
+      items: {
+        /** Format: date-time */
+        deletedAt: string
+        deletedByMemberId?: components['schemas']['Id']
+        id: components['schemas']['Id']
+        name: string
+        revision: components['schemas']['PanoramaRecycleRevision']
+        /** @enum {string} */
+        visibility: 'private' | 'shared'
+      }[]
+      nextCursor?: string
+    }
+    PanoramaViewRecycleBinRestoreInput: {
+      revision: components['schemas']['PanoramaRecycleRevision']
+    }
+    /** @enum {string} */
+    PanoramaViewScope: 'condition' | 'fixed'
     PanoramaViewSource: {
       /** @description A filter over eligible stored fields on this type. Field definitions with read restrictions cannot be used in a saved panorama filter. */
       filter?: components['schemas']['RecordQueryFilter']
@@ -2717,6 +2866,26 @@ export interface components {
       endDate: string
       /** Format: date */
       startDate: string
+    }
+    /** @description Preset for personnel scope and timeline presentation. An empty object clears the preset. Dates, search, and pagination are supplied to each query. */
+    PanoramaWorkloadTimelineDefaults: {
+      /** @default false */
+      includeDirectSubtasks: boolean
+      /** @default false */
+      includeNodeTasks: boolean
+      /** @default false */
+      includeUnscheduled: boolean
+      memberIds?: components['schemas']['Id'][]
+      memberSort?: components['schemas']['PanoramaWorkloadTimelineMemberSort']
+      nodeFilters?: components['schemas']['PanoramaWorkloadTimelineNodeFilters']
+      /** @default false */
+      onlyScheduledMembers: boolean
+      /**
+       * @default personal
+       * @enum {string}
+       */
+      scope: 'personal' | 'team'
+      teamIds?: components['schemas']['PlanningTeamUUID'][]
     }
     PanoramaWorkloadTimelineItem: {
       /** @description Decimal planned minutes allocated to the requested window. Omitted when the allocation is undefined. */
@@ -7088,6 +7257,15 @@ export interface components {
         'application/json': components['schemas']['TenantPermissionGroup']
       }
     }
+    /** @description Permission group metadata available in the requested scope. */
+    PermissionGroupSummaries: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': {
+          items: components['schemas']['TenantPermissionGroupSummary'][]
+        }
+      }
+    }
     /** @description Ordered field projection for the current caller and project configuration. */
     RecordFormResult: {
       headers: Record<string, unknown>
@@ -7170,6 +7348,7 @@ export interface components {
       | 'project_access_result'
     /** @description Scope notifications to one project. */
     NotificationProjectFilter: components['schemas']['Id']
+    PanoramaViewId: components['schemas']['Id']
     /** @description Revision of a project-owned definition release. */
     ProjectDefinitionRevision: components['schemas']['Revision']
     ProjectId: components['schemas']['Id']
@@ -8385,6 +8564,251 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listPanoramaViews: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description View summaries in accessible home spaces. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['PanoramaView'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  createPanoramaView: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PanoramaViewInput']
+      }
+    }
+    responses: {
+      /** @description Created view with the caller's settings revision. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaView']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  getPanoramaView: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description View metadata. Source settings and column mappings are available to editors with the corresponding source access. Fixed membership references are omitted. Workload timeline settings are projected under the caller's current access. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaView']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  updatePanoramaView: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PanoramaViewEditInput']
+      }
+    }
+    responses: {
+      /** @description Saved view configuration and revision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaView']
+        }
+      }
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  deletePanoramaView: {
+    parameters: {
+      query: {
+        revision: components['schemas']['PanoramaSettingsRevision']
+      }
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description View moved to the space recycle bin. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getPanoramaViewAccess: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current access settings. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaViewAccessResponse']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updatePanoramaViewAccess: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PanoramaViewAccessInput']
+      }
+    }
+    responses: {
+      /** @description Resulting access settings and opaque access revision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaViewAccessResponse']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updatePanoramaViewMembership: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PanoramaViewMembershipInput']
+      }
+    }
+    responses: {
+      /** @description Saved panorama metadata and its resulting revision. The fixed membership roster is omitted. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaView']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  queryPanoramaViewRecords: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Continue the same search and requested operations. Changes to effective settings, accessible sources, visible fixed membership, or the mapped pagination anchor can invalidate the cursor. */
+          cursor?: string
+          filter?: components['schemas']['PanoramaQueryFilter']
+          /** @description Mapped column with an operationsKind. Groups appear in ascending order, followed by the empty group. The requested sort applies within each group. */
+          groupColumnId?: components['schemas']['Id']
+          /** @default 50 */
+          limit?: number
+          search?: string
+          /**
+           * @description Use the source filters and the supplied mapped-column operations only. Explicit mapped-column operations already override the saved defaults.
+           * @default false
+           */
+          skipViewDefaults?: boolean
+          /** @description Mapped column with an operationsKind. Missing values appear last. Equal values and queries without a mapped sort use the view's saved work item order. */
+          sortColumnId?: components['schemas']['Id']
+          /**
+           * @default asc
+           * @enum {string}
+           */
+          sortDirection?: 'asc' | 'desc'
+        }
+      }
+    }
+    responses: {
+      /** @description Merged authorized records and optional continuation cursor. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaViewPage']
+        }
+      }
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -13121,6 +13545,91 @@ export interface operations {
       404: components['responses']['Error']
       409: components['responses']['Error']
       503: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listPanoramaViewRecycleBin: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor returned by the previous page of this query. */
+        cursor?: components['parameters']['RecordPageCursor']
+        limit?: components['parameters']['RecordPageLimit']
+      }
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current member's eligible deleted panorama views. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PanoramaViewRecycleBinPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  restorePanoramaViewFromRecycleBin: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+        viewId: components['parameters']['PanoramaViewId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PanoramaViewRecycleBinRestoreInput']
+      }
+    }
+    responses: {
+      /** @description Restored view projected under the caller's current access, with a settings revision. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PanoramaView']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listSpacePermissionGroups: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['PermissionGroupSummaries']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
