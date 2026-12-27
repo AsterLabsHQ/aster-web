@@ -194,22 +194,22 @@ export function useListCommands(
     const { number: opening, onClosed } = bulk
     const { rows, configRevision } =
       fresh?.opening === opening ? fresh : bulk.value
+    async function latest() {
+      await windows.refresh()
+      return selectedRows(
+        windows,
+        { mode: 'some', ids: new Set(rows.map((row) => row.id)) },
+        undefined,
+        false,
+        true,
+      )
+    }
     async function read() {
-      try {
-        await windows.refresh()
-        const next = await selectedRows(
-          windows,
-          { mode: 'some', ids: new Set(rows.map((row) => row.id)) },
-          undefined,
-          false,
-          true,
-        )
-        const revision = windows.newest()?.configRevision
-        if (next.length && revision !== undefined)
-          return { opening, rows: next, configRevision: revision }
-      } catch {
-        return
-      }
+      const next = await latest().catch(() => undefined)
+      const revision = windows.newest()?.configRevision
+      if (next?.length && revision !== undefined)
+        return { opening, rows: next, configRevision: revision }
+      return
     }
     async function reload() {
       const next = await read()
