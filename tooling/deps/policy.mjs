@@ -51,6 +51,7 @@ const matrix = {
     '@aster/spaces/members',
     '@aster/spaces/recycle-bin',
     '@aster/spaces/settings',
+    '@aster/work-items/development',
     '@aster/work-items/links',
     '@aster/work-items/my-time',
     '@aster/work-items/nodes',
@@ -180,7 +181,7 @@ const loaders = new Map([
   ['apps/web/src/place-routes.tsx', ['./recycle-bin']],
   [
     'apps/web/src/record-parts.tsx',
-    ['./links', './nodes', './sprint', './work-time'],
+    ['./development', './links', './nodes', './sprint', './work-time'],
   ],
   ['apps/web/src/schedule.tsx', ['./work']],
   ['apps/web/src/sprints.tsx', ['./work']],

@@ -27,6 +27,7 @@
   "inboxCount_other": "{{count, number}} 条未读",
   "directoryRail": "成员",
   "linksTab": "关联",
+  "developmentTab": "开发",
   "partFailed": "无法加载这部分内容",
   "workTimeTab": "工时",
   "sprintTab": "迭代概览",

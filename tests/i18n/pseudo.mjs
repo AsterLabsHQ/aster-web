@@ -1252,6 +1252,20 @@ try {
       ],
       attempts: [],
     },
+    [recordPath + '/development-links']: {
+      items: [
+        {
+          id: file.id,
+          recordId,
+          kind: 'pull_request',
+          url: 'https://code.test/pull/1',
+          title: mark('modules'),
+          state: 'merged',
+          createdAt: moment,
+          updatedAt: moment,
+        },
+      ],
+    },
     [recordPath + '/links']: {
       configRevision: 1,
       items: [
@@ -1973,6 +1987,18 @@ try {
       .click()
     await page.getByRole('dialog').waitFor()
     await check('add links')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('tab', { name: mark('developmentTab'), exact: true })
+      .click()
+    await page.getByText(mark('developmentMerged'), { exact: true }).waitFor()
+    await check('development work of an item')
+    await page
+      .getByRole('button', { name: mark('developmentAdd'), exact: true })
+      .click()
+    await page.getByRole('dialog').waitFor()
+    await check('add a development link')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/settings')

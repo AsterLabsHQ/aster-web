@@ -44,6 +44,13 @@ const tabs: readonly Tab[] = [
     Content: tabPart(async () => (await import('./links')).LinksPart),
   },
   {
+    id: 'development',
+    text: (t) => t('developmentTab'),
+    Content: tabPart(
+      async () => (await import('./development')).DevelopmentPart,
+    ),
+  },
+  {
     id: 'time',
     text: (t) => t('workTimeTab'),
     // Some types keep no work time, or only that of their nodes.

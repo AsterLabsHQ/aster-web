@@ -7,6 +7,7 @@ import { boardFlows } from './board-flows'
 import { listFlows } from './list-flows'
 import { viewFlows } from './view-flows'
 import { directoryFlows } from './directory-flows'
+import { developmentFlows } from './development-flows'
 import { linkFlows } from './link-flows'
 import { nodeFlows } from './node-flows'
 import { inboxFlows } from './inbox-flows'
@@ -297,6 +298,7 @@ for (const [name, role, run] of [
   ...auditFlows,
   ...directoryFlows,
   ...linkFlows,
+  ...developmentFlows,
   ...nodeFlows,
   ...recycleFlows,
   ...inboxFlows,

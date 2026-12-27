@@ -214,6 +214,14 @@ The tab "Links" of an item shows the items of the same project that belong to it
 - Every change reads the item again, because its computed fields can depend on its links.
 - **A viewer** sees the links without buttons.
 
+## Development work
+
+The tab "Development" shows the pull requests, branches and commits of an item, each group with the last updated one first. A name leads to the code host in a new tab. A pull request says whether it is open, a draft, merged or closed.
+
+- **Where they come from.** A code host or a script sends them to the server with the code of the item. A person can also add one. The address tells its kind and suggests a title, for the usual ways in which code hosts write addresses. `readAddress` in `development/address.ts` lists them. The app never opens the address.
+- **One address is one link in the project.** Adding it again changes its title and state on every item that has it.
+- **Removing** needs no question, because the message about it can undo it.
+
 ## Work time
 
 The tab "Work time" shows what a person logged on the item: the day, the duration and a description of up to three lines that can be opened. It stands beside the links on the page and in the drawer. A type that keeps no work time, or only that of its nodes, has no such tab.

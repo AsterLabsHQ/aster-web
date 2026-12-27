@@ -5,6 +5,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./development": "./src/development/index.ts",
     "./links": "./src/links/index.ts",
     "./mine": "./src/mine/index.ts",
     "./my-time": "./src/my-time/index.ts",

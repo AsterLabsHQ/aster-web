@@ -743,6 +743,9 @@
   "apps/web/src/my-time.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")"
   },
+  "apps/web/src/record-parts.tsx": {
+    "ARCH-LOADER import(\"./development\")": "^import(\"./sprints\")"
+  },
   "apps/web/src/sprints.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./sprint\")"
   },

@@ -103,6 +103,14 @@
         "packages/ui": ["@base-ui/react/alert-dialog"]
       }
     },
+    "src/development.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 21,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/select"]
+      }
+    },
     "src/links.tsx": {
       "parent": "src/record.tsx",
       "jsKiB": 21,
