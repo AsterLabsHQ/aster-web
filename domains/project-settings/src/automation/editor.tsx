@@ -282,7 +282,13 @@ function Existing({ source }: { source: Props }) {
   const { project, dialog, executors, actions } = source
   const answer = useRule(project, dialog.value.id, dialog.number)
   if (answer.state === 'failed')
-    return <Unopened dialog={dialog} reason="failed" onRetry={answer.onRetry} />
+    return (
+      <Unopened
+        dialog={dialog}
+        reason={answer.state}
+        onRetry={answer.onRetry}
+      />
+    )
   return (
     <Reading answer={answer}>
       {(rule) =>
