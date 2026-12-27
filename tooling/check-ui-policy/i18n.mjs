@@ -118,6 +118,14 @@ const privateProps = new Map([
 // Props that take one of a few values, which nobody reads.
 const closedProps = new Map([
   [
+    'domains/spaces/src/channels/editor.tsx',
+    { 'CredentialField.kind': ['newPassword'] },
+  ],
+  [
+    'domains/spaces/src/channels/question.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
+  [
     'domains/identity/src/security/page.tsx',
     { 'ConfirmDialog.tone': ['destructive'] },
   ],
@@ -1078,7 +1086,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 195, literals)
+checkPairs('messages', 197, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

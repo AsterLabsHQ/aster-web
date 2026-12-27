@@ -130,6 +130,43 @@ export interface components {
         }
       | components['schemas']['AutomationCollectionDateWindowFilter']
     AutomationCollectionFilterIds: components['schemas']['Id'][]
+    AutomationCollectionPreview: {
+      /** @description The action is blocked by a disabled creation target or an unavailable notification channel. */
+      actionIssue?: {
+        /** @enum {string} */
+        code:
+          | 'work_item_type_disabled'
+          | 'automation_notification_channel_unavailable'
+        message: string
+      }
+      /**
+       * Format: date
+       * @description Date window reference date in the schedule's time zone, if a window is configured. Uses the next occurrence or the current local date if none remains.
+       */
+      filterDate?: string
+      /** Format: date-time */
+      nextScheduledFor?: string
+      samples: components['schemas']['AutomationCollectionSample'][]
+      /** @description More than 25 matching work items are visible to both principals, so the sample is incomplete. */
+      truncated: boolean
+    }
+    AutomationCollectionSample: {
+      /**
+       * @description Available for notification actions. A work item with no eligible recipients is skipped.
+       * @enum {string}
+       */
+      actionStatus?: 'would_apply' | 'skipped'
+      /**
+       * @description Reason for skipping the notification action.
+       * @constant
+       */
+      reasonCode?: 'automation_notification_no_recipients'
+      recipientResolution?: components['schemas']['AutomationNotificationRecipientResolution'][]
+      recordId: components['schemas']['WorkItemId']
+      /** @description Ordered results for a collection rule that assigns work items. */
+      steps?: components['schemas']['AutomationPreviewStep'][]
+      title: string
+    }
     AutomationCollectionSchedule: {
       /**
        * Format: date
@@ -651,6 +688,14 @@ export interface components {
       /** @description Readable fields of the source or its subtasks with a value that was not copied completely, because the field, an option or a member is gone, or because the value is a file. */
       droppedFieldIds: components['schemas']['Id'][]
       item: components['schemas']['WorkItemSnapshot']
+    }
+    CreateNotificationChannelInput: {
+      /** @default true */
+      enabled: boolean
+      endpointUrl: components['schemas']['NotificationChannelEndpoint']
+      kind: components['schemas']['NotificationChannelKind']
+      name: string
+      signingSecret?: components['schemas']['NotificationChannelSigningSecret']
     }
     CreateProject: {
       /** @description Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty. */
@@ -1897,6 +1942,28 @@ export interface components {
       /** @description Version 3 signed submission context for the same current member and node attempt. A fresh submission has a five-minute token lifetime. */
       token: string
     }
+    NotificationChannel: {
+      /** Format: date-time */
+      createdAt: string
+      enabled: boolean
+      endpointHost: string
+      id: components['schemas']['NotificationChannelId']
+      kind: components['schemas']['NotificationChannelKind']
+      name: string
+      revision: components['schemas']['Revision']
+      signingConfigured: boolean
+      spaceId: components['schemas']['Id']
+      /** Format: date-time */
+      updatedAt: string
+    }
+    NotificationChannelChoice: {
+      id: components['schemas']['NotificationChannelId']
+      kind: components['schemas']['NotificationChannelKind']
+      name: string
+    }
+    NotificationChannelChoiceList: {
+      items: components['schemas']['NotificationChannelChoice'][]
+    }
     /**
      * @description An external provider may receive more than one attempt when its earlier response is lost.
      *     Generic Webhook receivers must durably deduplicate by the webhook-id header, which carries this receipt's id across retries.
@@ -1921,10 +1988,25 @@ export interface components {
       status:
         'pending' | 'leased' | 'retrying' | 'delivered' | 'failed' | 'canceled'
     }
+    /**
+     * Format: uri
+     * @description Credential-bearing endpoint up to 2048 UTF-8 bytes with a public HTTPS DNS hostname on port 443. Address resolution is validated when saving and dispatching.
+     */
+    NotificationChannelEndpoint: string
     /** Format: uuid */
     NotificationChannelId: string
     /** @enum {string} */
     NotificationChannelKind: 'webhook' | 'feishu_bot'
+    NotificationChannelList: {
+      items: components['schemas']['NotificationChannel'][]
+    }
+    NotificationChannelResult: {
+      channel: components['schemas']['NotificationChannel']
+      /** @description One-time signing secret for a newly created or explicitly rotated generic Webhook channel. */
+      webhookSecret?: string
+    }
+    /** @description Signing secret from the Feishu custom bot, up to 512 UTF-8 bytes. An empty value clears signing when editing a Feishu channel. */
+    NotificationChannelSigningSecret: string
     /** @description Inbox content uses the recipient's current permissions. Channel digests use project-wide readable data. Restricted work item field values are masked as "***". */
     NotificationContent: {
       /** @description Available actions for the referenced active node attempt under the recipient's current permissions. */
@@ -6022,6 +6104,15 @@ export interface components {
       mutedKinds: components['schemas']['MutableNotificationKind'][]
       mutedProjectIds: components['schemas']['Id'][]
     }
+    UpdateNotificationChannelInput: {
+      enabled?: boolean
+      endpointUrl?: components['schemas']['NotificationChannelEndpoint']
+      expectedRevision: components['schemas']['Revision']
+      name?: string
+      /** @description Issue a new signing secret for a generic Webhook channel. */
+      rotateWebhookSecret?: boolean
+      signingSecret?: components['schemas']['NotificationChannelSigningSecret']
+    }
     UpdateProjectSettings: {
       /** @description Omit to keep the current access request setting. */
       accessRequestsEnabled?: boolean
@@ -7787,6 +7878,31 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  previewAutomationCollection: {
+    parameters: {
+      query?: {
+        /** @description If supplied, a different current rule revision returns stale_revision. */
+        expectedRevision?: components['schemas']['Revision']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        ruleId: components['parameters']['AutomationRuleId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Next schedule when available and visible matched sample. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['AutomationCollectionPreview']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
   getAutomationRuleRevision: {
     parameters: {
       query?: never
@@ -8717,6 +8833,31 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listProjectNotificationChannels: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Available channel choices. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['NotificationChannelChoiceList']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -11590,6 +11731,147 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listSpaceNotificationChannels: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The space's current channels. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['NotificationChannelList']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createSpaceNotificationChannel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateNotificationChannelInput']
+      }
+    }
+    responses: {
+      /** @description The new channel and its initial generic Webhook secret when applicable. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['NotificationChannelResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      503: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceNotificationChannel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        channelId: components['schemas']['NotificationChannelId']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The current channel. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['NotificationChannel']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  deleteSpaceNotificationChannel: {
+    parameters: {
+      query: {
+        revision: components['schemas']['Revision']
+      }
+      header?: never
+      path: {
+        channelId: components['schemas']['NotificationChannelId']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The channel was deleted. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateSpaceNotificationChannel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        channelId: components['schemas']['NotificationChannelId']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateNotificationChannelInput']
+      }
+    }
+    responses: {
+      /** @description The current channel and the new generic Webhook secret when rotated. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['NotificationChannelResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      503: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

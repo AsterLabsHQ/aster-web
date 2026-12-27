@@ -766,6 +766,47 @@
       "jsKiB": 4,
       "owners": ["domains/project-settings"],
       "entries": {}
+    },
+    "../../domains/project-settings/src/automation/steps/channel.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/collection.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 12,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/recurring.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 6,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/deadline.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/dwell.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 6,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "src/channels.tsx": {
+      "jsKiB": 36,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
     }
   },
   "unverified": {

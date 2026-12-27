@@ -72,7 +72,7 @@ function Rules({
       tag: (
         <>
           <State actions={actions} rule={rule} />
-          <LastRun project={project} id={id} />
+          <LastRun project={project} rule={rule} />
         </>
       ),
       actionLabel: t('autoOpen'),
@@ -186,7 +186,7 @@ function Rules({
           submitLabel={t('close')}
           onSubmit={runs.onClose}
         >
-          <Runs project={project} id={runs.value.id} />
+          <Runs project={project} rule={runs.value} />
         </FormDialog>
       )}
     </>
@@ -200,7 +200,14 @@ function CatalogSection({ project }: { project: Project }) {
     <Reading answer={answer}>
       {(catalog) =>
         catalog ? (
-          <Rules project={project} catalog={catalog} actions={actions} />
+          <Rules
+            project={{
+              ...project,
+              definition: { ...project.definition, channels: catalog.channels },
+            }}
+            catalog={catalog}
+            actions={actions}
+          />
         ) : (
           <ErrorMessage>{t('autoForbidden')}</ErrorMessage>
         )
@@ -227,6 +234,7 @@ export function AutomationSection({
             definition: {
               ...settings.published.definition,
               defaults: automation.defaults,
+              channels: [],
             },
           }}
         />

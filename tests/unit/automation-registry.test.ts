@@ -21,7 +21,7 @@ import { speak } from '../../packages/i18n/src/catalog'
 import { loadTexts, type Locale } from '../../packages/i18n/src/index'
 import type {
   Message,
-  Variables,
+  AutomationVariables as Variables,
 } from '../../packages/i18n/src/texts/automation'
 import type { Variables as Shared } from '../../packages/i18n/src/texts/shared'
 
@@ -61,9 +61,13 @@ it('round trips all six item events, keeping optional selectors and the import c
       nodeId: 'check',
     },
   ]
-  expect(triggerEntries.map(({ id }) => id)).toEqual(
-    events.map(({ eventType }) => eventType),
-  )
+  expect(triggerEntries.map(({ id }) => id)).toEqual([
+    ...events.map(({ eventType }) => eventType),
+    'work_item.date_reached',
+    'work_item.dwell_elapsed',
+    'automation.collection_scheduled',
+    'automation.recurring_scheduled',
+  ])
   for (const trigger of events) {
     const entry = triggerEntry(trigger.eventType)
     const draft = entry?.read(trigger, context)
@@ -106,6 +110,11 @@ it('round trips every step, rejecting unfinished drafts and converting typed num
       values: { score: 0 },
     },
     notice,
+    {
+      kind: 'send_channel_message',
+      channelId: 'chat',
+      notificationTemplate: { title: 'Hello' },
+    },
   ]
   expect(stepEntries.map(({ id }) => id)).toEqual(
     actions.map(({ kind }) => kind),
@@ -155,29 +164,26 @@ it('keeps the exact revision, enablement and chosen order when a rule is saved',
 
 it('explains each uneditable part and refuses to edit even when only a later step is unsupported', async () => {
   const t = await words('en')
+  const extra = { title: 'Hello', hidden: true }
   const other: Rule = {
     ...rule,
-    trigger: {
-      eventType: 'work_item.date_reached',
-      typeId: 'bug',
-      deadline: { source: 'planned_due' },
-    },
+    trigger: created,
     actions: [
       fields,
       {
         kind: 'send_channel_message',
         channelId: 'chat',
-        notificationTemplate: { title: 'Hello' },
+        notificationTemplate: extra,
       },
     ],
   }
   const saved = structuredClone(other)
   expect(ruleLine(t, definition, other)).toBe(
-    'When a date is reached, set Owner, then send a channel message',
+    'When a new Bug is created, set Owner, then send a message to Releases',
   )
   expect(formOf(options, other)).toBeUndefined()
-  expect(formOf(options, { ...other, trigger: created })).toBeUndefined()
-  expect(formOf(options, { ...rule, trigger: other.trigger })).toBeUndefined()
+  const unknown = { ...created, hidden: true }
+  expect(formOf(options, { ...rule, trigger: unknown })).toBeUndefined()
   expect(
     formOf(options, {
       ...rule,

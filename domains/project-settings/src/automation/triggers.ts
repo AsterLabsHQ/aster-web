@@ -2,6 +2,12 @@ import { defer } from '@aster/platform'
 import { onlyKeys, type Entry, type Text } from './entry'
 import type { AutomationDefinition, Trigger } from './port'
 import {
+  collectionEvent,
+  deadlineEvent,
+  dwellEvent,
+  recurringEvent,
+} from './scheduled-events'
+import {
   fieldsOf,
   nodesOf,
   statusesOf,
@@ -66,9 +72,7 @@ function nodeName(t: Text, definition: AutomationDefinition, trigger: Trigger) {
   )
 }
 
-type Summary = Pick<TriggerEntry, 'id' | 'icon' | 'line'>
-
-const triggers: readonly (TriggerEntry | Summary)[] = [
+export const triggerEntries: readonly TriggerEntry[] = [
   event(
     {
       id: 'work_item.created',
@@ -167,30 +171,30 @@ const triggers: readonly (TriggerEntry | Summary)[] = [
     nodeExists,
   ),
   {
-    id: 'work_item.date_reached',
-    icon: 'Calendar',
-    line: (t) => t('lineDeadline'),
-  },
-  { id: 'work_item.dwell_elapsed', icon: 'Clock', line: (t) => t('lineDwell') },
-  {
-    id: 'automation.collection_scheduled',
-    icon: 'List',
-    line: (t) => t('lineCollection'),
+    ...deadlineEvent,
+    form: defer(async () => (await import('./triggers/deadline')).DateReached),
   },
   {
-    id: 'automation.recurring_scheduled',
-    icon: 'RefreshCw',
-    line: (t) => t('lineRecurring'),
+    ...dwellEvent,
+    form: defer(async () => (await import('./triggers/dwell')).DwellElapsed),
+  },
+  {
+    ...collectionEvent,
+    form: defer(
+      async () => (await import('./triggers/collection')).CollectionScheduled,
+    ),
+  },
+  {
+    ...recurringEvent,
+    form: defer(
+      async () => (await import('./triggers/recurring')).RecurringScheduled,
+    ),
   },
 ]
 
-export const triggerEntries = triggers.filter(
-  (entry): entry is TriggerEntry => 'form' in entry,
-)
 export const triggerEntry = (eventType: Event) =>
   triggerEntries.find(({ id }) => eventType === id)
 
 export const triggerLine: Line = (t, definition, value) =>
-  triggers
-    .find(({ id }) => id === value.eventType)
-    ?.line(t, definition, value) ?? t('lineOtherEvent')
+  triggerEntry(value.eventType)?.line(t, definition, value) ??
+  t('lineOtherEvent')

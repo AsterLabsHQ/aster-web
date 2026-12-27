@@ -5,6 +5,12 @@ import { json, read } from './run.mjs'
 
 // A part can have a separate bundle for pages that open later.
 export function textArea(file) {
+  if (
+    /^domains\/project-settings\/src\/automation\/(triggers\/|triggers\.ts$|schedule-lines\.ts$|scheduled-events\.ts$)/.test(
+      file,
+    )
+  )
+    return 'automation-events'
   if (file.startsWith('domains/project-settings/src/automation/'))
     return 'automation'
   if (
@@ -17,12 +23,17 @@ export function textArea(file) {
     return 'inbox-preferences'
   if (/^domains\/work-items\/src\/(import|export)\//.test(file))
     return 'record-files'
-  if (/^domains\/spaces\/src\/(access|groups|members|settings)\//.test(file))
+  if (
+    /^domains\/spaces\/src\/(access|channels|groups|members|settings)\//.test(
+      file,
+    )
+  )
     return 'space-settings'
   return file.split('/')[1]
 }
 function domainOf(part) {
-  if (part === 'automation') return 'project-settings'
+  if (part === 'automation' || part === 'automation-events')
+    return 'project-settings'
   if (part === 'identity-settings') return 'identity'
   if (part === 'inbox-preferences') return 'inbox'
   if (part === 'record-files') return 'work-items'

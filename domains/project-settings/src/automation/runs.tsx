@@ -10,23 +10,19 @@ import {
 import { useState } from 'react'
 import { useLastRun, useRevision, useRuns, type Project } from './data'
 import { More, Reading } from './feedback'
-import type { Result, Rule, Run, StepResult } from './port'
+import type { Result, Rule, Run, StepResult, Trigger } from './port'
 import { ruleLine, stepLabel, stepLine } from './registry'
 import { deliveryText, reasonText, statusText, stepReason } from './results'
+import { timeOf } from './time'
 
-export function useTime() {
-  const locale = useLocale()
-  const date = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
-  return (iso: string) => date.format(new Date(iso))
+export function useTime(trigger?: Trigger) {
+  return timeOf(useMessages(), useLocale(), trigger)
 }
 
-export function LastRun({ project, id }: { project: Project; id: string }) {
+export function LastRun({ project, rule }: { project: Project; rule: Rule }) {
   const t = useMessages()
-  const time = useTime()
-  const answer = useLastRun(project, id)
+  const time = useTime(rule.trigger)
+  const answer = useLastRun(project, rule.id)
   if (answer.state === 'loading') return t('placesLoading')
   if (answer.state === 'failed') return t('autoLastFailed')
   const run = answer.value
@@ -97,7 +93,7 @@ export function StepResults({
   project,
   rule,
 }: {
-  result: Result
+  result: Partial<Pick<Result, 'steps' | 'status' | 'reasonCode'>>
   project: Project
   rule?: Rule
 }) {
@@ -127,6 +123,25 @@ export function StepResults({
   return <ActionList label={t('autoStepResults')} rows={steps.map(row)} />
 }
 
+export function Timing({ rule, result }: { rule: Rule; result: Result }) {
+  const t = useMessages()
+  const time = useTime(rule.trigger)
+  return (
+    <>
+      {result.sourceEnteredAt && (
+        <Description>
+          {t('autoEnteredAt', { time: time(result.sourceEnteredAt) })}
+        </Description>
+      )}
+      {result.scheduledFor && (
+        <Description>
+          {t('autoScheduledFor', { time: time(result.scheduledFor) })}
+        </Description>
+      )}
+    </>
+  )
+}
+
 // A run can precede the latest edit. Only its own revision can explain its steps.
 function Revision({ project, run }: { project: Project; run: Run }) {
   const t = useMessages()
@@ -134,21 +149,24 @@ function Revision({ project, run }: { project: Project; run: Run }) {
   return (
     <Reading answer={answer}>
       {(rule) => (
-        <Description>
-          {t('autoVersion', {
-            revision: run.ruleRevision,
-            summary: ruleLine(t, project.definition, rule),
-          })}
-        </Description>
+        <>
+          <Description>
+            {t('autoVersion', {
+              revision: run.ruleRevision,
+              summary: ruleLine(t, project.definition, rule),
+            })}
+          </Description>
+          <Timing rule={rule} result={run} />
+        </>
       )}
     </Reading>
   )
 }
 
-export function Runs({ project, id }: { project: Project; id: string }) {
+export function Runs({ project, rule }: { project: Project; rule: Rule }) {
   const t = useMessages()
-  const time = useTime()
-  const { answer, more } = useRuns(project, id)
+  const time = useTime(rule.trigger)
+  const { answer, more } = useRuns(project, rule.id)
   const [shown, setShown] = useState<string>()
   function row(run: Run): ActionRow {
     const open = shown === run.id

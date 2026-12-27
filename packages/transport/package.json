@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./automation": "./src/automation.ts",
+    "./channels": "./src/channels.ts",
     "./configuration": "./src/configuration.ts",
     "./definition": "./src/definition.ts",
     "./changes": "./src/changes.ts",

@@ -1,3 +1,5 @@
 import automation from './texts/automation/zh-CN.json'
 
-export default automation
+import events from './texts/automation-events/zh-CN.json'
+
+export default { ...automation, ...events }

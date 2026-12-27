@@ -1,6 +1,7 @@
 // The texts of the examples. Only Storybook loads them.
 import { addTexts, createMessages, type Locale, type Plain } from './catalog'
 import { loadTexts } from './index'
+import type * as events from './texts/automation-events'
 import type * as automation from './texts/automation'
 import type * as identity from './texts/identity'
 import type * as inbox from './texts/inbox'
@@ -108,7 +109,8 @@ type StoryVariables = {
   actionListRestoreOne: { name: string }
   actionListActionsOf: { name: string }
 }
-type Product = automation.Variables &
+type Product = events.Variables &
+  automation.Variables &
   identity.Variables &
   inbox.Variables &
   identitySettings.Variables &
