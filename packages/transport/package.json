@@ -5,7 +5,9 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./applications": "./src/applications.ts",
     "./automation": "./src/automation.ts",
+    "./channels": "./src/channels.ts",
     "./configuration": "./src/configuration.ts",
     "./definition": "./src/definition.ts",
     "./changes": "./src/changes.ts",
@@ -24,6 +26,7 @@
     "./nodes": "./src/nodes.ts",
     "./people": "./src/people.ts",
     "./places": "./src/places.ts",
+    "./planning-teams": "./src/planning-teams.ts",
     "./record-list": "./src/record-list.ts",
     "./records": "./src/records.ts",
     "./recycle-bin": "./src/recycle-bin.ts",

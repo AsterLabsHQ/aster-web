@@ -24,7 +24,7 @@ const departmentId = ({ id }: Department) => id
 export function groupProblem({ name, memberIds, departments }: GroupDraft) {
   const trimmed = name.trim()
   if (!trimmed) return 'required'
-  if ([...trimmed].length > 120) return 'name'
+  if (Array.from(trimmed).length > 120) return 'name'
   if (memberIds.length > 1000) return 'members'
   if (departments.length > 1000) return 'departments'
   return undefined

@@ -1,33 +1,22 @@
-import { useLocale } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/identity-settings'
 import { useRefresh } from '@aster/platform'
 import {
   Button,
   ConfirmDialog,
   EmptyState,
-  MemberList,
-  MenuItem,
-  MenuSeparator,
-  PageBody,
   PageHeader,
   PlaceSkeleton,
-  SearchField,
-  Tag,
-  ViewFilters,
   type FormDialogProps,
-  type MemberTag,
 } from '@aster/ui'
 import { useLayoutEffect, useState } from 'react'
-import {
-  sortDirectoryMembers,
-  tenantRoles,
-  type DirectoryApi,
-  type DirectoryMember,
-  type TenantRole,
+import type {
+  DirectoryApi,
+  DirectoryMember,
+  TenantRole,
 } from '../data/directory'
 import { AddMemberDialog, ChangeLoginDialog, SetupLinkDialog } from './dialogs'
-import { roleText } from './texts'
-import { useDirectory, type DirectoryNote } from './use-directory'
+import { DirectoryList } from './list'
+import { useDirectory } from './use-directory'
 
 export type DirectoryPageProps = {
   readonly api: DirectoryApi
@@ -35,6 +24,7 @@ export type DirectoryPageProps = {
   readonly tenantAdmin: boolean
   readonly onTitle: (title: string) => void
   readonly onBack: () => void
+  readonly onHandover: (member: Pick<DirectoryMember, 'id' | 'name'>) => void
 }
 
 type Shown =
@@ -73,180 +63,15 @@ function NoAccess({ onBack }: { readonly onBack: () => void }) {
   )
 }
 
-function DirectoryList({
-  me,
-  members,
-  noteOf,
-  onRoleChange,
-  onNewLink,
-  onChangeLogin,
-  onDeactivate,
-  onActivate,
-}: {
-  readonly me: string
-  readonly members: readonly DirectoryMember[]
-  readonly noteOf: (id: string) => DirectoryNote
-  readonly onRoleChange: (member: DirectoryMember, role: TenantRole) => void
-  readonly onNewLink: (member: DirectoryMember) => void
-  readonly onChangeLogin: (member: DirectoryMember) => void
-  readonly onDeactivate: (member: DirectoryMember) => void
-  readonly onActivate: (member: DirectoryMember) => void
-}) {
-  const t = useMessages()
-  const locale = useLocale()
-  const [query, setQuery] = useState('')
-  const sorted = sortDirectoryMembers(members, locale)
-  const part = query.trim().toLocaleLowerCase()
-  const found =
-    part === ''
-      ? sorted
-      : sorted.filter(
-          ({ name, login }) =>
-            name.toLocaleLowerCase().includes(part) ||
-            login?.toLocaleLowerCase().includes(part) === true,
-        )
-  const isOwner = members.find(({ id }) => id === me)?.tenantRole === 'owner'
-  const you = t('memberYou')
-
-  function tagsOf(member: DirectoryMember): readonly MemberTag[] | undefined {
-    const tags: MemberTag[] = []
-    if (member.kind === 'agent')
-      tags.push({ label: t('directoryAgent'), hue: 'gray', agent: true })
-    if (member.status === 'left')
-      tags.push({ label: t('directoryLeft'), hue: 'gray' })
-    else if (member.status === 'suspended' || !member.active)
-      tags.push({ label: t('directorySuspended'), hue: 'red' })
-    else if (member.kind === 'human' && !member.loginActivated)
-      tags.push({ label: t('directoryPending'), hue: 'yellow' })
-    return tags.length > 0 ? tags : undefined
-  }
-
-  function menuOf(member: DirectoryMember) {
-    if (member.status === 'left') return undefined
-    const human = member.kind === 'human'
-    return {
-      label: t('directoryActionsOf', { name: member.name }),
-      items: (
-        <>
-          {human && member.active && member.login !== null && (
-            <MenuItem
-              icon="Link"
-              onSelect={() => {
-                onNewLink(member)
-              }}
-            >
-              {t(
-                member.loginActivated
-                  ? 'directoryResetLink'
-                  : 'directoryInviteLink',
-              )}
-            </MenuItem>
-          )}
-          {human && member.active && (
-            <MenuItem
-              icon="Pencil"
-              onSelect={() => {
-                onChangeLogin(member)
-              }}
-            >
-              {t('directoryChangeLogin')}
-            </MenuItem>
-          )}
-          {human && member.active && <MenuSeparator />}
-          {member.active ? (
-            <MenuItem
-              tone="destructive"
-              onSelect={() => {
-                onDeactivate(member)
-              }}
-            >
-              {t('directoryDeactivate')}
-            </MenuItem>
-          ) : (
-            <MenuItem
-              onSelect={() => {
-                onActivate(member)
-              }}
-            >
-              {t('directoryActivate')}
-            </MenuItem>
-          )}
-        </>
-      ),
-    }
-  }
-
-  const rows = found.map((member) => ({
-    id: member.id,
-    name: member.name,
-    agent: member.kind === 'agent',
-    detail:
-      member.kind === 'human' && member.login !== null
-        ? member.login
-        : undefined,
-    role: member.tenantRole,
-    roleEditable: member.status !== 'left',
-    note: member.id === me ? you : undefined,
-    tags: tagsOf(member),
-    menu: menuOf(member),
-    ...noteOf(member.id),
-  }))
-
-  function of(id: string, act: (member: DirectoryMember) => void) {
-    const member = members.find((one) => one.id === id)
-    if (member) act(member)
-  }
-
-  return (
-    <PageBody>
-      <ViewFilters>
-        <SearchField
-          label={t('directorySearch')}
-          placeholder={t('directorySearch')}
-          clearLabel={t('viewClearSearch')}
-          value={query}
-          onValueChange={setQuery}
-        />
-        <Tag hue="gray">{t('directoryCount', { count: members.length })}</Tag>
-      </ViewFilters>
-      <MemberList
-        label={t('directory')}
-        members={rows}
-        roles={tenantRoles.map((value) => ({ value, ...roleText(t, value) }))}
-        edit={
-          isOwner
-            ? {
-                role: {
-                  label: (name) => t('memberRoleOf', { name }),
-                  onChange: (id, role) => {
-                    of(id, (member) => {
-                      onRoleChange(member, role)
-                    })
-                  },
-                },
-              }
-            : undefined
-        }
-        empty={
-          <EmptyState
-            level={2}
-            icon="User"
-            title={t(members.length === 0 ? 'membersNone' : 'gridNoMatches')}
-          />
-        }
-      />
-    </PageBody>
-  )
-}
-
 function DirectoryContent({
   api,
   me,
   onBack,
-}: Pick<DirectoryPageProps, 'api' | 'me' | 'onBack'>) {
+  onHandover,
+}: Omit<DirectoryPageProps, 'tenantAdmin' | 'onTitle'>) {
   const t = useMessages()
   const refresh = useRefresh()
-  const { answer, noteOf, changeRole, setActive } = useDirectory(api)
+  const { answer, noteOf, changeRole, setActive, offer } = useDirectory(api)
   const [opening, setOpening] = useState<Opening>()
 
   function show(next: Shown) {
@@ -371,6 +196,8 @@ function DirectoryContent({
           me={me}
           members={answer.value}
           noteOf={noteOf}
+          offer={offer}
+          onHandover={onHandover}
           onRoleChange={(member, role) => {
             if (member.id === me) show({ kind: 'role', member, role })
             else changeRole(member, role)
@@ -440,11 +267,9 @@ function DirectoryContent({
 }
 
 export function DirectoryPage({
-  api,
-  me,
   tenantAdmin,
   onTitle,
-  onBack,
+  ...directory
 }: DirectoryPageProps) {
   const t = useMessages()
   const title = t('directory')
@@ -456,9 +281,16 @@ export function DirectoryPage({
     return (
       <>
         <PageHeader title={title} />
-        <NoAccess onBack={onBack} />
+        <NoAccess onBack={directory.onBack} />
       </>
     )
 
-  return <DirectoryContent api={api} me={me} onBack={onBack} />
+  return (
+    <DirectoryContent
+      api={directory.api}
+      me={directory.me}
+      onBack={directory.onBack}
+      onHandover={directory.onHandover}
+    />
+  )
 }

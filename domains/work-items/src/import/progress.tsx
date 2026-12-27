@@ -26,12 +26,12 @@ export function Progress({
   const t = useMessages()
   const { current, error, cancel } = useProgress(api, session)
   const [confirm, setConfirm] = useState(false)
-  if (error && error !== 'connection')
+  if (error !== undefined && error !== 'connection')
     return <ErrorMessage>{t(reason(error))}</ErrorMessage>
   if (!current || running(current))
     return (
       <>
-        {error && <ErrorMessage>{t(reason(error))}</ErrorMessage>}
+        {error !== undefined && <ErrorMessage>{t(reason(error))}</ErrorMessage>}
         <output>
           {t('importProgress', {
             done: current ? processed(current) : 0,
@@ -40,7 +40,12 @@ export function Progress({
         </output>
         <Description>{t('importCloseHint')}</Description>
         <Description>{t('importCancelHint')}</Description>
-        <Button disabled={state.pending} onClick={() => setConfirm(true)}>
+        <Button
+          disabled={state.pending}
+          onClick={() => {
+            setConfirm(true)
+          }}
+        >
           {t('importCancel')}
         </Button>
         <ConfirmDialog
@@ -61,7 +66,7 @@ export function Progress({
   return (
     <>
       <output>{t(resultTitle(current))}</output>
-      {current.errorCode && (
+      {current.errorCode !== undefined && (
         <ErrorMessage>{t(reason(current.errorCode))}</ErrorMessage>
       )}
       {current.mode === 'create' ? (

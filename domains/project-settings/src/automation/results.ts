@@ -7,7 +7,7 @@ const outcomes: Record<Result['status'], Message> = {
   failed: 'autoFailed',
   would_apply: 'autoWouldApply',
 }
-export const statusText = (result: Result | StepResult) =>
+export const statusText = (result: Pick<Result, 'status'>) =>
   outcomes[result.status]
 
 const reasons = new Map<string, Message>([
@@ -56,12 +56,15 @@ export function reasonText(reason: string): Message {
 
 export function stepReason(
   step: StepResult,
-  result: Result,
+  result: Partial<Pick<Result, 'status' | 'reasonCode'>>,
 ): Message | undefined {
-  if (step.reasonCode) return reasonText(step.reasonCode)
+  if (step.reasonCode !== undefined && step.reasonCode !== '')
+    return reasonText(step.reasonCode)
   if (step.status !== 'skipped') return undefined
   if (result.status === 'failed') return 'autoAtomic'
-  return result.reasonCode ? reasonText(result.reasonCode) : undefined
+  return result.reasonCode !== undefined && result.reasonCode !== ''
+    ? reasonText(result.reasonCode)
+    : undefined
 }
 
 type Delivery = NonNullable<StepResult['channelDelivery']>['status']

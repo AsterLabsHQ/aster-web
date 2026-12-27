@@ -1,4 +1,5 @@
-import { nameProblem } from '../limits'
+import { longestName } from '../limits'
+import { afterSteps, validPlan, isRecurring } from './plan'
 import type {
   AutomationDefinition,
   Context,
@@ -16,6 +17,11 @@ import {
   triggerEntry,
 } from './registry'
 
+export function ruleNameProblem(name: string) {
+  const length = Array.from(name.trim()).length
+  return length === 0 ? 'missing' : length > longestName ? 'long' : undefined
+}
+
 export type Row = { readonly id: string; readonly value: Step }
 export type Form = Omit<RuleInput, 'actions'> & {
   readonly rows: readonly Row[]
@@ -28,11 +34,17 @@ export type Options = {
 
 export function contextOf(
   { definition, executors, members }: Options,
-  { trigger, installationId }: Pick<Form, 'trigger' | 'installationId'>,
+  {
+    trigger,
+    installationId,
+    conditions,
+  }: Pick<Form, 'trigger' | 'installationId'> &
+    Partial<Pick<Form, 'conditions'>>,
 ): Context {
   return {
     definition,
     trigger,
+    conditionCount: conditions?.length ?? 0,
     members,
     executor: executors.find(({ id }) => id === installationId),
   }
@@ -41,7 +53,9 @@ export function contextOf(
 export function canOpen(rule: Rule) {
   return (
     !!triggerEntry(rule.trigger.eventType) &&
-    rule.actions.every((step) => !!stepEntry(step.kind))
+    validPlan(rule) &&
+    (isRecurring(rule.trigger) ||
+      rule.actions.every((step) => !!stepEntry(step.kind)))
   )
 }
 
@@ -69,6 +83,7 @@ export function formOf(options: Options, rule?: Rule): Form | undefined {
       rows: [{ id: '0', value: step.start(context) }],
     }
   }
+  if (!canOpen(rule)) return undefined
   const context = contextOf(options, rule)
   const trigger = triggerEntry(rule.trigger.eventType)?.read(
     rule.trigger,
@@ -77,7 +92,9 @@ export function formOf(options: Options, rule?: Rule): Form | undefined {
   if (!trigger || !canEditConditions(context, rule.conditions)) return undefined
   const rows: Row[] = []
   for (const step of rule.actions) {
-    const value = stepEntry(step.kind)?.read(step, context)
+    const value = isRecurring(trigger)
+      ? step
+      : stepEntry(step.kind)?.read(step, context)
     if (!value) return undefined
     rows.push({ id: String(rows.length), value })
   }
@@ -105,22 +122,37 @@ export function inputOf(form: Form, context: Context): RuleInput | undefined {
   const { rows, trigger, conditions, name, ...settings } = form
   const event = triggerEntry(trigger.eventType)
   if (
-    nameProblem(name) ||
+    ruleNameProblem(name) ||
     !context.executor ||
     !event ||
     event.problem(trigger, context)
   )
     return undefined
-  if (rows.length === 0 || rows.length > 10) return undefined
+  if (
+    rows.length === 0 ||
+    rows.length > 10 ||
+    !validPlan({
+      trigger,
+      conditions,
+      conditionMatch: settings.conditionMatch,
+      actions: rows.map((row) => row.value),
+    })
+  )
+    return undefined
   const written = writeConditions(context, conditions)
   if (!written) return undefined
   const actions: Step[] = []
   for (const { value } of rows) {
+    if (isRecurring(trigger)) {
+      actions.push(value)
+      continue
+    }
     const entry = stepEntry(value.kind)
-    if (!entry || entry.problem(value, context)) return undefined
+    const current = afterSteps(context, actions)
+    if (!entry || entry.problem(value, current)) return undefined
     if (entry.maxOne && actions.some((step) => step.kind === entry.id))
       return undefined
-    actions.push(entry.write(value, context))
+    actions.push(entry.write(value, current))
   }
   return {
     ...settings,

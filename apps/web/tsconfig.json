@@ -27,6 +27,9 @@
     },
     { "path": "../../domains/metrics" },
     {
+      "path": "../../domains/organization"
+    },
+    {
       "path": "../../domains/project-settings"
     },
     {

@@ -44,7 +44,11 @@ function detail(
 }
 export function useCancel(state: ReturnType<typeof useExport>, id: string) {
   const kept = useKept(detail(state.api, state.projectId, id))
-  return () => state.cancel(id, (job) => kept.change(() => job))
+  return () => {
+    state.cancel(id, (job) => {
+      kept.change(() => job)
+    })
+  }
 }
 export function useProgress(
   api: ExportApi,
@@ -64,7 +68,7 @@ function Watch({ api, projectId, id, finish }: WatchProps) {
   const result = useProgress(api, projectId, id, true)
   useEffect(() => {
     if (
-      !result ||
+      result === undefined ||
       result === 'connection' ||
       (typeof result !== 'string' && running(result))
     )
@@ -88,7 +92,7 @@ function Watch({ api, projectId, id, finish }: WatchProps) {
           label: t('exportDownload'),
           onSelect: () => {
             void api.download(projectId, id).then((reason) => {
-              if (reason)
+              if (reason !== undefined)
                 toast.show({
                   tone: 'destructive',
                   title: t(exportMessage(reason)),
@@ -143,7 +147,7 @@ export function useExport(projectId: string, api: ExportApi) {
     action: 'cancel' | 'download',
     confirmed?: (job: ExportJob) => void,
   ) {
-    if (pending) return
+    if (pending !== undefined) return
     setPending(id)
     setError(undefined)
     const result =
@@ -154,7 +158,7 @@ export function useExport(projectId: string, api: ExportApi) {
       if (shown()) setError(result)
       else toast.show({ tone: 'destructive', title: t(exportMessage(result)) })
     }
-    if (result && typeof result !== 'string') {
+    if (typeof result === 'object') {
       confirmed?.(result)
       if (created?.id === id) setCreated(result)
     }

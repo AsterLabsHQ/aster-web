@@ -54,7 +54,14 @@
           "en": "../../packages/i18n/src/en-space-settings.ts",
           "zh-CN": "../../packages/i18n/src/zh-CN-space-settings.ts"
         },
-        "jsKiB": 5
+        "jsKiB": 6
+      },
+      "organization": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-organization.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-organization.ts"
+        },
+        "jsKiB": 7
       }
     },
     "jsKiB": 280,
@@ -96,7 +103,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 199,
+      "jsKiB": 200,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -232,7 +239,7 @@
       }
     },
     "src/members.tsx": {
-      "jsKiB": 66,
+      "jsKiB": 69,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -244,7 +251,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 99,
+      "jsKiB": 101,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -265,7 +272,7 @@
     },
     "../../domains/project-settings/src/automation/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 35,
+      "jsKiB": 55,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -281,7 +288,7 @@
     },
     "../../domains/project-settings/src/automation/triggers/created.tsx": {
       "parent": "../../domains/project-settings/src/automation/section.tsx",
-      "jsKiB": 4,
+      "jsKiB": 6,
       "owners": ["domains/project-settings"],
       "entries": {}
     },
@@ -537,7 +544,7 @@
       }
     },
     "src/directory.tsx": {
-      "jsKiB": 35,
+      "jsKiB": 39,
       "owners": ["domains/identity"],
       "entries": {
         "packages/ui": ["@base-ui/react/alert-dialog"]
@@ -785,6 +792,87 @@
       "jsKiB": 4,
       "owners": ["domains/project-settings"],
       "entries": {}
+    },
+    "src/handover-dialog.tsx": {
+      "jsKiB": 60,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox"]
+      }
+    },
+    "src/organization.tsx": {
+      "jsKiB": 16,
+      "owners": ["domains/organization"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/button"]
+      }
+    },
+    "src/organization-applications.tsx": {
+      "parent": "src/organization.tsx",
+      "jsKiB": 60,
+      "owners": ["domains/organization"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
+    "src/organization-teams.tsx": {
+      "parent": "src/organization.tsx",
+      "jsKiB": 54,
+      "owners": ["domains/organization"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
+    "../../domains/project-settings/src/automation/steps/channel.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/collection.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 12,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/recurring.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 6,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/deadline.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 11,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/dwell.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 6,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "src/channels.tsx": {
+      "jsKiB": 42,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
     }
   },
   "unverified": {

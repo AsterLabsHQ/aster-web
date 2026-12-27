@@ -69,7 +69,7 @@ export function useListCommands(
           onSelect={() => {
             const query = exportQuery(question)
             const same =
-              answered &&
+              answered !== undefined &&
               JSON.stringify(exportQuery(answered)) === JSON.stringify(query)
             start(
               {

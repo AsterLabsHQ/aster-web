@@ -101,7 +101,9 @@ export function AccessDialog({
             placeholder={t('accessUnrestricted')}
             groups={values.groups}
             disabled={pending}
-            onChange={(groups) => setValues({ ...values, groups })}
+            onChange={(groups) => {
+              setValues({ ...values, groups })
+            }}
           />
           <Description>{t('accessItemGroupsDetail')}</Description>
           {rules.map(({ id, name, groups, missing }) => (
@@ -113,14 +115,14 @@ export function AccessDialog({
               groups={groups}
               disabled={pending}
               error={tried && missing ? t('accessRuleNeedsGroup') : undefined}
-              onChange={(chosen) =>
+              onChange={(chosen) => {
                 setValues({
                   ...values,
                   rules: values.rules.map((rule) =>
                     rule.id === id ? { ...rule, groups: chosen } : rule,
                   ),
                 })
-              }
+              }}
             />
           ))}
           <PartChoice

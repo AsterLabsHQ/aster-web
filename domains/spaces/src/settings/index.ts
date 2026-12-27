@@ -1,3 +1,5 @@
 export { SpaceSettingsPage } from './page'
+export { SpaceChannelsPage } from '../channels/page'
+export type { ChannelRefusal, SpaceChannelsApi } from '../channels/api'
 export { SpaceGroupsPage } from '../groups/page'
 export type { SpaceGroupsApi, GroupRefusal } from '../groups/api'

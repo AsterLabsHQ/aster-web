@@ -50,7 +50,12 @@ function formError(t: Messages, reason: Problem | undefined, system = false) {
       return t('groupReloadFailed')
     case 'departments':
       return system ? t('groupInvalidDepartments') : undefined
-    default:
+    // These stand beside their field.
+    case 'members':
+    case 'duplicate':
+    case 'required':
+    case 'name':
+    case undefined:
       return undefined
   }
 }
@@ -63,7 +68,16 @@ function nameError(t: Messages, reason: Problem | undefined) {
       return t('placeNameRequired')
     case 'name':
       return t('groupInvalidName')
-    default:
+    case 'departments':
+    case 'failed':
+    case 'forbidden':
+    case 'gone':
+    case 'invalid':
+    case 'lastAdmin':
+    case 'members':
+    case 'reload':
+    case 'stale':
+    case undefined:
       return undefined
   }
 }
@@ -187,7 +201,7 @@ export function GroupDialog({
   const people = useMembers(api)
   const [asking, setAsking] = useState(false)
   const turningOff =
-    base?.active && draft?.active === false ? base.source : undefined
+    base?.active === true && draft?.active === false ? base.source : undefined
   const usage = useUsage(api, pending ? undefined : turningOff)
   const nameProblem = nameError(t, failure?.reason)
   const blocked =
@@ -227,7 +241,9 @@ export function GroupDialog({
               change({ name })
             }}
             error={nameProblem}
-            focusRequest={nameProblem ? failure : editor.initialFocus}
+            focusRequest={
+              nameProblem !== undefined ? failure : editor.initialFocus
+            }
           />
           {people.state === 'ready' ? (
             <People

@@ -92,7 +92,7 @@ export function WhoChoice({
           onChange={roles.onChange}
         />
       )}
-      {choices && (
+      {choices !== false && (
         <PartChoice
           label={label}
           placeholder={
@@ -104,7 +104,9 @@ export function WhoChoice({
           value={groups.ids}
           disabled={disabled || choices.length === 0}
           error={error}
-          onChange={(ids) => onChange({ ...groups, ids })}
+          onChange={(ids) => {
+            onChange({ ...groups, ids })
+          }}
         />
       )}
       {groups.ids.length >= groupLimit && (

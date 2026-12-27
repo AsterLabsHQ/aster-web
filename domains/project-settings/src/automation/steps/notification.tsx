@@ -1,26 +1,13 @@
 import { useMessages } from '@aster/i18n/automation'
-import {
-  Button,
-  Checkbox,
-  Description,
-  FormGroup,
-  IconButton,
-  Input,
-  SearchSelect,
-  Textarea,
-} from '@aster/ui'
+import { Checkbox, Description, SearchSelect } from '@aster/ui'
 import { useSelectLabels } from '../../choices'
 import type { StepProps, Text } from '../entry'
 import { Members } from '../members'
-import { PartChoice, partChoices } from '../part-choice'
+import { MessageFields } from './message-fields'
+import { partChoices } from '../part-choice'
 import type { Recipient } from '../port'
 import { rolesOf } from '../selectors'
-import {
-  canNotify,
-  canNotifyAdded,
-  messageIssue,
-  noticeFields,
-} from '../step-validation'
+import { canNotify, canNotifyAdded } from '../step-validation'
 
 function audienceOptions(t: Text) {
   return [
@@ -43,7 +30,7 @@ function Audience({ control }: { readonly control: StepProps }) {
   const recipients = value.recipients ?? []
   const audiences = audienceOptions(t)
   const targets = partChoices(
-    audiences.filter(({ id }) => canNotify(id, trigger)),
+    audiences.filter(({ id }) => canNotify(id, context)),
     recipients.map(({ kind }) => kind),
     t('partUnavailable'),
   )
@@ -88,7 +75,13 @@ function Audience({ control }: { readonly control: StepProps }) {
           onChange({ ...value, recipients: next })
         }}
       />
-      <Description>{t('notifyHint')}</Description>
+      <Description>
+        {t(
+          trigger.deadline || trigger.dwell || trigger.collection
+            ? 'notifyScheduled'
+            : 'notifyHint',
+        )}
+      </Description>
       {assigned && (canNotifyAdded(trigger) || assigned.addedOnly === true) && (
         <Checkbox
           label={t('notifyAdded')}
@@ -137,111 +130,17 @@ function Audience({ control }: { readonly control: StepProps }) {
 }
 
 export function Notify(control: StepProps) {
-  const t = useMessages()
   const { context, value, disabled, showErrors, onChange } = control
-  const message = value.notificationTemplate ?? { title: '' }
-  const { title, fields = [], paragraphs = [] } = message
-  const issue = messageIssue(message, context)
-  const available = noticeFields(context)
-  function change(next: typeof message) {
-    onChange({ ...value, notificationTemplate: next })
-  }
-  function renderField(field: (typeof fields)[number], index: number) {
-    const number = index + 1
-    return (
-      <FormGroup
-        key={number}
-        label={t('notifyListField', { number })}
-        action={
-          <IconButton
-            icon="X"
-            label={t('notifyRemoveField', { number })}
-            disabled={disabled}
-            onClick={() => {
-              change({ ...message, fields: fields.toSpliced(index, 1) })
-            }}
-          />
-        }
-      >
-        <PartChoice
-          parts={available}
-          value={field.fieldId}
-          label={t('notifyField')}
-          disabled={disabled}
-          showErrors={showErrors}
-          prompt={t('notifyFieldChoose')}
-          onChange={(fieldId) => {
-            change({
-              ...message,
-              fields: fields.with(index, {
-                fieldId,
-                label:
-                  field.label ||
-                  (available.find(({ id }) => id === fieldId)?.name ?? ''),
-              }),
-            })
-          }}
-        />
-        <Input
-          label={t('notifyFieldLabel')}
-          value={field.label}
-          disabled={disabled}
-          error={
-            showErrors && !field.label.trim()
-              ? t('notifyCheckField')
-              : undefined
-          }
-          onChange={(label) => {
-            change({
-              ...message,
-              fields: fields.with(index, { ...field, label }),
-            })
-          }}
-        />
-      </FormGroup>
-    )
-  }
   return (
     <>
       <Audience control={control} />
-      <Input
-        label={t('notifyTitle')}
-        value={title}
+      <MessageFields
+        value={value}
+        context={context}
         disabled={disabled}
-        error={showErrors && !title.trim() ? t('notifyChooseTitle') : undefined}
-        onChange={(next) => {
-          change({ ...message, title: next })
-        }}
+        showErrors={showErrors}
+        onChange={onChange}
       />
-      <Textarea
-        label={t('notifyParagraphs')}
-        value={paragraphs.join('\n')}
-        disabled={disabled}
-        error={
-          issue === 'notifyParagraphLimit' && showErrors ? t(issue) : undefined
-        }
-        onValueChange={(text) => {
-          change({ ...message, paragraphs: text ? text.split('\n') : [] })
-        }}
-      />
-      <Description>{t('notifyLimit')}</Description>
-      {fields.map(renderField)}
-      {fields.length < 20 && available.length > 0 && (
-        <Button
-          icon="Plus"
-          size="sm"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => {
-            change({
-              ...message,
-              fields: [...fields, { fieldId: '', label: '' }],
-            })
-          }}
-        >
-          {t('notifyAddField')}
-        </Button>
-      )}
     </>
   )
 }

@@ -8,8 +8,10 @@ import {
   datesIssue,
   notificationIssue,
   titleIssue,
-  transitionIssue,
+  channelIssue,
 } from './step-validation'
+
+import { moveUnavailable, transitionIssue } from './transitions'
 
 type Kind = Step['kind']
 type StepEntry = Entry<Kind, Step>
@@ -26,6 +28,18 @@ function action(
       if (step.kind !== entry.id || !onlyKeys(step, ['kind', ...keys]))
         return undefined
       if (target && !canEditValues(context, target(step, context), step.values))
+        return undefined
+      if (
+        step.notificationTemplate &&
+        (!onlyKeys(step.notificationTemplate, [
+          'title',
+          'paragraphs',
+          'fields',
+        ]) ||
+          step.notificationTemplate.fields?.some(
+            (field) => !onlyKeys(field, ['label', 'fieldId']),
+          ) === true)
+      )
         return undefined
       return step
     },
@@ -74,6 +88,7 @@ const steps: readonly (StepEntry | Summary)[] = [
       icon: 'ArrowRight',
       form: defer(async () => (await import('./steps/transition')).Transition),
       start: () => ({ kind: 'transition_status' }),
+      unavailable: moveUnavailable,
       problem: transitionIssue,
       line: (t, definition, { workflowId, toStatusId }) => {
         const workflow = definition.workflows.find(
@@ -107,6 +122,10 @@ const steps: readonly (StepEntry | Summary)[] = [
         kind: 'set_assignees',
         assignees: { kind: 'members', mode: 'replace' },
       }),
+      unavailable: ({ executor }) =>
+        executor !== undefined && executor.automationAssign !== true
+          ? 'assignGrant'
+          : undefined,
       problem: assignmentIssue,
       line: (t, definition, { assignees }) => {
         if (assignees?.kind === 'creator') return t('lineCreator')
@@ -158,12 +177,31 @@ const steps: readonly (StepEntry | Summary)[] = [
     },
     ['recipients', 'notificationTemplate'],
   ),
-  {
-    id: 'send_channel_message',
-    icon: 'Inbox',
-    label: 'thenChannel',
-    line: (t) => t('lineChannel'),
-  },
+  action(
+    {
+      id: 'send_channel_message',
+      icon: 'Inbox',
+      label: 'thenChannel',
+      maxOne: true,
+      form: defer(async () => (await import('./steps/channel')).ChannelMessage),
+      start: () => ({
+        kind: 'send_channel_message',
+        notificationTemplate: { title: '' },
+      }),
+      unavailable: ({ definition }) =>
+        definition.channels.length ? undefined : 'thenNone',
+      problem: channelIssue,
+      line: (t, definition, step) => {
+        const channel = definition.channels.find(
+          ({ id }) => id === step.channelId,
+        )
+        return channel
+          ? t('lineChannelNamed', { name: channel.name })
+          : t('lineChannel')
+      },
+    },
+    ['channelId', 'notificationTemplate'],
+  ),
   {
     id: 'send_metric_digest',
     icon: 'ChartColumn',

@@ -49,7 +49,9 @@ export function TransferFields({
           { value: '', label: t('changeTypeDrop') },
           ...options.map(({ id, name }) => ({ value: id, label: name })),
         ]}
-        onValueChange={(id) => setMapping(sourceFieldId, id)}
+        onValueChange={(id) => {
+          setMapping(sourceFieldId, id)
+        }}
       />
     )
   }

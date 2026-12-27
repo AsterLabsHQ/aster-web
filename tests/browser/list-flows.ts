@@ -365,6 +365,11 @@ async function tasks(page: Page) {
   await expect(
     button(chart, /^Prepare the brief, starts Dec 15, ends Dec 17/),
   ).toBeInViewport()
+  // Two rows do not fill the frame, but its days do.
+  const today = page.locator('[data-timeline-today]')
+  await expect
+    .poll(async () => (await today.boundingBox())?.height ?? 0)
+    .toBeGreaterThan(400)
   await tabs.getByRole('tab', { name: 'Calendar' }).click()
   const task = button(page, 'Prepare the brief, Dec 15 → Dec 17, In progress')
   await expect(task).toBeVisible()

@@ -3,6 +3,53 @@ export interface components {
   schemas: {
     /** Format: uuid */
     AgentRunId: string
+    Application: {
+      /** Format: date-time */
+      createdAt: string
+      id: components['schemas']['Id']
+      name: string
+      ownerTenantId: components['schemas']['Id']
+      scopes: components['schemas']['ApplicationScopes']
+      visibility: components['schemas']['ApplicationVisibility']
+    }
+    ApplicationInstallation: {
+      applicationId: components['schemas']['Id']
+      authorizedScopes: components['schemas']['ApplicationScopes']
+      /** Format: date-time */
+      createdAt: string
+      credentialRevision: components['schemas']['Revision']
+      id: components['schemas']['Id']
+      name: string
+      /** Format: date-time */
+      revokedAt?: string
+      tenantId: components['schemas']['Id']
+    }
+    ApplicationInstallationCredential: {
+      clientId: components['schemas']['Id']
+      clientSecret: string
+      installation: components['schemas']['ApplicationInstallation']
+    }
+    ApplicationProjectGrant: {
+      /** @description Whether project rules can use this installation for set_assignees. Direct application writes cannot change assignees. */
+      automationAssign?: boolean
+      installationId: components['schemas']['Id']
+      projectId: components['schemas']['Id']
+      role: components['schemas']['ApplicationProjectRole']
+    }
+    /** @enum {string} */
+    ApplicationProjectRole: 'viewer' | 'editor'
+    ApplicationScopes: (
+      | 'projects:read'
+      | 'work_items:read'
+      | 'work_items:write'
+      | 'events:read'
+      | 'events:manage'
+    )[]
+    /**
+     * @description Private applications are installable by their owner tenant. Shared applications are also installable by other tenant administrators who know the application ID.
+     * @enum {string}
+     */
+    ApplicationVisibility: 'private' | 'shared'
     ApplyRecordImportInput: {
       previewHash: string
     }
@@ -130,6 +177,43 @@ export interface components {
         }
       | components['schemas']['AutomationCollectionDateWindowFilter']
     AutomationCollectionFilterIds: components['schemas']['Id'][]
+    AutomationCollectionPreview: {
+      /** @description The action is blocked by a disabled creation target or an unavailable notification channel. */
+      actionIssue?: {
+        /** @enum {string} */
+        code:
+          | 'work_item_type_disabled'
+          | 'automation_notification_channel_unavailable'
+        message: string
+      }
+      /**
+       * Format: date
+       * @description Date window reference date in the schedule's time zone, if a window is configured. Uses the next occurrence or the current local date if none remains.
+       */
+      filterDate?: string
+      /** Format: date-time */
+      nextScheduledFor?: string
+      samples: components['schemas']['AutomationCollectionSample'][]
+      /** @description More than 25 matching work items are visible to both principals, so the sample is incomplete. */
+      truncated: boolean
+    }
+    AutomationCollectionSample: {
+      /**
+       * @description Available for notification actions. A work item with no eligible recipients is skipped.
+       * @enum {string}
+       */
+      actionStatus?: 'would_apply' | 'skipped'
+      /**
+       * @description Reason for skipping the notification action.
+       * @constant
+       */
+      reasonCode?: 'automation_notification_no_recipients'
+      recipientResolution?: components['schemas']['AutomationNotificationRecipientResolution'][]
+      recordId: components['schemas']['WorkItemId']
+      /** @description Ordered results for a collection rule that assigns work items. */
+      steps?: components['schemas']['AutomationPreviewStep'][]
+      title: string
+    }
     AutomationCollectionSchedule: {
       /**
        * Format: date
@@ -652,7 +736,21 @@ export interface components {
       droppedFieldIds: components['schemas']['Id'][]
       item: components['schemas']['WorkItemSnapshot']
     }
+    CreateApplication: {
+      name: string
+      scopes: components['schemas']['ApplicationScopes']
+      /** @default private */
+      visibility: components['schemas']['ApplicationVisibility']
+    }
     CreateMetricBoardChartInput: components['schemas']['MetricBoardChartInput']
+    CreateNotificationChannelInput: {
+      /** @default true */
+      enabled: boolean
+      endpointUrl: components['schemas']['NotificationChannelEndpoint']
+      kind: components['schemas']['NotificationChannelKind']
+      name: string
+      signingSecret?: components['schemas']['NotificationChannelSigningSecret']
+    }
     CreateProject: {
       /** @description Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty. */
       crossProjectDateRuleBindings?: components['schemas']['ProjectCrossProjectDateRuleBindingList']
@@ -1199,6 +1297,10 @@ export interface components {
       recentItems?: components['schemas']['RecentSearchItem'][]
     }
     Id: string
+    InstallApplication: {
+      applicationId: components['schemas']['Id']
+      scopes: components['schemas']['ApplicationScopes']
+    }
     Link: {
       relationId: components['schemas']['Id']
       sourceId: components['schemas']['WorkItemId']
@@ -1349,6 +1451,38 @@ export interface components {
       /** @description Omitted for a deleted work item if the recipient cannot view it in the recycle bin. */
       recordId?: components['schemas']['WorkItemId']
       triggerActor?: components['schemas']['MemberNotificationActor']
+    }
+    MemberHandoverInput: {
+      /** @description Omit to include all three kinds of assignment. */
+      kinds?: ('assignee' | 'roles' | 'nodeOwners')[]
+      /** @description The project member handing over work. The member may already be disabled. */
+      memberId: components['schemas']['Id']
+      /** @description Omit for preview. To queue a handover, supply the hash from the preview of the same selection and successor. */
+      previewHash?: string
+      /** @description A different, active project member. Neither member may be an agent. */
+      successorId: components['schemas']['Id']
+      /** @description Omit to include all work item types. */
+      typeIds?: components['schemas']['Id'][]
+    }
+    /** @description Each count measures distinct work items. One visible item can match several kinds. Hidden items contribute only to hiddenItems. */
+    MemberHandoverPreview: {
+      /** @description Open items assigned to the member. */
+      assigneeItems: number
+      /** @description All matching visible items that cannot be handed over automatically. */
+      blockedItems: number
+      /** @description Matching visible items eligible for handover before the batch limit. */
+      eligibleItems: number
+      /** @description Matching items the caller cannot see. */
+      hiddenItems: number
+      /** @description Open items with the member selected for an unfinished node. */
+      nodeOwnerItems: number
+      previewHash: string
+      /** @description Reasons for the first 5000 blocked visible items. */
+      rejections: components['schemas']['RecordBatchRejection'][]
+      /** @description Open items where the member holds a role. */
+      roleItems: number
+      /** @description Open items where an active node has no other eligible owner. */
+      soleActiveNodeItems: number
     }
     /** @description Managed login. The server trims and lowercases the value. It starts with an ASCII letter and contains ASCII letters, digits, periods, underscores, plus signs or hyphens. */
     MemberLoginName: string
@@ -2090,6 +2224,28 @@ export interface components {
       /** @description Version 3 signed submission context for the same current member and node attempt. A fresh submission has a five-minute token lifetime. */
       token: string
     }
+    NotificationChannel: {
+      /** Format: date-time */
+      createdAt: string
+      enabled: boolean
+      endpointHost: string
+      id: components['schemas']['NotificationChannelId']
+      kind: components['schemas']['NotificationChannelKind']
+      name: string
+      revision: components['schemas']['Revision']
+      signingConfigured: boolean
+      spaceId: components['schemas']['Id']
+      /** Format: date-time */
+      updatedAt: string
+    }
+    NotificationChannelChoice: {
+      id: components['schemas']['NotificationChannelId']
+      kind: components['schemas']['NotificationChannelKind']
+      name: string
+    }
+    NotificationChannelChoiceList: {
+      items: components['schemas']['NotificationChannelChoice'][]
+    }
     /**
      * @description An external provider may receive more than one attempt when its earlier response is lost.
      *     Generic Webhook receivers must durably deduplicate by the webhook-id header, which carries this receipt's id across retries.
@@ -2114,10 +2270,25 @@ export interface components {
       status:
         'pending' | 'leased' | 'retrying' | 'delivered' | 'failed' | 'canceled'
     }
+    /**
+     * Format: uri
+     * @description Credential-bearing endpoint up to 2048 UTF-8 bytes with a public HTTPS DNS hostname on port 443. Address resolution is validated when saving and dispatching.
+     */
+    NotificationChannelEndpoint: string
     /** Format: uuid */
     NotificationChannelId: string
     /** @enum {string} */
     NotificationChannelKind: 'webhook' | 'feishu_bot'
+    NotificationChannelList: {
+      items: components['schemas']['NotificationChannel'][]
+    }
+    NotificationChannelResult: {
+      channel: components['schemas']['NotificationChannel']
+      /** @description One-time signing secret for a newly created or explicitly rotated generic Webhook channel. */
+      webhookSecret?: string
+    }
+    /** @description Signing secret from the Feishu custom bot, up to 512 UTF-8 bytes. An empty value clears signing when editing a Feishu channel. */
+    NotificationChannelSigningSecret: string
     /** @description Inbox content uses the recipient's current permissions. Channel digests use project-wide readable data. Restricted work item field values are masked as "***". */
     NotificationContent: {
       /** @description Available actions for the referenced active node attempt under the recipient's current permissions. */
@@ -2252,6 +2423,15 @@ export interface components {
       /** @description Shown after the number. */
       unit?: string
     }
+    OrganizationDepartmentDefinition: {
+      active: boolean
+      key: components['schemas']['Id']
+      /** @description Direct member IDs in the current tenant. The directory-wide limit is 10000 entries. */
+      memberIds: components['schemas']['Id'][]
+      name: string
+      /** @description The parent department key. Omit it or send an empty string for a root department. */
+      parentKey?: components['schemas']['Id'] | ''
+    }
     /** Format: uuid */
     OrganizationDepartmentId: string
     OrganizationDepartmentOption: {
@@ -2260,6 +2440,20 @@ export interface components {
       name: string
       parentKey?: components['schemas']['Id']
     }
+    OrganizationDirectory: {
+      departments: (components['schemas']['OrganizationDepartmentDefinition'] & {
+        id: components['schemas']['OrganizationDepartmentId']
+      })[]
+      reportingLines: components['schemas']['OrganizationReportingLines']
+      /** Format: int64 */
+      revision: number
+    }
+    OrganizationReportingLine: {
+      managerId: components['schemas']['Id']
+      memberId: components['schemas']['Id']
+    }
+    /** @description Direct tenant reporting lines, with at most one direct manager per member. */
+    OrganizationReportingLines: components['schemas']['OrganizationReportingLine'][]
     /**
      * @description Inclusive range of 1 to 3660 recorded work dates. End date must be on or after start date. Valid for node and subtask queries that reference actualMinutes in a dimension, measure, or filter. Contributor queries may use the range with any supported measure.
      *     Omission considers all recorded work dates. This range is independent of the planned allocation dateRange, and recorded minutes are summed on their recorded dates without interpolation.
@@ -2721,8 +2915,41 @@ export interface components {
     PermissionGroupUsageSourceKind: 'project' | 'template'
     /** @description A plan row key of the form record:<workItemId> for a task or node:<workItemId>:<nodeId> for a pinned workflow node. */
     PlanActivityId: string
+    PlanningTeam: components['schemas']['PlanningTeamSummary'] & {
+      /** @description Department roster origins, with effective membership derived from the active department hierarchy. */
+      departmentIds: components['schemas']['PlanningTeamUUID'][]
+      /** @description Direct roster origins, without inherited members expanded. */
+      memberIds: components['schemas']['Id'][]
+      /** @description Spaces where this team can be discovered and used, subject to visibility and caller access. */
+      spaceIds: components['schemas']['Id'][]
+    }
+    PlanningTeamInput: {
+      active?: boolean
+      departmentIds?: components['schemas']['PlanningTeamUUID'][]
+      memberIds?: components['schemas']['Id'][]
+      /** @description Team name after trimming leading and trailing whitespace. */
+      name: string
+      /** Format: int64 */
+      revision?: number
+      spaceIds: components['schemas']['Id'][]
+      visibility: components['schemas']['PlanningTeamVisibility']
+    }
+    PlanningTeamSummary: {
+      active: boolean
+      /** Format: date-time */
+      createdAt: string
+      id: components['schemas']['PlanningTeamUUID']
+      name: string
+      /** Format: int64 */
+      revision: number
+      /** Format: date-time */
+      updatedAt: string
+      visibility: components['schemas']['PlanningTeamVisibility']
+    }
     /** Format: uuid */
     PlanningTeamUUID: string
+    /** @enum {string} */
+    PlanningTeamVisibility: 'spaces' | 'members'
     /** @enum {string} */
     PlanRuleDateEndpoint: 'start' | 'finish'
     /**
@@ -3935,12 +4162,50 @@ export interface components {
     RecordAttachmentsInput: {
       recordIds: components['schemas']['WorkItemId'][]
     }
+    /** @description A change of many work items that runs in the background. It belongs to the member who created it; nobody else can see it. */
+    RecordBatch: {
+      /** @enum {string} */
+      action: 'update' | 'transition' | 'archive' | 'delete'
+      changedItems: number
+      /** Format: date-time */
+      createdAt: string
+      /** @description Why the batch failed as a whole, for example because the member lost access to the project. record_batch_failed stands for an unexpected failure. */
+      errorCode?: string
+      errorMessage?: string
+      /**
+       * Format: date-time
+       * @description The batch and its rejections are forgotten after this time, 24 hours after it was created. The changes stay.
+       */
+      expiresAt: string
+      /** Format: date-time */
+      finishedAt?: string
+      /** @description True for a member handover. Its action is update. */
+      handover?: boolean
+      id: components['schemas']['WorkItemId']
+      rejectedItems: number
+      /**
+       * @description completed means that every item was tried; some can be rejected. After failed or canceled, the items that were changed before stay changed.
+       * @enum {string}
+       */
+      status: 'queued' | 'running' | 'completed' | 'failed' | 'canceled'
+      totalItems: number
+    }
     RecordBatchFieldError: {
       code: string
       fieldId?: components['schemas']['Id']
       message: string
       /** @enum {string} */
       property?: 'title' | 'assignees' | 'schedule'
+    }
+    RecordBatchRejection: {
+      /** @description The code that the direct batch operation gives for this item. record_not_found also stands for an item that the member cannot see. */
+      code: string
+      id: components['schemas']['WorkItemId']
+      message: string
+    }
+    RecordBatchRejectionList: {
+      /** @description In the order in which the groups of items were tried. */
+      items: components['schemas']['RecordBatchRejection'][]
     }
     RecordBatchTransitionInput: {
       expectedConfigRevision: components['schemas']['Revision']
@@ -6307,6 +6572,15 @@ export interface components {
       name: string
       revision: components['schemas']['Revision']
     }
+    UpdateNotificationChannelInput: {
+      enabled?: boolean
+      endpointUrl?: components['schemas']['NotificationChannelEndpoint']
+      expectedRevision: components['schemas']['Revision']
+      name?: string
+      /** @description Issue a new signing secret for a generic Webhook channel. */
+      rotateWebhookSecret?: boolean
+      signingSecret?: components['schemas']['NotificationChannelSigningSecret']
+    }
     UpdateProjectSettings: {
       /** @description Omit to keep the current access request setting. */
       accessRequestsEnabled?: boolean
@@ -6757,6 +7031,13 @@ export interface components {
     WorkTimeTrackingMode: 'disabled' | 'work_item' | 'node' | 'all'
   }
   responses: {
+    /** @description Installation metadata and one-time client credentials. Store the secret securely. */
+    ApplicationCredential: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': components['schemas']['ApplicationInstallationCredential']
+      }
+    }
     /** @description Immutable automation rule revision. */
     AutomationRuleResult: {
       headers: Record<string, unknown>
@@ -6772,6 +7053,17 @@ export interface components {
       }
       content: {
         'application/json': components['schemas']['Error']
+      }
+    }
+    /** @description The organization directory visible to the tenant administrator. */
+    OrganizationDirectoryResult: {
+      headers: {
+        'Cache-Control'?: 'no-store'
+        'X-Request-ID': components['headers']['RequestId']
+        [name: string]: unknown
+      }
+      content: {
+        'application/json': components['schemas']['OrganizationDirectory']
       }
     }
     /** @description Permission group metadata and roster for the authorized scope. */
@@ -6838,6 +7130,7 @@ export interface components {
     AutomationRuleId: components['schemas']['Id']
     /** @description Opaque nextCursor returned by the previous page for the same caller and scope. */
     FollowerPageCursor: string
+    InstallationId: components['schemas']['Id']
     MetricBoardId: components['schemas']['MetricBoardIdentifier']
     MetricChartId: components['schemas']['MetricChartIdentifier']
     /** @description Scope notifications to one kind. */
@@ -6890,6 +7183,196 @@ export interface components {
   pathItems: never
 }
 export interface operations {
+  listApplicationInstallations: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Installation metadata, including revoked installations */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['ApplicationInstallation'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  installApplication: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InstallApplication']
+      }
+    }
+    responses: {
+      201: components['responses']['ApplicationCredential']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  uninstallApplication: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        installationId: components['parameters']['InstallationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The installation is revoked. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      default: components['responses']['Error']
+    }
+  }
+  rotateApplicationSecret: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        installationId: components['parameters']['InstallationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['ApplicationCredential']
+      default: components['responses']['Error']
+    }
+  }
+  listApplicationProjectGrants: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        installationId: components['parameters']['InstallationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current project grants */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['ApplicationProjectGrant'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  setApplicationProjectGrant: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        installationId: components['parameters']['InstallationId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Allow set_assignees in project automation rules. Only an editor can receive this permission. Omission preserves it on an existing editor grant. New grants and viewer grants disable it. */
+          automationAssign?: boolean
+          role: components['schemas']['ApplicationProjectRole']
+        }
+      }
+    }
+    responses: {
+      /** @description Updated installation project grant */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ApplicationProjectGrant']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  removeApplicationProjectGrant: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        installationId: components['parameters']['InstallationId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The project grant is absent. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      default: components['responses']['Error']
+    }
+  }
+  listApplications: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Applications administered by this tenant */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['Application'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  createApplication: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateApplication']
+      }
+    }
+    responses: {
+      /** @description Application definition with declared scope limits */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Application']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
   getSignInMethods: {
     parameters: {
       query?: never
@@ -7890,6 +8373,113 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listPlanningTeams: {
+    parameters: {
+      query?: {
+        spaceId?: components['schemas']['Id']
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Planning teams the caller can discover in the chosen scope. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['PlanningTeamSummary'][]
+          }
+        }
+      }
+      400: components['responses']['Error']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createPlanningTeam: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlanningTeamInput']
+      }
+    }
+    responses: {
+      /** @description Created planning team with a permanent ID and revision 1. */
+      201: {
+        headers: {
+          Location?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PlanningTeam']
+        }
+      }
+      400: components['responses']['Error']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getPlanningTeam: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        teamId: components['schemas']['PlanningTeamUUID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Planning team detail. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PlanningTeam']
+        }
+      }
+      400: components['responses']['Error']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updatePlanningTeam: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        teamId: components['schemas']['PlanningTeamUUID']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlanningTeamInput']
+      }
+    }
+    responses: {
+      /** @description Current planning team detail after the update. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PlanningTeam']
+        }
+      }
+      400: components['responses']['Error']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listProjects: {
     parameters: {
       query?: never
@@ -8344,6 +8934,31 @@ export interface operations {
         headers: Record<string, unknown>
         content: {
           'application/json': components['schemas']['AutomationPreview']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  previewAutomationCollection: {
+    parameters: {
+      query?: {
+        /** @description If supplied, a different current rule revision returns stale_revision. */
+        expectedRevision?: components['schemas']['Revision']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        ruleId: components['parameters']['AutomationRuleId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Next schedule when available and visible matched sample. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['AutomationCollectionPreview']
         }
       }
       default: components['responses']['Error']
@@ -9200,6 +9815,56 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  createMemberHandover: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MemberHandoverInput']
+      }
+    }
+    responses: {
+      /** @description The handover batch owned by the caller. */
+      202: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatch']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  previewMemberHandover: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MemberHandoverInput']
+      }
+    }
+    responses: {
+      /** @description Counts, visible blockers and a hash for the handover request. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MemberHandoverPreview']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
   listProjectMembers: {
     parameters: {
       query?: never
@@ -9342,6 +10007,31 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listProjectNotificationChannels: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Available channel choices. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['NotificationChannelChoiceList']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listProjectPermissionGroups: {
     parameters: {
       query?: never
@@ -9365,6 +10055,50 @@ export interface operations {
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getRecordBatch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        batchId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The current state of the batch. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatch']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  listRecordBatchRejections: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        batchId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The rejected items. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatchRejectionList']
+        }
+      }
       default: components['responses']['Error']
     }
   }
@@ -12215,6 +12949,147 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listSpaceNotificationChannels: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The space's current channels. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['NotificationChannelList']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createSpaceNotificationChannel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateNotificationChannelInput']
+      }
+    }
+    responses: {
+      /** @description The new channel and its initial generic Webhook secret when applicable. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['NotificationChannelResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      503: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceNotificationChannel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        channelId: components['schemas']['NotificationChannelId']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The current channel. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['NotificationChannel']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  deleteSpaceNotificationChannel: {
+    parameters: {
+      query: {
+        revision: components['schemas']['Revision']
+      }
+      header?: never
+      path: {
+        channelId: components['schemas']['NotificationChannelId']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The channel was deleted. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateSpaceNotificationChannel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        channelId: components['schemas']['NotificationChannelId']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateNotificationChannelInput']
+      }
+    }
+    responses: {
+      /** @description The current channel and the new generic Webhook secret when rotated. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['NotificationChannelResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      503: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listSpacePermissionGroupUsage: {
     parameters: {
       query?: {
@@ -12800,6 +13675,21 @@ export interface operations {
       }
       403: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getOrganizationDirectory: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['OrganizationDirectoryResult']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

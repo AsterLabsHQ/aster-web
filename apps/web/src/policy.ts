@@ -40,7 +40,7 @@ const section = z.strictObject({ section: z.optional(id) })
 const empty = z.strictObject({})
 // The addresses that say more than which page they show.
 const searches = [
-  [/^\/settings\/?$/, section],
+  [/^\/(?:settings|organization)\/?$/, section],
   [/^\/s\/[^/]+\/p\/[^/]+\/m\/[^/]+\/?$/, drawer],
   [/^\/s\/[^/]+\/p\/[^/]+\/v\/[^/]+\/?$/, saved],
   [/^\/s\/[^/]+\/p\/[^/]+\/settings\/?$/, section],

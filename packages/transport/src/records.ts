@@ -308,7 +308,8 @@ const changeDetails = {
       })
       .check(
         z.refine(
-          (status) => !status.archiveOnEnter || status.category === 'done',
+          (status) =>
+            status.archiveOnEnter !== true || status.category === 'done',
         ),
       ),
   ),

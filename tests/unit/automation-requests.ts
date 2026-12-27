@@ -64,6 +64,12 @@ const preview = {
     { kind: 'set_dates', status: 'skipped', reasonCode: 'other' },
   ],
 }
+const collection = {
+  nextScheduledFor: updatedAt,
+  filterDate: '2026-12-21',
+  samples: [{ recordId, title: 'Match', steps: preview.steps }],
+  truncated: false,
+}
 const run = {
   ...source,
   id: 'run',
@@ -82,6 +88,7 @@ export const automationAnswers: readonly (readonly [string, unknown])[] = [
   ['putAutomationRule', changed],
   ['pauseAutomationRule', paused],
   ['previewAutomationRule', preview],
+  ['previewAutomationCollection', collection],
   ['getAutomationRuleRevision', rule],
   ['listAutomationRuns', page],
   ['listProjectAutomationExecutors', { items: [executor] }],
@@ -107,6 +114,9 @@ export function automationRequest(
     case 'previewAutomationRule':
       expect(body).toStrictEqual(trial)
       break
+    case 'previewAutomationCollection':
+      expect(body).toBeUndefined()
+      return [['expectedRevision', '4']]
     case 'pauseAutomationRule':
       expect(body).toStrictEqual({ expectedRevision: 5 })
       break
@@ -135,6 +145,9 @@ export async function callAutomation(token: Token, signal: Cancellation) {
   expect(await api.previewAutomationRule(params, trial, signal)).toStrictEqual(
     preview,
   )
+  expect(
+    await api.previewAutomationCollection(params, 4, signal),
+  ).toStrictEqual(collection)
   expect(await api.putAutomationRule(params, put)).toStrictEqual(changed)
   expect(await api.pauseAutomationRule(params, 5)).toStrictEqual(paused)
   expect(await api.listAutomationRuns(params, 'a+b', signal, 1)).toStrictEqual(

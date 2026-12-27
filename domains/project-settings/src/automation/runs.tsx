@@ -10,23 +10,19 @@ import {
 import { useState } from 'react'
 import { useLastRun, useRevision, useRuns, type Project } from './data'
 import { More, Reading } from './feedback'
-import type { Result, Rule, Run, StepResult } from './port'
+import type { Result, Rule, Run, StepResult, Trigger } from './port'
 import { ruleLine, stepLabel, stepLine } from './registry'
 import { deliveryText, reasonText, statusText, stepReason } from './results'
+import { timeOf } from './time'
 
-export function useTime() {
-  const locale = useLocale()
-  const date = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
-  return (iso: string) => date.format(new Date(iso))
+export function useTime(trigger?: Trigger) {
+  return timeOf(useMessages(), useLocale(), trigger)
 }
 
-export function LastRun({ project, id }: { project: Project; id: string }) {
+export function LastRun({ project, rule }: { project: Project; rule: Rule }) {
   const t = useMessages()
-  const time = useTime()
-  const answer = useLastRun(project, id)
+  const time = useTime(rule.trigger)
+  const answer = useLastRun(project, rule.id)
   if (answer.state === 'loading') return t('placesLoading')
   if (answer.state === 'failed') return t('autoLastFailed')
   const run = answer.value
@@ -83,7 +79,7 @@ function Extra({ project, step }: { project: Project; step: StepResult }) {
       {channelDelivery && (
         <Description>{t(deliveryText(channelDelivery.status))}</Description>
       )}
-      {resultRecordId && (
+      {resultRecordId !== undefined && resultRecordId !== '' && (
         <PlaceLink to={project.links.item(resultRecordId)}>
           {t('autoResultItem')}
         </PlaceLink>
@@ -97,13 +93,14 @@ export function StepResults({
   project,
   rule,
 }: {
-  result: Result
+  result: Partial<Pick<Result, 'steps' | 'status' | 'reasonCode'>>
   project: Project
   rule?: Rule
 }) {
   const t = useMessages()
   const steps = result.steps
-  if (!steps?.length) return <Description>{t('autoNoSteps')}</Description>
+  if (steps === undefined || steps.length === 0)
+    return <Description>{t('autoNoSteps')}</Description>
   function row(step: StepResult, index: number): ActionRow {
     const reason = stepReason(step, result)
     const original = rule?.actions.at(index)
@@ -112,10 +109,10 @@ export function StepResults({
         ? stepLine(t, project.definition, original)
         : stepLabel(t, step.kind)
     const extra =
-      step.assigneeResult ||
-      step.channelDelivery ||
-      step.resultRecordId ||
-      step.recipientResolution
+      step.assigneeResult !== undefined ||
+      step.channelDelivery !== undefined ||
+      (step.resultRecordId !== undefined && step.resultRecordId !== '') ||
+      step.recipientResolution !== undefined
     return {
       id: String(index),
       name: t('autoStep', { position: index + 1, action }),
@@ -127,6 +124,26 @@ export function StepResults({
   return <ActionList label={t('autoStepResults')} rows={steps.map(row)} />
 }
 
+export function Timing({ rule, result }: { rule: Rule; result: Result }) {
+  const t = useMessages()
+  const time = useTime(rule.trigger)
+  return (
+    <>
+      {result.sourceEnteredAt !== undefined &&
+        result.sourceEnteredAt !== '' && (
+          <Description>
+            {t('autoEnteredAt', { time: time(result.sourceEnteredAt) })}
+          </Description>
+        )}
+      {result.scheduledFor !== undefined && result.scheduledFor !== '' && (
+        <Description>
+          {t('autoScheduledFor', { time: time(result.scheduledFor) })}
+        </Description>
+      )}
+    </>
+  )
+}
+
 // A run can precede the latest edit. Only its own revision can explain its steps.
 function Revision({ project, run }: { project: Project; run: Run }) {
   const t = useMessages()
@@ -134,21 +151,24 @@ function Revision({ project, run }: { project: Project; run: Run }) {
   return (
     <Reading answer={answer}>
       {(rule) => (
-        <Description>
-          {t('autoVersion', {
-            revision: run.ruleRevision,
-            summary: ruleLine(t, project.definition, rule),
-          })}
-        </Description>
+        <>
+          <Description>
+            {t('autoVersion', {
+              revision: run.ruleRevision,
+              summary: ruleLine(t, project.definition, rule),
+            })}
+          </Description>
+          <Timing rule={rule} result={run} />
+        </>
       )}
     </Reading>
   )
 }
 
-export function Runs({ project, id }: { project: Project; id: string }) {
+export function Runs({ project, rule }: { project: Project; rule: Rule }) {
   const t = useMessages()
-  const time = useTime()
-  const { answer, more } = useRuns(project, id)
+  const time = useTime(rule.trigger)
+  const { answer, more } = useRuns(project, rule.id)
   const [shown, setShown] = useState<string>()
   function row(run: Run): ActionRow {
     const open = shown === run.id
@@ -160,7 +180,10 @@ export function Runs({ project, id }: { project: Project; id: string }) {
           {t(statusText(run))}
         </Tag>
       ),
-      detail: run.reasonCode && t(reasonText(run.reasonCode)),
+      detail:
+        run.reasonCode !== undefined && run.reasonCode !== ''
+          ? t(reasonText(run.reasonCode))
+          : run.reasonCode,
       actionLabel: t(open ? 'autoHideVersion' : 'autoShowVersion'),
       actionExpanded: open,
       onAction: () => {
@@ -168,7 +191,7 @@ export function Runs({ project, id }: { project: Project; id: string }) {
       },
       panel: (
         <div className="flex flex-col gap-2">
-          {run.sourceRecordId && (
+          {run.sourceRecordId !== undefined && run.sourceRecordId !== '' && (
             <PlaceLink to={project.links.item(run.sourceRecordId)}>
               {t('autoItem')}
             </PlaceLink>
@@ -177,11 +200,13 @@ export function Runs({ project, id }: { project: Project; id: string }) {
             <Description>{t('autoAtomic')}</Description>
           )}
           {open && <Revision project={project} run={run} />}
-          {!run.steps && run.resultRecordId && (
-            <PlaceLink to={project.links.item(run.resultRecordId)}>
-              {t('autoResultItem')}
-            </PlaceLink>
-          )}
+          {!run.steps &&
+            run.resultRecordId !== undefined &&
+            run.resultRecordId !== '' && (
+              <PlaceLink to={project.links.item(run.resultRecordId)}>
+                {t('autoResultItem')}
+              </PlaceLink>
+            )}
           {!run.steps && run.channelDelivery && (
             <Description>
               {t(deliveryText(run.channelDelivery.status))}

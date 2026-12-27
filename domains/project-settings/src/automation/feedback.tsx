@@ -24,6 +24,10 @@ const failures: Record<Refusal, Message> = {
   noAssignmentRight: 'autoAssignRight',
   invalidAssignee: 'autoInvalidAssignee',
   invalidDates: 'autoInvalidDates',
+  channelGone: 'autoChannelGone',
+  recipientLost: 'autoRecipientLost',
+  missingItem: 'autoMissingItem',
+  trialSelector: 'autoTrialSelector',
 }
 
 export function failureText(reason: Refusal) {
