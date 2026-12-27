@@ -8,10 +8,13 @@ import {
   type Schemas,
 } from './operations'
 
+export const departmentId = z.guid().check(z.lowercase())
 // The server counts Unicode characters, including an astral character as one.
 export const groupName = z
   .string()
-  .check(z.refine((value) => value.trim() !== '' && [...value].length <= 120))
+  .check(
+    z.refine((value) => value.trim() !== '' && Array.from(value).length <= 120),
+  )
 export const groupSummary = z.object({
   id,
   spaceId: z.exactOptional(id),

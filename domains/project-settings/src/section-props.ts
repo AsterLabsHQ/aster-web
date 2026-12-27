@@ -10,6 +10,7 @@ export type SectionProps = {
   readonly api: ProjectSettingsApi
   readonly automation: {
     readonly calls: Deferred<AutomationApi>
+    readonly applications: NavTarget | undefined
     readonly defaults: NonNullable<AutomationDefinition['defaults']>
     readonly item: (recordId: string) => NavTarget
     readonly Guard: ComponentType<{

@@ -2,6 +2,221 @@
   "openapi": "3.1.0",
   "info": { "title": "Ones Project API", "version": "0.2.0" },
   "paths": {
+    "/open/v1/applications": {
+      "get": {
+        "operationId": "listApplications",
+        "tags": ["Applications"],
+        "summary": "List application definitions owned by the current tenant",
+        "responses": {
+          "200": {
+            "description": "Applications administered by this tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Application" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createApplication",
+        "tags": ["Applications"],
+        "summary": "Register an application definition as a tenant administrator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateApplication" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Application definition with declared scope limits",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Application" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/application-installations": {
+      "get": {
+        "operationId": "listApplicationInstallations",
+        "tags": ["Applications"],
+        "summary": "List application installations administered by the current tenant",
+        "responses": {
+          "200": {
+            "description": "Installation metadata, including revoked installations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ApplicationInstallation"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "installApplication",
+        "tags": ["Applications"],
+        "summary": "Install an application with explicitly approved scopes",
+        "description": "Tenant administrators may install their own applications or a shared application by its exact identifier.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/InstallApplication" }
+            }
+          }
+        },
+        "responses": {
+          "201": { "$ref": "#/components/responses/ApplicationCredential" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/application-installations/{installationId}:rotate-secret": {
+      "parameters": [{ "$ref": "#/components/parameters/InstallationId" }],
+      "post": {
+        "operationId": "rotateApplicationSecret",
+        "tags": ["Applications"],
+        "summary": "Issue a replacement secret and revoke the prior generation of tokens",
+        "responses": {
+          "200": { "$ref": "#/components/responses/ApplicationCredential" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/application-installations/{installationId}": {
+      "parameters": [{ "$ref": "#/components/parameters/InstallationId" }],
+      "delete": {
+        "operationId": "uninstallApplication",
+        "tags": ["Applications"],
+        "summary": "Revoke an installation, its tokens and its project grants",
+        "responses": {
+          "204": { "description": "The installation is revoked." },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/application-installations/{installationId}/projects": {
+      "parameters": [{ "$ref": "#/components/parameters/InstallationId" }],
+      "get": {
+        "operationId": "listApplicationProjectGrants",
+        "tags": ["Applications"],
+        "summary": "List projects granted to this installation",
+        "description": "A current tenant administrator can list grants to active projects in the installation's tenant.",
+        "responses": {
+          "200": {
+            "description": "Current project grants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ApplicationProjectGrant"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/application-installations/{installationId}/projects/{projectId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/InstallationId" },
+        { "$ref": "#/components/parameters/ProjectId" }
+      ],
+      "put": {
+        "operationId": "setApplicationProjectGrant",
+        "tags": ["Applications"],
+        "summary": "Set the installation's role in a project that the tenant administrator also administers",
+        "description": "Rechecks the caller's current tenant and direct project authority under the write locks. Only an editor may receive automationAssign. It defaults to false on a new grant and is cleared on downgrade. Omitting it on an existing editor grant preserves the current setting. After revocation and regrant, publish a new revision of each rule using set_assignees. This permission does not allow direct application changes to assignees.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["role"],
+                "properties": {
+                  "role": {
+                    "$ref": "#/components/schemas/ApplicationProjectRole"
+                  },
+                  "automationAssign": {
+                    "type": "boolean",
+                    "description": "Allow set_assignees in project automation rules. Only an editor can receive this permission. Omission preserves it on an existing editor grant. New grants and viewer grants disable it."
+                  }
+                },
+                "additionalProperties": false,
+                "if": {
+                  "required": ["automationAssign"],
+                  "properties": { "automationAssign": { "const": true } }
+                },
+                "then": { "properties": { "role": { "const": "editor" } } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated installation project grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationProjectGrant"
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "removeApplicationProjectGrant",
+        "tags": ["Applications"],
+        "summary": "Revoke the application's access to this project",
+        "description": "Requires current tenant administrator and direct project administrator authority under the write locks.",
+        "responses": {
+          "204": { "description": "The project grant is absent." },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/tenant/members": {
       "get": {
         "operationId": "listTenantMembers",
@@ -208,6 +423,22 @@
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/organization-directory": {
+      "get": {
+        "operationId": "getOrganizationDirectory",
+        "tags": ["Member Identity"],
+        "summary": "Read the tenant organization directory as a tenant administrator",
+        "description": "Returns the current revision, departments, generated department IDs, direct member assignments, and reporting lines. An empty unconfigured directory starts at revision zero and has an empty reportingLines array.",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/OrganizationDirectoryResult"
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -1038,6 +1269,144 @@
           },
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/planning-teams": {
+      "get": {
+        "operationId": "listPlanningTeams",
+        "tags": ["Member Identity"],
+        "summary": "List planning teams",
+        "description": "Without spaceId, tenant administrators can list all planning teams, including inactive teams. With spaceId, the caller must be a current member of that space. Space discovery returns active linked teams visible to the caller. A team with spaces visibility is discoverable by current space members. A team with members visibility is discoverable by its current effective members or a tenant administrator with access to the space.\nLists return team metadata only. Direct and department roster origins are available through the administrator detail route.\n",
+        "parameters": [
+          {
+            "name": "spaceId",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Planning teams the caller can discover in the chosen scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PlanningTeamSummary",
+                        "unevaluatedProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createPlanningTeam",
+        "tags": ["Member Identity"],
+        "summary": "Create an active planning team as a tenant administrator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanningTeamInput",
+                "not": {
+                  "anyOf": [
+                    { "required": ["revision"] },
+                    { "required": ["active"] }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created planning team with a permanent ID and revision 1.",
+            "headers": { "Location": { "schema": { "type": "string" } } },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlanningTeam" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/planning-teams/{teamId}": {
+      "parameters": [
+        {
+          "name": "teamId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/PlanningTeamUUID" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getPlanningTeam",
+        "tags": ["Member Identity"],
+        "summary": "Read team settings and roster origins as a tenant administrator",
+        "responses": {
+          "200": {
+            "description": "Planning team detail.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlanningTeam" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updatePlanningTeam",
+        "tags": ["Member Identity"],
+        "summary": "Replace planning team settings or deactivate the team as a tenant administrator",
+        "description": "Send the current revision and full settings. Omission of memberIds or departmentIds clears that roster origin. A team needs at least one direct member or department origin and at least one linked space. A retired team is unavailable to new and saved workload queries until reactivated.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanningTeamInput",
+                "required": ["revision", "active"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current planning team detail after the update.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlanningTeam" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
@@ -7149,6 +7518,134 @@
   },
   "components": {
     "schemas": {
+      "Application": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "ownerTenantId",
+          "visibility",
+          "scopes",
+          "createdAt"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "ownerTenantId": { "$ref": "#/components/schemas/Id" },
+          "visibility": {
+            "$ref": "#/components/schemas/ApplicationVisibility"
+          },
+          "scopes": { "$ref": "#/components/schemas/ApplicationScopes" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Id": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]{1,128}$" },
+      "ApplicationVisibility": {
+        "type": "string",
+        "enum": ["private", "shared"],
+        "description": "Private applications are installable by their owner tenant. Shared applications are also installable by other tenant administrators who know the application ID."
+      },
+      "ApplicationScopes": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "projects:read",
+            "work_items:read",
+            "work_items:write",
+            "events:read",
+            "events:manage"
+          ]
+        },
+        "minItems": 1,
+        "maxItems": 5,
+        "uniqueItems": true
+      },
+      "Error": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "requestId": { "type": "string" },
+          "details": { "type": "object" }
+        }
+      },
+      "CreateApplication": {
+        "type": "object",
+        "required": ["name", "scopes"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "visibility": {
+            "$ref": "#/components/schemas/ApplicationVisibility",
+            "default": "private"
+          },
+          "scopes": { "$ref": "#/components/schemas/ApplicationScopes" }
+        },
+        "additionalProperties": false
+      },
+      "ApplicationInstallation": {
+        "type": "object",
+        "required": [
+          "id",
+          "applicationId",
+          "name",
+          "tenantId",
+          "authorizedScopes",
+          "credentialRevision",
+          "createdAt"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "applicationId": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "tenantId": { "$ref": "#/components/schemas/Id" },
+          "authorizedScopes": {
+            "$ref": "#/components/schemas/ApplicationScopes"
+          },
+          "credentialRevision": { "$ref": "#/components/schemas/Revision" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "revokedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Revision": { "type": "integer", "format": "int64", "minimum": 1 },
+      "InstallApplication": {
+        "type": "object",
+        "required": ["applicationId", "scopes"],
+        "properties": {
+          "applicationId": { "$ref": "#/components/schemas/Id" },
+          "scopes": { "$ref": "#/components/schemas/ApplicationScopes" }
+        },
+        "additionalProperties": false
+      },
+      "ApplicationInstallationCredential": {
+        "type": "object",
+        "required": ["installation", "clientId", "clientSecret"],
+        "properties": {
+          "installation": {
+            "$ref": "#/components/schemas/ApplicationInstallation"
+          },
+          "clientId": { "$ref": "#/components/schemas/Id" },
+          "clientSecret": { "type": "string" }
+        }
+      },
+      "ApplicationProjectGrant": {
+        "type": "object",
+        "required": ["installationId", "projectId", "role"],
+        "properties": {
+          "installationId": { "$ref": "#/components/schemas/Id" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "role": { "$ref": "#/components/schemas/ApplicationProjectRole" },
+          "automationAssign": {
+            "type": "boolean",
+            "description": "Whether project rules can use this installation for set_assignees. Direct application writes cannot change assignees."
+          }
+        }
+      },
+      "ApplicationProjectRole": {
+        "type": "string",
+        "enum": ["viewer", "editor"]
+      },
       "TenantMember": {
         "type": "object",
         "required": [
@@ -7233,9 +7730,7 @@
           }
         }
       },
-      "Id": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]{1,128}$" },
       "TenantMemberKind": { "type": "string", "enum": ["human", "agent"] },
-      "Revision": { "type": "integer", "format": "int64", "minimum": 1 },
       "TenantMemberProfile": {
         "type": "object",
         "properties": {
@@ -7275,21 +7770,83 @@
         "description": "Tenant-managed details. For fields that can be cleared, a replacement clears values that are null or omitted.",
         "additionalProperties": false
       },
-      "Error": {
-        "type": "object",
-        "required": ["code", "message"],
-        "properties": {
-          "code": { "type": "string" },
-          "message": { "type": "string" },
-          "requestId": { "type": "string" },
-          "details": { "type": "object" }
-        }
-      },
       "MemberLoginName": {
         "type": "string",
         "minLength": 3,
         "maxLength": 254,
         "description": "Managed login. The server trims and lowercases the value. It starts with an ASCII letter and contains ASCII letters, digits, periods, underscores, plus signs or hyphens."
+      },
+      "OrganizationDirectory": {
+        "type": "object",
+        "required": ["revision", "departments", "reportingLines"],
+        "properties": {
+          "revision": { "type": "integer", "format": "int64", "minimum": 0 },
+          "departments": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/OrganizationDepartmentDefinition"
+                },
+                {
+                  "type": "object",
+                  "required": ["id"],
+                  "properties": {
+                    "id": {
+                      "$ref": "#/components/schemas/OrganizationDepartmentId"
+                    }
+                  }
+                }
+              ],
+              "unevaluatedProperties": false
+            },
+            "maxItems": 1000
+          },
+          "reportingLines": {
+            "$ref": "#/components/schemas/OrganizationReportingLines"
+          }
+        }
+      },
+      "OrganizationDepartmentDefinition": {
+        "type": "object",
+        "required": ["key", "name", "active", "memberIds"],
+        "properties": {
+          "key": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "parentKey": {
+            "anyOf": [{ "$ref": "#/components/schemas/Id" }, { "const": "" }],
+            "description": "The parent department key. Omit it or send an empty string for a root department."
+          },
+          "active": { "type": "boolean" },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Direct member IDs in the current tenant. The directory-wide limit is 10000 entries.",
+            "maxItems": 10000,
+            "uniqueItems": true
+          }
+        }
+      },
+      "OrganizationDepartmentId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "OrganizationReportingLines": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/OrganizationReportingLine" },
+        "maxItems": 10000,
+        "uniqueItems": true,
+        "description": "Direct tenant reporting lines, with at most one direct manager per member."
+      },
+      "OrganizationReportingLine": {
+        "type": "object",
+        "required": ["memberId", "managerId"],
+        "properties": {
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "managerId": { "$ref": "#/components/schemas/Id" }
+        },
+        "additionalProperties": false
       },
       "SignInConnection": {
         "type": "object",
@@ -9064,6 +9621,107 @@
               "replaceCriteria": {
                 "type": "boolean",
                 "description": "Explicitly replace query criteria or change a shared view audience. A shared view requires a direct project administrator."
+              }
+            }
+          }
+        ],
+        "unevaluatedProperties": false
+      },
+      "PlanningTeamSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "visibility",
+          "active",
+          "revision",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/PlanningTeamUUID" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "visibility": {
+            "$ref": "#/components/schemas/PlanningTeamVisibility"
+          },
+          "active": { "type": "boolean" },
+          "revision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PlanningTeamVisibility": {
+        "type": "string",
+        "enum": ["spaces", "members"]
+      },
+      "PlanningTeamInput": {
+        "type": "object",
+        "required": ["name", "visibility", "spaceIds"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Team name after trimming leading and trailing whitespace.",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/PlanningTeamVisibility"
+          },
+          "spaceIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "minItems": 1,
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "departmentIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PlanningTeamUUID" },
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "revision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "active": { "type": "boolean" }
+        },
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": ["memberIds"],
+            "properties": { "memberIds": { "minItems": 1 } }
+          },
+          {
+            "required": ["departmentIds"],
+            "properties": { "departmentIds": { "minItems": 1 } }
+          }
+        ]
+      },
+      "PlanningTeam": {
+        "type": "object",
+        "allOf": [
+          { "$ref": "#/components/schemas/PlanningTeamSummary" },
+          {
+            "required": ["memberIds", "departmentIds", "spaceIds"],
+            "properties": {
+              "memberIds": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Id" },
+                "description": "Direct roster origins, without inherited members expanded."
+              },
+              "departmentIds": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/PlanningTeamUUID" },
+                "description": "Department roster origins, with effective membership derived from the active department hierarchy."
+              },
+              "spaceIds": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Id" },
+                "description": "Spaces where this team can be discovered and used, subject to visibility and caller access."
               }
             }
           }
@@ -17644,11 +18302,6 @@
         },
         "additionalProperties": false
       },
-      "OrganizationDepartmentId": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-      },
       "PermissionGroupUsageSourceKind": {
         "type": "string",
         "enum": ["project", "template"]
@@ -22615,6 +23268,16 @@
           }
         }
       },
+      "ApplicationCredential": {
+        "description": "Installation metadata and one-time client credentials. Store the secret securely.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApplicationInstallationCredential"
+            }
+          }
+        }
+      },
       "Unauthorized": {
         "description": "The bearer credential is required or invalid.",
         "headers": {
@@ -22626,6 +23289,20 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "OrganizationDirectoryResult": {
+        "description": "The organization directory visible to the tenant administrator.",
+        "headers": {
+          "Cache-Control": {
+            "schema": { "type": "string", "const": "no-store" }
+          },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/OrganizationDirectory" }
           }
         }
       },
@@ -22701,6 +23378,18 @@
       }
     },
     "parameters": {
+      "InstallationId": {
+        "name": "installationId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/Id" },
+        "required": true
+      },
+      "ProjectId": {
+        "name": "projectId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/Id" },
+        "required": true
+      },
       "TenantMemberId": {
         "name": "memberId",
         "in": "path",
@@ -22716,12 +23405,6 @@
       },
       "SpaceId": {
         "name": "spaceId",
-        "in": "path",
-        "schema": { "$ref": "#/components/schemas/Id" },
-        "required": true
-      },
-      "ProjectId": {
-        "name": "projectId",
         "in": "path",
         "schema": { "$ref": "#/components/schemas/Id" },
         "required": true

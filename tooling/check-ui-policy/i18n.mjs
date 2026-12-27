@@ -121,6 +121,17 @@ const closedProps = new Map([
     'domains/identity/src/security/page.tsx',
     { 'ConfirmDialog.tone': ['destructive'] },
   ],
+  [
+    'domains/organization/src/applications/security.tsx',
+    {
+      'ConfirmDialog.tone': ['destructive'],
+      'FormDialog.tone': ['destructive'],
+    },
+  ],
+  [
+    'domains/organization/src/applications/grant-dialog.tsx',
+    { 'ConfirmDialog.tone': ['destructive'] },
+  ],
   ['packages/ui/src/plain-table.tsx', { 'th.scope': ['col', 'row'] }],
   ['packages/ui/src/ordered-list.tsx', { 'IconButton.icon': ['X'] }],
   ['packages/ui/src/file-list.tsx', { 'ProgressBar.size': ['xs'] }],
@@ -1078,7 +1089,7 @@ for (const [en, zh, message] of [
   assert.equal(keys({ x: 'café × 2' }, { x: '中文 A ≠ B' }), 1)
   assert.throws(() => keys(en, zh), { message })
 }
-checkPairs('messages', 195, literals)
+checkPairs('messages', 198, literals)
 for (const handler of uiHandlers) {
   const file = 'packages/ui/src/example.tsx'
   const source = `function move(){};<div tabIndex={0} ${handler}={()=>{move()}}/>`

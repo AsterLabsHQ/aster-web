@@ -7,6 +7,13 @@
       "zh-CN": "../../packages/i18n/src/zh-CN.ts"
     },
     "later": {
+      "organization": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-organization.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-organization.ts"
+        },
+        "jsKiB": 7
+      },
       "automation": {
         "languages": {
           "en": "../../packages/i18n/src/en-automation.ts",
@@ -674,6 +681,37 @@
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
+    },
+    "src/organization.tsx": {
+      "jsKiB": 15,
+      "owners": ["domains/organization"],
+      "entries": { "packages/ui": ["@base-ui/react/button"] }
+    },
+    "src/organization-applications.tsx": {
+      "parent": "src/organization.tsx",
+      "jsKiB": 60,
+      "owners": ["domains/organization"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
+    "src/organization-teams.tsx": {
+      "parent": "src/organization.tsx",
+      "jsKiB": 54,
+      "owners": ["domains/organization"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
       }
     },
     "src/personal.tsx": {

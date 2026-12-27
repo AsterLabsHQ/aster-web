@@ -76,6 +76,10 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
     Page: later(async () => (await import('./personal')).PersonalRoute),
     rail: { entry: 'account' },
   },
+  '/organization': {
+    Page: later(async () => (await import('./organization')).OrganizationRoute),
+    rail: { entry: 'account' },
+  },
   '/inbox': {
     // The rail shows only how many messages wait.
     Page: later(async () => (await import('./inbox')).InboxRoute),

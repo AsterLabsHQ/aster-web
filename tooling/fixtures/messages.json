@@ -77,6 +77,13 @@
   "domains/spaces/src/members/add-dialog.tsx": {
     "I18N-LITERAL <RadioGroup layout='cards'/>": "<RadioGroup layout=^'list'/>"
   },
+  "domains/organization/src/applications/grant-dialog.tsx": {
+    "I18N-LITERAL <ConfirmDialog tone='destructive'/>": "<ConfirmDialog tone=^'primary'/>"
+  },
+  "domains/organization/src/applications/security.tsx": {
+    "I18N-LITERAL <ConfirmDialog tone='destructive'/>": "<ConfirmDialog tone=^'primary'/>",
+    "I18N-LITERAL <FormDialog tone='destructive'/>": "<FormDialog tone=^'primary'/>"
+  },
   "domains/spaces/src/members/page.tsx": {
     "I18N-LITERAL <ConfirmDialog tone='destructive'/>": "<ConfirmDialog tone=^'primary'/>"
   },

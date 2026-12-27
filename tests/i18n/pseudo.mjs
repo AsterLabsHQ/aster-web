@@ -619,6 +619,16 @@ try {
         { id: randomUUID(), name: mark('project') },
       ],
     },
+    '/open/v1/applications': { items: [] },
+    '/open/v1/application-installations': { items: [] },
+    '/open/v1/planning-teams': { items: [] },
+    '/open/v1/tenant/organization-directory': {
+      revision: 1,
+      departments: [
+        { ...department, key: 'design', active: true, memberIds: [] },
+      ],
+      reportingLines: [],
+    },
     '/open/v1/tenant/members': {
       items: [
         {
@@ -1759,6 +1769,7 @@ try {
   const routes = {
     '/member/': ['/', 'shellSpaces'],
     '/member/settings': ['/settings', 'personalSettings'],
+    '/member/organization': ['/organization', 'organizationSettings'],
     '/member/inbox': ['/inbox', 'inbox'],
     '/member/my-work': ['/my-work', 'shellWork'],
     '/member/my-work/time': ['/my-work/time', 'myTimeTitle'],
@@ -2060,6 +2071,10 @@ try {
           .waitFor()
       } else if (keys.includes('inbox')) {
         await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
+      } else if (keys.includes('organizationSettings')) {
+        await page
+          .getByRole('button', { name: mark('appNew'), exact: true })
+          .waitFor()
       } else if (keys.includes('personalSettings')) {
         await page
           .getByRole('switch', { name: mark('preferenceAssigned') })
@@ -2294,6 +2309,21 @@ try {
     await check('remove a member')
     await page.keyboard.press('Escape')
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
+    await visit('/organization')
+    await page
+      .getByRole('button', { name: mark('appNew'), exact: true })
+      .click()
+    await page.getByRole('textbox', { name: mark('appName') }).waitFor()
+    await check('new organization application')
+    await page.keyboard.press('Escape')
+    await page
+      .getByRole('link', { name: mark('orgPlanningTeams'), exact: true })
+      .click()
+    await page
+      .getByRole('button', { name: mark('teamNew'), exact: true })
+      .click()
+    await page.getByRole('textbox', { name: mark('teamName') }).waitFor()
+    await check('new planning team')
     await visit('/members')
     await page
       .getByRole('button', { name: mark('directoryAdd'), exact: true })

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Request } from '@playwright/test'
+import { organizationFlows } from './organization-flows'
 import { accountFlows } from './account-flows'
 import { accessFlows } from './access-flows'
 import { auditFlows } from './audit-flows'
@@ -331,6 +332,7 @@ for (const [name, role, run] of [
   ...projectBasicsFlows,
   ...auditFlows,
   ...directoryFlows,
+  ...organizationFlows,
   ...linkFlows,
   ...liveFlows,
   ...developmentFlows,

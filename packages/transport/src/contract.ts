@@ -3,6 +3,53 @@ export interface components {
   schemas: {
     /** Format: uuid */
     AgentRunId: string
+    Application: {
+      /** Format: date-time */
+      createdAt: string
+      id: components['schemas']['Id']
+      name: string
+      ownerTenantId: components['schemas']['Id']
+      scopes: components['schemas']['ApplicationScopes']
+      visibility: components['schemas']['ApplicationVisibility']
+    }
+    ApplicationInstallation: {
+      applicationId: components['schemas']['Id']
+      authorizedScopes: components['schemas']['ApplicationScopes']
+      /** Format: date-time */
+      createdAt: string
+      credentialRevision: components['schemas']['Revision']
+      id: components['schemas']['Id']
+      name: string
+      /** Format: date-time */
+      revokedAt?: string
+      tenantId: components['schemas']['Id']
+    }
+    ApplicationInstallationCredential: {
+      clientId: components['schemas']['Id']
+      clientSecret: string
+      installation: components['schemas']['ApplicationInstallation']
+    }
+    ApplicationProjectGrant: {
+      /** @description Whether project rules can use this installation for set_assignees. Direct application writes cannot change assignees. */
+      automationAssign?: boolean
+      installationId: components['schemas']['Id']
+      projectId: components['schemas']['Id']
+      role: components['schemas']['ApplicationProjectRole']
+    }
+    /** @enum {string} */
+    ApplicationProjectRole: 'viewer' | 'editor'
+    ApplicationScopes: (
+      | 'projects:read'
+      | 'work_items:read'
+      | 'work_items:write'
+      | 'events:read'
+      | 'events:manage'
+    )[]
+    /**
+     * @description Private applications are installable by their owner tenant. Shared applications are also installable by other tenant administrators who know the application ID.
+     * @enum {string}
+     */
+    ApplicationVisibility: 'private' | 'shared'
     ApplyRecordImportInput: {
       previewHash: string
     }
@@ -652,6 +699,12 @@ export interface components {
       droppedFieldIds: components['schemas']['Id'][]
       item: components['schemas']['WorkItemSnapshot']
     }
+    CreateApplication: {
+      name: string
+      scopes: components['schemas']['ApplicationScopes']
+      /** @default private */
+      visibility: components['schemas']['ApplicationVisibility']
+    }
     CreateProject: {
       /** @description Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty. */
       crossProjectDateRuleBindings?: components['schemas']['ProjectCrossProjectDateRuleBindingList']
@@ -1193,6 +1246,10 @@ export interface components {
       recentItems?: components['schemas']['RecentSearchItem'][]
     }
     Id: string
+    InstallApplication: {
+      applicationId: components['schemas']['Id']
+      scopes: components['schemas']['ApplicationScopes']
+    }
     Link: {
       relationId: components['schemas']['Id']
       sourceId: components['schemas']['WorkItemId']
@@ -2059,6 +2116,15 @@ export interface components {
       /** @description Shown after the number. */
       unit?: string
     }
+    OrganizationDepartmentDefinition: {
+      active: boolean
+      key: components['schemas']['Id']
+      /** @description Direct member IDs in the current tenant. The directory-wide limit is 10000 entries. */
+      memberIds: components['schemas']['Id'][]
+      name: string
+      /** @description The parent department key. Omit it or send an empty string for a root department. */
+      parentKey?: components['schemas']['Id'] | ''
+    }
     /** Format: uuid */
     OrganizationDepartmentId: string
     OrganizationDepartmentOption: {
@@ -2067,6 +2133,20 @@ export interface components {
       name: string
       parentKey?: components['schemas']['Id']
     }
+    OrganizationDirectory: {
+      departments: (components['schemas']['OrganizationDepartmentDefinition'] & {
+        id: components['schemas']['OrganizationDepartmentId']
+      })[]
+      reportingLines: components['schemas']['OrganizationReportingLines']
+      /** Format: int64 */
+      revision: number
+    }
+    OrganizationReportingLine: {
+      managerId: components['schemas']['Id']
+      memberId: components['schemas']['Id']
+    }
+    /** @description Direct tenant reporting lines, with at most one direct manager per member. */
+    OrganizationReportingLines: components['schemas']['OrganizationReportingLine'][]
     /**
      * @description Inclusive range of 1 to 3660 recorded work dates. End date must be on or after start date. Valid for node and subtask queries that reference actualMinutes in a dimension, measure, or filter. Contributor queries may use the range with any supported measure.
      *     Omission considers all recorded work dates. This range is independent of the planned allocation dateRange, and recorded minutes are summed on their recorded dates without interpolation.
@@ -2442,8 +2522,41 @@ export interface components {
     PermissionGroupUsageSourceKind: 'project' | 'template'
     /** @description A plan row key of the form record:<workItemId> for a task or node:<workItemId>:<nodeId> for a pinned workflow node. */
     PlanActivityId: string
+    PlanningTeam: components['schemas']['PlanningTeamSummary'] & {
+      /** @description Department roster origins, with effective membership derived from the active department hierarchy. */
+      departmentIds: components['schemas']['PlanningTeamUUID'][]
+      /** @description Direct roster origins, without inherited members expanded. */
+      memberIds: components['schemas']['Id'][]
+      /** @description Spaces where this team can be discovered and used, subject to visibility and caller access. */
+      spaceIds: components['schemas']['Id'][]
+    }
+    PlanningTeamInput: {
+      active?: boolean
+      departmentIds?: components['schemas']['PlanningTeamUUID'][]
+      memberIds?: components['schemas']['Id'][]
+      /** @description Team name after trimming leading and trailing whitespace. */
+      name: string
+      /** Format: int64 */
+      revision?: number
+      spaceIds: components['schemas']['Id'][]
+      visibility: components['schemas']['PlanningTeamVisibility']
+    }
+    PlanningTeamSummary: {
+      active: boolean
+      /** Format: date-time */
+      createdAt: string
+      id: components['schemas']['PlanningTeamUUID']
+      name: string
+      /** Format: int64 */
+      revision: number
+      /** Format: date-time */
+      updatedAt: string
+      visibility: components['schemas']['PlanningTeamVisibility']
+    }
     /** Format: uuid */
     PlanningTeamUUID: string
+    /** @enum {string} */
+    PlanningTeamVisibility: 'spaces' | 'members'
     /** @enum {string} */
     PlanRuleDateEndpoint: 'start' | 'finish'
     /**
@@ -6472,6 +6585,13 @@ export interface components {
     WorkTimeTrackingMode: 'disabled' | 'work_item' | 'node' | 'all'
   }
   responses: {
+    /** @description Installation metadata and one-time client credentials. Store the secret securely. */
+    ApplicationCredential: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': components['schemas']['ApplicationInstallationCredential']
+      }
+    }
     /** @description Immutable automation rule revision. */
     AutomationRuleResult: {
       headers: Record<string, unknown>
@@ -6487,6 +6607,17 @@ export interface components {
       }
       content: {
         'application/json': components['schemas']['Error']
+      }
+    }
+    /** @description The organization directory visible to the tenant administrator. */
+    OrganizationDirectoryResult: {
+      headers: {
+        'Cache-Control'?: 'no-store'
+        'X-Request-ID': components['headers']['RequestId']
+        [name: string]: unknown
+      }
+      content: {
+        'application/json': components['schemas']['OrganizationDirectory']
       }
     }
     /** @description Permission group metadata and roster for the authorized scope. */
@@ -6553,6 +6684,7 @@ export interface components {
     AutomationRuleId: components['schemas']['Id']
     /** @description Opaque nextCursor returned by the previous page for the same caller and scope. */
     FollowerPageCursor: string
+    InstallationId: components['schemas']['Id']
     /** @description Scope notifications to one kind. */
     NotificationKindFilter:
       | 'space_access_review'
@@ -6603,6 +6735,196 @@ export interface components {
   pathItems: never
 }
 export interface operations {
+  listApplicationInstallations: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Installation metadata, including revoked installations */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['ApplicationInstallation'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  installApplication: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InstallApplication']
+      }
+    }
+    responses: {
+      201: components['responses']['ApplicationCredential']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  uninstallApplication: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        installationId: components['parameters']['InstallationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The installation is revoked. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      default: components['responses']['Error']
+    }
+  }
+  rotateApplicationSecret: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        installationId: components['parameters']['InstallationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['ApplicationCredential']
+      default: components['responses']['Error']
+    }
+  }
+  listApplicationProjectGrants: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        installationId: components['parameters']['InstallationId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current project grants */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['ApplicationProjectGrant'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  setApplicationProjectGrant: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        installationId: components['parameters']['InstallationId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Allow set_assignees in project automation rules. Only an editor can receive this permission. Omission preserves it on an existing editor grant. New grants and viewer grants disable it. */
+          automationAssign?: boolean
+          role: components['schemas']['ApplicationProjectRole']
+        }
+      }
+    }
+    responses: {
+      /** @description Updated installation project grant */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ApplicationProjectGrant']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  removeApplicationProjectGrant: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        installationId: components['parameters']['InstallationId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The project grant is absent. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      default: components['responses']['Error']
+    }
+  }
+  listApplications: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Applications administered by this tenant */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['Application'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  createApplication: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateApplication']
+      }
+    }
+    responses: {
+      /** @description Application definition with declared scope limits */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Application']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
   getSignInMethods: {
     parameters: {
       query?: never
@@ -7325,6 +7647,113 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listPlanningTeams: {
+    parameters: {
+      query?: {
+        spaceId?: components['schemas']['Id']
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Planning teams the caller can discover in the chosen scope. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['PlanningTeamSummary'][]
+          }
+        }
+      }
+      400: components['responses']['Error']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createPlanningTeam: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlanningTeamInput']
+      }
+    }
+    responses: {
+      /** @description Created planning team with a permanent ID and revision 1. */
+      201: {
+        headers: {
+          Location?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PlanningTeam']
+        }
+      }
+      400: components['responses']['Error']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getPlanningTeam: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        teamId: components['schemas']['PlanningTeamUUID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Planning team detail. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PlanningTeam']
+        }
+      }
+      400: components['responses']['Error']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updatePlanningTeam: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        teamId: components['schemas']['PlanningTeamUUID']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlanningTeamInput']
+      }
+    }
+    responses: {
+      /** @description Current planning team detail after the update. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PlanningTeam']
+        }
+      }
+      400: components['responses']['Error']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -12178,6 +12607,21 @@ export interface operations {
       }
       403: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getOrganizationDirectory: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['OrganizationDirectoryResult']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

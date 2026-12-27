@@ -169,9 +169,17 @@ const personal = createRoute({
   validateSearch: validateSection,
   component: Page,
 })
+const organization = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/organization',
+  validateSearch: validateSection,
+  component: Page,
+})
 const pages = member.addChildren([
   page('/'),
   personal,
+  organization,
   page('/inbox'),
   page('/my-work'),
   page('/my-work/time'),

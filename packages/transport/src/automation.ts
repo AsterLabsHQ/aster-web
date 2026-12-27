@@ -1,7 +1,7 @@
 import * as z from 'zod/mini'
 import { preview, run, trial } from './automation-receipts'
 import { rule, ruleInput, template } from './automation-rules'
-import { conflicts, distinct } from './fields'
+import { conflicts, uniqueIds } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
   id,
@@ -19,17 +19,16 @@ const executor = z.object({
   name: z.string(),
   automationAssign: z.exactOptional(z.boolean()),
 })
-function unique(items: readonly { id: string }[]) {
-  return distinct(items.map(({ id }) => id))
-}
-const executors = z.object({ items: z.array(executor).check(z.refine(unique)) })
+const executors = z.object({
+  items: z.array(executor).check(z.refine(uniqueIds)),
+})
 const templates = z.object({
   configRevision: positiveRevision,
-  items: z.array(template).check(z.refine(unique)),
+  items: z.array(template).check(z.refine(uniqueIds)),
 })
-const rules = z.object({ items: z.array(rule).check(z.refine(unique)) })
+const rules = z.object({ items: z.array(rule).check(z.refine(uniqueIds)) })
 const page = z.object({
-  items: z.array(run).check(z.refine(unique)),
+  items: z.array(run).check(z.refine(uniqueIds)),
   nextCursor: z.exactOptional(id),
 })
 const pageLimit = z.int().check(z.gte(1), z.lte(100))
@@ -213,7 +212,8 @@ export function connectAutomation(token: Token) {
       const result = templates.parse(value)
       if (
         result.items.some(
-          (item) => item.rule && item.rule.projectId !== projectId,
+          (item) =>
+            item.rule !== undefined && item.rule.projectId !== projectId,
         )
       )
         throw new Error('AUTOMATION_RULE')

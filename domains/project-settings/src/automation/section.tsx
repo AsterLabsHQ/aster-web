@@ -42,8 +42,33 @@ function State({ actions, rule }: { actions: Actions; rule: Rule }) {
         }}
       />
       <Description>{status}</Description>
-      {problem && <ErrorMessage>{problem}</ErrorMessage>}
+      {problem !== undefined && <ErrorMessage>{problem}</ErrorMessage>}
     </div>
+  )
+}
+
+function NoApplications({
+  applications,
+}: Pick<SectionProps['automation'], 'applications'>) {
+  const t = useMessages()
+  const title = t('autoNoApps')
+  if (!applications)
+    return (
+      <EmptyState
+        level={2}
+        icon="Settings"
+        title={title}
+        description={t('autoGrants')}
+      />
+    )
+  return (
+    <EmptyState
+      level={2}
+      icon="Settings"
+      title={title}
+      description={t('autoGrantHere')}
+      link={{ to: applications, label: t('autoManageApplications') }}
+    />
   )
 }
 
@@ -105,12 +130,7 @@ function Rules({
     <>
       <Description>{t('autoImmediate')}</Description>
       {executors.length === 0 ? (
-        <EmptyState
-          level={2}
-          icon="Settings"
-          title={t('autoNoApps')}
-          description={t('autoGrants')}
-        />
+        <NoApplications applications={project.links.applications} />
       ) : (
         <div className="flex flex-wrap gap-2">
           <Button

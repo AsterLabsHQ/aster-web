@@ -173,6 +173,8 @@
   "autoOff": "已停用",
   "autoEnable": "启用“{{name}}”",
   "autoNoApps": "这个项目中没有可以运行规则的应用。",
+  "autoManageApplications": "管理应用",
+  "autoGrantHere": "请授予已安装的应用项目编辑权限，并允许它读取事件及读写工作项。",
   "autoGrants": "请让管理员授予已安装的应用项目编辑权限，并允许它读取事件及读写工作项。",
   "autoEmpty": "暂无规则",
   "autoRemove": "移除“{{name}}”？",

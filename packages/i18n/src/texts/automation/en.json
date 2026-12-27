@@ -173,6 +173,8 @@
   "autoOff": "Off",
   "autoEnable": "Enable {{name}}",
   "autoNoApps": "No application can run rules in this project.",
+  "autoManageApplications": "Manage applications",
+  "autoGrantHere": "Give an installed application editor access to this project. It needs permission to read events and to read and write work items.",
   "autoGrants": "Ask an administrator to grant an installed application editor access to this project and permission to read events and read and write items.",
   "autoEmpty": "No rules yet",
   "autoRemove": "Remove “{{name}}”?",

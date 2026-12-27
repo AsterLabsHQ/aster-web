@@ -180,6 +180,7 @@ const loaders = new Map([
       './access',
       './members',
       './personal',
+      './organization',
       './my-time',
       './my-work',
       './project-settings',
@@ -192,6 +193,10 @@ const loaders = new Map([
   ],
   ['apps/web/src/use-password.tsx', ['./password']],
   ['apps/web/src/composition.ts', ['./server/renewal']],
+  [
+    'apps/web/src/organization-sections.ts',
+    ['./organization-applications', './organization-teams'],
+  ],
   [
     'apps/web/src/personal-sections.ts',
     [
@@ -374,6 +379,27 @@ export function edge(file, spec, dynamic = false, types = false) {
       spec === '@aster/identity/security' &&
       (file === 'apps/web/src/personal-security.tsx' ||
         (types && file === 'apps/web/src/server/security.ts'))
+    )
+      return
+    if (
+      spec === '@aster/organization' &&
+      file === 'apps/web/src/organization.tsx'
+    )
+      return
+    if (
+      spec === '@aster/organization/applications' &&
+      (file === 'apps/web/src/organization-applications.tsx' ||
+        (types &&
+          (file === 'apps/web/src/server/applications.ts' ||
+            file === 'apps/web/src/server/application-refusal.ts')))
+    )
+      return
+    if (
+      spec === '@aster/organization/teams' &&
+      (file === 'apps/web/src/organization-teams.tsx' ||
+        (types &&
+          (file === 'apps/web/src/server/planning-teams.ts' ||
+            file === 'apps/web/src/server/team-refusal.ts')))
     )
       return
     if (
