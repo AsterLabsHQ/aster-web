@@ -6,18 +6,19 @@ import type {
   MetricDisplay,
   MetricResult,
 } from './data/api'
-import { compareDecimals, plotDecimal } from './decimals'
+import { plotDecimal } from './decimals'
 import { dimensionsOf } from './editor/draft'
 import type { MetricLabels } from './editor/labels'
 import {
   bucketName,
+  isDateDimension,
+  isViewerDate,
   measureName,
   viewerBucketName,
   type MetricNames,
 } from './editor/names'
+import { ordered, type Row } from './order'
 
-type Group = { key: string | null; label: string }
-type Row = { groups: Group[]; values: Map<string, string | null> }
 type Cell = { keys: (string | null)[]; measureId: string; text: string }
 type Category = { name: string; cells: Map<string, Cell> }
 export type BucketSelection = { name: string; input: DrilldownInput }
@@ -26,27 +27,8 @@ export function bucketKeys(bucket: MetricBucket, grouped: boolean) {
   return bucket.keys ?? (grouped || bucket.key !== null ? [bucket.key] : [])
 }
 
-function ordered(rows: Row[], { sort, topN }: MetricDisplay) {
-  if (sort)
-    rows.sort((a, b) => {
-      if ('dimension' in sort) {
-        const left = a.groups.at(sort.dimension)?.label ?? ''
-        const right = b.groups.at(sort.dimension)?.label ?? ''
-        return sort.direction === 'asc'
-          ? left.localeCompare(right)
-          : right.localeCompare(left)
-      }
-      const left = a.values.get(sort.measureId)
-      const right = b.values.get(sort.measureId)
-      if (left == null || right == null)
-        return left == null ? (right == null ? 0 : 1) : -1
-      const value = compareDecimals(left, right)
-      return sort.direction === 'asc' ? value : -value
-    })
-  return rows.slice(0, topN)
-}
-
 type Captions = {
+  locale: string
   measure: (position: number) => string
   join: (parts: string[]) => string
 }
@@ -104,19 +86,37 @@ export function projectResult(
     })
     return { groups, values: new Map(Object.entries(bucket.values)) }
   })
+  const dateAxes = axes.filter((index) => {
+    const axis = dimensions.at(index)
+    if (axis) return isDateDimension(axis, catalog)
+    // For viewers without a query, only infer dates from unambiguous calendar keys.
+    const present = rows.flatMap((row) => {
+      const group = row.groups.at(index)
+      return group && group.key !== null && group.key !== '' ? [group] : []
+    })
+    return (
+      present.length > 0 &&
+      present.every(
+        ({ key, label }) => key === label && isViewerDate(key, labels),
+      )
+    )
+  })
   const split =
     axes.length === 2 &&
     ['bar', 'horizontal_bar', 'line', 'area'].includes(display.type)
   const categories: Category[] = []
   const grouped = new Map<string | null, Category>()
   const columns = new Map<string, string>()
-  for (const row of ordered(rows, display)) {
+  for (const row of ordered(rows, display, dateAxes, captions.locale)) {
     const groups = axes.map(
       (axis) => row.groups.at(axis) ?? { key: null, label: labels.none },
     )
     const [primary, secondary] = groups
     let category = split && primary ? grouped.get(primary.key) : undefined
     if (!category) {
+      // Keep all series for admitted categories, even if a measure sort interleaves them.
+      if (display.topN !== undefined && categories.length >= display.topN)
+        continue
       const name =
         split && primary
           ? primary.label

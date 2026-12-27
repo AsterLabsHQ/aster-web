@@ -38,6 +38,9 @@ function SliceDetail({
 }) {
   const [expanded, setExpanded] = useState(false)
   const handle = useChartHints()
+  function toggle(): void {
+    setExpanded(!expanded)
+  }
   return (
     <Tooltip.Trigger
       type="button"
@@ -45,7 +48,7 @@ function SliceDetail({
       payload={label}
       aria-label={label}
       aria-expanded={expanded}
-      onClick={() =>{  setExpanded(!expanded); }}
+      onClick={toggle}
       className="inline-flex min-h-6 max-w-full min-w-6 cursor-pointer items-center gap-1 rounded-sm px-1 text-left hover:bg-accent"
     >
       {expanded ? (
@@ -92,7 +95,9 @@ export function Donut({ plot }: { plot: Plot }) {
     <div className="flex min-w-0 flex-wrap items-center justify-center gap-3">
       <div
         ref={measure}
-        onPointerMove={(event) =>{  setRow(target(event)?.row); }}
+        onPointerMove={(event) => {
+          setRow(target(event)?.row)
+        }}
         data-metric-ring=""
         className="group relative w-48 max-w-full"
       >

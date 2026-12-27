@@ -105,6 +105,15 @@ function CategoryTargets({
   }
   function categoryTarget(_name: string, row: number) {
     const text = describe(chart, columns, row)
+    function onFocus(): void {
+      setActive(row)
+    }
+    function onKeyDown(event: KeyboardEvent<HTMLElement>): void {
+      move(event, row)
+    }
+    function onClick(event: MouseEvent<HTMLButtonElement>): void {
+      activate(row, event)
+    }
     return (
       <Tooltip.Trigger
         key={row}
@@ -115,11 +124,13 @@ function CategoryTargets({
         type="button"
         aria-label={text}
         className={target({ count })}
-        ref={(element: HTMLElement | null) =>{  bind(row, element); }}
+        ref={(element: HTMLElement | null) => {
+          bind(row, element)
+        }}
         tabIndex={row === Math.min(active, last) ? 0 : -1}
-        onFocus={() =>{  setActive(row); }}
-        onKeyDown={(event) =>{  move(event, row); }}
-        onClick={(event) =>{  activate(row, event); }}
+        onFocus={onFocus}
+        onKeyDown={onKeyDown}
+        onClick={onClick}
       >
         {horizontal &&
           columns.map((column) => (

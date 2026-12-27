@@ -62,6 +62,18 @@ function fieldOf(id: string, names: MetricNames) {
   return undefined
 }
 
+export function isDateDimension(
+  dimension: MetricDimension,
+  names: MetricNames,
+) {
+  return (
+    dimension.kind === 'property' ||
+    (dimension.kind === 'column' &&
+      (dimension.granularity !== undefined ||
+        fieldOf(dimension.columnId, names)?.kind === 'date'))
+  )
+}
+
 export function dimensionName(
   dimension: MetricDimension,
   names: MetricNames,
@@ -98,6 +110,10 @@ export type BucketLabels = Pick<
   'none' | 'total' | 'unknown' | 'weekOf' | 'quarterOf' | 'yes' | 'no'
 >
 
+export function isViewerDate(key: string, labels: BucketLabels) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(key) && dateName(key, 'day', labels) === key
+}
+
 // A viewer may receive keys without a query. Different meanings must not be
 // disambiguated by their position in the catalog.
 export function viewerBucketName(
@@ -110,8 +126,7 @@ export function viewerBucketName(
   if (key === names.projectId) matches.add(names.projectName)
   if (key === 'true' || key === 'false')
     matches.add(key === 'true' ? labels.yes : labels.no)
-  if (/^\d{4}-\d{2}-\d{2}$/.test(key) && dateName(key, 'day', labels) === key)
-    matches.add(key)
+  if (isViewerDate(key, labels)) matches.add(key)
   for (const person of names.members) {
     if (person.id === key) matches.add(person.name)
   }

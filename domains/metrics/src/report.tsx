@@ -84,6 +84,7 @@ export function Report({
       names,
       labels,
       {
+        locale,
         measure: (position) => t('mbMeasure', { position }),
         join: joinNames,
       },

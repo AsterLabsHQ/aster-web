@@ -1,95 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import type {
-  ChartInput,
-  MetricBucket,
-  MetricChart,
-  MetricResult,
-} from '../../domains/metrics/src/data/api'
+import type { MetricChart } from '../../domains/metrics/src/data/api'
 import {
   compareDecimals,
   metricFormat,
   plotDecimal,
 } from '../../domains/metrics/src/decimals'
-import type { MetricLabels } from '../../domains/metrics/src/editor/labels'
 import { bucketKeys, projectResult } from '../../domains/metrics/src/result'
-
-const input: ChartInput = {
-  name: 'Items',
-  source: { kind: 'project', projectId: 'p' },
-  query: { measures: [{ id: 'count', operation: 'count' }] },
-  display: { type: 'indicator' },
-  updateMode: 'live',
-}
-const card: MetricChart = {
-  ...input,
-  id: 'one',
-  revision: 1,
-  available: true,
-  updateMode: 'live',
-}
-const names = {
-  projectId: 'p',
-  projectName: 'Project',
-  types: [],
-  members: [{ id: 'u', name: 'Uma' }],
-}
-const labels: MetricLabels = {
-  unknown: 'Unknown',
-  yes: 'Yes',
-  no: 'No',
-  total: 'Total',
-  none: 'None',
-  project: 'Project',
-  status: 'Status',
-  type: 'Type',
-  assignee: 'Assignee',
-  weekOf: (key) => key,
-  quarterOf: (year) => year,
-  of: (op, name) => op + ' ' + name,
-  kinds: {
-    bar: '',
-    line: '',
-    horizontal_bar: '',
-    area: '',
-    table: '',
-    indicator: '',
-    donut: '',
-    pivot: '',
-    funnel: '',
-  },
-  properties: {
-    created_at: 'Created',
-    updated_at: 'Changed',
-    start_date: 'Start',
-    due_date: 'Due',
-  },
-  operations: {
-    count: 'Count',
-    sum: 'Sum',
-    avg: 'Average',
-    min: 'Min',
-    max: 'Max',
-    formula: 'Formula',
-  },
-  periods: { day: 'Day', week: 'Week', month: 'Month', quarter: 'Quarter' },
-}
-const captions = {
-  measure: String,
-  join: (parts: string[]) => parts.join(' / '),
-}
-const revisions = {
-  boardRevision: 4,
-  chartRevision: 7,
-  sourceRevision: 'x'.repeat(43),
-}
-const bucket = (
-  keys: (string | null)[],
-  count: string | null,
-): MetricBucket => ({ key: null, keys, rowCount: 1, values: { count } })
-const results = (...buckets: MetricBucket[]): MetricResult => ({
-  ...revisions,
-  buckets,
-})
+import {
+  bucket,
+  captions,
+  card,
+  input,
+  labels,
+  names,
+  results,
+  revisions,
+} from './metric-result-data'
 
 describe('chart values', () => {
   it('keeps small nonzero ticks distinct with at most two decimal places', () => {

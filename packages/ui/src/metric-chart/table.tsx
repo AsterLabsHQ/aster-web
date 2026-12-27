@@ -1,3 +1,4 @@
+import type { ReturnFocus } from '../opening'
 import { NumberTable } from '../plain-table'
 import { Name, NumberAction, choiceLabel } from './parts'
 import type { Choice, MetricChartProps, MetricSeries } from './model'
@@ -21,11 +22,14 @@ function NumberCell({
   if (text == null) return labels.missing
   const request =
     focus?.category === category && focus.series === series ? focus : undefined
+  function selectCell(target: ReturnFocus): void {
+    onSelect?.(category, series, target)
+  }
   return (
     <NumberAction
       label={choiceLabel(chart, category, column.name, text)}
       focusRequest={request}
-      choose={onSelect && ((target) =>{  onSelect(category, series, target); })}
+      choose={onSelect && selectCell}
     >
       {text}
     </NumberAction>

@@ -10,7 +10,9 @@ Each card waits for its first layout in the [metric grid](design-system.md#metri
 
 ## Chart data
 
-The first displayed dimension supplies category names. A second supplies series within each measure on bar, line and area charts. Tables keep the complete bucket tuples. Sorting and the display limit act on the returned buckets. Null values stay empty. Exact decimal comparison determines the order even when numbers are too large to draw. A value that cannot round-trip through a finite chart number within the safe integer range keeps the entire result in the table. The table always retains the original digits.
+The first displayed dimension supplies category names. A second supplies series within each measure on bar, line and area charts. Tables keep the complete bucket tuples. The server returns buckets in query dimension order. Line and area charts default to chronological order on the displayed time axis. A date sort compares ISO keys. A name sort uses the reader's language and orders embedded numbers numerically. Empty groups come last in either direction.
+
+The display limit counts categories on charts and rows in tables. With a second dimension, each category takes its place at its first occurrence in the sorted buckets and keeps all its series. Null values stay empty. Exact decimal comparison determines the order even when numbers are too large to draw. A value that cannot round-trip through a finite chart number within the safe integer range keeps the entire result in the table. The table always retains the original digits.
 
 The query names the meaning of each key. A viewer can receive a display mapping without the query. In this case a key needs one unambiguous name in the known project definition and members. Unknown values say **Unknown**, empty groups say **None**, and the ungrouped result says **Total**. A hidden measure uses the chart title or its numbered display position.
 

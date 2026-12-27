@@ -70,6 +70,9 @@ export function NumberAction({
 }) {
   const ref = useRequestedFocus<HTMLButtonElement>(focusRequest)
   const handle = useChartHints()
+  function selectNumber(): void {
+    choose?.(ref)
+  }
   if (!choose)
     return (
       <span className="inline-flex max-w-full items-center gap-1 whitespace-nowrap">
@@ -83,7 +86,7 @@ export function NumberAction({
       type="button"
       ref={ref}
       aria-label={label}
-      onClick={() =>{  choose(ref); }}
+      onClick={selectNumber}
       className="inline-flex min-h-6 max-w-full min-w-6 cursor-pointer items-center justify-center gap-1 rounded-sm px-1 whitespace-nowrap hover:bg-accent"
     >
       {children}
