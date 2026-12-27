@@ -111,13 +111,14 @@ const filter: z.ZodMiniType<Schemas['AutomationCollectionFilter']> = z.union([
 ])
 const period = z.int().check(z.gte(1), z.lte(365))
 const localTime = z.string().check(z.regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/))
+const timeZone = z.string().check(z.minLength(1), z.maxLength(128))
 const calendar = {
   frequency: z.enum(['day', 'week', 'month']),
   every: period,
   startDate: z.iso.date(),
   endDate: z.exactOptional(z.iso.date()),
   localTime,
-  timeZone: z.string().check(z.minLength(1), z.maxLength(128)),
+  timeZone,
   weekday: z.exactOptional(z.int().check(z.gte(1), z.lte(7))),
   monthDay: z.exactOptional(
     z.union([z.literal(-1), z.int().check(z.gte(1), z.lte(31))]),
@@ -152,7 +153,7 @@ const deadline = z.strictObject({
   ]),
   offsetDays: z.exactOptional(offset),
   localTime,
-  timeZone: z.string(),
+  timeZone,
   recurrence: z.exactOptional(
     z.strictObject({
       everyDays: period,

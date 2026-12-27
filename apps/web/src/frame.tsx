@@ -64,9 +64,9 @@ export function Frame({
   const menuOf = useSpaceMenu(links)
   const surroundings: Surroundings = {
     runBeside(id, render) {
-      const node = render(() =>
-        setBeside((current) => current.filter((entry) => entry.id !== id)),
-      )
+      const node = render(() => {
+        setBeside((current) => current.filter((entry) => entry.id !== id))
+      })
       setBeside((current) => [...current, { id, node }])
     },
     api,
@@ -108,6 +108,7 @@ export function Frame({
               <Account
                 person={person}
                 onSettings={links.personal().onFollow}
+                onOrganization={links.organization().onFollow}
                 onSignOut={onSignOut}
               />
             }

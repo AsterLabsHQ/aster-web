@@ -148,30 +148,32 @@ type PageHeaderProps = {
 
 `apps/web/src/frame.tsx` builds the frame, and `pages.tsx` lists what each address shows. See [how to add a page](architecture.md#adding-to-the-app).
 
-| Address                             | Page                                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------------- |
-| `/`                                 | The spaces of the member. It has no sidebar.                                                |
-| `/inbox`                            | [The messages of the member](inbox.md). It has no sidebar.                                  |
-| `/my-work`                          | [My work](work-items.md#my-work) across projects. It has no sidebar.                        |
-| `/settings`                         | [Personal settings](#personal-settings) for the current organization                        |
-| `/members`                          | [The members of the organization](#members-of-the-organization). No sidebar.                |
-| `/recycle-bin`                      | [Recycled spaces and projects](#recycle-bin). No sidebar.                                   |
-| `/s/<space>`                        | The projects of the space                                                                   |
-| `/s/<space>/p/<project>`            | The work item types of the project, without the hidden ones                                 |
-| `/s/<space>/p/<project>/archive`    | [Archived and deleted work items of the project](#project-archive-and-recycle-bin)          |
-| `/s/<space>/p/<project>/members`    | [The members of the project](#members)                                                      |
-| `/s/<space>/p/<project>/settings`   | [The settings of the project](project-settings.md)                                          |
-| `/s/<space>/p/<project>/m/<module>` | [The list of a project](work-items.md#the-list-of-a-project) at its readable default or All |
-| `/s/<space>/members`                | [The members of the space](#members)                                                        |
-| `/s/<space>/groups`                 | [Groups of the space](#groups-of-a-space)                                                   |
-| `/s/<space>/settings`               | [The settings of the space](#space-settings)                                                |
-| `/s/<space>/audit`                  | [The log of a space](#the-log-of-a-space)                                                   |
-| `/s/<space>/p/<project>/v/<view>`   | [A saved list](work-items.md#saved-views) with optional quick filters                       |
-| `/s/<space>/p/<project>/r/<item>`   | [One work item](work-items.md#the-page-of-one-item)                                         |
+| Address                             | Page                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `/`                                 | The spaces of the member. It has no sidebar.                                                      |
+| `/inbox`                            | [The messages of the member](inbox.md). It has no sidebar.                                        |
+| `/my-work`                          | [My work](work-items.md#my-work) across projects. It has no sidebar.                              |
+| `/settings`                         | [Personal settings](#personal-settings) for the current organization                              |
+| `/organization`                     | [Organization settings](organization.md) for administrators, with applications and planning teams |
+| `/members`                          | [The members of the organization](#members-of-the-organization). No sidebar.                      |
+| `/recycle-bin`                      | [Recycled spaces and projects](#recycle-bin). No sidebar.                                         |
+| `/s/<space>`                        | The projects of the space                                                                         |
+| `/s/<space>/p/<project>`            | The work item types of the project, without the hidden ones                                       |
+| `/s/<space>/p/<project>/archive`    | [Archived and deleted work items of the project](#project-archive-and-recycle-bin)                |
+| `/s/<space>/p/<project>/members`    | [The members of the project](#members)                                                            |
+| `/s/<space>/p/<project>/settings`   | [The settings of the project](project-settings.md)                                                |
+| `/s/<space>/p/<project>/m/<module>` | [The list of a project](work-items.md#the-list-of-a-project) at its readable default or All       |
+| `/s/<space>/members`                | [The members of the space](#members)                                                              |
+| `/s/<space>/groups`                 | [Groups of the space](#groups-of-a-space)                                                         |
+| `/s/<space>/channels`               | [Notification channels](#notification-channels)                                                   |
+| `/s/<space>/settings`               | [The settings of the space](#space-settings)                                                      |
+| `/s/<space>/audit`                  | [The log of a space](#the-log-of-a-space)                                                         |
+| `/s/<space>/p/<project>/v/<view>`   | [A saved list](work-items.md#saved-views) with optional quick filters                             |
+| `/s/<space>/p/<project>/r/<item>`   | [One work item](work-items.md#the-page-of-one-item)                                               |
 
 - The module and view routes share the same lazy list page. Both accept `record` for an item drawer. Changing the drawer preserves the list address. A readable default replaces the module address with the saved address. Selecting All in that module uses `?all=1` to bypass the default, including on reload. Other modules use their bare address.
 - A saved link accepts `quickFilterIds`, a comma-separated list of up to ten distinct identifiers. Only the selected IDs travel with the link. The router rejects repeats, malformed IDs, arbitrary query text and parameters from other routes. A missing or unreadable view offers All for its module, or the first available module if the server no longer identifies the type.
-- The rail starts with [search](search.md), the inbox with its unread count, My work and Spaces, in that order. The account menu at the end of the rail offers "Dark mode", "Compact", "Personal settings" and "Sign out".
+- The rail starts with [search](search.md), the inbox with its unread count, My work and Spaces, in that order. The account menu at the end of the rail offers "Dark mode", "Compact", "Personal settings" and "Sign out". Organization administrators also have "Organization" below "Personal settings".
 - The sidebar shows the current space and its projects. The switcher lists every space.
 - A space or project that is missing or hidden from the member shows "This page isn’t available". The server does not say which of the two it is.
 - Names stay in the query cache for a minute, so going from page to page does not ask again. When a later reading fails, the last answer stays.
@@ -185,6 +187,10 @@ Open "Personal settings" from the account menu. The rail stays in place. The pag
 - **Notifications** (`?section=notifications`) opens by default. [Each change saves immediately](inbox.md#notification-preferences). A refused change returns to its previous value with an explanation.
 - **Sign-in and security** (`?section=security`) shows the [sessions and sign-in methods](entry.md#sessions-and-sign-in-methods) of this member. "Change password" is there when the session says that this account can change its password here. Personal accounts use the account center.
 - **Appearance** (`?section=appearance`) and the account menu both use `useLookChoices`. Changing the theme or density updates the same page scope immediately, and `apps/web/src/look.ts` keeps both in this browser for the next visit. The first visit is light and comfortable. The deployment selects the language.
+
+## Organization settings
+
+Open [Organization](organization.md) from the account menu. Applications opens first. Planning teams has its own link, and Back restores the previous section. The page loads the chosen section and its calls only for an organization administrator. The section registry lives in `apps/web/src/organization-sections.ts`.
 
 ## Creating spaces and projects
 
@@ -246,11 +252,20 @@ Space administrators open **Groups** between **Members** and **Settings**. Openi
 
 The page and its server calls load from `apps/web/src/groups.tsx` on demand. The dialogs use the same named department picker. The app’s member picker shows only active choices and keeps a configured member who is no longer eligible visible for removal.
 
+## Notification channels
+
+Space administrators open **Channels** between **Groups** and **Settings**. The page, its texts and its calls load on demand. The page hides the directory immediately if access is revoked. Enabled channels are available in [project automation](project-settings.md#automation).
+
+- **New channel** creates a Webhook or a Feishu bot. Use a public HTTPS address on port 443 without a query or fragment. The directory shows the host and signing status. Leave the address blank when editing to keep the current one.
+- **Signing** works differently for the two kinds. Copy the Webhook secret as soon as you create the channel or confirm **Rotate secret**. It appears once, in that dialog only. For Feishu, enter the bot’s own secret. Leave it blank to keep the current one or explicitly remove it to turn off signing.
+- **Edits** keep the revision you saw. If someone else saves first, the dialog shows the current settings alongside your edits. Review them and save again. Rotating or deleting requires a fresh confirmation after a conflict.
+- **Delivery** stops for queued messages when you disable or delete a channel or replace its address or signing credentials. Messages already on their way may still arrive. The channel directory does not list the rules that use a channel.
+
 ## Space settings
 
 Under **Access requests**, a space administrator chooses up to 50 members who can approve or reject requests. People in the organization can request access while at least one approver is active. Save an empty list to close new submissions. This block saves separately from the general settings and keeps the policy revision from the start of an edit. If someone else saves first, review their latest list and make the change again.
 
-- "Settings" stands below "Groups" in the sidebar, for administrators of the space. Everybody else who opens the address learns who can change them.
+- "Settings" stands below "Channels" in the sidebar, for administrators of the space. Everybody else who opens the address learns who can change them.
 - The page (`domains/spaces/src/settings`) loads on demand. It is one `PageForm` with the name, the icon, the time zone and whether late nodes are marked. Enter in the name saves like the button.
 - The form keeps only what differs from the server. When somebody else saved first, nothing is sent again by itself: the own changes stay, the rest shows what is new, and the form asks to look at it.
 - After saving, the app reads everything on the screen again, because the name and the icon stand in many places.
@@ -291,6 +306,7 @@ Open **More → Archive and recycle bin** in a project header. This page loads o
 
 ## Stories and tests
 
+- `tests/browser/channel-flows.ts` covers a refused address, copying and rotating a one-time secret, competing edits and deletion, and access by a non-administrator.
 - `tests/browser/group-flows.ts` covers the directory, department search, conflict recovery, deactivation, the last administrator, groups in project rules and access by a non-administrator.
 - `tests/browser/account-flows.ts` covers opening personal settings, saving and reverting a notification choice, changing appearance from both places, ending sessions, linking and unlinking services, and renewing an active session.
 - **Story `UI/App shell`, `Workspace`:** the whole frame with the rail, a sidebar with the features, pinned views and personal views, a page header with view tabs, and the board or the table below. Links change the page inside the story. **`Long`:** 60 views, long names, a folded section with the current view, three-digit counts. **`NoSidebar`:** the inbox. **`States`:** rail and sidebar interactions on one sheet.

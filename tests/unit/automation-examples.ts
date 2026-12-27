@@ -19,6 +19,7 @@ export const statusFlow = {
 } as const
 
 export const definition: AutomationDefinition = {
+  channels: [{ id: 'chat', kind: 'webhook', name: 'Releases' }],
   fields: [
     { id: 'owner', key: 'owner', name: 'Owner', kind: 'text' },
     { id: 'score', key: 'score', name: 'Score', kind: 'number' },
@@ -98,3 +99,34 @@ export const rule: Rule = {
   conditions: [],
   actions: [fields, dates],
 }
+
+export const clock = { localTime: '09:00', timeZone: 'Asia/Shanghai' }
+export const day = {
+  ...clock,
+  frequency: 'day',
+  every: 1,
+  startDate: '2028-02-29',
+} as const
+export const monday = { ...day, frequency: 'week', weekday: 1 } as const
+export const due = { ...clock, source: 'planned_due_date' } as const
+export const date = {
+  eventType: 'work_item.date_reached',
+  typeId: 'bug',
+  deadline: due,
+} as const
+export const dwell = {
+  eventType: 'work_item.dwell_elapsed',
+  typeId: 'bug',
+  dwell: { source: 'status', durationMinutes: 1 },
+  statusId: 'open',
+} as const
+export const node = { ...dwell.dwell, source: 'node' } as const
+export const collection = {
+  eventType: 'automation.collection_scheduled',
+  typeId: 'bug',
+} as const
+export const fixed = {
+  kind: 'send_metric_digest',
+  memberIds: ['writer'],
+  charts: [{ kind: 'metric_board', boardId: 'board', chartId: 'chart' }],
+} as const

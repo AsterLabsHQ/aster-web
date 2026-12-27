@@ -9,6 +9,7 @@
     "@aster/i18n": "workspace:*",
     "@aster/identity": "workspace:*",
     "@aster/inbox": "workspace:*",
+    "@aster/organization": "workspace:*",
     "@aster/platform": "workspace:*",
     "@aster/project-settings": "workspace:*",
     "@aster/search": "workspace:*",

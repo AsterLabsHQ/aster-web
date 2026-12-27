@@ -7,6 +7,13 @@
       "zh-CN": "../../packages/i18n/src/zh-CN.ts"
     },
     "later": {
+      "organization": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-organization.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-organization.ts"
+        },
+        "jsKiB": 7
+      },
       "automation": {
         "languages": {
           "en": "../../packages/i18n/src/en-automation.ts",
@@ -683,6 +690,37 @@
         "packages/ui": ["@base-ui/react/alert-dialog"]
       }
     },
+    "src/organization.tsx": {
+      "jsKiB": 15,
+      "owners": ["domains/organization"],
+      "entries": { "packages/ui": ["@base-ui/react/button"] }
+    },
+    "src/organization-applications.tsx": {
+      "parent": "src/organization.tsx",
+      "jsKiB": 60,
+      "owners": ["domains/organization"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
+    "src/organization-teams.tsx": {
+      "parent": "src/organization.tsx",
+      "jsKiB": 54,
+      "owners": ["domains/organization"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
     "src/personal.tsx": {
       "jsKiB": 15,
       "owners": [],
@@ -773,6 +811,47 @@
       "jsKiB": 4,
       "owners": ["domains/project-settings"],
       "entries": {}
+    },
+    "../../domains/project-settings/src/automation/steps/channel.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/collection.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 12,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/recurring.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 6,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/deadline.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/dwell.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 6,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "src/channels.tsx": {
+      "jsKiB": 36,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
     }
   },
   "unverified": {

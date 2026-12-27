@@ -8,6 +8,15 @@ import type en from './en.json'
 export type Variables = {
   memberActionsOf: { name: string }
   memberHandoverTitle: { name: string }
+  channelsOf: { name: string }
+  channelActions: { name: string }
+  channelDetail: { host: string; signing: string }
+  channelSummary: { name: string; kind: string; state: string; detail: string }
+  channelTimes: { created: string; updated: string }
+  channelRotateTitle: { name: string }
+  channelRotateHint: { channel: string }
+  channelDeleteTitle: { name: string }
+  channelDeleteHint: { channel: string }
   groupsOf: { name: string }
   groupPeopleCount: { count: number }
   groupEditOne: { name: string }

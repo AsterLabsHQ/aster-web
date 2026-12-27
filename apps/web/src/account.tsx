@@ -33,11 +33,17 @@ async function requestSignOut(
 type AccountProps = {
   person: Principal
   onSettings: () => void
+  onOrganization: () => void
   onSignOut: Access['signOut']
 }
 
 // The menu of the member at the end of the rail.
-export function Account({ person, onSettings, onSignOut }: AccountProps) {
+export function Account({
+  person,
+  onSettings,
+  onOrganization,
+  onSignOut,
+}: AccountProps) {
   const t = useMessages()
   const { show } = useToast()
   const choices = useLookChoices()
@@ -55,6 +61,11 @@ export function Account({ person, onSettings, onSignOut }: AccountProps) {
       <MenuItem icon="Settings" onSelect={onSettings}>
         {t('personalSettings')}
       </MenuItem>
+      {person.tenantAdmin && (
+        <MenuItem icon="Building2" onSelect={onOrganization}>
+          {t('organizationSettings')}
+        </MenuItem>
+      )}
       <MenuItem icon="LogOut" onSelect={signOut}>
         {t('signOut')}
       </MenuItem>

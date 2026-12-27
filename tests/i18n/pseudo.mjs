@@ -631,6 +631,16 @@ try {
         { id: randomUUID(), name: mark('project') },
       ],
     },
+    '/open/v1/applications': { items: [] },
+    '/open/v1/application-installations': { items: [] },
+    '/open/v1/planning-teams': { items: [] },
+    '/open/v1/tenant/organization-directory': {
+      revision: 1,
+      departments: [
+        { ...department, key: 'design', active: true, memberIds: [] },
+      ],
+      reportingLines: [],
+    },
     '/open/v1/tenant/members': {
       items: [
         {
@@ -780,6 +790,15 @@ try {
       revision: 0,
       approverMemberIds: ['maya'],
     },
+    '/open/v1/projects/test/notification-channels': {
+      items: [
+        {
+          id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90',
+          kind: 'webhook',
+          name: mark('brand'),
+        },
+      ],
+    },
     '/open/v1/projects/test/automation-rules': { items: [] },
     '/open/v1/projects/test/automation-executors': {
       items: [{ id: 'runner', name: mark('brand'), automationAssign: true }],
@@ -856,6 +875,7 @@ try {
     '/open/v1/spaces/demo/member-candidates': {
       items: [{ id: 'noor', name: mark('project'), kind: 'agent' }],
     },
+    '/open/v1/spaces/demo/notification-channels': { items: [] },
     '/open/v1/spaces/demo/user-groups': {
       systemGroups: [
         {
@@ -1792,6 +1812,7 @@ try {
   const routes = {
     '/member/': ['/', 'shellSpaces'],
     '/member/settings': ['/settings', 'personalSettings'],
+    '/member/organization': ['/organization', 'organizationSettings'],
     '/member/inbox': ['/inbox', 'inbox'],
     '/member/my-work': ['/my-work', 'shellWork'],
     '/member/my-work/time': ['/my-work/time', 'myTimeTitle'],
@@ -1802,6 +1823,7 @@ try {
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
     '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
+    '/member/s/$spaceId/channels': ['/s/demo/channels', 'channelsOf'],
     '/member/s/$spaceId/groups': ['/s/demo/groups', 'groupsOf'],
     '/member/s/$spaceId/settings': ['/s/demo/settings', 'settingsOf'],
     '/member/s/$spaceId/audit': ['/s/demo/audit', 'spaceAuditOf'],
@@ -2157,6 +2179,10 @@ try {
           .waitFor()
       } else if (keys.includes('inbox')) {
         await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
+      } else if (keys.includes('organizationSettings')) {
+        await page
+          .getByRole('button', { name: mark('appNew'), exact: true })
+          .waitFor()
       } else if (keys.includes('personalSettings')) {
         await page
           .getByRole('switch', { name: mark('preferenceAssigned') })
@@ -2171,6 +2197,11 @@ try {
       } else if (keys.includes('membersOf')) {
         await page
           .getByRole('button', { name: mark('accessApprove'), exact: true })
+          .waitFor()
+      } else if (keys.includes('channelsOf')) {
+        await page
+          .getByRole('button', { name: mark('channelNew') })
+          .first()
           .waitFor()
       } else if (keys.includes('groupsOf')) {
         await page.getByRole('button', { name: mark('groupEditOne') }).waitFor()
@@ -2392,6 +2423,21 @@ try {
     await check('remove a member')
     await page.keyboard.press('Escape')
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
+    await visit('/organization')
+    await page
+      .getByRole('button', { name: mark('appNew'), exact: true })
+      .click()
+    await page.getByRole('textbox', { name: mark('appName') }).waitFor()
+    await check('new organization application')
+    await page.keyboard.press('Escape')
+    await page
+      .getByRole('link', { name: mark('orgPlanningTeams'), exact: true })
+      .click()
+    await page
+      .getByRole('button', { name: mark('teamNew'), exact: true })
+      .click()
+    await page.getByRole('textbox', { name: mark('teamName') }).waitFor()
+    await check('new planning team')
     await visit('/members')
     await page
       .getByRole('button', { name: mark('directoryAdd'), exact: true })
@@ -2453,6 +2499,18 @@ try {
       .click()
     await page.getByRole('dialog').waitFor()
     await check('add a development link')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/channels')
+    await page
+      .getByRole('button', { name: mark('channelNew') })
+      .first()
+      .click()
+    await page
+      .getByRole('dialog')
+      .getByRole('radiogroup', { name: mark('channelKind') })
+      .waitFor()
+    await check('new space channel')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/groups')
@@ -2530,6 +2588,16 @@ try {
     await page.getByRole('button', { name: mark('compareAdd') }).click()
     await page.getByRole('combobox', { name: mark('compareField') }).waitFor()
     await check('new automation rule and condition')
+    await page.getByRole('combobox', { name: mark('autoAction') }).click()
+    await page.getByRole('option', { name: mark('thenChannel') }).click()
+    await page
+      .getByRole('combobox', { name: mark('thenDestination') })
+      .waitFor()
+    await check('channel message step')
+    await page.getByRole('combobox', { name: mark('autoEvent') }).click()
+    await page.getByRole('option', { name: mark('whenDwell') }).click()
+    await page.getByRole('textbox', { name: mark('planMinutes') }).waitFor()
+    await check('automation dwell time')
     await page.keyboard.press('Escape')
     await page.getByRole('alertdialog').waitFor()
     await check('discard rule changes')

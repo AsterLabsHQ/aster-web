@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n/automation'
+import { useMessages } from '@aster/i18n/automation-events'
 import type { TriggerProps } from '../entry'
 import { PartChoice } from '../part-choice'
 import { fieldsOf } from '../selectors'

@@ -1,7 +1,8 @@
 import * as z from 'zod/mini'
-import { preview, run, trial } from './automation-receipts'
+import { collectionPreview, preview, run, trial } from './automation-receipts'
 import { rule, ruleInput, template } from './automation-rules'
-import { conflicts, distinct } from './fields'
+import { conflicts, uniqueIds } from './fields'
+import { choices } from './channel-choice'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
   id,
@@ -19,17 +20,16 @@ const executor = z.object({
   name: z.string(),
   automationAssign: z.exactOptional(z.boolean()),
 })
-function unique(items: readonly { id: string }[]) {
-  return distinct(items.map(({ id }) => id))
-}
-const executors = z.object({ items: z.array(executor).check(z.refine(unique)) })
+const executors = z.object({
+  items: z.array(executor).check(z.refine(uniqueIds)),
+})
 const templates = z.object({
   configRevision: positiveRevision,
-  items: z.array(template).check(z.refine(unique)),
+  items: z.array(template).check(z.refine(uniqueIds)),
 })
-const rules = z.object({ items: z.array(rule).check(z.refine(unique)) })
+const rules = z.object({ items: z.array(rule).check(z.refine(uniqueIds)) })
 const page = z.object({
-  items: z.array(run).check(z.refine(unique)),
+  items: z.array(run).check(z.refine(uniqueIds)),
   nextCursor: z.exactOptional(id),
 })
 const pageLimit = z.int().check(z.gte(1), z.lte(100))
@@ -48,6 +48,10 @@ const catalog = projectPath + '/automation-templates'
 const list = projectPath + '/automation-rules'
 const one = list + '/{ruleId}'
 const registry: Registry = [
+  [
+    'listProjectNotificationChannels',
+    read(projectPath + '/notification-channels'),
+  ],
   ['listAutomationRules', read(list)],
   ['getAutomationRule', read(one)],
   ['putAutomationRule', { ...send('PUT', one, ruleInput), conflicts }],
@@ -59,6 +63,14 @@ const registry: Registry = [
   [
     'previewAutomationRule',
     { ...send('POST', one + ':preview', trial), conflicts },
+  ],
+  [
+    'previewAutomationCollection',
+    {
+      ...read(one + '/collection-preview'),
+      query: ['expectedRevision'],
+      conflicts,
+    },
   ],
   [
     'listAutomationRuns',
@@ -104,6 +116,16 @@ function requestedRule(params: Params, value: unknown, revision?: number) {
 export function connectAutomation(token: Token) {
   const request = createTransport(registry, token)
   return {
+    listProjectNotificationChannels: async (
+      projectId: string,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('listProjectNotificationChannels', {
+        params: { projectId },
+        signal,
+      })
+      return choices.parse(value).items
+    },
     listAutomationRules: async (projectId: string, signal: Cancellation) => {
       const { value } = await request('listAutomationRules', {
         params: { projectId },
@@ -151,10 +173,33 @@ export function connectAutomation(token: Token) {
         result.ruleId !== params.ruleId ||
         (body.expectedRevision !== undefined &&
           result.ruleRevision !== body.expectedRevision) ||
-        (result.eventId !== undefined && result.eventId !== body.eventId)
+        (result.eventId !== undefined && result.eventId !== body.eventId) ||
+        (body.eventId !== undefined && result.scheduledFor !== undefined) ||
+        (body.recordId !== undefined &&
+          result.sourceRecordId !== undefined &&
+          result.sourceRecordId !== body.recordId) ||
+        (body.nodeId !== undefined &&
+          result.sourceNodeId !== undefined &&
+          result.sourceNodeId !== body.nodeId) ||
+        (result.actionKind === 'send_metric_digest') !==
+          (body.eventId === undefined && body.recordId === undefined)
       )
         throw new Error('AUTOMATION_PREVIEW')
       return result
+    },
+    previewAutomationCollection: async (
+      params: Params,
+      expectedRevision: number,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('previewAutomationCollection', {
+        params,
+        query: {
+          expectedRevision: String(positiveRevision.parse(expectedRevision)),
+        },
+        signal,
+      })
+      return collectionPreview.parse(value)
     },
     listAutomationRuns: async (
       params: Params,
@@ -213,7 +258,8 @@ export function connectAutomation(token: Token) {
       const result = templates.parse(value)
       if (
         result.items.some(
-          (item) => item.rule && item.rule.projectId !== projectId,
+          (item) =>
+            item.rule !== undefined && item.rule.projectId !== projectId,
         )
       )
         throw new Error('AUTOMATION_RULE')

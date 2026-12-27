@@ -1,4 +1,4 @@
-import type { Message, useMessages } from '@aster/i18n/project-settings'
+import { useMessages, type Message } from '@aster/i18n/project-settings'
 import type { IconName } from '@aster/ui/icons'
 import type { Stage, Status } from '../api'
 
@@ -26,6 +26,11 @@ export const allStages = [
 export const stageText = (stage: Stage) => stages[stage]
 export const stageOf = (value: string) =>
   allStages.find((stage) => stage === value)
+
+export function useStageChoices() {
+  const t = useMessages()
+  return allStages.map((id) => ({ id, name: t(stageText(id)) }))
+}
 
 export const statusNameAt = (
   t: ReturnType<typeof useMessages>,

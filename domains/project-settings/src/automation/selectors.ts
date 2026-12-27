@@ -102,11 +102,5 @@ export function movesOf(
     ({ id }) => id === workflowId,
   )
   if (!workflow || workflow.nodeFlow) return []
-  // A preceding step can supply required values. The server checks them in order.
-  return workflow.transitions.filter(
-    ({ roleIds, formId }) =>
-      (roleIds?.length ?? 0) === 0 &&
-      (definition.forms.find(({ id }) => id === formId)?.requiredRoleIds
-        ?.length ?? 0) === 0,
-  )
+  return workflow.transitions.filter(({ roleIds }) => !roleIds?.length)
 }

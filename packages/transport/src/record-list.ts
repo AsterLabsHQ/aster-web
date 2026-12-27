@@ -4,6 +4,7 @@ import {
   changedValues,
   conflicts,
   distinct,
+  uniqueIds,
   lifecycleGrants,
   previewHash,
   recordRevision,
@@ -155,9 +156,6 @@ const move: z.ZodMiniType<Move> = z.strictObject({
   status: id,
   transitionValues: values,
 })
-function uniqueIds(items: readonly { id: string }[]) {
-  return distinct(items.map(({ id }) => id))
-}
 const recordUpdates = z.strictObject({
   expectedConfigRevision: positiveRevision,
   items: z

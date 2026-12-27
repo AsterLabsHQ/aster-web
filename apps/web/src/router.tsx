@@ -169,9 +169,17 @@ const personal = createRoute({
   validateSearch: validateSection,
   component: Page,
 })
+const organization = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: '/organization',
+  validateSearch: validateSection,
+  component: Page,
+})
 const pages = member.addChildren([
   page('/'),
   personal,
+  organization,
   page('/inbox'),
   page('/my-work'),
   page('/my-work/time'),
@@ -183,6 +191,7 @@ const pages = member.addChildren([
   page('/s/$spaceId/schedule'),
   page('/s/$spaceId/members'),
   page('/s/$spaceId/groups'),
+  page('/s/$spaceId/channels'),
   page('/s/$spaceId/settings'),
   page('/s/$spaceId/audit'),
   page('/s/$spaceId/p/$projectId'),
