@@ -2615,7 +2615,11 @@ try {
     await check('channel message step')
     await page.getByRole('combobox', { name: mark('autoEvent') }).click()
     await page.getByRole('option', { name: mark('whenDwell') }).click()
-    await page.getByRole('textbox', { name: mark('planMinutes') }).waitFor()
+    // It starts with a number. A text in its place also shows what the field asks for.
+    await page
+      .getByRole('textbox', { name: mark('planMinutes') })
+      .fill(mark('title'))
+    await page.getByText(mark('planMinutesRange')).waitFor()
     await check('automation dwell time')
     await page.keyboard.press('Escape')
     await page.getByRole('alertdialog').waitFor()
