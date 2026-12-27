@@ -132,6 +132,9 @@ export function PanoramaPage({
     answer.state === 'ready' &&
     (answer.value === 'gone' || answer.value === 'forbidden')
   if (now && (hidden || (view && !allowed(now.value, view)))) now.onClosed()
+  function remove(places: readonly Place[], title: string | undefined) {
+    if (view) start({ kind: commands.remove, view, places, title }, ref)
+  }
   return (
     <>
       <PageHeader
@@ -166,11 +169,7 @@ export function PanoramaPage({
                 focus({})
                 onOpen(place)
               }}
-              onRemove={
-                mayRemove(view)
-                  ? (places, title) => {
-                      start({ kind: commands.remove, view, places, title }, ref)
-                    }
+              onRemove={mayRemove(view) ? remove : undefined}
                   : undefined
               }
               onRefresh={retry}
