@@ -167,46 +167,51 @@ export function Requests({ access, managed }: Props) {
       />
     )
   const count = rows.length
+  // Nobody asks, and nothing was decided here. After a decision the card stays and holds the focus.
+  if (count === 0 && !more && notice === undefined && focus === undefined)
+    return null
   return (
-    <Block
-      title={t('accessRequests')}
-      description={t(more ? 'accessShown' : 'accessCount', { count })}
-      actions={
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={refresh}
-          focusRequest={focus}
-        >
-          {t('accessRefresh')}
-        </Button>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        {notice !== undefined && (
-          <ErrorMessage>
-            {t(notice === 'taken' ? 'accessTaken' : 'accessChanged')}
-          </ErrorMessage>
-        )}
-        {rows.map((row) => (
-          <ReviewRow
-            key={row.id}
-            row={row}
-            access={access}
-            managed={managed}
-            date={requestedAt(row)}
-            review={review}
+    <div>
+      <Block
+        title={t('accessRequests')}
+        description={t(more ? 'accessShown' : 'accessCount', { count })}
+        actions={
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={refresh}
+            focusRequest={focus}
+          >
+            {t('accessRefresh')}
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          {notice !== undefined && (
+            <ErrorMessage>
+              {t(notice === 'taken' ? 'accessTaken' : 'accessChanged')}
+            </ErrorMessage>
+          )}
+          {rows.map((row) => (
+            <ReviewRow
+              key={row.id}
+              row={row}
+              access={access}
+              managed={managed}
+              date={requestedAt(row)}
+              review={review}
+            />
+          ))}
+          <LoadMore
+            more={more}
+            labels={{
+              load: t('inboxMore'),
+              failed: t('inboxMoreFailed'),
+              all: t('inboxMoreAll'),
+            }}
           />
-        ))}
-        <LoadMore
-          more={more}
-          labels={{
-            load: t('inboxMore'),
-            failed: t('inboxMoreFailed'),
-            all: t('inboxMoreAll'),
-          }}
-        />
-      </div>
-    </Block>
+        </div>
+      </Block>
+    </div>
   )
 }

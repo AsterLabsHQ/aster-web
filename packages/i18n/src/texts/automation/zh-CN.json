@@ -47,7 +47,6 @@
   "thenFeishu": "{{name}} · 飞书机器人",
   "thenNone": "要发送渠道消息，请让空间管理员先启用一个渠道。",
   "notifyScheduled": "定时规则没有触发人。选择具体节点后才能通知触发节点的负责人。",
-  "autoDigestOnly": "不依赖工作项的定时循环仅用于已有的度量摘要。",
   "autoDigestFixed": "定时循环只能发送一份度量摘要，不能添加工作项条件或其他步骤。图表和接收人保持不变。",
   "moveUnavailable": "此步骤没有符合工作流、起始状态和筛选条件的状态流转。",
   "autoCollectionCount": "筛选和条件合计 1 至 20 项。每项筛选都必须满足。",

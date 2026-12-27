@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n/web'
 import { OrganizationPage } from '@aster/organization'
 import { PlacePage, ready } from '@aster/spaces'
 import { PlaceSkeleton } from '@aster/ui'
+import { Building2 } from '@aster/ui/icons'
 import { useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { organizationSections } from './organization-sections'
@@ -19,14 +20,14 @@ export function OrganizationRoute() {
       ? organizationSections[0]
       : organizationSections.find(({ id }) => id === section)
   if (!current) return <PageFailure error={badSection} />
-  const { Icon, Part, id } = current
+  const { Part, id } = current
   const title = t('organizationSettings')
   return (
     <PlacePage
       places={places}
       title={title}
       kind={title}
-      mark={<Icon />}
+      mark={<Building2 />}
       answer={ready(undefined)}
     >
       {() => (

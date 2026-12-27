@@ -1,4 +1,4 @@
-import { useLocale } from '@aster/i18n'
+import { useListText } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/planning-teams'
 import {
   Checkbox,
@@ -28,11 +28,11 @@ function visibilityOptions(t: ReturnType<typeof useMessages>) {
 
 function SavedTeam({ team, choices }: { team: Team; choices: TeamChoices }) {
   const t = useMessages()
-  const list = new Intl.ListFormat(useLocale(), { type: 'unit' })
+  const list = useListText()
   function names(label: string, items: readonly string[]) {
     return t('teamSavedList', {
       label,
-      names: items.length ? list.format(items) : t('historyEmpty'),
+      names: items.length ? list(items) : t('historyEmpty'),
     })
   }
   return (
