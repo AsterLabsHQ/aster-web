@@ -116,6 +116,18 @@ export async function serveSpaces(
     answer(() => ({ items: projects })),
   )
   await page.route(
+    '/open/v1/spaces/design/access-policy',
+    answer(() => ({ revision: 0, approverMemberIds: [] })),
+  )
+  await page.route(
+    '/open/v1/spaces/design/members',
+    answer(() => ({ items: [] })),
+  )
+  await page.route(
+    '/open/v1/*/*/access-requests?*',
+    answer(() => ({ items: [] })),
+  )
+  await page.route(
     '/open/v1/me/notifications/unread-count',
     answer(() => ({ unreadCount: 0 })),
   )

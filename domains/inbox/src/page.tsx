@@ -22,7 +22,7 @@ import { useLayoutEffect, useState, type ReactNode } from 'react'
 import type { InboxApi, Notification } from './api'
 import { byDay, type Day } from './days'
 import { NoticeMark } from './mark'
-import { noticeTexts, type Names } from './texts'
+import { noticeTexts, type AccessDestination, type Names } from './texts'
 import { isUnread, useInbox } from './use-inbox'
 
 type FocusRef = ReturnType<typeof useListFocus>['attach']
@@ -41,11 +41,10 @@ export type InboxPageProps = {
   readonly api: InboxApi
   readonly onTitle: (title: string) => void
   readonly names: Names
-  // The names could not be read, and without them the messages lead nowhere.
+  // The project list could not be read, so item links are unavailable.
   readonly onRetryNames?: (() => void) | undefined
-  // The page of an item. `undefined`: this person does not see its project, or nobody
-  // knows yet.
-  readonly linkTo: (place: Place) => NavTarget | undefined
+  // A record needs a visible project. Access requests have their own links.
+  readonly linkTo: (place: Place | AccessDestination) => NavTarget | undefined
   readonly renderItem: (opened: OpenedNotice) => ReactNode
 }
 
@@ -247,7 +246,7 @@ function Messages({
 function Message({
   one,
   unread,
-  texts: { icon, title, details, origin, moment },
+  texts: { icon, title, details, origin, moment, destination },
   day,
   linkTo,
   focusRef,
@@ -264,11 +263,16 @@ function Message({
 }) {
   const t = useMessages()
   const place = placeOf(one)
-  const page = place && linkTo(place)
+  const target = destination ?? place
+  const page = target && linkTo(target)
   // The headings name only the last two days.
   const time = day === 'earlier' ? moment.text : moment.time
   function follow() {
     if (place) onOpen(one, place)
+    else if (page) {
+      onRead(one)
+      page.onFollow()
+    }
   }
   return (
     <Notice

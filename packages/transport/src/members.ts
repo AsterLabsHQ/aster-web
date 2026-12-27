@@ -15,6 +15,8 @@ import {
   type Schemas,
 } from './operations'
 
+export { connectAccess } from './access'
+
 const candidate: z.ZodMiniType<
   Pick<Schemas['Member'], 'id' | 'name'> & { kind?: string }
 > = z.object({

@@ -1,4 +1,8 @@
 {
+  "requestReviewers": "项目管理员和项目所属空间的管理员可以同意或拒绝申请。",
+  "requestSwitch": "允许空间成员申请访问项目",
+  "requestSwitchDetail": "更改立即生效。关闭后，仍可处理待审批的申请。",
+  "requestNameChanged": "项目已更名。请核对项目后重试。",
   "sections": "设置分区",
   "types": "类型",
   "typeNew": "新建类型",

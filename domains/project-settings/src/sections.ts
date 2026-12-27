@@ -2,6 +2,7 @@ import type { useMessages } from '@aster/i18n/project-settings'
 import type { ComponentType } from 'react'
 import { FieldsSection } from './fields/section'
 import { laterSection } from './later-section'
+import { RequestSection } from './requests/section'
 import type { SectionProps } from './section-props'
 import { TypesSection } from './types/section'
 
@@ -106,6 +107,11 @@ export const sectionGroups: readonly [Group, ...Group[]] = [
     id: 'project',
     text: (t) => t('groupProject'),
     sections: [
+      {
+        id: 'requests',
+        text: (t) => t('requestSettings'),
+        Content: RequestSection,
+      },
       {
         id: 'access',
         text: (t) => t('access'),

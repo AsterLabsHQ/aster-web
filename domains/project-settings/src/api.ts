@@ -416,7 +416,20 @@ export type VersionDetail = {
   }
 }
 
+type RequestSettings = {
+  readonly name: string
+  readonly accessRequestsEnabled: boolean
+}
+
 export type ProjectSettingsApi = {
+  readonly readRequests: (
+    projectId: string,
+    signal: CancellationSignal,
+  ) => Promise<RequestSettings>
+  readonly saveRequests: (
+    projectId: string,
+    settings: RequestSettings,
+  ) => Promise<RequestSettings | Refusal>
   readonly read: (
     projectId: string,
     signal: CancellationSignal,
@@ -461,6 +474,18 @@ export type ProjectSettingsApi = {
     navigation: Navigation,
   ) => Promise<Navigation | Refusal>
   readonly newId: () => string
+}
+
+export function requestsReading(
+  api: ProjectSettingsApi,
+  projectId: string,
+): Reading<RequestSettings> {
+  return {
+    kind: 'metadata',
+    staleTime: 0,
+    name: ['project-request-settings', projectId],
+    read: (signal) => api.readRequests(projectId, signal),
+  }
 }
 
 export function settingsReading(

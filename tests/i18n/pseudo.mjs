@@ -756,6 +756,57 @@ try {
       ],
       unreadCount: 0,
     },
+    '/open/v1/spaces/demo/access-policy': {
+      revision: 0,
+      approverMemberIds: ['maya'],
+    },
+    '/open/v1/projects/test/settings': {
+      projectId: 'test',
+      name: project.name,
+      accessRequestsEnabled: true,
+    },
+    '/open/v1/spaces/demo/access-requests': {
+      items: [
+        {
+          id: 'apply',
+          applicantMemberId: 'noor',
+          applicantName: mark('project'),
+          reason: mark('title'),
+          createdAt: moment,
+          status: 'pending',
+        },
+      ],
+    },
+    '/open/v1/projects/test/access-requests': {
+      items: [
+        {
+          id: 'apply',
+          applicantMemberId: 'noor',
+          applicantName: mark('brand'),
+          reason: mark('title'),
+          createdAt: moment,
+          status: 'pending',
+          requestedRole: 'editor',
+          revision: 1,
+        },
+      ],
+    },
+    '/open/v1/spaces/demo/access-availability': {
+      spaceName: mark('brand'),
+      member: true,
+      canRequest: false,
+    },
+    '/open/v1/projects/test/access-availability': {
+      projectName: project.name,
+      member: true,
+      canRequest: false,
+    },
+    '/open/v1/spaces/join/access-availability': {
+      spaceName: mark('brand'),
+      member: false,
+      canRequest: true,
+    },
+    '/open/v1/spaces/join/access-requests': { items: [] },
     '/open/v1/spaces/demo/members': {
       items: [
         {
@@ -1638,6 +1689,8 @@ try {
     '/member/my-work/time': ['/my-work/time', 'myTimeTitle'],
     '/member/members': ['/members', 'directory'],
     '/member/recycle-bin': ['/recycle-bin', 'recycleBin'],
+    '/member/p/$projectId': ['/p/test', 'shellProjects'],
+    '/member/p/$projectId/members': ['/p/test/members', 'membersOf'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
     '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
@@ -1942,6 +1995,10 @@ try {
         await myWorkStates()
       } else if (keys.includes('myTimeTitle')) {
         await myTimeStates()
+      } else if (keys.includes('membersOf')) {
+        await page
+          .getByRole('button', { name: mark('accessApprove'), exact: true })
+          .waitFor()
       } else if (path.endsWith('/test/settings')) {
         await page.getByRole('button', { name: mark('fieldEdit') }).waitFor()
       } else if (keys.includes('settingsOf')) {
@@ -2132,7 +2189,19 @@ try {
     await check('new project')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/join')
+    await page
+      .getByRole('button', { name: mark('accessAsk'), exact: true })
+      .waitFor()
+    await check('request space access')
     await visit('/s/demo/members')
+    await page
+      .getByRole('button', { name: mark('accessReject'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('reject a request')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
     await page
       .getByRole('button', { name: mark('membersAdd'), exact: true })
       .click()
@@ -2213,12 +2282,19 @@ try {
     await visit('/s/demo/settings')
     await page.getByRole('radiogroup').waitFor()
     await page
+      .getByRole('combobox', { name: mark('policyApprovers') })
+      .waitFor()
+    await check('space approvers')
+    await page
       .getByRole('button', { name: mark('recycleMove'), exact: true })
       .click()
     await page.getByRole('dialog').waitFor()
     await check('recycle space dialog')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=requests')
+    await page.getByRole('switch', { name: mark('requestSwitch') }).waitFor()
+    await check('project requests')
     await visit('/s/demo/p/test/settings')
     await page
       .getByRole('button', { name: mark('typeNew'), exact: true })

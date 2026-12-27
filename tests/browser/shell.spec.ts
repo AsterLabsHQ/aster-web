@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { accountFlows } from './account-flows'
+import { accessFlows } from './access-flows'
 import { auditFlows } from './audit-flows'
 import { createFlows } from './create-flows'
 import { boardFlows } from './board-flows'
@@ -270,6 +271,16 @@ test('spaces and projects lead to each other', async ({ page }) => {
 
 test('a place that is not there says so', async ({ page }) => {
   await prepare(page)
+  await page.route('/open/v1/*/nowhere/access-availability', (route) =>
+    route.fulfill({
+      status: 404,
+      ...refusal(
+        route.request().url().includes('/spaces/')
+          ? 'space_access_request_unavailable'
+          : 'project_not_found',
+      ),
+    }),
+  )
   await page.route('/open/v1/projects/*/workspace', (route) =>
     route.fulfill({ status: 404, ...refusal('not_found') }),
   )
@@ -304,6 +315,7 @@ for (const [name, role, run] of [
   ...boardFlows,
   ...placeFlows,
   ...memberFlows,
+  ...accessFlows,
   ...settingsFlows,
   ...projectSettingsFlows,
   ...auditFlows,

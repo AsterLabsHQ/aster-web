@@ -35,7 +35,14 @@ export function InboxRoute() {
             : undefined,
       }}
       onRetryNames={projects.state === 'failed' ? projects.onRetry : undefined}
-      linkTo={({ projectId, recordId }) => {
+      linkTo={(place) => {
+        if ('spaceId' in place)
+          return place.review
+            ? places.links.spaceMembers(place.spaceId)
+            : places.links.space(place.spaceId)
+        if ('review' in place)
+          return places.links.projectAccess(place.projectId, place.review)
+        const { projectId, recordId } = place
         const project = projectOf(projectId)
         return (
           project && places.links.record(project.spaceId, projectId, recordId)

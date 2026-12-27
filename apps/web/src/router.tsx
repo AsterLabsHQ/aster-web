@@ -177,6 +177,8 @@ const pages = member.addChildren([
   page('/my-work/time'),
   page('/members'),
   page('/recycle-bin'),
+  page('/p/$projectId'),
+  page('/p/$projectId/members'),
   page('/s/$spaceId'),
   page('/s/$spaceId/schedule'),
   page('/s/$spaceId/members'),

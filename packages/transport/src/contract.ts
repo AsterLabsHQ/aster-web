@@ -618,6 +618,17 @@ export interface components {
     }
     /** @description Configured limit for total minutes per member and work date across all tenant projects. Omitted when uncapped. */
     DailyWorkTimeLimitMinutes: number
+    DecideProjectAccessRequest: {
+      /** @enum {string} */
+      decision: 'approve' | 'reject'
+      expectedRevision: components['schemas']['Revision']
+      /** @description Only on approval. Defaults to the requested role. */
+      grantedRole?: components['schemas']['ProjectAccessRequestRole']
+    }
+    DecideSpaceAccessRequest: {
+      /** @enum {string} */
+      decision: 'approve' | 'reject'
+    }
     DevelopmentLink: {
       /** Format: date-time */
       createdAt: string
@@ -2173,6 +2184,40 @@ export interface components {
       templateId?: components['schemas']['Id']
       templateRevision?: components['schemas']['Revision']
     }
+    ProjectAccessAvailability: {
+      /** @description Whether the caller can submit a new request now. */
+      canRequest: boolean
+      /** @description Whether the caller already has project access. */
+      member: boolean
+      /** @description The caller's pending request. */
+      pendingRequestId?: components['schemas']['Id']
+      projectName: string
+    }
+    ProjectAccessRequest: {
+      applicantMemberId: components['schemas']['Id']
+      applicantName: string
+      /** Format: date-time */
+      createdAt: string
+      /** Format: date-time */
+      decidedAt?: string
+      /** @description Visible only to reviewers. */
+      decidedByMemberId?: components['schemas']['Id']
+      /** @description Visible only to reviewers. */
+      decidedByName?: string
+      /** @description Role chosen on approval. */
+      grantedRole?: components['schemas']['ProjectAccessRequestRole']
+      id: components['schemas']['Id']
+      reason: string
+      requestedRole: components['schemas']['ProjectAccessRequestRole']
+      revision: components['schemas']['Revision']
+      status: components['schemas']['ProjectAccessRequestStatus']
+    }
+    ProjectAccessRequestPage: {
+      items: components['schemas']['ProjectAccessRequest'][]
+      nextCursor?: string
+    }
+    /** @enum {string} */
+    ProjectAccessRequestRole: 'viewer' | 'editor'
     /**
      * @description A pending request closes without a decision if the applicant joins another way or the project becomes inactive.
      * @enum {string}
@@ -2960,6 +3005,12 @@ export interface components {
           }
       )[]
       sourceTypeId: components['schemas']['Id']
+    }
+    ProjectSettings: {
+      /** @description Whether eligible members of the home space can request project access. */
+      accessRequestsEnabled: boolean
+      name: string
+      projectId: components['schemas']['Id']
     }
     ProjectTaskResource: {
       estimateMinutes?: number
@@ -4898,6 +4949,11 @@ export interface components {
       /** @enum {string} */
       unit: 'day' | 'week' | 'month'
     }
+    ReplaceSpaceAccessPolicy: {
+      approverMemberIds: components['schemas']['SpaceAccessApproverMemberIds']
+      /** Format: int64 */
+      expectedRevision: number
+    }
     RestoreProjectDefinitionDraft: {
       baseProjectRevision: components['schemas']['Revision']
       /**
@@ -5147,6 +5203,41 @@ export interface components {
       name: string
       role: components['schemas']['SpaceRole']
     }
+    SpaceAccessApproverMemberIds: components['schemas']['Id'][]
+    SpaceAccessAvailability: {
+      /** @description Whether the space accepts a request of the caller. */
+      canRequest: boolean
+      /** @description Whether the caller already has access. */
+      member: boolean
+      /** @description The caller's request that waits for a decision. A new request has to replace it. */
+      pendingRequestId?: components['schemas']['Id']
+      spaceName: string
+    }
+    SpaceAccessPolicy: {
+      approverMemberIds: components['schemas']['SpaceAccessApproverMemberIds']
+      /** Format: int64 */
+      revision: number
+    }
+    SpaceAccessRequest: {
+      applicantMemberId: components['schemas']['Id']
+      /** @description Present name of the applicant, who is not a member of the space yet. */
+      applicantName: string
+      /** Format: date-time */
+      createdAt: string
+      /** Format: date-time */
+      decidedAt?: string
+      decidedByMemberId?: components['schemas']['Id']
+      /** @description Present name of the member who decided. */
+      decidedByName?: string
+      id: components['schemas']['Id']
+      reason: string
+      replacesRequestId?: components['schemas']['Id']
+      status: components['schemas']['SpaceAccessRequestStatus']
+    }
+    SpaceAccessRequestPage: {
+      items: components['schemas']['SpaceAccessRequest'][]
+      nextCursor?: string
+    }
     /** @enum {string} */
     SpaceAccessRequestStatus: 'pending' | 'approved' | 'rejected' | 'superseded'
     SpaceAuditActor: {
@@ -5351,6 +5442,16 @@ export interface components {
     }
     /** @description Standard minutes per working day. The fallback for an unconfigured tenant or older revision is 480 minutes. */
     StandardDailyMinutes: number
+    SubmitProjectAccessRequest: {
+      /** @description Up to 500 characters after trimming leading and trailing whitespace. */
+      reason?: string
+      requestedRole: components['schemas']['ProjectAccessRequestRole']
+    }
+    SubmitSpaceAccessRequest: {
+      /** @description Must contain 1 to 500 characters after trimming leading and trailing whitespace. */
+      reason: string
+      replacesRequestId?: components['schemas']['Id']
+    }
     /**
      * @description Forward computes from an inclusive start and backward computes from an inclusive finish. Dependent tasks use the next eligible workday at the dependency boundary.
      * @enum {string}
@@ -5577,6 +5678,13 @@ export interface components {
       mutedKinds: components['schemas']['MutableNotificationKind'][]
       mutedProjectIds: components['schemas']['Id'][]
     }
+    UpdateProjectSettings: {
+      /** @description Omit to keep the current access request setting. */
+      accessRequestsEnabled?: boolean
+      /** @description The name that the caller has read. */
+      expectedName: string
+      name: string
+    }
     UpdateRecord: {
       /** @description Replace the current assignments. An empty array clears them. */
       assigneeIds?: components['schemas']['Id'][]
@@ -5671,6 +5779,9 @@ export interface components {
       id: components['schemas']['Id']
       /** @description Unique in the view. */
       name: string
+    }
+    WithdrawProjectAccessRequest: {
+      expectedRevision: components['schemas']['Revision']
     }
     /**
      * Format: int64
@@ -6952,6 +7063,189 @@ export interface operations {
           'application/json': components['schemas']['Error']
         }
       }
+      default: components['responses']['Error']
+    }
+  }
+  getProjectAccessAvailability: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The project name and the caller's options. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessAvailability']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listProjectAccessRequests: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor for the same project, viewer and filters. */
+        cursor?: string
+        limit?: components['parameters']['RecordPageLimit']
+        /** @description Defaults to all statuses in mine and pending in review. */
+        status?: components['schemas']['ProjectAccessRequestStatus']
+        view?: 'mine' | 'review'
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of visible project access requests. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessRequestPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  submitProjectAccessRequest: {
+    parameters: {
+      query?: never
+      header: {
+        'Idempotency-Key': components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SubmitProjectAccessRequest']
+      }
+    }
+    responses: {
+      /** @description The submitted request or the current state of the same request on retry. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getProjectAccessRequest: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        requestId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The requested access record. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  decideProjectAccessRequest: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        requestId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DecideProjectAccessRequest']
+      }
+    }
+    responses: {
+      /** @description The request with its saved decision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  withdrawProjectAccessRequest: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        requestId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WithdrawProjectAccessRequest']
+      }
+    }
+    responses: {
+      /** @description The withdrawn request. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -9763,6 +10057,60 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  getProjectSettings: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The project settings. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectSettings']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateProjectSettings: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateProjectSettings']
+      }
+    }
+    responses: {
+      /** @description The saved settings. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectSettings']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listProjectSprints: {
     parameters: {
       query?: {
@@ -10154,6 +10502,212 @@ export interface operations {
           'application/json': components['schemas']['Error']
         }
       }
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceAccessAvailability: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What the caller can do. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessAvailability']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceAccessPolicy: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current policy revision and designated approver member IDs. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessPolicy']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  replaceSpaceAccessPolicy: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceSpaceAccessPolicy']
+      }
+    }
+    responses: {
+      /** @description Saved policy revision and approver member IDs. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessPolicy']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listSpaceAccessRequests: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor for the same space, viewer and filters. */
+        cursor?: string
+        limit?: components['parameters']['RecordPageLimit']
+        /** @description Filter by status. Defaults to all statuses in mine and pending in review. */
+        status?: components['schemas']['SpaceAccessRequestStatus']
+        view?: 'mine' | 'review'
+      }
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of access requests visible to the caller. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessRequestPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  submitSpaceAccessRequest: {
+    parameters: {
+      query?: never
+      header: {
+        'Idempotency-Key': components['schemas']['Id']
+      }
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SubmitSpaceAccessRequest']
+      }
+    }
+    responses: {
+      /** @description The submitted access request or the result of an exact retry. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceAccessRequestDetail: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        requestId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The exact request authorized for this member. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  decideSpaceAccessRequest: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        requestId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DecideSpaceAccessRequest']
+      }
+    }
+    responses: {
+      /** @description The request with its saved decision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

@@ -10,6 +10,7 @@ import {
 import { FolderKanban } from '@aster/ui/icons'
 import type { ReactNode } from 'react'
 import {
+  useAllProjects,
   useProjects,
   useSpaces,
   useWorkspace,
@@ -86,10 +87,11 @@ export function SpaceGate({
     ? spaces.value.find(({ id }) => id === spaceId)
     : undefined
   if (space) return children(space, <SpaceIcon icon={spaceIcon(space)} />)
+  if (loaded) return places.access({ kind: 'space', id: spaceId })
   return (
     <PlacePage
       places={places}
-      title={loaded ? t('spaceGone') : undefined}
+      title={undefined}
       kind={t('space')}
       answer={spaces}
     >
@@ -212,23 +214,37 @@ export function ProjectGate<Type extends ItemType>({
   places,
   spaceId,
   projectId,
+  review,
   children,
 }: {
   places: Places<Type>
-  spaceId: string
+  spaceId: string | undefined
   projectId: string
+  review?: boolean
   children: (workspace: Workspace<Type>, mark: ReactNode) => ReactNode
 }) {
   const t = useMessages()
-  const projects = useProjects(places.api, spaceId)
+  const projects = useAllProjects(places.api)
   const answer = useWorkspace(places.api, projectId)
   // An address that names another space is as wrong as one that names no project.
-  if (answer.state === 'ready' && answer.value?.project.spaceId === spaceId)
-    return children(answer.value, <FolderKanban />)
+  if (answer.state === 'ready') {
+    if (!answer.value)
+      return places.access({
+        kind: 'project',
+        id: projectId,
+        ...(review === true && { review }),
+      })
+    if (spaceId === undefined || answer.value.project.spaceId === spaceId)
+      return children(answer.value, <FolderKanban />)
+  }
   const missing = answer.state === 'ready'
   const listed =
     projects.state === 'ready'
-      ? projects.value.find(({ id }) => id === projectId)
+      ? projects.value.find(
+          (project) =>
+            project.id === projectId &&
+            (spaceId === undefined || project.spaceId === spaceId),
+        )
       : undefined
   return (
     <PlacePage
@@ -250,7 +266,7 @@ export function ProjectPage<Type extends ItemType>({
   actions,
 }: {
   places: Places<Type>
-  spaceId: string
+  spaceId: string | undefined
   projectId: string
   // What a person can do in the project.
   actions: (workspace: Workspace<Type>) => ReactNode

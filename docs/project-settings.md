@@ -134,6 +134,10 @@ Without a page of its own, a type shows every field, one after the other. An adm
 
 `forms/` holds what the page and the form for a new item share: which field is required when, and how a type gets a form of its own. [Work items](work-items.md) shows the result.
 
+## Access requests
+
+In **Access requests**, administrators can let eligible members of the home space request access to the project. The switch takes effect immediately and leaves pending requests open. Project and home-space administrators decide those requests on the members page. The server checks the project name on save, so a rename requires another look before trying again.
+
 ## Access
 
 Whoever can open a project sees its items, and whoever can change an item changes all of its fields. An administrator can make both narrower for each type.

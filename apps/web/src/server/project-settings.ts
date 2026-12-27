@@ -7,6 +7,7 @@ import type {
 import { HttpError } from '@aster/transport'
 import { connectConfiguration } from '@aster/transport/configuration'
 import { connectDefinition } from '@aster/transport/definition'
+import { connectSettings } from '@aster/transport/settings'
 import { settle, type Server } from './guard'
 
 function refusalOf(error: unknown): Refusal {
@@ -60,10 +61,21 @@ export function openProjectSettings({
   guard,
 }: Server): ProjectSettingsApi {
   const api = connectDefinition(token)
+  const settingsApi = connectSettings(token)
   const content = connectConfiguration(token)
   const settled = settle(guard, refusalOf)
   return {
     newId: newKey,
+    readRequests: (projectId, signal) =>
+      guard(settingsApi.readProjectSettings(projectId, signal)),
+    saveRequests: (projectId, { name, accessRequestsEnabled }) =>
+      settled(
+        settingsApi.changeProjectSettings(projectId, {
+          name,
+          expectedName: name,
+          accessRequestsEnabled,
+        }),
+      ),
     read: (projectId, signal) =>
       guard(
         Promise.all([

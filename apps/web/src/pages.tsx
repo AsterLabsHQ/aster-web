@@ -53,13 +53,26 @@ function later<Place>(
   }
 }
 
-const Members = later(async () => (await import('./members')).MembersRoute)
+const people = () => import('./members')
+const Members = later(async () => (await people()).MembersRoute)
+const Request = later(async () => (await people()).AccessRoute)
+export const accessPage = (place: Parameters<typeof Request>[0]['place']) => (
+  <Request place={place} />
+)
 const List = later(async () => (await import('./list')).ListRoute)
 
 // Every page of the product. An address without a page does not compile. The entries of
 // the rail are in `rail.tsx`, those of the sidebar in `space-menu.tsx`.
 const pages: { readonly [At in Address]: PageAt<At> } = {
   '/': { Page: SpacesRoute, rail: { entry: 'spaces' } },
+  '/p/$projectId': {
+    Page: ProjectRoute,
+    rail: { entry: 'spaces', below: true },
+  },
+  '/p/$projectId/members': {
+    Page: Members,
+    rail: { entry: 'spaces', below: true },
+  },
   '/settings': {
     Page: later(async () => (await import('./personal')).PersonalRoute),
     rail: { entry: 'account' },

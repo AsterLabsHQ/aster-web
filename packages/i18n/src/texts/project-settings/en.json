@@ -1,4 +1,8 @@
 {
+  "requestReviewers": "Project administrators and administrators of the project’s home space can approve or reject requests.",
+  "requestSwitch": "Let space members request access",
+  "requestSwitchDetail": "Changes apply immediately. Turning this off leaves pending requests open.",
+  "requestNameChanged": "The project was renamed. Check the project before trying again.",
   "sections": "Sections of the settings",
   "types": "Types",
   "typeNew": "New type",

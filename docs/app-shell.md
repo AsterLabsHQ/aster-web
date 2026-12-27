@@ -192,7 +192,19 @@ Open "Personal settings" from the account menu. The rail stays in place. The pag
 - **New project:** `NewProjectDialog` asks for a name (1–120 characters after trimming) and a template via card `RadioGroup`. It lists built-in templates (without `spaceId`) plus custom templates of the current space when the member is a space `admin`, followed by a "Blank project" choice. The first template is selected by default. When the chosen template has `sampleDataAvailable`, an unchecked "Include sample data" `Checkbox` appears below the cards. While templates load, `FormSkeleton` shows and submission is blocked; on failure, `EmptyState` offers a retry and submission stays blocked. Retries of the same payload reuse one `Idempotency-Key`. On success, the projects query refreshes before navigating to `/s/<space>/p/<project>`.
 - **Lazy loading:** Both dialogs load on demand through `apps/web/src/create-place.tsx` so neither the dialogs nor the card radio group enter the initial shell bundle.
 
+## Asking for access
+
+When a space or project cannot open, the page checks availability before it asks for any request history. A hidden place and an unknown one keep the same unavailable page. An item link checks its project and stays at the original address. The app never offers project membership to someone who already has it but cannot see a particular item.
+
+- **Request access** starts with Viewer for a project. You can choose Editor instead. A space request is for membership. Give a reason of up to 500 characters, optional for projects.
+- **While waiting**, you can check the status or withdraw a project request. The page checks again every 30 seconds while in front. A grant refreshes the original page in place. After a rejection you can ask again if the place still accepts requests. Neither kind of decision carries a rejection note.
+- **Inbox links** use `/p/<project>` and `/p/<project>/members` when the message identifies only the project. The workspace supplies its home space once the person can open it. A home-space administrator can review requests even without project membership.
+
 ## Members
+
+**Requests** appears above the member search when the server lets you read the review queue. It shows the pending count once the last page is loaded. While there are more pages, it labels the number shown. Both queues use the same list and the same form in `domains/spaces/src/access/`. Project reviewers can grant either Viewer or Editor.
+
+Rejection always asks for confirmation because a reviewer cannot reopen a request. Approval asks when the reviewer cannot change or remove the resulting membership on this page. After a competing decision the page reads that request again, explains what changed and refreshes the queue and members. It never resubmits a decision automatically.
 
 - **Ways in:** "Members" in the sidebar opens those of the space, the button in the header of a project those of the project. Both are the same page, `domains/spaces/src/members`, which loads on demand.
 - **Who changes what:** an administrator of the place adds people, changes roles and removes members. Everybody else sees the list without controls. The search above the list filters by name.
@@ -211,6 +223,8 @@ Open "Personal settings" from the account menu. The rail stays in place. The pag
 - **Adding members and setup links:** `AddMemberDialog` validates name and login (`3–254` characters, starting with an ASCII letter, containing only ASCII letters, digits and `. _ + -`, trimmed and lowercased). On creation, the same dialog switches to the read-only one-time setup link with copy and expiry time, or offers a retry while noting the member was already added. Invite and password-reset actions reuse the same link view. Every opening is a new dialog, so a link never shows up for the next member, and nobody can close it while the link is on its way. The link stays in dialog component state only, never enters the query cache, URL, logs or toasts, and clears when the dialog unmounts.
 
 ## Space settings
+
+Under **Access requests**, a space administrator chooses up to 50 members who can approve or reject requests. People in the organization can request access while at least one approver is active. Save an empty list to close new submissions. This block saves separately from the general settings and keeps the policy revision from the start of an edit. If someone else saves first, review their latest list and make the change again.
 
 - "Settings" stands below "Members" in the sidebar, for administrators of the space. Everybody else who opens the address learns who can change them.
 - The page (`domains/spaces/src/settings`) loads on demand. It is one `PageForm` with the name, the icon, the time zone and whether late nodes are marked. Enter in the name saves like the button.

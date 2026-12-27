@@ -1,4 +1,5 @@
 {
+  "requestSettings": "访问申请",
   "lifecycleUnarchiveBlocked": "请先恢复已归档的父项或解除阻塞的依赖。",
   "lifecycleRestoreBlocked": "请先恢复已删除的父项和前置项，再检查工作项的依赖。",
   "composerSave": "保存",

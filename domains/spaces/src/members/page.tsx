@@ -10,6 +10,8 @@ import {
   type FormDialogProps,
 } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
+import { Requests } from '../access/requests'
+import type { AccessApi } from '../data/access'
 import {
   projectGroup,
   spaceGroup,
@@ -27,6 +29,7 @@ import { useMembers, type Note } from './use-members'
 type Frame = {
   readonly places: Places
   readonly api: MembersApi
+  readonly requests: AccessApi
   // The member who is signed in.
   readonly me: string
   readonly spaceId: string
@@ -37,6 +40,7 @@ type Question<Some> = { readonly member: Member<Some>; readonly role?: Some }
 
 function Members<Some extends Role>({
   me,
+  requests,
   group,
   members,
   noteOf,
@@ -44,6 +48,7 @@ function Members<Some extends Role>({
   onRemove,
 }: {
   readonly me: string
+  readonly requests: AccessApi
   readonly group: Group<Some>
   readonly members: readonly Member<Some>[]
   readonly noteOf: (id: string) => Note<Some>
@@ -73,6 +78,10 @@ function Members<Some extends Role>({
   }
   return (
     <PageBody>
+      <Requests
+        access={{ kind: group.kind, id: group.id, api: requests }}
+        managed={group.managed}
+      />
       <ViewFilters>
         <SearchField
           label={t('gridFilterPeople')}
@@ -123,11 +132,12 @@ function Members<Some extends Role>({
 
 function MembersPage<Some extends Role>({
   places,
+  requests,
   me,
   group,
   mark,
   onLeft,
-}: Pick<Frame, 'places' | 'me'> & {
+}: Pick<Frame, 'places' | 'me' | 'requests'> & {
   readonly group: Group<Some>
   readonly mark?: ReactNode
   readonly onLeft: () => void
@@ -203,6 +213,7 @@ function MembersPage<Some extends Role>({
         {(members) => (
           <Members
             me={me}
+            requests={requests}
             group={group}
             members={members}
             noteOf={noteOf}
@@ -257,12 +268,19 @@ function MembersPage<Some extends Role>({
   )
 }
 
-export function SpaceMembersPage({ places, api, me, spaceId }: Frame) {
+export function SpaceMembersPage({
+  places,
+  api,
+  requests,
+  me,
+  spaceId,
+}: Frame) {
   return (
     <SpaceGate places={places} spaceId={spaceId}>
       {(space, mark) => (
         <MembersPage
           key={spaceId}
+          requests={requests}
           places={places}
           me={me}
           mark={mark}
@@ -277,20 +295,25 @@ export function SpaceMembersPage({ places, api, me, spaceId }: Frame) {
 export function ProjectMembersPage({
   places,
   api,
+  requests,
   me,
   spaceId,
   projectId,
-}: Frame & { readonly projectId: string }) {
+}: Omit<Frame, 'spaceId'> & {
+  readonly spaceId: string | undefined
+  readonly projectId: string
+}) {
   return (
-    <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
+    <ProjectGate places={places} spaceId={spaceId} projectId={projectId} review>
       {(workspace, mark) => (
         <MembersPage
           key={projectId}
+          requests={requests}
           places={places}
           me={me}
           mark={mark}
           group={projectGroup(api, workspace)}
-          onLeft={places.links.space(spaceId).onFollow}
+          onLeft={places.links.space(workspace.project.spaceId).onFollow}
         />
       )}
     </ProjectGate>

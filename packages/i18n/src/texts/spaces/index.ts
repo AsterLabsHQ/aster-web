@@ -4,6 +4,13 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
+  accessWaiting: { date: string }
+  accessRequested: { role: string; date: string }
+  accessApproveTitle: { name: string }
+  accessApproveDetail: { role: string }
+  accessRejectTitle: { name: string }
+  accessCount: { count: number }
+  accessShown: { count: number }
   membersOf: { name: string }
   membersAddTo: { name: string }
   memberRemoveOne: { name: string }

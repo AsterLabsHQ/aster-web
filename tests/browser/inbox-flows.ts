@@ -55,9 +55,9 @@ async function reads(page: Page) {
     'Release robot · Apollo · 3 changes · Archived',
   )
   // The page words what the kind of a message says already.
-  await expect(row(page, 'Noor Haddad asks for access to Studio')).toHaveCount(
-    1,
-  )
+  await expect(
+    row(page, 'Noor Haddad asks for access to Studio').getByRole('link'),
+  ).toHaveAttribute('href', '/s/studio/members')
   await expect(row(page, 'An agent finished its work')).toContainText(
     'STORY-42 Export the plan as a spreadsheet',
   )
@@ -199,7 +199,9 @@ async function words(page: Page) {
   for (const [title, message] of otherMessages) {
     await expect(row(page, title)).toHaveCount(1)
     const link = row(page, title).getByRole('link')
-    if (message.recordId === undefined) await expect(link).toHaveCount(0)
+    if (message.kind === 'space_access_result')
+      await expect(link).toHaveAttribute('href', '/s/studio')
+    else if (message.recordId === undefined) await expect(link).toHaveCount(0)
     else await expect(link).toHaveAttribute('href', recordPath)
   }
   const overdue = row(page, 'is overdue').getByRole('link')
