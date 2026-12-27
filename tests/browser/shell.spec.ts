@@ -13,6 +13,9 @@ import { developmentFlows } from './development-flows'
 import { groupFlows } from './group-flows'
 import { linkFlows } from './link-flows'
 import { liveFlows } from './live-flows'
+import { completionFlows } from './completion-flows'
+import { fieldLooksFlows } from './field-looks-flows'
+import { workflowSelectionFlows } from './workflow-selection-flows'
 import { nodeFlows } from './node-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
@@ -337,6 +340,9 @@ for (const [name, role, run] of [
   ...settingsFlows,
   ...groupFlows,
   ...projectSettingsFlows,
+  ...fieldLooksFlows,
+  ...workflowSelectionFlows,
+  ...completionFlows,
   ...automationFlows,
   ...channelFlows,
   ...automationScheduleFlows,

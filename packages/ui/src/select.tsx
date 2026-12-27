@@ -3,10 +3,12 @@ import { Check, ChevronDown } from '@aster/ui/icons'
 import { FormControl, controlBox, useRequestedFocus } from './form-control'
 import { popupSurface } from './popup-surface'
 import { useScope } from './scope'
+import { Tag, type TagProps } from './tag'
 
 export type SelectOption = {
   readonly value: string
   readonly label: string
+  readonly hue?: TagProps['hue'] | undefined
   readonly disabled?: boolean | undefined
 }
 export type SelectProps = {
@@ -42,13 +44,15 @@ export function Select({
   }
   const trigger = useRequestedFocus<HTMLButtonElement>(focusRequest)
   const { host } = useScope()
+  const selected = placeholder !== undefined && value === '' ? null : value
+  const chosen = options.find((option) => option.value === selected)
   return (
     <FormControl label={label} labelHidden={labelHidden} error={error}>
       {({ id, labelId, invalid, description }) => (
         <BaseSelect.Root<string>
           id={id}
           items={options}
-          value={placeholder !== undefined && value === '' ? null : value}
+          value={selected}
           disabled={disabled}
           onValueChange={change}
           defaultOpen={defaultOpen}
@@ -64,7 +68,11 @@ export function Select({
             <BaseSelect.Value
               placeholder={placeholder}
               className="min-w-0 flex-1 truncate data-placeholder:text-placeholder"
-            />
+            >
+              {chosen?.hue === undefined ? undefined : (
+                <Tag hue={chosen.hue}>{chosen.label}</Tag>
+              )}
+            </BaseSelect.Value>
             <ChevronDown size="sm" />
           </BaseSelect.Trigger>
           <BaseSelect.Portal container={host}>
@@ -79,10 +87,17 @@ export function Select({
                   <BaseSelect.Item
                     key={option.value}
                     value={option.value}
+                    label={option.label}
                     disabled={option.disabled}
                     className="flex min-h-control-md cursor-pointer items-center gap-2 rounded-xs px-2 text-body select-none data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-accent"
                   >
-                    <BaseSelect.ItemText>{option.label}</BaseSelect.ItemText>
+                    <BaseSelect.ItemText>
+                      {option.hue === undefined ? (
+                        option.label
+                      ) : (
+                        <Tag hue={option.hue}>{option.label}</Tag>
+                      )}
+                    </BaseSelect.ItemText>
                     <span className="ml-auto size-4 shrink-0">
                       <BaseSelect.ItemIndicator>
                         <Check size="sm" />

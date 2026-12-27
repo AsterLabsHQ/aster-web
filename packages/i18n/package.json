@@ -22,7 +22,9 @@
     "./organization": "./src/texts/organization/index.ts",
     "./applications": "./src/texts/applications/index.ts",
     "./planning-teams": "./src/texts/planning-teams/index.ts",
-    "./automation-events": "./src/texts/automation-events/index.ts"
+    "./automation-events": "./src/texts/automation-events/index.ts",
+    "./field-settings": "./src/texts/field-settings/index.ts",
+    "./item-workflow": "./src/texts/item-workflow/index.ts"
   },
   "dependencies": {
     "i18next": "catalog:",

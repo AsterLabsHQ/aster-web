@@ -62,6 +62,20 @@
           "zh-CN": "../../packages/i18n/src/zh-CN-organization.ts"
         },
         "jsKiB": 7
+      },
+      "item-workflow": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-item-workflow.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-item-workflow.ts"
+        },
+        "jsKiB": 2
+      },
+      "field-settings": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-field-settings.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-field-settings.ts"
+        },
+        "jsKiB": 2
       }
     },
     "jsKiB": 280,
@@ -871,6 +885,25 @@
           "@base-ui/react/alert-dialog",
           "@base-ui/react/radio",
           "@base-ui/react/radio-group"
+        ]
+      }
+    },
+    "../../packages/transport/src/workspace.ts": {
+      "jsKiB": 6,
+      "owners": [],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/types/dialog.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 15,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group",
+          "@base-ui/react/select",
+          "@base-ui/react/switch"
         ]
       }
     }

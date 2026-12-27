@@ -226,6 +226,12 @@ const swatches: Record<Color, string> = {
   'option-yellow': 'bg-option-yellow',
   'option-yellow-subtle': 'bg-option-yellow-subtle',
   'option-yellow-text': 'bg-option-yellow-text',
+  'option-pink': 'bg-option-pink',
+  'option-pink-subtle': 'bg-option-pink-subtle',
+  'option-pink-text': 'bg-option-pink-text',
+  'option-brown': 'bg-option-brown',
+  'option-brown-subtle': 'bg-option-brown-subtle',
+  'option-brown-text': 'bg-option-brown-text',
   'avatar-1': 'bg-avatar-1',
   'avatar-1-foreground': 'bg-avatar-1-foreground',
   'avatar-2': 'bg-avatar-2',
@@ -286,6 +292,8 @@ const subtle: Record<OptionHue, string> = {
   teal: 'bg-option-teal-subtle text-option-teal-text',
   red: 'bg-option-red-subtle text-option-red-text',
   yellow: 'bg-option-yellow-subtle text-option-yellow-text',
+  pink: 'bg-option-pink-subtle text-option-pink-text',
+  brown: 'bg-option-brown-subtle text-option-brown-text',
 }
 const solid: Record<OptionHue, string> = {
   gray: 'bg-option-gray',
@@ -296,6 +304,8 @@ const solid: Record<OptionHue, string> = {
   teal: 'bg-option-teal',
   red: 'bg-option-red',
   yellow: 'bg-option-yellow',
+  pink: 'bg-option-pink',
+  brown: 'bg-option-brown',
 }
 const tag =
   'inline-flex h-control-xs items-center rounded-xs px-1.5 text-caption'

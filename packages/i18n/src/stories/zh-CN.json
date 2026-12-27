@@ -520,6 +520,8 @@
   "tagInProgress": "进行中",
   "tagDone": "已上线",
   "tagBlocked": "已阻塞",
+  "tagFeedback": "待反馈",
+  "tagPending": "已搁置",
   "tagReview": "评审中",
   "tagPlanned": "已规划",
   "tagUrgent": "紧急",

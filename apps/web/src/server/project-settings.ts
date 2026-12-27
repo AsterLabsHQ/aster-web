@@ -21,6 +21,14 @@ function refusalOf(error: unknown): Refusal {
   if (error.recovery === 'repreview') return 'repreview'
   switch (error.status) {
     case 400:
+      if (error.code === 'invalid_field') return 'invalidField'
+      if (error.code === 'invalid_field_option') return 'invalidOption'
+      if (error.code === 'invalid_workflow_status') return 'invalidStatus'
+      if (error.code === 'invalid_project_workflow_node') return 'invalidNode'
+      if (error.code === 'invalid_workflow_selection_rule')
+        return 'invalidWorkflowRule'
+      if (error.code === 'invalid_workflow_selection_condition')
+        return 'invalidWorkflowCondition'
       if (error.code === 'invalid_permission_group_references')
         return 'invalidGroups'
       return error.code === 'invalid_project_field_default'
@@ -68,23 +76,27 @@ export function openProjectSettings({
   const settingsApi = connectSettings(token)
   const content = connectConfiguration(token)
   const settled = settle(guard, refusalOf)
+  // Discard names immediately if a directory is no longer accessible.
+  async function directory<Value>(request: Promise<Value>) {
+    try {
+      return await guard(request)
+    } catch (error) {
+      if (
+        error instanceof HttpError &&
+        (error.status === 403 || error.status === 404)
+      )
+        return null
+      throw error
+    }
+  }
   return {
     newId: newKey,
-    listGroups: async (projectId, signal) => {
-      try {
-        return await guard(
-          groups.listProjectPermissionGroups(projectId, signal),
-        )
-      } catch (error) {
-        // Replace a previous list immediately if the project is no longer accessible.
-        if (
-          error instanceof HttpError &&
-          (error.status === 403 || error.status === 404)
-        )
-          return null
-        throw error
-      }
-    },
+    listBusinessLines: (projectId, signal) =>
+      directory(
+        api.readBusinessLines(projectId, signal).then(({ items }) => items),
+      ),
+    listGroups: (projectId, signal) =>
+      directory(groups.listProjectPermissionGroups(projectId, signal)),
     readBasics: (projectId, signal) =>
       guard(settingsApi.readProjectSettings(projectId, signal)),
     saveBasics: (projectId, change) =>

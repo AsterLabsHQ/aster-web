@@ -86,6 +86,8 @@ const barFill = cva(
         teal: 'bg-option-teal-subtle text-option-teal-text',
         red: 'bg-option-red-subtle text-option-red-text',
         yellow: 'bg-option-yellow-subtle text-option-yellow-text',
+        pink: 'bg-option-pink-subtle text-option-pink-text',
+        brown: 'bg-option-brown-subtle text-option-brown-text',
       },
     },
   },

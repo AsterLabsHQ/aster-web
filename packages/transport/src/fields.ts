@@ -1,5 +1,5 @@
 import * as z from 'zod/mini'
-import { displayKind, id, moment, recordId, type Schemas } from './operations'
+import { id, moment, recordId, type Schemas } from './operations'
 
 export function distinct(values: readonly string[]) {
   return new Set(values).size === values.length
@@ -53,18 +53,112 @@ export const fieldKind: z.ZodMiniType<Schemas['FieldKind']> = z.enum([
   'compound',
   'formula',
 ])
-// A project can choose a color that the client's palette does not have.
-export const optionColor = z.exactOptional(displayKind)
+// The published color of a status, also when the item keeps an older workflow.
+export const statusColor = z.exactOptional(
+  z.enum([
+    'gray',
+    'red',
+    'orange',
+    'yellow',
+    'green',
+    'teal',
+    'blue',
+    'purple',
+    'pink',
+    'brown',
+  ]),
+)
 // A default of false does not require the server to send the flag.
 type Option = Schemas['FieldOption']
-export type FieldOption = Pick<Option, 'id' | 'label' | 'parentId'> &
-  Partial<Pick<Option, 'disabled'>> & { color?: string }
+export type FieldOption = Pick<Option, 'id' | 'label' | 'parentId' | 'color'> &
+  Partial<Pick<Option, 'disabled'>>
+const fieldName = z.string().check(
+  z.minLength(1),
+  z.refine((text) => Array.from(text).length <= 120),
+)
 export const option = {
   id,
-  label: z.string(),
-  color: optionColor,
+  label: fieldName,
+  color: statusColor,
   disabled: z.exactOptional(z.boolean()),
   parentId: z.exactOptional(id),
+}
+
+type Format = Partial<Schemas['NumberFormat']>
+export const numberFormat = z.exactOptional(
+  z.strictObject({
+    decimals: z.exactOptional(z.int().check(z.gte(0), z.lte(6))),
+    grouping: z.exactOptional(z.boolean()),
+    style: z.exactOptional(z.enum(['plain', 'percent'])),
+    unit: z.exactOptional(
+      z
+        .string()
+        .check(
+          z.refine(
+            (text) =>
+              Array.from(text).length <= 16 &&
+              !/[\p{Cc}\p{Cs}\u2028\u2029]/u.test(text),
+          ),
+        ),
+    ),
+  }) satisfies z.ZodMiniType<Format>,
+)
+export const resultKind = z.enum(['number', 'text', 'boolean', 'date'])
+const child = {
+  id,
+  name: fieldName,
+  kind: z.enum([
+    'text',
+    'rich_text',
+    'number',
+    'select',
+    'boolean',
+    'multi_select',
+    'tags',
+    'percentage',
+    'date',
+    'date_range',
+    'url',
+    'member',
+    'multi_member',
+  ]),
+  required: z.exactOptional(z.boolean()),
+  helpText: z.exactOptional(
+    z.string().check(z.refine((text) => Array.from(text).length <= 500)),
+  ),
+  numberFormat,
+}
+type Child = Pick<
+  Schemas['CompoundFieldChild'],
+  'id' | 'name' | 'kind' | 'helpText'
+> & {
+  required?: boolean
+  options?: FieldOption[]
+  numberFormat?: Format
+}
+export function childrenOf(draft: boolean) {
+  const options = z.exactOptional(
+    z
+      .array(draft ? z.looseObject(option) : z.object(option))
+      .check(z.maxLength(100)),
+  )
+  const shape = { ...child, options }
+  return z.exactOptional(
+    z.array(draft ? z.looseObject(shape) : z.object(shape)).check(
+      z.minLength(1),
+      z.maxLength(16),
+      z.refine(
+        (children) =>
+          distinct(children.map((one) => one.id)) &&
+          children.every(
+            (one) =>
+              (one.numberFormat === undefined || one.kind === 'number') &&
+              (one.kind === 'select' || one.kind === 'multi_select') ===
+                (one.options?.length ?? 0) > 0,
+          ),
+      ),
+    ) satisfies z.ZodMiniType<Child[]>,
+  )
 }
 
 export type FormField = Pick<
@@ -72,19 +166,59 @@ export type FormField = Pick<
   'id' | 'name' | 'helpText' | 'kind' | 'required'
 > & {
   options?: FieldOption[]
+  children?: Child[]
+  numberFormat?: Format
   formula?: Pick<Schemas['FieldFormula'], 'resultKind'>
 }
-export const field = z.object({
+export function acceptsFormat(
+  value: Pick<FormField, 'kind' | 'formula' | 'numberFormat'>,
+) {
+  // A projection can withhold formula dependencies and the result kind.
+  return (
+    value.numberFormat === undefined ||
+    value.kind === 'number' ||
+    (value.kind === 'formula' &&
+      (!value.formula || value.formula.resultKind === 'number'))
+  )
+}
+export const fieldParts = {
   id,
   name: z.string().check(z.minLength(1)),
   helpText: z.exactOptional(z.string()),
   kind: fieldKind,
   required: z.exactOptional(z.boolean()),
   options: z.exactOptional(z.array(z.object(option))),
-  formula: z.exactOptional(
-    z.object({ resultKind: z.enum(['number', 'text', 'boolean', 'date']) }),
-  ),
-})
+  children: childrenOf(false),
+  numberFormat,
+  formula: z.exactOptional(z.object({ resultKind })),
+}
+export const field = z.object(fieldParts).check(z.refine(acceptsFormat))
+
+export const schemaField = z
+  .strictObject({
+    ...fieldParts,
+    key: id,
+    name: fieldName,
+    required: z.boolean(),
+    helpText: z.exactOptional(
+      z.string().check(z.refine((text) => Array.from(text).length <= 500)),
+    ),
+    helpLinks: z.exactOptional(
+      z
+        .array(
+          z.strictObject({
+            label: z.string().check(
+              z.minLength(1),
+              z.refine((text) => Array.from(text).length <= 100),
+            ),
+            url: z.string().check(z.minLength(1), z.maxLength(2048)),
+          }),
+        )
+        .check(z.maxLength(8)),
+    ),
+    compoundLayout: z.exactOptional(z.enum(['list', 'form'])),
+  })
+  .check(z.refine(acceptsFormat))
 
 // What the requests for items have in common.
 export const recordRevision = z.string().check(z.regex(/^[0-9a-f]{64}$/))
@@ -134,41 +268,30 @@ export const recordFields = {
     z.object({ ...stopped, reasonId: z.exactOptional(id) }),
   ),
 }
-// The published color of a status, also when the item keeps an older workflow.
-export const statusColor = z.exactOptional(
-  z.enum([
-    'gray',
-    'red',
-    'orange',
-    'yellow',
-    'green',
-    'teal',
-    'blue',
-    'purple',
-    'pink',
-    'brown',
-  ]),
-)
 export const statusCategory = z.enum(['todo', 'in_progress', 'done'])
 export const transition = { from: id, to: id }
 export type Workflow = {
-  statuses: (Pick<Schemas['WorkflowStatus'], 'id' | 'name' | 'category'> & {
-    color?: string
-  })[]
+  statuses: Pick<
+    Schemas['WorkflowStatus'],
+    'id' | 'name' | 'category' | 'color'
+  >[]
   transitions: Schemas['WorkflowTransition'][]
 }
+export const workflowStatus = z
+  .strictObject({
+    id,
+    name: fieldName,
+    category: statusCategory,
+    color: statusColor,
+    archiveOnEnter: z.exactOptional(z.boolean()),
+  })
+  .check(
+    z.refine(
+      (status) => status.archiveOnEnter !== true || status.category === 'done',
+    ),
+  )
 export const workflow: z.ZodMiniType<Workflow> = z.strictObject({
   initialStatusId: id,
-  statuses: z
-    .array(
-      z.strictObject({
-        id,
-        name: z.string().check(z.minLength(1), z.maxLength(120)),
-        category: statusCategory,
-        color: optionColor,
-        archiveOnEnter: z.exactOptional(z.boolean()),
-      }),
-    )
-    .check(z.minLength(1), z.maxLength(50)),
+  statuses: z.array(workflowStatus).check(z.minLength(1), z.maxLength(50)),
   transitions: z.array(z.strictObject(transition)).check(z.maxLength(500)),
 })

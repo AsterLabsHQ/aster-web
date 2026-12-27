@@ -389,6 +389,30 @@ export const colorReference = {
       alias: '{primitive.yellow.light.11}',
       value: '#715300',
     },
+    'option-pink': {
+      alias: '{primitive.pink.light.9}',
+      value: '#be4089',
+    },
+    'option-pink-subtle': {
+      alias: '{primitive.pink.light.3}',
+      value: '#fbe6f2',
+    },
+    'option-pink-text': {
+      alias: '{primitive.pink.light.11}',
+      value: '#9a2668',
+    },
+    'option-brown': {
+      alias: '{primitive.brown.light.9}',
+      value: '#986544',
+    },
+    'option-brown-subtle': {
+      alias: '{primitive.brown.light.3}',
+      value: '#f6ece2',
+    },
+    'option-brown-text': {
+      alias: '{primitive.brown.light.11}',
+      value: '#774426',
+    },
     'avatar-1': {
       alias: '{semantic.color.option-blue-subtle}',
       value: '#e5efff',
@@ -854,6 +878,30 @@ export const colorReference = {
     'option-yellow-text': {
       alias: '{primitive.yellow.dark.11}',
       value: '#e9c964',
+    },
+    'option-pink': {
+      alias: '{primitive.pink.dark.9}',
+      value: '#be4089',
+    },
+    'option-pink-subtle': {
+      alias: '{primitive.pink.dark.3}',
+      value: '#3e1c32',
+    },
+    'option-pink-text': {
+      alias: '{primitive.pink.dark.11}',
+      value: '#fba7d3',
+    },
+    'option-brown': {
+      alias: '{primitive.brown.dark.9}',
+      value: '#986544',
+    },
+    'option-brown-subtle': {
+      alias: '{primitive.brown.dark.3}',
+      value: '#33251d',
+    },
+    'option-brown-text': {
+      alias: '{primitive.brown.dark.11}',
+      value: '#e9b898',
     },
     'avatar-1': {
       alias: '{semantic.color.option-blue-subtle}',

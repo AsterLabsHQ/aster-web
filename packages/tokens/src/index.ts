@@ -106,6 +106,12 @@ export const colors = [
   'option-yellow',
   'option-yellow-subtle',
   'option-yellow-text',
+  'option-pink',
+  'option-pink-subtle',
+  'option-pink-text',
+  'option-brown',
+  'option-brown-subtle',
+  'option-brown-text',
   'avatar-1',
   'avatar-1-foreground',
   'avatar-2',
@@ -136,6 +142,8 @@ export const optionHues = [
   'teal',
   'red',
   'yellow',
+  'pink',
+  'brown',
 ] as const
 export type OptionHue = (typeof optionHues)[number]
 export const avatarTints = [1, 2, 3, 4, 5, 6] as const

@@ -133,6 +133,12 @@
   --color-option-yellow: var(--option-yellow);
   --color-option-yellow-subtle: var(--option-yellow-subtle);
   --color-option-yellow-text: var(--option-yellow-text);
+  --color-option-pink: var(--option-pink);
+  --color-option-pink-subtle: var(--option-pink-subtle);
+  --color-option-pink-text: var(--option-pink-text);
+  --color-option-brown: var(--option-brown);
+  --color-option-brown-subtle: var(--option-brown-subtle);
+  --color-option-brown-text: var(--option-brown-text);
   --color-avatar-1: var(--avatar-1);
   --color-avatar-1-foreground: var(--avatar-1-foreground);
   --color-avatar-2: var(--avatar-2);
@@ -387,6 +393,12 @@
   --option-yellow: #8a6500;
   --option-yellow-subtle: #fbf3d0;
   --option-yellow-text: #715300;
+  --option-pink: #be4089;
+  --option-pink-subtle: #fbe6f2;
+  --option-pink-text: #9a2668;
+  --option-brown: #986544;
+  --option-brown-subtle: #f6ece2;
+  --option-brown-text: #774426;
   --avatar-1: #e5efff;
   --avatar-1-foreground: #1f4fae;
   --avatar-2: #e4f5e9;
@@ -509,6 +521,12 @@
   --option-yellow: #8a6500;
   --option-yellow-subtle: #33290f;
   --option-yellow-text: #e9c964;
+  --option-pink: #be4089;
+  --option-pink-subtle: #3e1c32;
+  --option-pink-text: #fba7d3;
+  --option-brown: #986544;
+  --option-brown-subtle: #33251d;
+  --option-brown-text: #e9b898;
   --avatar-1: #1a2b4d;
   --avatar-1-foreground: #9dbcff;
   --avatar-2: #15301f;

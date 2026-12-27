@@ -977,7 +977,9 @@
     ],
     "ARCH-LOADER import(\"./en-account\")": "^import(\"./en-extra\")",
     "ARCH-LOADER import(\"./zh-CN-account\")": "^import(\"./zh-CN-extra\")",
-    "ARCH-LOADER import(\"./en-organization\"); import(\"./zh-CN-organization\")": "^import(\"./en-org\")"
+    "ARCH-LOADER import(\"./en-organization\"); import(\"./zh-CN-organization\")": "^import(\"./en-org\")",
+    "ARCH-LOADER import(\"./en-field-settings\"); import(\"./zh-CN-field-settings\")": "^import(\"./en-fields\")",
+    "ARCH-LOADER import(\"./en-item-workflow\"); import(\"./zh-CN-item-workflow\")": "^import(\"./en-node\")"
   },
   "packages/i18n/src/zh-CN-items.ts": {
     "ARCH-HEAVY import a from \"./texts/search/zh-CN.json\"": "^import a from \"./texts/search/en.json\""
@@ -1087,5 +1089,18 @@
   },
   "domains/spaces/src/channels/page.tsx": {
     "ARCH-DEEP import \"@aster/i18n/space-settings\"": "^import \"@aster/i18n/spaces\""
+  },
+  "domains/project-settings/src/types/section.tsx": {
+    "ARCH-LOADER import(\"./dialog\")": "^import(\"./other\")"
+  },
+  "domains/project-settings/src/color-picker.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/field-settings\"": "^import \"@aster/i18n/project-settings\""
+  },
+  "domains/work-items/src/create/line-picker.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/item-workflow\"": "^import \"@aster/i18n/work-items\""
+  },
+  "packages/transport/src/places.ts": {
+    "ARCH-LOADER import(\"./workspace\")": "^import(\"./fields\")",
+    "ARCH-HEAVY import type {A} from \"./workspace\"": "^import \"./workspace\""
   }
 }

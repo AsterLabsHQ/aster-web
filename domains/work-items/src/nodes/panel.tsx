@@ -3,28 +3,27 @@ import { useMessages } from '@aster/i18n/work-items'
 import { NodeFlow } from '@aster/node-flow'
 import {
   EmptyState,
-  Field,
-  FieldList,
   FlowSkeleton,
   isWeekend,
   Menu,
   MenuItem,
   NodeCard,
-  NodeOwners,
+  useOpening,
   type MenuProps,
+  type ReturnFocus,
 } from '@aster/ui'
 import { useRef, useState } from 'react'
-import { toPerson, usePersonOf } from '../people'
+import { usePersonOf } from '../people'
 import type { RecordDetail, RecordPlace, RecordType } from '../record/api'
 import { peopleOf } from '../record/members'
 import { useRefusalToast } from '../use-saves'
 import { useViewLabels } from '../view-labels'
-import type { Flow, NodesApi } from './api'
+import type { NodesApi } from './api'
+import { Owners } from './owners'
 import { NodeActionDialog } from './dialog'
 import {
   endsWithNext,
   hasConfirmed,
-  needsAll,
   nextStep,
   returnTo,
   stepsOf,
@@ -43,67 +42,6 @@ export type RecordNodesProps = {
   readonly readOnly: boolean
   // The member who is signed in.
   readonly me: string
-}
-
-function Owners({
-  flow,
-  step: { definition, state },
-  detail,
-  me,
-}: {
-  flow: Flow
-  step: FlowStep
-} & Pick<RecordNodesProps, 'detail' | 'me'>) {
-  const t = useMessages()
-  const momentOf = useMomentTexts(currentDay())
-  const personOf = usePersonOf(peopleOf(detail.members, me))
-  const votes = flow.attempts.find(
-    ({ nodeId, attempt }) =>
-      nodeId === state.nodeId && attempt === state.attempt,
-  )?.votes
-  function confirmed(id: string) {
-    if (!state.confirmedMemberIds.includes(id)) return undefined
-    const vote = votes?.findLast(
-      ({ memberId, revokedAt }) => memberId === id && revokedAt === undefined,
-    )
-    return vote
-      ? t('nodeConfirmedOn', {
-          time: momentOf(new Date(vote.confirmedAt)).text,
-        })
-      : t('nodeConfirmed')
-  }
-  const ids = state.assigneeIds ?? []
-  const all = needsAll(definition)
-  function ownerOf(id: string) {
-    const person = personOf(id)
-    return {
-      id,
-      person: person
-        ? toPerson(person)
-        : { memberId: id, name: t('panelUnknownValue') },
-      confirmed: confirmed(id),
-    }
-  }
-  return (
-    <FieldList>
-      <Field label={t('nodeOwners')} emptyText={t('formEmpty')}>
-        <NodeOwners
-          owners={ids.map(ownerOf)}
-          progress={
-            all && ids.length > 1
-              ? t('nodeProgress', {
-                  done: ids.filter((id) =>
-                    state.confirmedMemberIds.includes(id),
-                  ).length,
-                  count: ids.length,
-                })
-              : undefined
-          }
-          emptyText={t('boardUnassigned')}
-        />
-      </Field>
-    </FieldList>
-  )
 }
 
 function mayDo(
@@ -141,13 +79,12 @@ export function RecordNodes({
   const menu = useRef<NonNullable<MenuProps['triggerRef']>['current']>(null)
   // A choice holds until this person moved the node.
   const [chosen, setChosen] = useState<{ id: string; turn: number }>()
-  const [asked, setAsked] = useState<{
+  const { start, now } = useOpening<{
     readonly kind: NodeActionKind
     readonly id: string
     readonly attempt: number
-    readonly number: number
-    readonly open: boolean
   }>()
+  const asked = now?.value
   if (answer.state === 'loading')
     return <FlowSkeleton label={t('placesLoading')} />
   if (answer.state === 'failed')
@@ -170,7 +107,8 @@ export function RecordNodes({
   const { definition, state } = step
   const id = state.nodeId
   const nameOf = (nodeId: string) =>
-    flow.definitions.find((one) => one.id === nodeId)?.name ?? nodeId
+    flow.definitions.find((one) => one.id === nodeId)?.name ??
+    t('panelUnknownValue')
   const phase = phaseOf(id)
   const busy = phase === 'sending' || phase === 'working'
   // What this person can do with a node now.
@@ -187,20 +125,13 @@ export function RecordNodes({
   function choose(next: string) {
     setChosen({ id: next, turn: turnOf(next) })
   }
-  function ask(kind: NodeActionKind) {
+  function ask(kind: NodeActionKind, returnFocus: ReturnFocus = menu) {
     if (!step) return
     // It stays while the item moves, so the person sees what becomes of it.
     choose(id)
-    if (needsOf(kind, flow, step, me, detail, type).nothing)
+    if (!needsOf(kind, flow, step, me, detail, type).dialog)
       void report(act(state, { action: 'confirm' }))
-    else
-      setAsked({
-        kind,
-        id,
-        attempt: state.attempt,
-        number: (asked?.number ?? 0) + 1,
-        open: true,
-      })
+    else start({ kind, id, attempt: state.attempt }, returnFocus)
   }
   const back = returnTo(flow, state)
   const closedAt = flow.attempts.find(
@@ -263,8 +194,8 @@ export function RecordNodes({
                     ? t('flowComplete')
                     : t('nodeConfirm'),
                   pending: busy ? t('nodeSending') : undefined,
-                  onSelect: () => {
-                    ask('confirm')
+                  onSelect: ({ currentTarget }) => {
+                    ask('confirm', { current: currentTarget })
                   },
                 }
               : undefined
@@ -310,9 +241,9 @@ export function RecordNodes({
           )}
         </NodeCard>
       </NodeFlow>
-      {asked && asking && (
+      {now && asked && asking && (
         <NodeActionDialog
-          key={asked.number}
+          key={now.number}
           kind={asked.kind}
           step={asking}
           needs={needsOf(asked.kind, flow, asking, me, detail, type)}
@@ -320,20 +251,15 @@ export function RecordNodes({
           type={type}
           me={me}
           page={{ locale, today, calendar: { isNonWorking: isWeekend } }}
-          open={asked.open}
+          open={now.open}
           ended={
             asking.state.attempt !== asked.attempt ||
             !mayDo(rightsOf(asking), asked.kind)
           }
-          // The item of the menu is gone. The button keeps its own focus.
-          returnFocus={asked.kind === 'confirm' ? undefined : menu}
+          returnFocus={now.returnFocus}
           onSubmit={(action) => act(asking.state, action)}
-          onClose={() => {
-            setAsked((now) => now && { ...now, open: false })
-          }}
-          onClosed={() => {
-            setAsked((now) => (now?.open === true ? now : undefined))
-          }}
+          onClose={now.onClose}
+          onClosed={now.onClosed}
         />
       )}
     </>

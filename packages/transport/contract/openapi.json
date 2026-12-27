@@ -3963,6 +3963,30 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/business-lines": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "getProjectBusinessLines",
+        "tags": ["Projects"],
+        "summary": "Read the project's space business line directory",
+        "description": "Accessible project members and authorized applications can resolve current and historical business line IDs and the routing keys in this directory revision. An application needs the work_items:read scope and a project grant.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:read"] }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/BusinessLineDirectoryResult"
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/permission-groups": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "get": {
@@ -20042,6 +20066,45 @@
           "message": { "type": "string" }
         }
       },
+      "BusinessLineDirectory": {
+        "type": "object",
+        "required": ["revision", "items"],
+        "properties": {
+          "revision": {
+            "$ref": "#/components/schemas/BusinessLineDirectoryRevision"
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BusinessLine" },
+            "description": "Parent-first tree order. Siblings sort by position, then ID.",
+            "maxItems": 2000
+          }
+        }
+      },
+      "BusinessLineDirectoryRevision": {
+        "type": "integer",
+        "format": "int64",
+        "minimum": 0
+      },
+      "BusinessLine": {
+        "type": "object",
+        "required": ["id", "name", "position", "active", "effectiveActive"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "parentId": { "$ref": "#/components/schemas/Id" },
+          "routingKey": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Portable routing key for this exact line. The value is independent of its parents and its local line ID."
+          },
+          "position": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+          "active": { "type": "boolean" },
+          "effectiveActive": {
+            "type": "boolean",
+            "description": "True when this entry and every ancestor are active."
+          }
+        }
+      },
       "TenantPermissionGroupSummary": {
         "type": "object",
         "required": ["id", "name", "revision", "active"],
@@ -22512,30 +22575,6 @@
           }
         },
         "description": "Present on creation forms for a type with a business line policy. The options and default use a single revision of the project's space directory."
-      },
-      "BusinessLineDirectoryRevision": {
-        "type": "integer",
-        "format": "int64",
-        "minimum": 0
-      },
-      "BusinessLine": {
-        "type": "object",
-        "required": ["id", "name", "position", "active", "effectiveActive"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "parentId": { "$ref": "#/components/schemas/Id" },
-          "routingKey": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Portable routing key for this exact line. The value is independent of its parents and its local line ID."
-          },
-          "position": { "type": "integer", "minimum": 0, "maximum": 1000000 },
-          "active": { "type": "boolean" },
-          "effectiveActive": {
-            "type": "boolean",
-            "description": "True when this entry and every ancestor are active."
-          }
-        }
       },
       "RecordDetailLayout": {
         "type": "object",
@@ -25200,6 +25239,17 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/AutomationRule" }
+          }
+        }
+      },
+      "BusinessLineDirectoryResult": {
+        "description": "The current space directory, including retired lines for resolving historical assignments.",
+        "headers": {
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/BusinessLineDirectory" }
           }
         }
       },

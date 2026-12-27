@@ -520,6 +520,8 @@
   "tagInProgress": "In progress",
   "tagDone": "Released",
   "tagBlocked": "Blocked",
+  "tagFeedback": "Feedback",
+  "tagPending": "On hold",
   "tagReview": "In review",
   "tagPlanned": "Planned",
   "tagUrgent": "Urgent",

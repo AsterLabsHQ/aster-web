@@ -53,6 +53,7 @@ export const record = z.object({
   roleAssignments,
   hasNodeFlow: z.exactOptional(z.boolean()),
   hasNewWorkflowVersion: z.boolean(),
+  workflowId: z.exactOptional(id),
   workflow: z.exactOptional(workflow),
   flowTransitions: z.exactOptional(
     z.array(
@@ -76,6 +77,7 @@ export const record = z.object({
     | 'roleAssignments'
     | 'hasNodeFlow'
     | 'hasNewWorkflowVersion'
+    | 'workflowId'
   > &
     Roles & {
       workflow?: Workflow

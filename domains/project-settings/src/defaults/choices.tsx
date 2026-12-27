@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { SearchSelect, Select } from '@aster/ui'
+import { SearchSelect, Select, optionHue, type Choice } from '@aster/ui'
 import type { Field } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
 import { answersOf } from '../forms/asked'
@@ -55,8 +55,11 @@ function pickerChoices(
   input: DefaultInput | undefined,
   unavailable: string,
 ) {
-  const items = availableOptions(field).map(({ id, label }) =>
-    choiceOf(id, label),
+  const items: Choice[] = availableOptions(field).map(
+    ({ id, label, color }) => ({
+      ...choiceOf(id, label),
+      hue: optionHue(color),
+    }),
   )
   const selected = Array.from(new Set(optionIds(input)), (id) => {
     const item = items.find((option) => option.id === id)

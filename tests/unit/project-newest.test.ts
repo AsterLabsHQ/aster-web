@@ -136,11 +136,21 @@ it('keeps the form that a step got while the workflow was open', () => {
 })
 
 it('keeps the latest settings of each option by id through a rename and reorder', () => {
-  const parent = { id: 'team', label: 'Team', color: 'teal' }
-  const child = { id: 'web', label: 'Web', color: 'purple', parentId: 'team' }
+  const parent = { id: 'team', label: 'Team', color: 'teal' as const }
+  const child = {
+    id: 'web',
+    label: 'Web',
+    color: 'purple' as const,
+    parentId: 'team',
+  }
   const field = { ...reason, kind: 'select', options: [parent, child] } as const
   const values = fieldValues(definition, field, newId)
-  const updated = { ...child, disabled: true, color: 'pink', extra: 'kept' }
+  const updated = {
+    ...child,
+    disabled: true,
+    color: 'pink' as const,
+    extra: 'kept',
+  }
   const now = { ...field, options: [parent, updated] }
   const added = { id: 'mobile', label: 'Mobile' }
   const next = fieldOf(

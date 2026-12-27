@@ -388,7 +388,7 @@ test('the item names its own status even when its workflow has been replaced', (
   })
   expect(
     rowStatus({ ...basicRow, statusColor: 'brown', statusCategory: 'done' }),
-  ).toMatchObject({ hue: 'green', done: true })
+  ).toMatchObject({ hue: 'brown', done: true })
   const field = describeType(type, names, false).fields.find(
     ({ id }) => id === 'field/area',
   )

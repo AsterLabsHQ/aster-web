@@ -21,6 +21,7 @@
   "createProject",
   "listProjectTemplates",
   "getProjectWorkspace",
+  "getProjectBusinessLines",
   "getProjectRecordSchema",
   "getRecord",
   "getRecordDetailForm",

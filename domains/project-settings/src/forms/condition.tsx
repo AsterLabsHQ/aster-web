@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { Select } from '@aster/ui'
+import { Select, optionHue } from '@aster/ui'
 import type { Condition, Field } from '../api'
 import type { answersOf as answers } from './asked'
 import { conditionOn } from './needs'
@@ -11,6 +11,7 @@ export type ConditionEditorProps = {
   // Where the field or answer decides about something else.
   readonly fieldLabel?: string
   readonly answerLabel?: string
+  readonly focusRequest?: object | undefined
   readonly answersOf: (field: Field) => ReturnType<typeof answers>
   readonly disabled: boolean
   readonly onChange: (condition: Condition) => void
@@ -23,6 +24,7 @@ export function ConditionEditor({
   fields,
   fieldLabel,
   answerLabel,
+  focusRequest,
   answersOf,
   disabled,
   onChange,
@@ -33,6 +35,7 @@ export function ConditionEditor({
     equals,
     value: String(equals),
     label,
+    hue: optionHue(field?.options?.find(({ id }) => id === equals)?.color),
   }))
   const chosen = choices.find(({ equals }) => equals === condition?.equals)
   return (
@@ -40,6 +43,7 @@ export function ConditionEditor({
       <div className="w-full min-w-0">
         <Select
           label={fieldLabel ?? t('conditionField', { name })}
+          focusRequest={focusRequest}
           labelHidden
           size="md"
           placeholder={t('conditionFieldNone')}
@@ -59,7 +63,11 @@ export function ConditionEditor({
           size="md"
           placeholder={t('conditionAnswerNone')}
           disabled={disabled || !field}
-          options={choices.map(({ value, label }) => ({ value, label }))}
+          options={choices.map(({ value, label, hue }) => ({
+            value,
+            label,
+            hue,
+          }))}
           value={chosen?.value ?? ''}
           onValueChange={(value) => {
             const next = choices.find((one) => one.value === value)

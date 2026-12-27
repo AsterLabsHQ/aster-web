@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { FormGroup, SearchSelect, Switch } from '@aster/ui'
+import { FormGroup, SearchSelect, Switch, optionHue } from '@aster/ui'
 import { choiceOf, useSelectLabels } from '../choices'
 import { withFree, type WorkflowValues } from './form'
 import { statusNameAt } from './kinds'
@@ -20,9 +20,10 @@ export function MovesEditor({
   const t = useMessages()
   const labels = useSelectLabels()
   const { statuses, moves, free } = values
-  const choices = statuses.map((status, index) =>
-    choiceOf(status.id, statusNameAt(t, status, index + 1)),
-  )
+  const choices = statuses.map((status, index) => ({
+    ...choiceOf(status.id, statusNameAt(t, status, index + 1)),
+    hue: optionHue(status.color),
+  }))
   return (
     <FormGroup label={t('moves')} error={error}>
       <Switch

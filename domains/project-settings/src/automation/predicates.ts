@@ -1,4 +1,4 @@
-import type { Field, FieldKindName } from '../api'
+import type { Field, FieldKindName, Option } from '../api'
 import { same } from '../changes'
 import { availableOptions, stringsOf } from '../defaults/values'
 import { onlyKeys } from './entry'
@@ -45,7 +45,11 @@ type Target = { readonly subject: Subject; readonly field: Field }
 function property(
   key: NonNullable<Condition['property']>,
   kind: FieldKindName,
-  choices: readonly { readonly id: string; readonly name: string }[] = [],
+  choices: readonly {
+    readonly id: string
+    readonly name: string
+    readonly color?: Option['color']
+  }[] = [],
 ): Target {
   return {
     subject: { property: key },
@@ -54,7 +58,11 @@ function property(
       key,
       name: '',
       kind,
-      options: choices.map(({ id, name }) => ({ id, label: name })),
+      options: choices.map(({ id, name, color }) => ({
+        id,
+        label: name,
+        ...(key === 'status' && color && { color }),
+      })),
     },
   }
 }

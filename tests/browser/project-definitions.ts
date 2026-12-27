@@ -38,6 +38,7 @@ export const start: Configuration = {
       fieldBindings: [],
       roleIds: ['owner'],
       workflowIds: ['default'],
+      defaultWorkflowId: 'default',
     },
     {
       id: 'task',
@@ -57,7 +58,16 @@ export const start: Configuration = {
       kind: 'number',
       numberFormat: { unit: 'points', decimals: 1 },
     },
-    { id: 'sum', key: 'sum', name: 'Total', kind: 'formula', formula: {} },
+    {
+      id: 'sum',
+      key: 'sum',
+      name: 'Total',
+      kind: 'formula',
+      formula: {
+        resultKind: 'number',
+        expression: { op: 'literal', kind: 'number', value: '12.50' },
+      },
+    },
   ],
   roles: [{ id: 'owner', key: 'owner', name: 'Owner' }],
   relations: [],
@@ -118,6 +128,7 @@ export async function serveDefinition(page: Page) {
     upgraded: false,
     modules: [stories] as Bag[],
     permissionGroups: [] as Bag[],
+    businessLines: [] as Bag[],
   }
   const draft = () => ({
     projectId: 'apollo',
@@ -147,6 +158,9 @@ export async function serveDefinition(page: Page) {
   )
   await page.route(root + 'permission-groups', (route) =>
     route.fulfill({ json: { items: state.permissionGroups } }),
+  )
+  await page.route(root + 'business-lines', (route) =>
+    route.fulfill({ json: { revision: 1, items: state.businessLines } }),
   )
   await page.route(root + 'configuration', async (route) => {
     const request = route.request()

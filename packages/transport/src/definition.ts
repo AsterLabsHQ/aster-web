@@ -1,5 +1,17 @@
 import * as z from 'zod/mini'
-import { fieldKind, option, optionColor, type FieldOption } from './fields'
+import { businessLineReader } from './business-lines'
+import {
+  acceptsFormat,
+  childrenOf,
+  fieldKind,
+  numberFormat,
+  option,
+  resultKind,
+  statusColor,
+  type FieldOption,
+  type FormField,
+} from './fields'
+import { completionTips, selectionRules } from './workflow-settings'
 import { terminationReasons } from './termination-reasons'
 import { actionPolicy, groupIds, visibilityRules } from './permission-rules'
 import { createTransport, type Cancellation, type Token } from './index'
@@ -18,19 +30,33 @@ const name = z.string().check(z.minLength(1), z.maxLength(120))
 // The configuration goes back as a whole. These schemas name what the app reads or changes.
 // The rest of each object stays in it and goes back as it came.
 const field: z.ZodMiniType<
-  Pick<Schemas['ProjectField'], 'id' | 'key' | 'name' | 'kind' | 'helpText'> & {
-    options?: FieldOption[]
-  }
-> = z.looseObject({
-  id,
-  key: id,
-  name,
-  kind: fieldKind,
-  helpText: z.exactOptional(z.string().check(z.maxLength(500))),
-  options: z.exactOptional(
-    z.array(z.looseObject(option)).check(z.maxLength(100)),
-  ),
-})
+  Pick<Schemas['ProjectField'], 'id' | 'key' | 'name' | 'kind' | 'helpText'> &
+    Pick<FormField, 'children' | 'formula' | 'numberFormat'> & {
+      options?: FieldOption[]
+    }
+> = z
+  .looseObject({
+    id,
+    key: id,
+    name,
+    kind: fieldKind,
+    numberFormat,
+    children: childrenOf(true),
+    formula: z.exactOptional(z.looseObject({ resultKind })),
+    helpText: z.exactOptional(z.string().check(z.maxLength(500))),
+    options: z.exactOptional(
+      z.array(z.looseObject(option)).check(z.maxLength(100)),
+    ),
+  })
+  .check(
+    z.refine(
+      (field) =>
+        acceptsFormat(field) &&
+        (field.kind !== 'formula' ||
+          field.numberFormat === undefined ||
+          field.formula !== undefined),
+    ),
+  )
 const itemType: z.ZodMiniType<
   Pick<
     Schemas['ProjectWorkItemType'],
@@ -46,6 +72,8 @@ const itemType: z.ZodMiniType<
         | 'visibilityRules'
         | 'createFormId'
         | 'detailFormId'
+        | 'workflowSelectionRules'
+        | 'defaultWorkflowId'
       >
     > & {
       actionPolicy?: z.output<typeof actionPolicy>
@@ -99,6 +127,7 @@ const itemType: z.ZodMiniType<
   roleIds: z.array(id).check(z.maxLength(80)),
   workflowIds: z.array(id).check(z.maxLength(80)),
   defaultWorkflowId: z.exactOptional(id),
+  workflowSelectionRules: selectionRules(true),
 })
 type Layout = Schemas['ProjectDetailLayout']
 const layout: z.ZodMiniType<{
@@ -170,15 +199,21 @@ const role: z.ZodMiniType<
 type WorkflowSchema = Schemas['ProjectWorkflow']
 type StatusSchema = WorkflowSchema['statuses'][number]
 const status: z.ZodMiniType<
-  Pick<StatusSchema, 'id' | 'name' | 'category'> &
-    Partial<Pick<StatusSchema, 'archiveOnEnter'>> & { color?: string }
-> = z.looseObject({
-  id,
-  name,
-  category: z.enum(['todo', 'in_progress', 'done']),
-  color: optionColor,
-  archiveOnEnter: z.exactOptional(z.boolean()),
-})
+  Pick<StatusSchema, 'id' | 'name' | 'category' | 'color'> &
+    Partial<Pick<StatusSchema, 'archiveOnEnter'>>
+> = z
+  .looseObject({
+    id,
+    name,
+    category: z.enum(['todo', 'in_progress', 'done']),
+    color: statusColor,
+    archiveOnEnter: z.exactOptional(z.boolean()),
+  })
+  .check(
+    z.refine(
+      (status) => status.archiveOnEnter !== true || status.category === 'done',
+    ),
+  )
 type RuleSchema = Schemas['ProjectNodeConclusionRule']
 type ConclusionRule = Pick<
   RuleSchema,
@@ -247,6 +282,7 @@ const nodeFlow: z.ZodMiniType<
       id: string
       name: string
       completion?: 'any' | 'all' | 'automatic'
+      completionTips?: string
       assigneeMode?: '' | 'role_linked' | 'direct' | 'role_scope'
       roleIds?: string[]
       milestone?: boolean
@@ -271,6 +307,7 @@ const nodeFlow: z.ZodMiniType<
       z.looseObject({
         id,
         name,
+        completionTips,
         completion: z.exactOptional(z.enum(['any', 'all', 'automatic'])),
         restricted: z.exactOptional(z.boolean()),
         assigneeMode: z.exactOptional(
@@ -552,6 +589,7 @@ export function connectDefinition(token: Token) {
   }
   return {
     listReleases,
+    readBusinessLines: businessLineReader(token),
     compareReleases: async (
       projectId: string,
       body: z.input<typeof comparing>,

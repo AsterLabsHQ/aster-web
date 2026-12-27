@@ -1,5 +1,13 @@
 import * as z from 'zod/mini'
-import { conflicts, distinct, lifecycleNote, recordRevision } from './fields'
+import {
+  conflicts,
+  distinct,
+  schemaField,
+  lifecycleNote,
+  recordRevision,
+  workflowStatus,
+} from './fields'
+import { selectionRules } from './workflow-settings'
 import {
   createTransport,
   type Cancellation,
@@ -28,7 +36,7 @@ import {
 } from './record-snapshot'
 import { terminationReasons } from './termination-reasons'
 
-// Moves and termination reasons use the published, readable schema.
+// Moves, status colors and termination reasons use the published, readable schema.
 const schemaType = z.strictObject({
   id,
   key: id,
@@ -38,11 +46,18 @@ const schemaType = z.strictObject({
   workTimeTracking: z.exactOptional(displayKind),
   overallSchedule: z.exactOptional(z.object({})),
   visibility: z.enum(['project', 'participants']),
-  fields: z.array(z.object({})).check(z.maxLength(80)),
+  fields: z.array(schemaField).check(z.maxLength(80)),
   publicFilterFieldIds: z.exactOptional(z.array(id).check(z.refine(distinct))),
-  workflows: z.array(z.object({})),
+  workflows: z.array(
+    z.strictObject({
+      id: z.exactOptional(id),
+      name: z.exactOptional(z.string()),
+      initialStatusId: id,
+      statuses: z.array(workflowStatus),
+    }),
+  ),
   defaultWorkflowId: z.exactOptional(id),
-  workflowSelectionRules: z.exactOptional(z.array(z.object({}))),
+  workflowSelectionRules: selectionRules(false),
   terminationReasons,
   sprint: z.exactOptional(z.object({})),
 })
@@ -169,12 +184,15 @@ export function connectLifecycle(token: Token) {
       const { configRevision, types } = recordSchema.parse(value)
       return {
         configRevision,
-        types: types.map(({ id, name, disabled, terminationReasons }) => ({
-          id,
-          name,
-          ...(disabled !== undefined && { disabled }),
-          ...(terminationReasons !== undefined && { terminationReasons }),
-        })),
+        types: types.map(
+          ({ id, name, workflows, disabled, terminationReasons }) => ({
+            id,
+            name,
+            workflows,
+            ...(disabled !== undefined && { disabled }),
+            ...(terminationReasons !== undefined && { terminationReasons }),
+          }),
+        ),
       }
     },
     followWorkItem: async (place: RecordParams): Promise<undefined> => {

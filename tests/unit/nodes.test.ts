@@ -158,43 +158,65 @@ const options = [
   { id: 'fail', name: 'Rejected', outcome: 'failed' },
 ] as const
 
-it('asks only for what the server takes', () => {
-  const detail = {
-    record,
-    members,
-    fields: recordForm.fields,
-  } as unknown as RecordDetail
-  function ask(
-    kind: NodeActionKind,
-    definition: Partial<NodeDefinition>,
-    state: Partial<NodeState> = {},
-  ) {
-    const step = {
-      definition: { id: 'b', name: 'B', ...definition },
-      state: node('b', { submitFieldIds: ['effort', 'contract'], ...state }),
-    }
-    const flow = flowOf([{ id: 'a', name: 'A' }, step.definition], [step.state])
-    const type = { id: 'story', name: 'Story', isTask: false, fields: [] }
-    const needs = needsOf(kind, flow, step, 'maya', detail, type)
-    return {
-      questions: needs.questions.map(({ id }) => id),
-      fields: needs.form.fields.map(({ name }) => name),
-      lacking: needs.form.lacking,
-      nothing: needs.nothing,
-    }
+const detail = {
+  record,
+  members,
+  fields: recordForm.fields,
+} as unknown as RecordDetail
+function ask(
+  kind: NodeActionKind,
+  definition: Partial<NodeDefinition>,
+  state: Partial<NodeState> = {},
+) {
+  const step = {
+    definition: { id: 'b', name: 'B', ...definition },
+    state: node('b', { submitFieldIds: ['effort', 'contract'], ...state }),
   }
+  const flow = flowOf([{ id: 'a', name: 'A' }, step.definition], [step.state])
+  const type = { id: 'story', name: 'Story', isTask: false, fields: [] }
+  const needs = needsOf(kind, flow, step, 'maya', detail, type)
+  return {
+    questions: needs.questions.map(({ id }) => id),
+    fields: needs.form.fields.map(({ name }) => name),
+    lacking: needs.form.lacking,
+    dialog: needs.dialog,
+  }
+}
+
+it('shows a tip only on an action that can complete the node', () => {
+  const tip = 'Check the file.\nAsk the owner.'
+  const withTip = { completionTips: tip }
+  const confirm = { kind: 'confirm', tip }
+  const form = { kind: 'form', tip }
+  expect(ask('confirm', withTip).dialog).toEqual(confirm)
+  expect(ask('confirm', { completionTips: '  ' }).dialog).toBeUndefined()
+  const automatic = { ...withTip, completion: 'automatic' } as const
+  expect(ask('confirm', automatic).dialog).toBeUndefined()
+  expect(ask('confirm', { ...withTip, formId: 'form' }).dialog).toEqual(form)
+  const review = { ...withTip, conclusion: { options } }
+  expect(ask('confirm', review).dialog).toEqual(form)
+  expect(ask('override_confirm', withTip).dialog).toEqual(form)
+  expect(ask('return', withTip).dialog?.tip).toBeUndefined()
+  const all = { ...withTip, completion: 'all' } as const
+  const both = { assigneeIds: ['maya', 'liam'] }
+  expect(ask('confirm', all, both).dialog).toBeUndefined()
+  const last = { ...both, confirmedMemberIds: ['liam'] }
+  expect(ask('confirm', all, last).dialog).toEqual(confirm)
+})
+
+it('asks only for what the server takes', () => {
   expect(ask('confirm', {})).toEqual({
     questions: [],
     fields: [],
     lacking: [],
-    nothing: true,
+    dialog: undefined,
   })
   expect(ask('confirm', { formId: 'form' }).fields).toEqual(['Effort'])
   // The others still have to confirm.
   const both = { assigneeIds: ['maya', 'liam'] }
   expect(
-    ask('confirm', { formId: 'form', completion: 'all' }, both).nothing,
-  ).toBe(true)
+    ask('confirm', { formId: 'form', completion: 'all' }, both).dialog,
+  ).toBeUndefined()
   const conclusion = { options, overall: 'independent' } as const
   expect(
     ask('confirm', { completion: 'all', conclusion }, both).questions,
@@ -220,13 +242,13 @@ it('asks only for what the server takes', () => {
   ).toMatchObject({
     questions: ['target', 'reason'],
     fields: [],
-    nothing: false,
+    dialog: { kind: 'form' },
   })
 
   expect(ask('confirm', { formId: 'parts' })).toMatchObject({
     fields: [],
     lacking: ['Contract'],
-    nothing: false,
+    dialog: { kind: 'form' },
   })
 })
 
