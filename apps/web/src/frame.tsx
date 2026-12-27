@@ -108,6 +108,7 @@ export function Frame({
               <Account
                 person={person}
                 onSettings={links.personal().onFollow}
+                onOrganization={links.organization().onFollow}
                 onSignOut={onSignOut}
               />
             }

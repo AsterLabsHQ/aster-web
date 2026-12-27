@@ -8,6 +8,7 @@ import {
   type Schemas,
 } from './operations'
 
+export const departmentId = z.guid().check(z.lowercase())
 // The server counts Unicode characters, including an astral character as one.
 export const groupName = z
   .string()

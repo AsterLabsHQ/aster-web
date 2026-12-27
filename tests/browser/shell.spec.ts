@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Request } from '@playwright/test'
+import { organizationFlows } from './organization-flows'
 import { accountFlows } from './account-flows'
 import { accessFlows } from './access-flows'
 import { auditFlows } from './audit-flows'
@@ -15,6 +16,7 @@ import { liveFlows } from './live-flows'
 import { nodeFlows } from './node-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
+import { handoverFlows } from './handover-flows'
 import { myTimeFlows } from './my-time-flows'
 import { myWorkFlows } from './my-work-flows'
 import { sprintFlows } from './sprint-flows'
@@ -24,6 +26,9 @@ import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
 import { projectBasicsFlows } from './project-basics-flows'
 import { projectSettingsFlows } from './project-settings-flows'
+import { channelFlows } from './channel-flows'
+import { automationScheduleFlows } from './automation-schedule-flows'
+import { automationFlows } from './automation-flows'
 import { recordFlows } from './record-flows'
 import { commentFlows } from './comment-flows'
 import { fileFlows } from './file-flows'
@@ -247,11 +252,15 @@ test('spaces and projects lead to each other', async ({ page }) => {
   await expect(page).toHaveTitle('Design')
   expect(new URL(page.url()).pathname).toBe('/s/design')
   await expect(main.getByRole('link')).toHaveText(['Apollo', 'Voyager'])
-  // The schedule, members, groups, settings and two projects.
-  await expect(sidebar.getByRole('link')).toHaveCount(6)
+  // The schedule, members, groups, channels, settings and two projects.
+  await expect(sidebar.getByRole('link')).toHaveCount(7)
   await expect(sidebar.getByRole('link', { name: 'Groups' })).toHaveAttribute(
     'href',
     '/s/design/groups',
+  )
+  await expect(sidebar.getByRole('link', { name: 'Channels' })).toHaveAttribute(
+    'href',
+    '/s/design/channels',
   )
 
   await sidebar.getByRole('link', { name: 'Apollo' }).click()
@@ -322,13 +331,18 @@ for (const [name, role, run] of [
   ...boardFlows,
   ...placeFlows,
   ...memberFlows,
+  ...handoverFlows,
   ...accessFlows,
   ...settingsFlows,
   ...groupFlows,
   ...projectSettingsFlows,
+  ...automationFlows,
+  ...channelFlows,
+  ...automationScheduleFlows,
   ...projectBasicsFlows,
   ...auditFlows,
   ...directoryFlows,
+  ...organizationFlows,
   ...linkFlows,
   ...liveFlows,
   ...developmentFlows,
@@ -415,11 +429,15 @@ test('a sidebar without projects can ask again', async ({ page }) => {
   await expect(sidebar).toContainText('Couldn’t load projects')
   broken = false
   await sidebar.getByRole('button', { name: 'Try again' }).click()
-  // The schedule, members, groups, settings and two projects.
-  await expect(sidebar.getByRole('link')).toHaveCount(6)
+  // The schedule, members, groups, channels, settings and two projects.
+  await expect(sidebar.getByRole('link')).toHaveCount(7)
   await expect(sidebar.getByRole('link', { name: 'Groups' })).toHaveAttribute(
     'href',
     '/s/design/groups',
+  )
+  await expect(sidebar.getByRole('link', { name: 'Channels' })).toHaveAttribute(
+    'href',
+    '/s/design/channels',
   )
   await expect(sidebar.getByRole('button', { name: /Design/ })).toBeVisible()
 })

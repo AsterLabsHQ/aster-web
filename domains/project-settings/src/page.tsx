@@ -4,6 +4,7 @@ import { ItemPanel, PageBody, PageSections, type NavTarget } from '@aster/ui'
 import type { ReactNode } from 'react'
 import type { ProjectSettings, ProjectSettingsApi } from './api'
 import { DraftBar } from './publish/draft-bar'
+import type { SectionProps } from './section-props'
 import { sectionAt, sectionGroups } from './sections'
 import { useProjectSettings } from './use-settings'
 
@@ -16,12 +17,14 @@ export type SettingsFrame = (page: {
 
 export function ProjectSettingsPage({
   api,
+  automation,
   project: { id, name },
   section,
   linkTo,
   frame,
 }: {
   readonly api: ProjectSettingsApi
+  readonly automation: SectionProps['automation']
   readonly project: { readonly id: string; readonly name: string }
   // The section that the address names.
   readonly section: string | undefined
@@ -52,6 +55,7 @@ export function ProjectSettingsPage({
           <ItemPanel>
             <Content
               api={api}
+              automation={automation}
               projectId={id}
               settings={settings}
               save={actions.save}

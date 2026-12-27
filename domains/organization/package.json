@@ -1,0 +1,17 @@
+{
+  "name": "@aster/organization",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/page.tsx",
+    "./applications": "./src/applications/index.ts",
+    "./teams": "./src/teams/index.ts"
+  },
+  "dependencies": {
+    "@aster/i18n": "workspace:*",
+    "@aster/platform": "workspace:*",
+    "@aster/ui": "workspace:*",
+    "react": "catalog:"
+  }
+}

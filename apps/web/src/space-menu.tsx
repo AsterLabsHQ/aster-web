@@ -1,6 +1,6 @@
 import { useMessages } from '@aster/i18n/web'
 import type { SpaceMenuItem } from '@aster/spaces'
-import { Calendar, Layers, Settings, User } from '@aster/ui/icons'
+import { Calendar, Layers, Link, Settings, User } from '@aster/ui/icons'
 import type { ReactNode } from 'react'
 import { useAddress, type AppLinks, type SpaceAddress } from './addresses'
 import { pageAt } from './pages'
@@ -29,6 +29,12 @@ const entries: readonly Entry[] = [
     address: '/s/$spaceId/groups',
     mark: <Layers size="sm" />,
     text: (t) => t('spaceGroups'),
+    admin: true,
+  },
+  {
+    address: '/s/$spaceId/channels',
+    mark: <Link size="sm" />,
+    text: (t) => t('spaceChannels'),
     admin: true,
   },
   {

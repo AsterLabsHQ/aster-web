@@ -338,6 +338,18 @@ try {
   // DateField shows today's ISO date by default in the log work time dialog.
   messages.unshift(today)
   const moment = '2020-03-05T12:00:00Z'
+  const handovers = '/open/v1/projects/test/member-handovers'
+  const handover = {
+    id: recordId.replace(/.$/, '7'),
+    action: 'update',
+    handover: true,
+    status: 'queued',
+    totalItems: 2,
+    changedItems: 0,
+    rejectedItems: 0,
+    createdAt: moment,
+    expiresAt: '2020-03-06T12:00:00Z',
+  }
   const imports = '/open/v1/projects/test/record-imports'
   const upload = {
     id: recordId.replace(/.$/, '8'),
@@ -625,6 +637,16 @@ try {
         { id: randomUUID(), name: mark('project') },
       ],
     },
+    '/open/v1/applications': { items: [] },
+    '/open/v1/application-installations': { items: [] },
+    '/open/v1/planning-teams': { items: [] },
+    '/open/v1/tenant/organization-directory': {
+      revision: 1,
+      departments: [
+        { ...department, key: 'design', active: true, memberIds: [] },
+      ],
+      reportingLines: [],
+    },
     '/open/v1/tenant/members': {
       items: [
         {
@@ -774,6 +796,30 @@ try {
       revision: 0,
       approverMemberIds: ['maya'],
     },
+    '/open/v1/projects/test/notification-channels': {
+      items: [
+        {
+          id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e90',
+          kind: 'webhook',
+          name: mark('brand'),
+        },
+      ],
+    },
+    '/open/v1/projects/test/automation-rules': { items: [] },
+    '/open/v1/projects/test/automation-executors': {
+      items: [{ id: 'runner', name: mark('brand'), automationAssign: true }],
+    },
+    '/open/v1/projects/test/automation-templates': {
+      configRevision: 2,
+      items: [
+        {
+          id: 'preset',
+          name: mark('brand'),
+          trigger: { eventType: 'work_item.created', typeId: 'story' },
+          actions: [{ kind: 'set_dates', dueDate: 'today' }],
+        },
+      ],
+    },
     '/open/v1/projects/test/settings': {
       projectId: 'test',
       name: project.name,
@@ -835,6 +881,7 @@ try {
     '/open/v1/spaces/demo/member-candidates': {
       items: [{ id: 'noor', name: mark('project'), kind: 'agent' }],
     },
+    '/open/v1/spaces/demo/notification-channels': { items: [] },
     '/open/v1/spaces/demo/user-groups': {
       systemGroups: [
         {
@@ -1100,6 +1147,25 @@ try {
           disabled: true,
         },
       ],
+    },
+    [handovers + ':preview']: {
+      assigneeItems: 2,
+      roleItems: 1,
+      nodeOwnerItems: 1,
+      soleActiveNodeItems: 1,
+      hiddenItems: 2,
+      blockedItems: 1,
+      eligibleItems: 2,
+      rejections: [
+        { id: recordId, code: 'record_frozen', message: 'SERVER_ONLY' },
+      ],
+      previewHash: 'a'.repeat(64),
+    },
+    ['/open/v1/projects/test/record-batches/' + handover.id]: {
+      ...handover,
+      status: 'completed',
+      changedItems: handover.totalItems,
+      finishedAt: moment,
     },
     '/open/v1/projects/test/definition-releases': {
       items: [
@@ -1642,6 +1708,8 @@ try {
           ],
         },
       })
+    if (url.pathname === handovers)
+      return route.fulfill({ status: 202, json: handover })
     // An open list asks for changes again and again.
     if (url.pathname.endsWith('/records:changes'))
       return route.fulfill({
@@ -1761,6 +1829,7 @@ try {
   const routes = {
     '/member/': ['/', 'shellSpaces'],
     '/member/settings': ['/settings', 'personalSettings'],
+    '/member/organization': ['/organization', 'organizationSettings'],
     '/member/inbox': ['/inbox', 'inbox'],
     '/member/my-work': ['/my-work', 'shellWork'],
     '/member/my-work/time': ['/my-work/time', 'myTimeTitle'],
@@ -1771,6 +1840,7 @@ try {
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
     '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
+    '/member/s/$spaceId/channels': ['/s/demo/channels', 'channelsOf'],
     '/member/s/$spaceId/groups': ['/s/demo/groups', 'groupsOf'],
     '/member/s/$spaceId/settings': ['/s/demo/settings', 'settingsOf'],
     '/member/s/$spaceId/audit': ['/s/demo/audit', 'spaceAuditOf'],
@@ -1817,6 +1887,70 @@ try {
     // The gate of the member routes has no address of its own.
     [...Object.keys(routes), '/member'].sort(),
   )
+  async function handoverStates() {
+    const people = places['/open/v1/projects/test/members'].items
+    people.push({
+      id: 'liam',
+      name: mark('title'),
+      role: 'editor',
+      kind: 'human',
+      disabled: false,
+    })
+    await visit('/s/demo/p/test/members')
+    await page
+      .getByRole('list', { name: mark('members'), exact: true })
+      .getByRole('listitem')
+      .filter({ hasText: mark('brand') })
+      .getByRole('button', { name: mark('memberActionsOf'), exact: true })
+      .click()
+    const action = page.getByRole('menuitem', { name: mark('memberHandover') })
+    await action.waitFor()
+    await check('project member actions')
+    await action.click()
+    const dialog = page.getByRole('dialog')
+    const successor = dialog.getByRole('combobox', {
+      name: mark('handoverSuccessor'),
+    })
+    await successor.waitFor()
+    await check('choose work and successor')
+    await successor.click()
+    await page.getByRole('option', { name: mark('title'), exact: true }).click()
+    await dialog.getByRole('button', { name: mark('handoverPreview') }).click()
+    await dialog.getByText(mark('handoverFrozen')).waitFor()
+    await check('handover counts and visible blockers')
+    await dialog.getByRole('button', { name: mark('handoverStart') }).click()
+    await dialog
+      .getByText(mark('handoverChanged_other'), { exact: true })
+      .waitFor()
+    await check('handover results')
+    people.pop()
+    const directory = places['/open/v1/tenant/members'].items
+    directory.push({
+      id: 'liam',
+      name: mark('title'),
+      kind: 'human',
+      active: false,
+      status: 'suspended',
+      tenantRole: 'member',
+      login: mark('directoryLogin'),
+      loginActivated: true,
+      lastLoginAt: null,
+    })
+    await visit('/members')
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: mark('directorySuspended') })
+      .getByRole('button', { name: mark('directoryActionsOf') })
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('directoryHandover') })
+      .click()
+    await dialog
+      .getByRole('button', { name: mark('handoverContinue') })
+      .waitFor()
+    await check('choose a project for a deactivated member')
+    directory.pop()
+  }
   async function myWorkStates() {
     const main = page.getByRole('main')
     const button = (key) => main.getByRole('button', { name: mark(key) })
@@ -2064,6 +2198,10 @@ try {
           .waitFor()
       } else if (keys.includes('inbox')) {
         await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
+      } else if (keys.includes('organizationSettings')) {
+        await page
+          .getByRole('button', { name: mark('appNew'), exact: true })
+          .waitFor()
       } else if (keys.includes('personalSettings')) {
         await page
           .getByRole('switch', { name: mark('preferenceAssigned') })
@@ -2078,6 +2216,11 @@ try {
       } else if (keys.includes('membersOf')) {
         await page
           .getByRole('button', { name: mark('accessApprove'), exact: true })
+          .waitFor()
+      } else if (keys.includes('channelsOf')) {
+        await page
+          .getByRole('button', { name: mark('channelNew') })
+          .first()
           .waitFor()
       } else if (keys.includes('groupsOf')) {
         await page.getByRole('button', { name: mark('groupEditOne') }).waitFor()
@@ -2276,6 +2419,7 @@ try {
       .getByRole('button', { name: mark('accessAsk'), exact: true })
       .waitFor()
     await check('request space access')
+    await handoverStates()
     await visit('/s/demo/members')
     await page
       .getByRole('button', { name: mark('accessReject'), exact: true })
@@ -2298,6 +2442,21 @@ try {
     await check('remove a member')
     await page.keyboard.press('Escape')
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
+    await visit('/organization')
+    await page
+      .getByRole('button', { name: mark('appNew'), exact: true })
+      .click()
+    await page.getByRole('textbox', { name: mark('appName') }).waitFor()
+    await check('new organization application')
+    await page.keyboard.press('Escape')
+    await page
+      .getByRole('link', { name: mark('orgPlanningTeams'), exact: true })
+      .click()
+    await page
+      .getByRole('button', { name: mark('teamNew'), exact: true })
+      .click()
+    await page.getByRole('textbox', { name: mark('teamName') }).waitFor()
+    await check('new planning team')
     await visit('/members')
     await page
       .getByRole('button', { name: mark('directoryAdd'), exact: true })
@@ -2361,6 +2520,18 @@ try {
     await check('add a development link')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/channels')
+    await page
+      .getByRole('button', { name: mark('channelNew') })
+      .first()
+      .click()
+    await page
+      .getByRole('dialog')
+      .getByRole('radiogroup', { name: mark('channelKind') })
+      .waitFor()
+    await check('new space channel')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/groups')
     const groupDialog = page.getByRole('dialog')
     await page.getByRole('button', { name: mark('groupNew') }).click()
@@ -2422,6 +2593,39 @@ try {
     await visit('/s/demo/p/test/settings?section=basics')
     await page.getByRole('switch', { name: mark('requestSwitch') }).waitFor()
     await check('project requests')
+    await visit('/s/demo/p/test/settings?section=automation')
+    await page.getByText(mark('autoEmpty'), { exact: true }).waitFor()
+    await check('project automation')
+    await page.getByRole('button', { name: mark('autoTemplates') }).click()
+    await page.getByRole('dialog').getByText(mark('lineRule')).waitFor()
+    await check('automation template')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.getByRole('button', { name: mark('autoNew') }).click()
+    await page.getByRole('checkbox', { name: mark('whenImported') }).waitFor()
+    await page.getByRole('combobox', { name: mark('autoAction') }).waitFor()
+    await page.getByRole('button', { name: mark('compareAdd') }).click()
+    await page.getByRole('combobox', { name: mark('compareField') }).waitFor()
+    await check('new automation rule and condition')
+    await page.getByRole('combobox', { name: mark('autoAction') }).click()
+    await page.getByRole('option', { name: mark('thenChannel') }).click()
+    await page
+      .getByRole('combobox', { name: mark('thenDestination') })
+      .waitFor()
+    await check('channel message step')
+    await page.getByRole('combobox', { name: mark('autoEvent') }).click()
+    await page.getByRole('option', { name: mark('whenDwell') }).click()
+    // It starts with a number. A text in its place also shows what the field asks for.
+    await page
+      .getByRole('textbox', { name: mark('planMinutes') })
+      .fill(mark('title'))
+    await page.getByText(mark('planMinutesRange')).waitFor()
+    await check('automation dwell time')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor()
+    await check('discard rule changes')
+    await page.getByRole('button', { name: mark('autoDiscard') }).click()
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings')
     await page
       .getByRole('button', { name: mark('typeNew'), exact: true })

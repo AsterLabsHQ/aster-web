@@ -58,12 +58,13 @@ export function useMembers<Some extends Role>(group: Group<Some>) {
         note(id, {})
       })
     },
-    remove: (id: string, onGone?: () => void) => {
+    remove: (id: string, onGone?: () => void, onAssigned?: () => void) => {
       note(id, { pending: t('memberRemoving') })
       void enqueue(async () => {
         const refusal = await group.api.remove(group.id, id)
         if (refusal) {
           await refuse(id, refusal)
+          if (refusal === 'assigned' && isOnScreen()) onAssigned?.()
           return
         }
         // Only the direct membership is gone. A department can hold another one.

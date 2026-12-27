@@ -1,5 +1,9 @@
 import { expect, it, vi } from 'vitest'
-import { bringLater, createTexts } from '../../packages/i18n/src/catalog'
+import {
+  bringLater,
+  createTexts,
+  listText,
+} from '../../packages/i18n/src/catalog'
 import { loadTexts } from '../../packages/i18n/src/index'
 
 it('adds the texts that come later', async () => {
@@ -110,4 +114,10 @@ it('reports the failure of one group and still brings the others', async () => {
   } finally {
     vi.doUnmock('../../packages/i18n/src/en-settings')
   }
+})
+
+it('puts a mark between names in both languages', () => {
+  const names = ['A', 'B', 'C']
+  expect(listText('en')(names)).toBe('A, B, C')
+  expect(listText('zh-CN')(names)).toBe('A、B、C')
 })

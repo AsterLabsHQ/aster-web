@@ -5,18 +5,14 @@ import {
   Description,
   FormGroup,
   Input,
-  SearchSelect,
-  Select,
   Textarea,
   formatCalendarDate,
   isWeekend,
 } from '@aster/ui'
 import { useState, type ComponentType } from 'react'
 import type { Field, FieldKindName } from '../api'
-import { choiceOf, useSelectLabels } from '../choices'
-import { answersOf } from '../forms/asked'
+import { Flag, Options, type ValueControl as Props } from './choices'
 import {
-  availableOptions,
   compoundOf,
   compoundProblem,
   dateProblem,
@@ -26,7 +22,6 @@ import {
   linkProblem,
   numberOf,
   numberProblem,
-  optionIds,
   optionsProblem,
   rangeOf,
   stringsOf,
@@ -35,15 +30,6 @@ import {
   textProblem,
   type DefaultInput,
 } from './values'
-
-type Props = {
-  readonly field: Field
-  readonly input: DefaultInput | undefined
-  readonly error: string | undefined
-  readonly disabled: boolean
-  readonly focusRequest: object | undefined
-  readonly onChange: (value: DefaultInput | undefined) => void
-}
 
 type Editor = {
   readonly Editor: ComponentType<Props>
@@ -129,105 +115,8 @@ function Tags({
   )
 }
 
-function Flag({
-  field,
-  input,
-  error,
-  disabled,
-  focusRequest,
-  onChange,
-}: Props) {
-  const t = useMessages()
-  const flags = answersOf(field, { yes: t('itemsYes'), no: t('itemsNo') })
-  return (
-    <Select
-      label={field.name}
-      value={String(flagOf(input) ?? '')}
-      options={[
-        { value: '', label: t('defaultNone') },
-        ...flags.map(({ equals, label }) => ({ value: String(equals), label })),
-      ]}
-      error={error}
-      disabled={disabled}
-      focusRequest={focusRequest}
-      onValueChange={(value) => {
-        onChange(flags.find(({ equals }) => String(equals) === value)?.equals)
-      }}
-    />
-  )
-}
-
-// A choice can disappear while the dialog is open. Keep it removable in the picker.
-function pickerChoices(
-  field: Field,
-  input: DefaultInput | undefined,
-  unavailable: string,
-) {
-  const items = availableOptions(field).map(({ id, label }) =>
-    choiceOf(id, label),
-  )
-  const selected = Array.from(new Set(optionIds(input)), (id) => {
-    const item = items.find((option) => option.id === id)
-    if (item) return item
-    const missing = { ...choiceOf(id, unavailable), disabled: true }
-    items.push(missing)
-    return missing
-  })
-  return { items, selected }
-}
-
-function Options({
-  control: { field, input, error, disabled, focusRequest, onChange },
-  multiple,
-}: {
-  readonly control: Props
-  readonly multiple: boolean
-}) {
-  const t = useMessages()
-  const labels = useSelectLabels()
-  const { items, selected } = pickerChoices(
-    field,
-    input,
-    t('defaultUnavailable'),
-  )
-  if (!multiple)
-    return (
-      <SearchSelect
-        allowClear
-        label={field.name}
-        placeholder={t('defaultNone')}
-        items={items}
-        labels={labels}
-        value={selected[0] ?? null}
-        error={error}
-        disabled={disabled}
-        focusRequest={focusRequest}
-        onValueChange={(choice) => {
-          onChange(choice?.id)
-        }}
-      />
-    )
-  return (
-    <SearchSelect
-      allowClear
-      multiple
-      label={field.name}
-      placeholder={t('defaultNone')}
-      items={items}
-      labels={labels}
-      value={selected}
-      error={error}
-      disabled={disabled}
-      focusRequest={focusRequest}
-      onValueChange={(chosen) => {
-        onChange(chosen.length === 0 ? undefined : chosen.map(({ id }) => id))
-      }}
-    />
-  )
-}
-
 function Dates({
-  control: { field, input, error, focusRequest, onChange },
+  control: { field, input, placeholder, error, focusRequest, onChange },
   single,
 }: {
   readonly control: Props
@@ -241,7 +130,7 @@ function Dates({
     <DateField
       label={field.name}
       form={{ error }}
-      placeholder={t('defaultNone')}
+      placeholder={placeholder ?? t('defaultNone')}
       formatRange={(from, to) =>
         t('timelineDateRange', { start: from, end: to })
       }
@@ -358,3 +247,14 @@ const editors: Readonly<Record<FieldKindName, Editor | undefined>> = {
 }
 
 export const editorOf = (kind: FieldKindName) => editors[kind]
+
+// Rules use these editors too. A problem there cannot refer to a default.
+export function useValueError(problem: Message | undefined, invalid: string) {
+  const t = useMessages()
+  if (problem === undefined) return undefined
+  return problem === 'defaultBlank' ||
+    problem === 'defaultBroken' ||
+    problem === 'defaultOption'
+    ? invalid
+    : t(problem)
+}
