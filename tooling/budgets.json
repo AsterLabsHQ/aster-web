@@ -96,7 +96,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 199,
+      "jsKiB": 200,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -232,7 +232,7 @@
       }
     },
     "src/members.tsx": {
-      "jsKiB": 66,
+      "jsKiB": 69,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -544,7 +544,7 @@
       }
     },
     "src/directory.tsx": {
-      "jsKiB": 36,
+      "jsKiB": 39,
       "owners": ["domains/identity"],
       "entries": {
         "packages/ui": ["@base-ui/react/alert-dialog"]
