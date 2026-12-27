@@ -5,6 +5,11 @@ import type {
 } from '../../domains/work-items/src/mine/api'
 import { byDueDate, byProject } from '../../domains/work-items/src/mine/groups'
 import { nodeTexts, rowsOf } from '../../domains/work-items/src/mine/rows'
+import {
+  stateFilters,
+  stateOf,
+  toggled,
+} from '../../domains/work-items/src/mine/states'
 import { speak } from '../../packages/i18n/src/catalog'
 import { loadTexts, type Locale } from '../../packages/i18n/src/index'
 import type { Variables as Shared } from '../../packages/i18n/src/texts/shared'
@@ -107,6 +112,7 @@ it('never calls finished work overdue', async () => {
     today,
     date: formatCalendarDate,
     weekStartsOn: 1,
+    sameState: false,
     finishedLabel: t('mineFinished'),
     linkTo: () => ({ href: '', onFollow: () => undefined }),
     onOpen: () => undefined,
@@ -196,6 +202,7 @@ it('uses the item date, the shared status palette and the record address for eac
       today,
       date: formatCalendarDate,
       weekStartsOn: 0,
+      sameState: false,
       finishedLabel: t('mineFinished'),
       includeCompleted: false,
       linkTo: (space, id, record) => ({
@@ -223,4 +230,38 @@ it('uses the item date, the shared status palette and the record address for eac
   })
   expect(group?.rows[2]?.tag).toBeUndefined()
   expect(group?.rows[2]?.end).toBeUndefined()
+})
+
+it('offers the states that divide the work and names what a node waits for', async () => {
+  const t = await words('en')
+  const none = {
+    waitingForMe: 0,
+    inProgress: 0,
+    waitingForOthers: 0,
+    pendingExecution: 0,
+    frozen: 0,
+  }
+  const names = (...question: Parameters<typeof stateFilters>) =>
+    stateFilters(...question).map(({ name }) => name)
+  expect(names(undefined, [], t)).toEqual([])
+  expect(names({ ...none, inProgress: 3 }, [], t)).toEqual([])
+  expect(names({ ...none, inProgress: 3 }, ['frozen'], t)).toEqual([
+    'Assigned to me 3',
+    'Frozen 0',
+  ])
+  expect(names({ ...none, inProgress: 3, waitingForMe: 1 }, [], t)).toEqual([
+    'Waiting for me 1',
+    'Assigned to me 3',
+  ])
+  expect(toggled(['frozen'], 'waiting_for_me')).toEqual([
+    'waiting_for_me',
+    'frozen',
+  ])
+  expect(toggled(['frozen'], 'frozen')).toEqual([])
+  const reason = (handlingState: string) => ({ kind: 'node', handlingState })
+  expect(stateOf([reason('in_progress')], t)).toBeUndefined()
+  expect(stateOf([reason('handed_over')], t)).toBeUndefined()
+  expect(
+    stateOf([reason('waiting_for_others'), reason('waiting_for_me')], t),
+  ).toBe('Waiting for me')
 })

@@ -93,7 +93,8 @@ type RequestOptions = {
   idempotencyKey?: string
   // One value for each name in braces in the path of the operation.
   params?: Readonly<Record<string, string>>
-  query?: Readonly<Record<string, string>>
+  // A list repeats its name for each value.
+  query?: Readonly<Record<string, string | readonly string[]>>
   signal?: Cancellation
 }
 
@@ -145,11 +146,15 @@ function address(path: string, params: Readonly<Record<string, string>> = {}) {
 
 function search(
   allowed: readonly string[] = [],
-  query: Readonly<Record<string, string>> = {},
+  query: NonNullable<RequestOptions['query']> = {},
 ) {
   if (!Object.keys(query).every((name) => allowed.includes(name)))
     throw new Error('TRANSPORT_QUERY')
-  const text = new URLSearchParams(query).toString()
+  const text = new URLSearchParams(
+    Object.entries(query).flatMap(([name, value]) =>
+      (typeof value === 'string' ? [value] : value).map((one) => [name, one]),
+    ),
+  ).toString()
   return text && '?' + text
 }
 

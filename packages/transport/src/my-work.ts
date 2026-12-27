@@ -11,12 +11,25 @@ import {
 } from './operations'
 
 const cursorValue = z.string().check(z.minLength(1), z.maxLength(512))
+const handlingState = z.enum([
+  'waiting_for_me',
+  'in_progress',
+  'waiting_for_others',
+  'pending_execution',
+  'frozen',
+])
 const question = z.strictObject({
   sort: z.enum(['dueDate', 'project']),
   includeCompleted: z.boolean(),
+  handlingStates: z
+    .array(handlingState)
+    .check(z.maxLength(handlingState.options.length)),
   cursor: z.exactOptional(cursorValue),
 }) satisfies z.ZodMiniType<
-  Pick<Query<'listMyWork'>, 'sort' | 'includeCompleted' | 'cursor'>
+  Pick<
+    Query<'listMyWork'>,
+    'sort' | 'includeCompleted' | 'handlingStates' | 'cursor'
+  >
 >
 
 type Page = Schemas['MyWorkPage']
@@ -26,7 +39,10 @@ type Row = Pick<Item, 'typeName' | 'statusName' | 'dueDate'> & {
   record: Pick<Item['record'], 'id' | 'title' | 'displayCode'>
   statusCategory?: string
   statusColor?: string
-  reasons: (Omit<Item['reasons'][number], 'kind'> & { kind: string })[]
+  reasons: (Omit<Item['reasons'][number], 'kind' | 'handlingState'> & {
+    kind: string
+    handlingState?: string
+  })[]
 }
 const dueDate = z.exactOptional(z.iso.date())
 const reason = z
@@ -35,6 +51,7 @@ const reason = z
     nodeId: z.exactOptional(id),
     nodeName: z.exactOptional(z.string().check(z.minLength(1))),
     dueDate,
+    handlingState: z.exactOptional(displayKind),
   })
   .check(
     z.refine(
@@ -58,13 +75,23 @@ const item: z.ZodMiniType<Row> = z.object({
   dueDate,
   reasons: z.array(reason).check(z.minLength(1)),
 })
+const count = z.int().check(z.nonnegative())
 const page: z.ZodMiniType<
-  Pick<Page, 'nextCursor' | 'dueDates'> & { items: Row[] }
+  Pick<Page, 'nextCursor' | 'dueDates' | 'summary'> & { items: Row[] }
 > = z.object({
   items: z.array(item),
   nextCursor: z.exactOptional(cursorValue),
   dueDates: z.exactOptional(
     z.array(z.strictObject({ dueDate, count: z.int().check(z.positive()) })),
+  ),
+  summary: z.exactOptional(
+    z.strictObject({
+      waitingForMe: count,
+      inProgress: count,
+      waitingForOthers: count,
+      pendingExecution: count,
+      frozen: count,
+    }),
   ),
 })
 // Only the first page by date carries the totals, including the undated items.
@@ -80,7 +107,7 @@ const registry: Registry = [
     'listMyWork',
     {
       ...read('/open/v1/my-work'),
-      query: ['limit', 'sort', 'includeCompleted', 'cursor'],
+      query: ['limit', 'sort', 'includeCompleted', 'handlingStates', 'cursor'],
     },
   ],
 ]
@@ -92,12 +119,14 @@ export function connectMyWork(token: Token) {
       options: z.input<typeof question>,
       signal: Cancellation,
     ) => {
-      const { sort, includeCompleted, cursor } = question.parse(options)
+      const { sort, includeCompleted, handlingStates, cursor } =
+        question.parse(options)
       const { value } = await request('listMyWork', {
         query: {
           limit: '50',
           sort,
           includeCompleted: String(includeCompleted),
+          handlingStates,
           ...(cursor !== undefined && { cursor }),
         },
         signal,

@@ -209,9 +209,66 @@ async function fails(page: Page) {
   expect(state.asked.at(-1)).toEqual(state.asked.at(-2))
 }
 
+async function states(page: Page) {
+  const state = await open(page)
+  const filters = main(page).getByRole('group', { name: 'Why it waits' })
+  const chip = (name: string) => filters.getByRole('button', { name })
+  for (const [index, name] of [
+    'Waiting for me 1',
+    'Assigned to me 5',
+    'Waiting for others 1',
+  ].entries())
+    await expect(filters.getByRole('button').nth(index)).toHaveAccessibleName(
+      name,
+    )
+  await expect(filters.getByRole('button')).toHaveCount(3)
+  const review = rows(page).filter({ hasText: 'Check the captions' })
+  await expect(
+    review.getByText('Waiting for me', { exact: true }),
+  ).toBeVisible()
+  let release!: () => void
+  state.hold = new Promise((resolve) => {
+    release = resolve
+  })
+  try {
+    await chip('Waiting for me 1').click()
+    // The filters stay where they are while the list is read.
+    await expect(chip('Waiting for me 1')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(rows(page)).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(rows(page)).toHaveText([/Check the captions/])
+  // Every row waits for the same now.
+  await expect(review.getByText('Waiting for me', { exact: true })).toHaveCount(
+    0,
+  )
+  expect(state.asked.at(-1)).toEqual({
+    limit: '50',
+    sort: 'dueDate',
+    includeCompleted: 'false',
+    handlingStates: 'waiting_for_me',
+  })
+  await chip('Assigned to me 5').click()
+  await expect(rows(page)).toHaveCount(3)
+  await expect(button(page, 'Load more')).toBeVisible()
+  await chip('Assigned to me 5').click()
+  await expect(rows(page)).toHaveCount(1)
+  state.empty = true
+  await finished(page).click()
+  await groups(page, ['Nothing in this state'])
+  state.empty = false
+  await chip('Waiting for me 0').click()
+  await expect(rows(page)).toHaveCount(3)
+}
+
 export const myWorkFlows = [
   ['my work counts whole groups by due date', 'editor', dates],
   ['my work continues projects across pages', 'editor', projects],
+  ['my work shows what waits for the member', 'editor', states],
   ['my work refreshes after a change in the drawer', 'editor', changes],
   ['my work retries a failed read and shows an empty list', 'editor', fails],
 ] as const

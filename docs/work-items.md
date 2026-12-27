@@ -242,10 +242,11 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 
 ## My work
 
-Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPage` from `@aster/work-items/mine` reads `listMyWork` across all projects the signed-in member can see. An item appears once, whether assigned directly, through an active workflow node or both. The server does not distinguish a node the member has submitted from one still awaiting their input.
+Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPage` from `@aster/work-items/mine` reads `listMyWork` across all projects the signed-in member can see. An item appears once, whether assigned directly, through an active workflow node or both. The server also says what an item waits for: the member, other people, the execution of a submitted step, or nothing while it is frozen.
 
 - **By due date** starts with overdue items, then today, the rest of this week, later and items without dates. The reader’s local day and first day of the week decide the boundaries. A group appears with its first row. Its count sums the first page’s `dueDates` over the entire result.
 - **By project** keeps the server’s order and joins rows of the same project across pages. Project headings have no count. Changing the grouping or **Show finished**, initially off, starts again without a cursor.
+- **Filters by state** stand above the list with the number of items in each. An item with several reasons can count in more than one. Several filters add up. They appear when at least two states have items. The numbers stay while another list is read. A row names the state of its node, unless one filter already does. An ordinary assignment needs no such word.
 - **Each row** shows the item’s own `dueDate`. The first two node names and the number of others fit in the summary. Hover or focus the link for every node and its date. The status uses the same colors as the item page. A check and quieter title mark a finished item, and its date is never overdue: with finished items the first group is called **Earlier**.
 - **Open a row** to work in the drawer. Closing it returns focus to the link. A modified click or middle click opens the item’s own page. After a change the loaded pages stay in place until a fresh answer arrives. The server decides which items still belong. A failed reading offers another try.
 

@@ -135,6 +135,7 @@ const shell = [
   'the inbox notices new messages',
   'my work counts whole groups by due date',
   'my work continues projects across pages',
+  'my work shows what waits for the member',
   'my work refreshes after a change in the drawer',
   'my work retries a failed read and shows an empty list',
   'sprints lead from their list to how each one goes',

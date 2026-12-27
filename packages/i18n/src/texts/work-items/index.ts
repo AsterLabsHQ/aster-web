@@ -121,6 +121,7 @@ export type Variables = {
   mineNodeDate: { name: string; date: string }
   minePastDue: { date: string }
   mineDueToday: { date: string }
+  mineStateCount: { state: string; count: number }
   timelineNoDates: { title: string }
   timelineBarName: { title: string; start: string; end: string }
   timelineClusterTitle: { count: number }

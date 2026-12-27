@@ -3,6 +3,7 @@ import { useMessages } from '@aster/i18n/work-items'
 import {
   EmptyState,
   GroupedLinkList,
+  ListFilterChips,
   LoadMore,
   PageHeader,
   PlaceSkeleton,
@@ -18,8 +19,9 @@ import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { useDateLabels, useDateTexts } from '../dates'
 import type { RecordPlace } from '../record/api'
 import type { OpenedWork } from '../record/opened'
-import type { MyWorkApi, WorkOrder } from './api'
+import type { HandlingState, MyWorkApi, WorkQuestion } from './api'
 import { rowsOf } from './rows'
+import { isHandlingState, stateFilters, toggled } from './states'
 import { useMyWork } from './use-my-work'
 
 type MyWorkPageProps = {
@@ -33,11 +35,7 @@ type MyWorkPageProps = {
   readonly renderItem: (opened: OpenedWork) => ReactNode
 }
 
-type Question = {
-  readonly sort: WorkOrder
-  readonly includeCompleted: boolean
-  readonly revision: number
-}
+const noStates: readonly HandlingState[] = []
 
 export function MyWorkPage({
   api,
@@ -50,20 +48,18 @@ export function MyWorkPage({
   useLayoutEffect(() => {
     onTitle(title)
   }, [onTitle, title])
-  const [{ sort, includeCompleted, revision }, setQuestion] =
-    useState<Question>({
-      sort: 'dueDate',
-      includeCompleted: false,
-      revision: 0,
-    })
-  function ask(order: WorkOrder, finished: boolean) {
-    setQuestion({
-      sort: order,
-      includeCompleted: finished,
-      revision: revision + 1,
-    })
+  const [question, setQuestion] = useState<WorkQuestion>({
+    sort: 'dueDate',
+    includeCompleted: false,
+    handlingStates: noStates,
+  })
+  const [revision, setRevision] = useState(0)
+  const { sort, includeCompleted, handlingStates } = question
+  function ask(change: Partial<WorkQuestion>) {
+    setQuestion({ ...question, ...change })
+    setRevision(revision + 1)
   }
-  const list = useMyWork(api, sort, includeCompleted, revision)
+  const list = useMyWork(api, question, revision)
   const { ref, attach } = useListFocus()
   const [opened, setOpened] = useState<{
     readonly place: RecordPlace
@@ -78,8 +74,7 @@ export function MyWorkPage({
       variant="segmented"
       value={sort}
       onValueChange={(next) => {
-        if (next === 'dueDate' || next === 'project')
-          ask(next, includeCompleted)
+        if (next === 'dueDate' || next === 'project') ask({ sort: next })
       }}
     >
       <PageHeader
@@ -95,16 +90,24 @@ export function MyWorkPage({
             checked={includeCompleted}
             label={t('mineShowFinished')}
             onCheckedChange={(checked) => {
-              ask(sort, checked)
+              ask({ includeCompleted: checked })
             }}
           />
         }
       />
+      <ListFilterChips
+        label={t('mineStates')}
+        items={stateFilters(list.counts, handlingStates, t)}
+        selected={handlingStates}
+        onToggle={(id) => {
+          if (isHandlingState(id))
+            ask({ handlingStates: toggled(handlingStates, id) })
+        }}
+      />
       <TabPanel key={revision} value={sort} focusable={false}>
         <Items
           list={list}
-          includeCompleted={includeCompleted}
-          sort={sort}
+          question={question}
           linkTo={linkTo}
           opened={opened?.place.recordId}
           focusRef={attach}
@@ -128,16 +131,14 @@ export function MyWorkPage({
 
 function Items({
   list,
-  includeCompleted,
-  sort,
+  question: { sort, includeCompleted, handlingStates },
   linkTo,
   opened,
   focusRef,
   onOpen,
 }: {
   list: ReturnType<typeof useMyWork>
-  includeCompleted: boolean
-  sort: WorkOrder
+  question: WorkQuestion
   linkTo: MyWorkPageProps['linkTo']
   opened: string | undefined
   focusRef: ReturnType<typeof useListFocus>['attach']
@@ -172,8 +173,10 @@ function Items({
       <EmptyState
         level={2}
         icon="CircleCheck"
-        title={t('mineEmpty')}
-        description={t('mineEmptyDetail')}
+        title={t(handlingStates.length ? 'mineNoneInState' : 'mineEmpty')}
+        description={t(
+          handlingStates.length ? 'mineNoneInStateDetail' : 'mineEmptyDetail',
+        )}
       />
     )
   const groups = rowsOf(pages, sort, {
@@ -185,6 +188,7 @@ function Items({
     onOpen,
     finishedLabel: t('mineFinished'),
     includeCompleted,
+    sameState: handlingStates.length === 1,
   })
   return (
     <GroupedLinkList
