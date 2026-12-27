@@ -60,6 +60,14 @@ export async function loadTexts(locale: Locale, failed: () => Error) {
       ),
     ],
     [
+      'space-settings',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-space-settings')
+          : import('./zh-CN-space-settings'),
+      ),
+    ],
+    [
       'account',
       group('on-demand', () =>
         locale === 'en' ? import('./en-account') : import('./zh-CN-account'),

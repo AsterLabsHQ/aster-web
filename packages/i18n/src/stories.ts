@@ -10,6 +10,7 @@ import type * as recordFiles from './texts/record-files'
 import type * as search from './texts/search'
 import type * as shared from './texts/shared'
 import type * as spaces from './texts/spaces'
+import type * as spaceSettings from './texts/space-settings'
 import type * as web from './texts/web'
 import type * as workItems from './texts/work-items'
 import storiesEn from './stories/en.json'
@@ -115,6 +116,7 @@ type Product = identity.Variables &
   search.Variables &
   shared.Variables &
   spaces.Variables &
+  spaceSettings.Variables &
   web.Variables &
   workItems.Variables
 export type Message =
@@ -127,6 +129,7 @@ export type Message =
   | search.Message
   | shared.Message
   | spaces.Message
+  | spaceSettings.Message
   | web.Message
   | workItems.Message
   | Plain<keyof typeof own.en, StoryVariables>

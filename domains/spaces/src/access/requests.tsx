@@ -1,5 +1,5 @@
 import { currentDay, useMomentTexts } from '@aster/i18n'
-import { useMessages } from '@aster/i18n/spaces'
+import { useMessages } from '@aster/i18n/space-settings'
 import {
   Avatar,
   Block,
@@ -77,10 +77,10 @@ function ReviewRow({
       <FormValue label={t('accessReason')} emptyText={t('accessNoReason')}>
         {row.reason || undefined}
       </FormValue>
+      {options(access.kind).chooseRole && (
+        <RoleChoice grant value={role} onChange={setRole} busy={busy} />
+      )}
       <div className="flex flex-wrap items-center gap-2">
-        {options(access.kind).chooseRole && (
-          <RoleChoice grant value={role} onChange={setRole} busy={busy} />
-        )}
         <Button
           variant="outline"
           disabled={busy}

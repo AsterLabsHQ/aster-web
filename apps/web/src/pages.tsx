@@ -53,9 +53,8 @@ function later<Place>(
   }
 }
 
-const people = () => import('./members')
-const Members = later(async () => (await people()).MembersRoute)
-const Request = later(async () => (await people()).AccessRoute)
+const Members = later(async () => (await import('./members')).MembersRoute)
+const Request = later(async () => (await import('./access')).AccessRoute)
 export const accessPage = (place: Parameters<typeof Request>[0]['place']) => (
   <Request place={place} />
 )

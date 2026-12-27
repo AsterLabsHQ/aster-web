@@ -301,6 +301,7 @@
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
   "apps/web/src/pages.tsx": {
+    "ARCH-LOADER import(\"./access\")": "^import(\"./server/access-requests\")",
     "ARCH-LOADER import(\"./my-work\")": "^import(\"./rail\")",
     "ARCH-HEAVY import type {A} from \"./my-work\"": [
       "^import {A} from \"./my-work\"",
@@ -739,6 +740,15 @@
   "domains/work-items/src/export/dialog.tsx": {
     "ARCH-DEEP import \"@aster/i18n/record-files\"": "^import \"@aster/i18n/work-items\""
   },
+  "domains/spaces/src/access/page.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/space-settings\"": "^import \"@aster/i18n/spaces\""
+  },
+  "domains/spaces/src/members/page.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/space-settings\"": "^import \"@aster/i18n/spaces\""
+  },
+  "domains/spaces/src/settings/page.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/space-settings\"": "^import \"@aster/i18n/spaces\""
+  },
   "domains/work-items/src/records/page.tsx": {
     "ARCH-LOADER import(\"./move-dialog\")": "^import(\"./page\")",
     "ARCH-HEAVY import type {A} from \"./move-dialog\"": "^import {A} from \"./move-dialog\""
@@ -900,6 +910,7 @@
   },
   "packages/i18n/src/index.ts": {
     "ARCH-LOADER import(\"./en-record-files\"); import(\"./zh-CN-record-files\")": "^import(\"./en-files\")",
+    "ARCH-LOADER import(\"./en-space-settings\"); import(\"./zh-CN-space-settings\")": "^import(\"./en-files\")",
     "ARCH-LOADER import(\"./en-items\"); import(\"./zh-CN-settings\")": "^import(\"./en-other\")",
     "ARCH-HEAVY import type en from \"./en-items\"": [
       "^import en from \"./en-items\"",

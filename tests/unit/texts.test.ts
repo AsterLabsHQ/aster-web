@@ -61,6 +61,9 @@ it('brings each group in the language of its own page', async () => {
   expect(en.instance.exists('exportReady')).toBe(false)
   await en.later.get('record-files')?.()?.arriving
   expect(en.instance.t('exportReady')).toBe('Export ready')
+  expect(en.instance.exists('accessAsk')).toBe(false)
+  await en.later.get('space-settings')?.()?.arriving
+  expect(en.instance.t('accessAsk')).toBe('Request access')
   expect(zh.instance.t('inboxUnread')).toBe('未读')
   expect(en.instance.exists('sections')).toBe(false)
   expect(en.instance.exists('deviceThis')).toBe(false)
@@ -84,6 +87,7 @@ it('makes every group available to examples in both languages', async () => {
   expect(en.t('inboxUnread')).toBe('Unread')
   expect(en.t('exportReady')).toBe('Export ready')
   expect(zh.t('exportReady')).toBe('导出已完成')
+  expect(en.t('accessAsk')).toBe('Request access')
   expect(en.t('sections')).toBe('Sections of the settings')
   expect(zh.t('inboxUnread')).toBe('未读')
   expect(zh.t('sections')).toBe('设置分区')

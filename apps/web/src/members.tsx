@@ -1,19 +1,8 @@
-import {
-  AccessPage,
-  ProjectMembersPage,
-  SpaceMembersPage,
-  type AccessPlace,
-} from '@aster/spaces/members'
+import { ProjectMembersPage, SpaceMembersPage } from '@aster/spaces/members'
 import { useState } from 'react'
 import { openRequests } from './server/access-requests'
 import { openMembers } from './server/members'
 import { useFrame } from './surroundings'
-
-export function AccessRoute({ place }: { place: AccessPlace }) {
-  const { places, api } = useFrame()
-  const [requests] = useState(() => openRequests(api.server)(place))
-  return <AccessPage places={places} access={{ ...place, api: requests }} />
-}
 
 // Who belongs to a space, or to one of its projects.
 export function MembersRoute({

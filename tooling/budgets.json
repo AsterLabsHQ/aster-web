@@ -34,6 +34,13 @@
           "zh-CN": "../../packages/i18n/src/zh-CN-account.ts"
         },
         "jsKiB": 6
+      },
+      "space-settings": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-space-settings.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-space-settings.ts"
+        },
+        "jsKiB": 5
       }
     },
     "jsKiB": 278,
@@ -199,8 +206,19 @@
         "packages/ui": ["@base-ui/react/radio", "@base-ui/react/radio-group"]
       }
     },
+    "src/access.tsx": {
+      "jsKiB": 34,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
     "src/members.tsx": {
-      "jsKiB": 58,
+      "jsKiB": 66,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -212,7 +230,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 97,
+      "jsKiB": 98,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -332,7 +350,7 @@
       }
     },
     "src/settings.tsx": {
-      "jsKiB": 52,
+      "jsKiB": 55,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [

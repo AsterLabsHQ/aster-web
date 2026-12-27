@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n/spaces'
+import { useMessages } from '@aster/i18n/space-settings'
 import { useAnswer, useKept, useOnScreen, useRefresh } from '@aster/platform'
 import {
   Block,
@@ -27,7 +27,7 @@ import { PlacePage, ready } from '../place-page'
 import type { Places } from '../places'
 import { iconOptions, refusalText } from './options'
 import { RequestPolicy } from './request-policy'
-import { RecycleSpace } from './recycle-space'
+import { RecycleSpace } from '../recycle-bin/space-dialog'
 
 type Values = Omit<SpaceSettings, 'spaceId' | 'revision'>
 

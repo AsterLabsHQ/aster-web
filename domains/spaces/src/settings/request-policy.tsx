@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n/spaces'
+import { useMessages } from '@aster/i18n/space-settings'
 import { useAnswer, useKept, useRefresh } from '@aster/platform'
 import {
   Block,

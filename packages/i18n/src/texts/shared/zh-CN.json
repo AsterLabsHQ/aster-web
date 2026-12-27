@@ -98,5 +98,7 @@
   "reorderPosition": "{{name}}，第 {{position, number}} 项，共 {{total, number}} 项",
   "reorderUp": "上移",
   "reorderDown": "下移",
-  "settingsOf": "{{name}}的设置"
+  "settingsOf": "{{name}}的设置",
+  "space": "空间",
+  "project": "项目"
 }

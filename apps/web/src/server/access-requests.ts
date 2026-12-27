@@ -2,7 +2,7 @@ import type {
   AccessApi,
   AccessPlace,
   AccessRefusal,
-} from '@aster/spaces/members'
+} from '@aster/spaces/access'
 import { HttpError } from '@aster/transport'
 import { connectAccess } from '@aster/transport/members'
 import { settle, type Server } from './guard'

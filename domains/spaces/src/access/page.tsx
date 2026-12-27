@@ -1,5 +1,5 @@
 import { currentDay, useMomentTexts } from '@aster/i18n'
-import { useMessages } from '@aster/i18n/spaces'
+import { useMessages } from '@aster/i18n/space-settings'
 import {
   Block,
   Button,
