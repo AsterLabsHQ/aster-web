@@ -395,6 +395,12 @@ try {
     expiresAt: '2020-03-12T12:00:00Z',
   }
   const importPath = imports + '/' + upload.id
+  const importing = {
+    ...upload,
+    status: 'running',
+    validRows: 2,
+    createdRows: 1,
+  }
   messages.unshift(upload.fileName)
   const file = {
     id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5f01',
@@ -1098,12 +1104,7 @@ try {
       rowErrors: [],
       previewHash: 'a'.repeat(64),
     },
-    [importPath]: {
-      ...upload,
-      status: 'running',
-      validRows: 2,
-      createdRows: 1,
-    },
+    [importPath]: importing,
     '/open/v1/projects/test/records:query': {
       items: [
         {
@@ -1730,6 +1731,17 @@ try {
       })
     if (url.pathname === handovers)
       return route.fulfill({ status: 202, json: handover })
+    // An open list asks for changes again and again.
+    if (url.pathname.endsWith('/records:changes'))
+      return route.fulfill({
+        json: {
+          cursor: 'here',
+          hasMore: false,
+          configRevision: 1,
+          items: [],
+          unavailableIds: [],
+        },
+      })
     if (url.pathname === imports)
       return route.fulfill({ status: 201, json: upload })
     if (url.pathname === importPath + ':apply')
@@ -1741,6 +1753,11 @@ try {
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
       )
+    if (url.pathname === '/open/v1/spaces/other/access-availability')
+      return route.fulfill({
+        status: 404,
+        json: { code: 'space_not_found', message: '' },
+      })
     if (url.pathname.startsWith('/open/v1/auth/password-setup:'))
       return route.fulfill({
         status: 404,
@@ -2071,6 +2088,8 @@ try {
       await button('importCheck').click()
       await button('importApply_other').waitFor()
       await check('import preview')
+      // The dialogs are opened more than once, and each import starts anew.
+      places[importPath] = importing
       await button('importApply_other').click()
       await button('importCancel').waitFor()
       await check('import progress')
@@ -2632,7 +2651,11 @@ try {
     await check('channel message step')
     await page.getByRole('combobox', { name: mark('autoEvent') }).click()
     await page.getByRole('option', { name: mark('whenDwell') }).click()
-    await page.getByRole('textbox', { name: mark('planMinutes') }).waitFor()
+    // It starts with a number. A text in its place also shows what the field asks for.
+    await page
+      .getByRole('textbox', { name: mark('planMinutes') })
+      .fill(mark('title'))
+    await page.getByText(mark('planMinutesRange')).waitFor()
     await check('automation dwell time')
     await page.keyboard.press('Escape')
     await page.getByRole('alertdialog').waitFor()
