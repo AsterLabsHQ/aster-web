@@ -89,8 +89,16 @@ export function teamChoices(
   }
   return {
     ...lists,
-    pick: (list: List, chosen: Readonly<Record<List, readonly string[]>>) =>
-      lists[list].choices(chosen[list]),
+    pick: (list: List, chosen: Readonly<Record<List, readonly string[]>>) => {
+      switch (list) {
+        case 'memberIds':
+          return lists.memberIds.choices(chosen.memberIds)
+        case 'departmentIds':
+          return lists.departmentIds.choices(chosen.departmentIds)
+        case 'spaceIds':
+          return lists.spaceIds.choices(chosen.spaceIds)
+      }
+    },
   }
 }
 
