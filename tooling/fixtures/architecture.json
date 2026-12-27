@@ -1,4 +1,29 @@
 {
+  "apps/web/src/project-settings.tsx": {
+    "ARCH-LOADER import(\"./server/automation\")": "^import(\"./other\")"
+  },
+  "domains/project-settings/src/sections.ts": {
+    "ARCH-LOADER import(\"./automation/section\")": "^import(\"./other\")"
+  },
+  "domains/project-settings/src/automation/section.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/automation\"": "^import \"@aster/i18n/project-settings\""
+  },
+  "domains/project-settings/src/automation/triggers.ts": {
+    "ARCH-LOADER import(\"./triggers/created\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./triggers/updated\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./triggers/status\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./triggers/assignees\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./triggers/activated\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./triggers/completed\")": "^import(\"./other\")"
+  },
+  "domains/project-settings/src/automation/steps.ts": {
+    "ARCH-LOADER import(\"./steps/fields\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./steps/transition\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./steps/dates\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./steps/assignees\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./steps/create\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./steps/notification\")": "^import(\"./other\")"
+  },
   "packages/ui/src/activity-feed.tsx": {
     "prefix": "import {memo} from 'react';import {usePanelFocus} from './panel-focus'\n",
     "ARCH-NETWORK export function ActivityFeed({label}){const {enter,leave}=usePanelFocus();return <div data-activity-feed='' onFocusCapture={enter} onBlurCapture={leave}><ol aria-label={label}/></div>}": [
@@ -914,6 +939,7 @@
     "ARCH-HEAVY import a from \"./texts/web/en.json\"": "^import a from \"./texts/web/zh-CN.json\""
   },
   "packages/i18n/src/index.ts": {
+    "ARCH-LOADER import(\"./en-automation\"); import(\"./zh-CN-automation\")": "^import(\"./en-auto\")",
     "ARCH-LOADER import(\"./en-record-files\"); import(\"./zh-CN-record-files\")": "^import(\"./en-files\")",
     "ARCH-LOADER import(\"./en-space-settings\"); import(\"./zh-CN-space-settings\")": "^import(\"./en-files\")",
     "ARCH-LOADER import(\"./en-items\"); import(\"./zh-CN-settings\")": "^import(\"./en-other\")",

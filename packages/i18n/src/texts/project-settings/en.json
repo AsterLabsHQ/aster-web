@@ -1,4 +1,5 @@
 {
+  "automation": "Automation",
   "requestReviewers": "Project administrators and administrators of the project’s home space can approve or reject requests.",
   "requestSwitch": "Let space members request access",
   "requestSwitchDetail": "Changes apply immediately. Turning this off leaves pending requests open.",

@@ -5,6 +5,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./automation": "./src/automation.ts",
     "./configuration": "./src/configuration.ts",
     "./definition": "./src/definition.ts",
     "./changes": "./src/changes.ts",

@@ -4,7 +4,7 @@
 
 ## The draft
 
-- **Nothing changes at once.** Every change goes to a draft on the server, which all administrators of the project share. The project goes on with what is published. `NoticeBar` says that the draft differs, and offers to publish it or to give it up. The page compares the two versions itself, because the server keeps a draft after its publication.
+- **The project definition** has a draft on the server that all project administrators share. The project goes on with what is published. `NoticeBar` says that the draft differs, and offers to publish it or to give it up. The page compares the two versions itself, because the server keeps a draft after its publication.
 - **Saving.** A dialog saves only what a person can change there. It puts those changes into the newest version of the part and keeps everything else as it is there. If somebody removed the part, the dialog says so and leaves it gone.
 - **Two people at once.** Each request names the version of the draft and that of the project. If one is outdated, the page reads the configuration again and says so. The dialog keeps what the person entered for the next try.
 - **The project goes on.** Its version also counts changes that have nothing to do with the draft, such as those to its navigation. Before the preview the page saves such a draft again, so it builds on the version of today.
@@ -160,6 +160,19 @@ An administrator can say for each type who may make, change, batch-edit, move, a
 - **Team work time and team workload** are off until explicitly enabled for administrators or certain people.
 - **A role that is gone** stays in the rule as "Removed role" until somebody chooses again, so it never drops out unseen.
 - **Applications** in a rule stay in it while you edit its groups, people and roles.
+
+## Automation
+
+Open **Automation** in project settings. Rules use the published types, fields and workflows. Saving, switching a rule on or off, removing it and activating a template take effect immediately, independently of the project draft.
+
+- **New rule** needs an installed application with editor access to this project and permission to read events and read and write items. Assigning people needs a separate grant. **Templates** shows the project’s presets. Choose one and an application to turn it on.
+- **When** can be creation (including imports if selected), an edit, a change of status or assignees, or a node starting or finishing. **Only if** compares the item with up to 20 conditions. Choose whether all or any must match.
+- **Then** runs one to ten steps in order. Set fields, change status, set dates, assign people, create another item or send a notification. Move a step with the grip, the keyboard or its menu. A skipped step leaves the others running. If a step fails, none of the changes take effect.
+- **Try it with an item** uses a saved rule. Choose an item and an event in its history. The server checks that event and the application’s current permissions without making changes. It cannot try an unsaved edit. New rules turn on when created.
+- **Runs** shows the newest results first. Open the item, inspect each step, or choose **Show rule** to read the version in effect at the time. Older receipts can lack step details.
+- **A conflict** keeps your input and shows the latest saved rule. Reopen it to edit that version. Scheduled rules, channel messages, metric digests and rules with settings the editor cannot represent stay read-only. You can still pause, resume or remove them. Resuming sends the complete saved definition with the revision you saw.
+
+The section loads its own adapter, text catalog and the forms for the chosen events and actions. The registries in `automation/triggers.ts` and `automation/steps.ts` supply the wording, form, checks and conversions for each kind.
 
 ## Versions
 

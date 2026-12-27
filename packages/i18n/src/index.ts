@@ -46,6 +46,14 @@ export async function loadTexts(locale: Locale, failed: () => Error) {
   }
   const later = new Map([
     [
+      'automation',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-automation')
+          : import('./zh-CN-automation'),
+      ),
+    ],
+    [
       'items',
       group('now', () =>
         locale === 'en' ? import('./en-items') : import('./zh-CN-items'),

@@ -768,6 +768,21 @@ try {
       revision: 0,
       approverMemberIds: ['maya'],
     },
+    '/open/v1/projects/test/automation-rules': { items: [] },
+    '/open/v1/projects/test/automation-executors': {
+      items: [{ id: 'runner', name: mark('brand'), automationAssign: true }],
+    },
+    '/open/v1/projects/test/automation-templates': {
+      configRevision: 2,
+      items: [
+        {
+          id: 'preset',
+          name: mark('brand'),
+          trigger: { eventType: 'work_item.created', typeId: 'story' },
+          actions: [{ kind: 'set_dates', dueDate: 'today' }],
+        },
+      ],
+    },
     '/open/v1/projects/test/settings': {
       projectId: 'test',
       name: project.name,
@@ -2403,6 +2418,25 @@ try {
     await visit('/s/demo/p/test/settings?section=requests')
     await page.getByRole('switch', { name: mark('requestSwitch') }).waitFor()
     await check('project requests')
+    await visit('/s/demo/p/test/settings?section=automation')
+    await page.getByText(mark('autoEmpty'), { exact: true }).waitFor()
+    await check('project automation')
+    await page.getByRole('button', { name: mark('autoTemplates') }).click()
+    await page.getByRole('dialog').getByText(mark('lineRule')).waitFor()
+    await check('automation template')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.getByRole('button', { name: mark('autoNew') }).click()
+    await page.getByRole('checkbox', { name: mark('whenImported') }).waitFor()
+    await page.getByRole('combobox', { name: mark('autoAction') }).waitFor()
+    await page.getByRole('button', { name: mark('compareAdd') }).click()
+    await page.getByRole('combobox', { name: mark('compareField') }).waitFor()
+    await check('new automation rule and condition')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor()
+    await check('discard rule changes')
+    await page.getByRole('button', { name: mark('autoDiscard') }).click()
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings')
     await page
       .getByRole('button', { name: mark('typeNew'), exact: true })

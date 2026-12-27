@@ -1,14 +1,32 @@
 import type { PlaceAt } from './addresses'
 import { useMessages } from '@aster/i18n/web'
+import { defer } from '@aster/platform'
 import { ProjectSettingsPage } from '@aster/project-settings'
 import { PlacePage, ProjectGate, ready } from '@aster/spaces'
 import { EmptyState } from '@aster/ui'
-import { useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useBlocker, useSearch } from '@tanstack/react-router'
+import { useMemo, useState, type ComponentProps } from 'react'
+import type { Server } from './server/guard'
 import { openProjectSettings } from './server/project-settings'
 import { useFrame } from './surroundings'
 
 const route = '/member/s/$spaceId/p/$projectId/settings'
+
+function automationCalls(server: Server, projectId: string) {
+  return defer(async () =>
+    (await import('./server/automation')).openAutomation(server, projectId),
+  )
+}
+
+type Guard = ComponentProps<typeof ProjectSettingsPage>['automation']['Guard']
+function NavigationGuard({ dirty, children }: ComponentProps<Guard>) {
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirty,
+    disabled: !dirty,
+    withResolver: true,
+  })
+  return children(blocker.status === 'blocked' ? blocker : undefined)
+}
 
 // What a project tracks, for its administrators.
 export function ProjectSettingsRoute({
@@ -20,13 +38,23 @@ export function ProjectSettingsRoute({
   const t = useMessages()
   const { section } = useSearch({ from: route })
   const [settings] = useState(() => openProjectSettings(api.server))
+  const calls = useMemo(
+    () => automationCalls(api.server, projectId),
+    [api.server, projectId],
+  )
   return (
     <ProjectGate places={places} spaceId={spaceId} projectId={projectId}>
-      {({ project, role }, mark) =>
+      {({ project, role, types }, mark) =>
         role === 'admin' ? (
           <ProjectSettingsPage
             key={projectId}
             api={settings}
+            automation={{
+              calls,
+              defaults: types,
+              item: (id) => places.links.record(spaceId, projectId, id),
+              Guard: NavigationGuard,
+            }}
             project={project}
             section={section}
             linkTo={(next) =>

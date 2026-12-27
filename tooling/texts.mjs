@@ -5,6 +5,8 @@ import { json, read } from './run.mjs'
 
 // A part can have a separate bundle for pages that open later.
 export function textArea(file) {
+  if (file.startsWith('domains/project-settings/src/automation/'))
+    return 'automation'
   if (
     /^domains\/identity\/src\/(directory\/|security\/(?!callback\.ts$)|change-password-dialog\.tsx$)/.test(
       file,
@@ -20,6 +22,7 @@ export function textArea(file) {
   return file.split('/')[1]
 }
 function domainOf(part) {
+  if (part === 'automation') return 'project-settings'
   if (part === 'identity-settings') return 'identity'
   if (part === 'inbox-preferences') return 'inbox'
   if (part === 'record-files') return 'work-items'

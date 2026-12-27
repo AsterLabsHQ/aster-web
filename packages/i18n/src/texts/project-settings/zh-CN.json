@@ -1,4 +1,5 @@
 {
+  "automation": "自动化",
   "requestReviewers": "项目管理员和项目所属空间的管理员可以同意或拒绝申请。",
   "requestSwitch": "允许空间成员申请访问项目",
   "requestSwitchDetail": "更改立即生效。关闭后，仍可处理待审批的申请。",

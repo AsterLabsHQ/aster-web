@@ -44,21 +44,30 @@ export function compoundOf(raw: unknown) {
   return Array.isArray(raw) ? { rows: raw } : undefined
 }
 
-// Only a leaf can be a default. Its whole path must be enabled.
-export function availableOptions({ options = [] }: Field) {
+// Writes need enabled leaves. Conditions can also match a parent and can
+// compare choices still present on older items.
+export function availableOptions(
+  { options = [] }: Field,
+  purpose: 'write' | 'compare' = 'write',
+) {
   const byId = new Map(options.map((option) => [option.id, option]))
   const parents = new Set(options.map(({ parentId }) => parentId))
   return options.flatMap((option) => {
-    if (parents.has(option.id)) return []
+    if (purpose === 'write' && parents.has(option.id)) return []
     const path = [option.label]
     let current = option
     while (current.parentId !== undefined) {
       const parent = byId.get(current.parentId)
-      if (!parent || path.length >= 5 || current.disabled === true) return []
+      if (
+        !parent ||
+        path.length >= 5 ||
+        (purpose === 'write' && current.disabled === true)
+      )
+        return []
       path.unshift(parent.label)
       current = parent
     }
-    return current.disabled === true
+    return purpose === 'write' && current.disabled === true
       ? []
       : [{ id: option.id, label: path.join(' / ') }]
   })

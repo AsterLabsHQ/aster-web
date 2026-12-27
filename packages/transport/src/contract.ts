@@ -51,6 +51,14 @@ export interface components {
       /** @description Named status workflow for transition_status. Omit for types using the project or built-in default status workflow without a named binding. */
       workflowId?: components['schemas']['Id']
     }
+    AutomationAssigneeResult: {
+      /** @description Total assignees after a successful or skipped step. Zero on failure, which leaves the previous assignment intact. */
+      assignedCount: number
+      /** @description Number of candidates excluded as ineligible. */
+      excludedCount: number
+      /** @description Resulting assignees for a successful or skipped preview. Execution receipts omit member IDs. */
+      memberIds?: components['schemas']['Id'][]
+    }
     AutomationAssignees: {
       /**
        * @description Select named project members, the item's creator or the current members of one role on the item.
@@ -222,6 +230,7 @@ export interface components {
        */
       source: 'status' | 'node'
     }
+    AutomationMetricDigestRuleShape: unknown
     AutomationNodeNotificationTrigger:
       | {
           /** @constant */
@@ -266,7 +275,200 @@ export interface components {
       memberIds?: components['schemas']['Id'][]
       roleIds?: components['schemas']['Id'][]
     }
+    AutomationNotificationRecipientResolution: {
+      kind: string
+      /** @description Eligible IDs from this selector. The same member may appear in more than one selector's resolution. */
+      memberIds: components['schemas']['Id'][]
+      skipped: {
+        memberId: components['schemas']['Id']
+        /** @enum {unknown} */
+        reasonCode:
+          | 'trigger_actor_excluded'
+          | 'member_disabled'
+          | 'not_project_member'
+          | 'work_item_not_readable'
+          | 'node_editor_required'
+      }[]
+    }
     AutomationNotificationTriggerAllowed: unknown
+    AutomationPreview: {
+      /** @enum {unknown} */
+      actionKind:
+        | 'set_fields'
+        | 'create_record'
+        | 'transition_status'
+        | 'send_notification'
+        | 'send_channel_message'
+        | 'send_metric_digest'
+        | 'set_dates'
+        | 'set_assignees'
+      /**
+       * @description Whether the occurrence date falls before, on, or after its source date.
+       * @enum {string}
+       */
+      datePhase?: 'early' | 'due' | 'late'
+      /** @description Recorded event supplied for an event-triggered rule. */
+      eventId?: components['schemas']['Id']
+      /**
+       * Format: date
+       * @description Resolved occurrence's calendar date in the recurring rule's time zone.
+       */
+      occurrenceDate?: string
+      /** @description Includes recurrence_stopped for a stopped recurrence, automation_notification_no_recipients for an empty recipient set, automation_notification_source_node_mismatch for an unavailable node attempt, and automation_notification_channel_unavailable for an unavailable channel. */
+      reasonCode?: string
+      recipientResolution?: components['schemas']['AutomationNotificationRecipientResolution'][]
+      ruleId: components['schemas']['Id']
+      ruleRevision: components['schemas']['Revision']
+      /**
+       * Format: date-time
+       * @description Resolved UTC timestamp when a date, dwell, or metric digest occurrence can be computed.
+       */
+      scheduledFor?: string
+      /**
+       * Format: date-time
+       * @description UTC time at which the selected status or node dwell began.
+       */
+      sourceEnteredAt?: string
+      /** @description Attempt of the selected workflow node. */
+      sourceNodeAttempt?: number
+      /** @description Workflow node selected for a resolved node-date or node-dwell trigger, or identified by a node activation or completion event used by the notification. */
+      sourceNodeId?: components['schemas']['Id']
+      sourceRecordId?: components['schemas']['WorkItemId']
+      /** @description Status of the resolved status-dwell occurrence. */
+      sourceStatusId?: components['schemas']['Id']
+      /** @enum {unknown} */
+      status: 'would_apply' | 'skipped' | 'failed'
+      /** @description One entry for each step of the rule, in order. The steps after a failing one are skipped. */
+      steps?: components['schemas']['AutomationPreviewStep'][]
+    }
+    AutomationPreviewInput: {
+      /** @description Recorded project event for an event-triggered rule. */
+      eventId?: components['schemas']['Id']
+      expectedRevision?: components['schemas']['Revision']
+      /** @description Optional single node of the selected work item for a node-date or node-dwell rule. If the rule limits its nodes, the supplied node must match that selection. */
+      nodeId?: components['schemas']['Id']
+      /** @description Work item in this project for a date or dwell trigger. */
+      recordId?: components['schemas']['WorkItemId']
+    }
+    AutomationPreviewStep: {
+      assigneeResult?: components['schemas']['AutomationAssigneeResult']
+      /** @enum {unknown} */
+      kind:
+        | 'set_fields'
+        | 'create_record'
+        | 'transition_status'
+        | 'send_notification'
+        | 'send_channel_message'
+        | 'send_metric_digest'
+        | 'set_dates'
+        | 'set_assignees'
+      reasonCode?: string
+      recipientResolution?: components['schemas']['AutomationNotificationRecipientResolution'][]
+      /** @enum {unknown} */
+      status: 'would_apply' | 'skipped' | 'failed'
+    }
+    AutomationRule: {
+      /** @description Present when the rule has one step. */
+      action?: components['schemas']['AutomationAction']
+      /** @description Run in this order. The steps of a run are saved together: when one fails, none has an effect. A step without work to do, such as a notification without recipients, is skipped alone. At most one send_notification and one send_channel_message. */
+      actions: components['schemas']['AutomationAction'][]
+      conditionMatch: components['schemas']['AutomationConditionMatch']
+      conditions: components['schemas']['AutomationConditions']
+      enabled: boolean
+      id: components['schemas']['Id']
+      installationId: components['schemas']['Id']
+      name: string
+      projectId: components['schemas']['Id']
+      revision: components['schemas']['Revision']
+      trigger: components['schemas']['AutomationTrigger']
+      /** Format: date-time */
+      updatedAt: string
+    }
+    AutomationRuleInput: {
+      /** @description The only step of a rule with one step. New clients use actions. */
+      action?: components['schemas']['AutomationAction']
+      /** @description Run in this order. The steps of a run are saved together: when one fails, none has an effect. A step without work to do, such as a notification without recipients, is skipped alone. At most one send_notification and one send_channel_message. */
+      actions?: components['schemas']['AutomationAction'][]
+      /** @description all when omitted. Does not apply to collection filters or stopWhen. */
+      conditionMatch?: components['schemas']['AutomationConditionMatch']
+      conditions?: components['schemas']['AutomationConditions']
+      enabled: boolean
+      /**
+       * @description Zero creates a new rule. Replacement requires its current revision.
+       * @default 0
+       */
+      expectedRevision: number
+      /** @description Installed automation executor with the editor grant on this project and events:read, work_items:read and work_items:write scopes. */
+      installationId: components['schemas']['Id']
+      name: string
+      trigger: components['schemas']['AutomationTrigger']
+    }
+    AutomationRun: {
+      /** @description Current external delivery outcome for a queued channel message. The automation run's success records that it was queued. */
+      channelDelivery?: components['schemas']['NotificationChannelDeliveryReceipt']
+      /** @description Collection batch that produced this per-work-item receipt. */
+      collectionBatchId?: components['schemas']['Id']
+      /**
+       * @description Whether the occurrence date falls before, on, or after its source date.
+       * @enum {string}
+       */
+      datePhase?: 'early' | 'due' | 'late'
+      /** @description Recorded project event for an event-triggered run. */
+      eventId?: components['schemas']['Id']
+      id: components['schemas']['Id']
+      /**
+       * Format: date
+       * @description Recorded occurrence's calendar date in the recurring rule's time zone.
+       */
+      occurrenceDate?: string
+      /** @enum {string} */
+      originKind: 'work_item' | 'metric_digest'
+      /** Format: date-time */
+      processedAt: string
+      reasonCode?: string
+      resultRecordId?: components['schemas']['WorkItemId']
+      ruleId: components['schemas']['Id']
+      ruleRevision: components['schemas']['Revision']
+      /**
+       * Format: date-time
+       * @description Scheduled UTC timestamp for a date, dwell, collection or metric digest run.
+       */
+      scheduledFor?: string
+      /**
+       * Format: date-time
+       * @description UTC time at which the status or node dwell began.
+       */
+      sourceEnteredAt?: string
+      /** @description Attempt that produced the occurrence. */
+      sourceNodeAttempt?: number
+      /** @description Workflow node for a node-date or node-dwell occurrence. */
+      sourceNodeId?: components['schemas']['Id']
+      sourceRecordId?: components['schemas']['WorkItemId']
+      /** @description Status of the status-dwell occurrence. */
+      sourceStatusId?: components['schemas']['Id']
+      /** @enum {unknown} */
+      status: 'succeeded' | 'skipped' | 'failed'
+      /** @description One entry for each step of the rule, in order. A failed run names the failing step, and no step has an effect. Absent for runs from before this property. */
+      steps?: components['schemas']['AutomationRunStep'][]
+    }
+    AutomationRunStep: {
+      assigneeResult?: components['schemas']['AutomationAssigneeResult']
+      channelDelivery?: components['schemas']['NotificationChannelDeliveryReceipt']
+      /** @enum {unknown} */
+      kind:
+        | 'set_fields'
+        | 'create_record'
+        | 'transition_status'
+        | 'send_notification'
+        | 'send_channel_message'
+        | 'send_metric_digest'
+        | 'set_dates'
+        | 'set_assignees'
+      reasonCode?: string
+      resultRecordId?: components['schemas']['WorkItemId']
+      /** @enum {unknown} */
+      status: 'succeeded' | 'skipped' | 'failed'
+    }
     AutomationSchedule: components['schemas']['AutomationCollectionSchedule']
     /** @description Portable rule definition. A copied rule requires activation with an eligible application installation in the destination project. Channel messages and scheduled metric digests are configured on individual project rules. */
     AutomationTemplate: components['schemas']['AutomationTemplateFields']
@@ -1695,8 +1897,34 @@ export interface components {
       /** @description Version 3 signed submission context for the same current member and node attempt. A fresh submission has a five-minute token lifetime. */
       token: string
     }
+    /**
+     * @description An external provider may receive more than one attempt when its earlier response is lost.
+     *     Generic Webhook receivers must durably deduplicate by the webhook-id header, which carries this receipt's id across retries.
+     */
+    NotificationChannelDeliveryReceipt: {
+      attemptCount: number
+      channelId: components['schemas']['NotificationChannelId']
+      channelKind: components['schemas']['NotificationChannelKind']
+      /** Format: date-time */
+      createdAt: string
+      /** @description Sanitized delivery reason. For example, retry_limit_reached indicates the retry cap was reached. */
+      failureReason?: string
+      /** Format: date-time */
+      finishedAt?: string
+      id: components['schemas']['Id']
+      /** Format: date-time */
+      lastAttemptAt?: string
+      lastStatusCode?: number
+      /** Format: date-time */
+      nextAttemptAt?: string
+      /** @enum {string} */
+      status:
+        'pending' | 'leased' | 'retrying' | 'delivered' | 'failed' | 'canceled'
+    }
     /** Format: uuid */
     NotificationChannelId: string
+    /** @enum {string} */
+    NotificationChannelKind: 'webhook' | 'feishu_bot'
     /** @description Inbox content uses the recipient's current permissions. Channel digests use project-wide readable data. Restricted work item field values are masked as "***". */
     NotificationContent: {
       /** @description Available actions for the referenced active node attempt under the recipient's current permissions. */
@@ -6244,6 +6472,13 @@ export interface components {
     WorkTimeTrackingMode: 'disabled' | 'work_item' | 'node' | 'all'
   }
   responses: {
+    /** @description Immutable automation rule revision. */
+    AutomationRuleResult: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': components['schemas']['AutomationRule']
+      }
+    }
     /** @description Request failed. The response body contains a machine-readable code. */
     Error: {
       headers: {
@@ -6315,6 +6550,7 @@ export interface components {
     }
   }
   parameters: {
+    AutomationRuleId: components['schemas']['Id']
     /** @description Opaque nextCursor returned by the previous page for the same caller and scope. */
     FollowerPageCursor: string
     /** @description Scope notifications to one kind. */
@@ -7369,6 +7605,283 @@ export interface operations {
       409: components['responses']['Error']
       413: components['responses']['Error']
       415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listProjectAutomationExecutors: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Active installations with the required scopes and project grant. For set_assignees select one with automationAssign enabled. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: {
+              /** @description Whether this installation can execute set_assignees on this project. */
+              automationAssign?: boolean
+              id: components['schemas']['Id']
+              name: string
+            }[]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  listAutomationRules: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current rule revisions. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['AutomationRule'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  getAutomationRule: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        ruleId: components['parameters']['AutomationRuleId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['AutomationRuleResult']
+      default: components['responses']['Error']
+    }
+  }
+  putAutomationRule: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        ruleId: components['parameters']['AutomationRuleId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AutomationRuleInput']
+      }
+    }
+    responses: {
+      200: components['responses']['AutomationRuleResult']
+      /** @description Invalid rule settings or an unavailable assignee, digest recipient or channel. */
+      400: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      /** @description The project or a referenced chart is unavailable to the caller. */
+      404: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  deleteAutomationRule: {
+    parameters: {
+      query: {
+        /** @description Current revision of the rule to delete. */
+        revision: components['schemas']['Revision']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        ruleId: components['parameters']['AutomationRuleId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Rule deleted. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  pauseAutomationRule: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        ruleId: components['parameters']['AutomationRuleId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          expectedRevision: components['schemas']['Revision']
+        }
+      }
+    }
+    responses: {
+      200: components['responses']['AutomationRuleResult']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewAutomationRule: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        ruleId: components['parameters']['AutomationRuleId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AutomationPreviewInput']
+      }
+    }
+    responses: {
+      /** @description Trigger match and action validation result. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['AutomationPreview']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  getAutomationRuleRevision: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        revision: components['schemas']['Revision']
+        ruleId: components['parameters']['AutomationRuleId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['AutomationRuleResult']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listAutomationRuns: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor returned by the previous page of this query. */
+        cursor?: components['parameters']['RecordPageCursor']
+        limit?: components['parameters']['RecordPageLimit']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        ruleId: components['parameters']['AutomationRuleId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Execution receipts in descending trigger order, with current external delivery results when applicable. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['AutomationRun'][]
+            nextCursor?: components['schemas']['Id']
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  listProjectAutomationTemplates: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Automation templates from the specified project configuration revision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            configRevision: components['schemas']['Revision']
+            items: (components['schemas']['AutomationTemplateFields'] & {
+              activatedFromConfigRevision?: components['schemas']['Revision']
+              rule?: components['schemas']['AutomationRule']
+            })[]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  activateProjectAutomationTemplate: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        presetId: components['schemas']['Id']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          expectedConfigRevision: components['schemas']['Revision']
+          installationId: components['schemas']['Id']
+        }
+      }
+    }
+    responses: {
+      200: components['responses']['AutomationRuleResult']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

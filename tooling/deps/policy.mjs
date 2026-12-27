@@ -143,6 +143,29 @@ const matrix = {
   'view-model': model,
 }
 const loaders = new Map([
+  ['apps/web/src/project-settings.tsx', ['./server/automation']],
+  [
+    'domains/project-settings/src/automation/triggers.ts',
+    [
+      './triggers/created',
+      './triggers/updated',
+      './triggers/status',
+      './triggers/assignees',
+      './triggers/activated',
+      './triggers/completed',
+    ],
+  ],
+  [
+    'domains/project-settings/src/automation/steps.ts',
+    [
+      './steps/fields',
+      './steps/transition',
+      './steps/dates',
+      './steps/assignees',
+      './steps/create',
+      './steps/notification',
+    ],
+  ],
   ['apps/web/src/router.tsx', ['./frame', './frame.tsx']],
   [
     'apps/web/src/pages.tsx',
@@ -194,6 +217,7 @@ const loaders = new Map([
   [
     'domains/project-settings/src/sections.ts',
     [
+      './automation/section',
       './navigation/section',
       './item-page/section',
       './new-items/section',

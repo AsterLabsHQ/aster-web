@@ -65,6 +65,13 @@ import { callImports, importAnswers, importId } from './import-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
 import { accessAnswers, accessQueries, callAccess } from './access-requests'
 import {
+  automationAnswers,
+  automationRequest,
+  callAutomation,
+  presetId,
+  ruleId,
+} from './automation-requests'
+import {
   callGroups,
   groupAnswers,
   groupId,
@@ -524,6 +531,7 @@ const answers = new Map<string, unknown>([
   ...sprintAnswers,
   ...accessAnswers,
   ...groupAnswers,
+  ...automationAnswers,
   ['getMemberSession', session],
   ['renewMemberSession', session],
   [
@@ -783,6 +791,9 @@ function serve() {
         item.path
           .replace('{spaceId}', 'design')
           .replace('{groupId}', groupId)
+          .replace('{ruleId}', ruleId)
+          .replace('{presetId}', presetId)
+          .replace('{revision}', '4')
           .replace('{projectId}', 'apollo')
           .replace('{requestId}', 'ask1')
           .replace('{viewId}', savedView.id)
@@ -920,6 +931,7 @@ function serve() {
                                     ]
                                   : (accessQueries.get(id) ??
                                     groupQueries.get(id) ??
+                                    automationRequest(id, body) ??
                                     sprintQueries.get(id) ??
                                     lifecycleRequest(id, init, body)),
     )
@@ -1146,6 +1158,7 @@ it('sends every listed operation as the contract describes it', async () => {
   await callSprints(api.token, signal)
   await callAccess(api.token, signal)
   await callGroups(api.token, signal)
+  await callAutomation(api.token, signal)
   const time = await api.listMyWorkTime(
     { startDate: '2026-12-21', endDate: '2026-12-22' },
     signal,

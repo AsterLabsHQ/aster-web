@@ -127,6 +127,13 @@ export const sectionGroups: readonly [Group, ...Group[]] = [
         ),
       },
       {
+        id: 'automation',
+        text: (t) => t('automation'),
+        Content: laterSection(
+          async () => (await import('./automation/section')).AutomationSection,
+        ),
+      },
+      {
         id: 'versions',
         text: (t) => t('versions'),
         Content: laterSection(

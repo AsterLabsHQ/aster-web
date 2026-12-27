@@ -8,12 +8,20 @@ export function laterSection(
   bring: () => Promise<ComponentType<SectionProps>>,
 ): ComponentType<SectionProps> {
   const deferred = defer(bring)
-  return function LaterSection({ api, projectId, settings, save, restore }) {
+  return function LaterSection({
+    api,
+    automation,
+    projectId,
+    settings,
+    save,
+    restore,
+  }) {
     return (
       <Later deferred={deferred}>
         {(Content) => (
           <Content
             api={api}
+            automation={automation}
             projectId={projectId}
             settings={settings}
             save={save}

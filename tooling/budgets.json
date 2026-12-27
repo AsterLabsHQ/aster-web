@@ -7,6 +7,13 @@
       "zh-CN": "../../packages/i18n/src/zh-CN.ts"
     },
     "later": {
+      "automation": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-automation.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-automation.ts"
+        },
+        "jsKiB": 9
+      },
       "items": {
         "languages": {
           "en": "../../packages/i18n/src/en-items.ts",
@@ -242,6 +249,100 @@
           "@base-ui/react/switch"
         ]
       }
+    },
+    "src/server/automation.ts": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 38,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 35,
+      "owners": ["domains/project-settings"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/menu",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group",
+          "@base-ui/react/select",
+          "@base-ui/react/switch"
+        ]
+      }
+    },
+    "../../domains/project-settings/src/automation/triggers/created.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 4,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/updated.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 4,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/status.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 4,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/assignees.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 4,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/activated.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 4,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/triggers/completed.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 4,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/steps/fields.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/steps/transition.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/steps/dates.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/steps/assignees.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/steps/create.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/automation/steps/notification.tsx": {
+      "parent": "../../domains/project-settings/src/automation/section.tsx",
+      "jsKiB": 8,
+      "owners": ["domains/project-settings"],
+      "entries": {}
     },
     "../../domains/project-settings/src/navigation/section.tsx": {
       "parent": "src/project-settings.tsx",
