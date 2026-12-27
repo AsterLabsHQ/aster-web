@@ -28,10 +28,10 @@ const column = {
   operationsKind: 'number' as const,
 }
 
-function row(index: number, columnId: string) {
+function row(index: number, columnId: string, project = projects.at(0)) {
   const first = index === 0
   return {
-    project: projects.at(first ? 0 : 1),
+    project,
     spaceName: 'Design',
     typeName: 'Story',
     statusName: 'Open',
@@ -184,7 +184,7 @@ export async function servePanoramas(
     const items = state.removed.length
       ? []
       : body.cursor !== undefined
-        ? [row(51, columnId)]
+        ? [row(51, columnId, projects.at(1))]
         : editable || body.search !== undefined
           ? [row(0, columnId)]
           : Array.from({ length: 50 }, (_, index) => row(index, columnId))

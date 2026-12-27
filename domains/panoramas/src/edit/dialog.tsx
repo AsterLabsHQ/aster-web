@@ -6,7 +6,6 @@ import {
   Description,
   FormDialog,
   FormGroup,
-  FormSkeleton,
   FormValue,
   Input,
   RadioGroup,
@@ -171,14 +170,19 @@ export function EditDialog({
     openDraft(view, spaces.at(0)?.id ?? ''),
   )
   const [checked, setChecked] = useState(false)
-  const { answer, catalog } = useCatalog(api, projects, current, draft.sources)
+  const { ready, catalog, picker } = useCatalog(
+    api,
+    projects,
+    current,
+    draft.sources,
+  )
   const stale = conflicted(view, current)
   const home = spaces.find((one) => one.id === draft.spaceId)
   const allowed =
     view !== undefined ||
     (home !== undefined &&
       (draft.visibility === 'private' || home.role === 'admin'))
-  const blocked = refused || stale || answer.state !== 'ready'
+  const blocked = refused || stale || !ready
   function change(next: Draft) {
     if (!pending) setDraft(next)
   }
@@ -242,38 +246,27 @@ export function EditDialog({
       {stale && current && (
         <Latest view={current} projects={projects} catalog={catalog} />
       )}
-      {answer.state === 'loading' && (
-        <FormSkeleton label={t('placesLoading')} />
-      )}
-      {answer.state === 'failed' && (
-        <>
-          <Description>{t('panoTypesFailed')}</Description>
-          <Button onClick={answer.onRetry}>{t('drawerRetry')}</Button>
-        </>
-      )}
-      {answer.state === 'ready' && (
-        <>
-          <Sources
-            api={api}
-            projects={projects}
-            creating={view === undefined}
-            catalog={catalog}
-            draft={draft}
-            checked={checked}
-            replacing={needsSources(draft, view)}
-            pending={pending}
-            onChange={change}
-          />
-          <Columns
-            projects={projects}
-            catalog={catalog}
-            draft={draft}
-            checked={checked}
-            pending={pending}
-            newId={api.newId}
-            onChange={change}
-          />
-        </>
+      <Sources
+        picker={picker}
+        projects={projects}
+        creating={view === undefined}
+        catalog={catalog}
+        draft={draft}
+        checked={checked}
+        replacing={needsSources(draft, view)}
+        pending={pending}
+        onChange={change}
+      />
+      {ready && (
+        <Columns
+          projects={projects}
+          catalog={catalog}
+          draft={draft}
+          checked={checked}
+          pending={pending}
+          newId={api.newId}
+          onChange={change}
+        />
       )}
     </FormDialog>
   )

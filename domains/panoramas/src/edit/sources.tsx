@@ -11,13 +11,13 @@ import {
   type ActionRow,
 } from '@aster/ui'
 import { useState } from 'react'
-import type { PanoramaApi, Project } from '../data/api'
+import type { Project, SourceType } from '../data/api'
 import { commands } from '../context'
 import { useChoices } from '../texts'
 import { choice, controls, sourceName } from './choices'
 import { sourceKey, type Catalog } from './columns'
 import { Conditions } from './conditions'
-import { useTypes } from './data'
+import type { useCatalog } from './data'
 import {
   removeSource,
   sourceProblem,
@@ -26,7 +26,7 @@ import {
 } from './model'
 
 type SourcesProps = {
-  api: PanoramaApi
+  picker: ReturnType<typeof useCatalog>['picker']
   projects: readonly Project[]
   creating: boolean
   catalog: Catalog
@@ -38,38 +38,24 @@ type SourcesProps = {
 }
 
 function PickType({
-  api,
+  types,
   projectId,
   sources,
   onAdd,
 }: {
-  api: PanoramaApi
+  types: ReadonlyMap<string, SourceType>
   projectId: string
   sources: readonly SourceDraft[]
   onAdd: (source: SourceDraft) => void
 }) {
   const t = useMessages()
   const labels = useChoices()
-  const types = useTypes(api, projectId)
-  if (types.state === 'loading')
-    return <FormSkeleton single label={t('placesLoading')} />
-  if (types.state === 'failed')
-    return (
-      <>
-        <Description>{t('panoTypesFailed')}</Description>
-        <div className="flex">
-          <Button size={controls.size} onClick={types.onRetry}>
-            {t('drawerRetry')}
-          </Button>
-        </div>
-      </>
-    )
   const used = new Set(
     sources
       .filter((one) => one.projectId === projectId)
       .map((one) => one.typeId),
   )
-  const choices = types.value.filter((one) => !used.has(one.id))
+  const choices = [...types.values()].filter((one) => !used.has(one.id))
   if (!choices.length) return <Description>{t('panoNoTypes')}</Description>
   return (
     <SearchSelect
@@ -87,7 +73,7 @@ function PickType({
 }
 
 export function Sources({
-  api,
+  picker,
   projects,
   creating,
   catalog,
@@ -99,7 +85,7 @@ export function Sources({
 }: SourcesProps) {
   const t = useMessages()
   const labels = useChoices()
-  const [projectId, setProject] = useState<string>()
+  const { projectId, setProject, types } = picker
   const [focusProject, requestProject] = useState<object>()
   const [expanded, setExpanded] = useState<string>()
   const { start, now: removal } = useOpening<{
@@ -111,6 +97,10 @@ export function Sources({
   const { sources } = draft
   function rowOf(source: SourceDraft, index: number): ActionRow {
     const id = sourceKey(source)
+    if (picker.missing.has(source.projectId)) {
+      const loading = picker.loading.has(source.projectId)
+      return { id, name: t(loading ? 'placesLoading' : 'panoMissingType') }
+    }
     const name = sourceName(t, projects, catalog, source)
     const type = catalog.get(id)
     const open = expanded === id
@@ -169,6 +159,16 @@ export function Sources({
       }
     >
       <ActionList label={t('panoSources')} rows={sources.map(rowOf)} />
+      {picker.retry && (
+        <>
+          <Description>{t('panoTypesFailed')}</Description>
+          <div className="flex">
+            <Button size={controls.size} onClick={picker.retry}>
+              {t('drawerRetry')}
+            </Button>
+          </div>
+        </>
+      )}
       {sources.length < 200 ? (
         <>
           <SearchSelect
@@ -182,10 +182,13 @@ export function Sources({
               setProject(item?.id)
             }}
           />
-          {selected && (
+          {selected && picker.loading.has(selected.id) && (
+            <FormSkeleton single label={t('placesLoading')} />
+          )}
+          {selected && types && (
             <PickType
               key={selected.id}
-              api={api}
+              types={types}
               projectId={selected.id}
               sources={sources}
               onAdd={(source) => {

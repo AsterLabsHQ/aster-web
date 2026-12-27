@@ -9,7 +9,7 @@ import type {
 } from './api'
 
 export function schemaReading(
-  api: PanoramaApi,
+  api: Pick<PanoramaApi, 'schema'>,
   projectId: string,
 ): Reading<{ readonly types: readonly SourceType[] }> {
   return {

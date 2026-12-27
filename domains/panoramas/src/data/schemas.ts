@@ -1,28 +1,25 @@
-import type { CancellationSignal } from '@aster/platform'
-import type { PanoramaApi, SourceType } from './api'
+import { useAnswers } from '@aster/platform'
+import type { PanoramaApi } from './api'
 import { schemaReading } from './readings'
 
-type Schema = {
-  readonly projectId: string
-  readonly types: readonly SourceType[]
+const schemaReads = { concurrency: 4 }
+type Schema = Awaited<ReturnType<PanoramaApi['schema']>>
+
+export function typesById({ types }: Schema) {
+  return new Map(types.map((type) => [type.id, type]))
 }
 
-export async function loadSchemas(
-  api: PanoramaApi,
-  ids: readonly string[],
-  signal: CancellationSignal,
-) {
-  const loaded: Schema[] = []
-  // A saved view can span 200 projects. Only ask for a few at a time.
-  for (let i = 0; i < ids.length; i += 4) {
-    if (signal.aborted) break
-    const batch = await Promise.all(
-      ids.slice(i, i + 4).map(async (projectId) => {
-        const { types } = await schemaReading(api, projectId).read(signal)
-        return { projectId, types }
-      }),
-    )
-    loaded.push(...batch)
-  }
-  return loaded
+export function useSchemas(api: PanoramaApi, projects: readonly string[]) {
+  const readings = new Map(
+    Array.from(
+      new Set(projects),
+      (id) => [id, schemaReading(api, id)] as const,
+    ),
+  )
+  const { values, loading, retry } = useAnswers(
+    schemaReads,
+    readings,
+    typesById,
+  )
+  return { byProject: values, loading, retry }
 }

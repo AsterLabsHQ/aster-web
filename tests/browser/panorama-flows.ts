@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { nextProject } from './panorama-schemas'
 import {
   accessRevision,
   binRevision,
@@ -98,13 +99,7 @@ async function read(page: Page) {
   await expect(page).toHaveURL(path)
   await expect(drawer).toHaveCount(0)
   await expect(table).toBeFocused()
-  await table.press('Control+End')
-  await expect
-    .poll(() => state.queries.some((q) => q.cursor === 'next+page'))
-    .toBe(true)
-  await expect(table).toHaveAttribute('aria-rowcount', '52')
-  await table.press('Control+End')
-  await expect(table.getByText('Launch 51', { exact: true })).toBeVisible()
+  await nextProject(page, table, state.queries)
   await page
     .getByRole('searchbox', { name: 'Search items' })
     .fill('spreadsheet')
