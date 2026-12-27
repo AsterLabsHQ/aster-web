@@ -1,9 +1,13 @@
 import { Grid, clearSelection, type DisplayRow } from '@aster/grid'
 import { useMessages } from '@aster/i18n/panoramas'
+import type { BulkAction } from '@aster/ui'
 import type { ViewSort } from '@aster/view-query'
 import { useState } from 'react'
+import { commands } from '../context'
 import { columnsFor, projected, type Row } from './columns'
-import { keyOf } from './pages'
+import { keyOf, placeFrom } from './pages'
+import { controls } from './choices'
+import { chosenRows, removalLimit } from './selection'
 import type { ColumnSizes, TableProps } from './table-props'
 import type { useRows } from './use-rows'
 import type { useTypes } from './use-types'
@@ -42,12 +46,30 @@ export function ResultsGrid({
     group,
     onSort,
     onOpen,
-    onRemove,
     widths: sizes.widths,
   })
   const { rows, ids } = result
   const current = opened && keyOf(opened)
   const row = current === undefined ? -1 : ids.indexOf(current)
+  const chosen = chosenRows(ids, selection)
+  const removeSelected: BulkAction | undefined = onRemove && {
+    id: commands.remove,
+    label: t('panoGridRemoveItem'),
+    icon: controls.remove,
+    disabledReason:
+      chosen.length > removalLimit
+        ? t('panoRemoveLimit', { count: removalLimit })
+        : undefined,
+    onSelect: () => {
+      const [only, ...more] = chosen
+      onRemove(
+        chosen.flatMap((id) => placeFrom(id) ?? []),
+        only !== undefined && more.length === 0
+          ? rows.get(ids.indexOf(only))?.record.title
+          : undefined,
+      )
+    },
+  }
   function getRow(index: number): DisplayRow<Row> | undefined {
     const item = rows.get(index)
     const id = ids.at(index)
@@ -83,6 +105,15 @@ export function ResultsGrid({
       focusRef={focusRef}
       selection={selection}
       onSelectionChange={setSelection}
+      bulkBar={
+        removeSelected && {
+          label: t('panoGridSelection'),
+          countText: t('panoGridChosen', { count: chosen.length }),
+          clearLabel: t('gridClearSelection'),
+          moreLabel: t('panoGridActions'),
+          actions: [removeSelected],
+        }
+      }
       onGroupToggle={ignore}
       onExpandToggle={ignore}
       formatRowNumber={(count) => t('badgeCount', { count })}

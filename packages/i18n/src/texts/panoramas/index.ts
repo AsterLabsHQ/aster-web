@@ -8,6 +8,9 @@ export type Variables = {
   panoCurrent: { name: string }
   panoDelete: { name: string }
   panoRemoveItem: { name: string }
+  panoRemoveItems: { count: number }
+  panoRemoveLimit: { count: number }
+  panoGridChosen: { count: number }
   panoAccessHint: { name: string }
   panoRevoke: { name: string }
   panoGrantSummary: { name: string; role: string }

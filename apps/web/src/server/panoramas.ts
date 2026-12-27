@@ -75,11 +75,11 @@ export function openPanoramas({ token, guard }: Server): PanoramaApi {
     create: (input) => request(api.createPanoramaView(input)),
     edit: (id, input) => request(api.updatePanoramaView(id, input)),
     delete: (id, revision) => request(api.deletePanoramaView(id, revision)),
-    remove: (id, revision, place) =>
+    remove: (id, revision, places) =>
       request(
         api.updatePanoramaViewMembership(id, {
           revision,
-          removeRecords: [place],
+          removeRecords: [...places],
         }),
       ),
     access: (id, signal) => request(api.getPanoramaViewAccess(id, signal)),

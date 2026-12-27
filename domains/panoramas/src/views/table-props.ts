@@ -1,10 +1,5 @@
 import type { useListFocus } from '@aster/ui'
-import type {
-  PanoramaApi,
-  PanoramaItem,
-  PanoramaView,
-  Place,
-} from '../data/api'
+import type { PanoramaApi, PanoramaView, Place } from '../data/api'
 
 export type ColumnSizes = {
   readonly widths: ReadonlyMap<string, number>
@@ -16,7 +11,9 @@ export type TableProps = {
   readonly view: PanoramaView
   readonly opened: Place | undefined
   readonly onOpen: (place: Place) => void
-  readonly onRemove: (item: PanoramaItem) => void
+  // Only for a view with particular items, and people who may change it.
+  readonly onRemove:
+    ((places: readonly Place[], title: string | undefined) => void) | undefined
   readonly focusRef: ReturnType<typeof useListFocus>['attach']
   readonly onRefresh: () => void
 }

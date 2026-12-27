@@ -166,21 +166,13 @@ export function PanoramaPage({
                 focus({})
                 onOpen(place)
               }}
-              onRemove={(row) => {
-                if (mayRemove(view))
-                  start(
-                    {
-                      kind: commands.remove,
-                      view,
-                      title: row.record.title,
-                      place: {
-                        projectId: row.project.id,
-                        recordId: row.record.id,
-                      },
-                    },
-                    ref,
-                  )
-              }}
+              onRemove={
+                mayRemove(view)
+                  ? (places, title) => {
+                      start({ kind: commands.remove, view, places, title }, ref)
+                    }
+                  : undefined
+              }
               onRefresh={retry}
             />
           )}
