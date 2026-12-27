@@ -28,6 +28,8 @@
   "copyRecord",
   "previewRecordTypeChange",
   "changeRecordType",
+  "previewRecordMove",
+  "moveRecord",
   "followWorkItem",
   "unfollowWorkItem",
   "listRecordFollowers",

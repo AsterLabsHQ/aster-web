@@ -9,6 +9,7 @@ import {
   MenuItem,
   MenuSeparator,
   NoticeBar,
+  PlaceLink,
   Spinner,
   Stack,
   useOpening,
@@ -19,7 +20,7 @@ import {
 import { PartLoader } from '../part-loader'
 import { Fragment, useRef, type ReactNode } from 'react'
 import type { CommandProject, ItemActions } from './commands'
-import type { RecordDetail } from './api'
+import type { RecordDetail, RecordPlace } from './api'
 import {
   actionsFor,
   lifecycle,
@@ -105,6 +106,7 @@ export function RecordActions({
         {actionsFor(
           detail.lifecycleActions,
           project.canCreate(detail.record.typeId),
+          detail.record.movedTo !== undefined,
         ).map((action) => (
           <Fragment key={action.kind}>
             {action.tone === 'destructive' && <MenuSeparator />}
@@ -149,11 +151,13 @@ function Reason({
 
 export function RecordBars({
   item,
+  linkTo,
   detail,
   today,
   act,
 }: {
   item: ItemActions
+  linkTo: CommandProject['linkTo']
   detail: RecordDetail
   today: CalendarDate
   act: ReturnType<typeof useLifecycle>['act']
@@ -161,10 +165,12 @@ export function RecordBars({
   const t = useMessages()
   const moment = useMomentTexts(today)
   const {
-    record: { archivedAt, freeze, termination, typeId },
+    record: { archivedAt, freeze, termination, typeId, movedTo, movedFrom },
     members,
     lifecycleActions,
   } = detail
+  const destination = movedTo && t('movedTo', { title: movedTo.title })
+  const origin = movedFrom && t('movedFrom', { title: movedFrom.title })
   function date(at: string) {
     return moment(new Date(at)).full
   }
@@ -213,6 +219,11 @@ export function RecordBars({
       </NoticeBar>
     )
   }
+  // Without a link the person cannot open that project.
+  function link(place: RecordPlace, text: string) {
+    const to = linkTo(place)
+    return to && <PlaceLink to={to}>{text}</PlaceLink>
+  }
   function notice(end: Command) {
     switch (end.ends) {
       case 'freeze':
@@ -251,7 +262,20 @@ export function RecordBars({
           t('itemArchivedDetail'),
         )}
       {notice(lifecycle.unfreeze)}
-      {notice(lifecycle.resume)}
+      {movedTo && destination ? (
+        <NoticeBar
+          icon={lifecycle.move.icon}
+          label={destination}
+          text={destination}
+        >
+          {link(movedTo, t('duplicateOpen'))}
+        </NoticeBar>
+      ) : (
+        notice(lifecycle.resume)
+      )}
+      {movedFrom && origin && (
+        <Description>{link(movedFrom, origin) ?? origin}</Description>
+      )}
     </>
   )
 }

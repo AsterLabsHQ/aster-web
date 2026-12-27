@@ -1,3 +1,4 @@
+import type { FieldMapping, FieldResult } from '../transfer/preview'
 import type { CancellationSignal } from '@aster/platform'
 import type {
   RecordChange,
@@ -10,7 +11,6 @@ export type TypeRefusal =
   RecordRefusal | 'stalePreview' | { readonly issue: string }
 
 type TargetValue = NonNullable<NonNullable<RecordChange['values']>[string]>
-export type FieldMapping = { sourceFieldId: string; targetFieldId: string }
 export type TypeInput = {
   readonly targetTypeId: string
   readonly expectedRevision: string
@@ -27,10 +27,7 @@ export type TypePreview = {
   readonly targetStatusId: string
   readonly availableWorkflows: readonly Named[]
   readonly availableStatuses: readonly Named[]
-  readonly fields: readonly {
-    readonly sourceFieldId: string
-    readonly targetFieldId: string | null
-  }[]
+  readonly fields: readonly FieldResult[]
   readonly missingFieldIds: readonly string[]
   readonly droppedLinks: readonly {
     readonly relationId: string

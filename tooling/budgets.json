@@ -68,7 +68,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 196,
+      "jsKiB": 197,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -103,10 +103,22 @@
     },
     "../../domains/work-items/src/change-type/dialog.tsx": {
       "parent": "src/record.tsx",
-      "jsKiB": 17,
+      "jsKiB": 18,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
+    "../../domains/work-items/src/move/dialog.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 21,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/select",
+          "@base-ui/react/switch"
+        ]
       }
     },
     "../../domains/work-items/src/feed-view.tsx": {
@@ -449,7 +461,7 @@
     },
     "../../domains/work-items/src/records/move-dialog.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 18,
+      "jsKiB": 19,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": ["@base-ui/react/alert-dialog"]

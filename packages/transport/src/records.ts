@@ -267,16 +267,17 @@ const copyResult = z.object({
   item: record,
   droppedFieldIds: z.array(id).check(z.refine(distinct)),
 })
+const fieldMappings = z.exactOptional(
+  z
+    .array(z.strictObject({ sourceFieldId: id, targetFieldId: id }))
+    .check(z.maxLength(200)),
+)
 const changeInput = z.strictObject({
   targetTypeId: id,
   expectedRevision: recordRevision,
   targetWorkflowId: z.exactOptional(id),
   targetStatusId: z.exactOptional(id),
-  fieldMappings: z.exactOptional(
-    z
-      .array(z.strictObject({ sourceFieldId: id, targetFieldId: id }))
-      .check(z.maxLength(200)),
-  ),
+  fieldMappings,
   values: z.exactOptional(
     z
       .record(id, fieldValue)
@@ -336,6 +337,60 @@ const changePreview = z.discriminatedUnion('action', [
     })[]
   }
 >
+const moveInput = z.strictObject({
+  targetProjectId: id,
+  typeId: z.exactOptional(id),
+  fieldMapping: fieldMappings,
+  optionMapping: z.exactOptional(
+    z
+      .array(
+        z.strictObject({
+          sourceFieldId: id,
+          sourceOptionId: id,
+          targetOptionId: id,
+        }),
+      )
+      .check(z.maxLength(500)),
+  ),
+  includeComments: z.boolean(),
+}) satisfies z.ZodMiniType<Body<'previewRecordMove'>>
+const moveCommit = z.extend(moveInput, {
+  previewHash,
+  revision: recordRevision,
+}) satisfies z.ZodMiniType<Body<'moveRecord'>>
+const moveDetails = {
+  targetType: z.exactOptional(
+    z.object({ id, key: z.string(), name: z.string() }),
+  ),
+  mappedFields: changeDetails.fields,
+  droppedFieldIds: z.array(id),
+  droppedOptions: z.array(
+    z.object({
+      sourceFieldId: id,
+      targetFieldId: id,
+      sourceOptionId: id,
+      label: z.exactOptional(z.string()),
+    }),
+  ),
+  missingFieldIds: z.array(id),
+  droppedMemberIds: z.array(id),
+  staysBehind: z.object({
+    relationCount: count,
+    workTimeEntryCount: count,
+    hasPlan: z.boolean(),
+    fileCount: count,
+    omittedCommentCount: count,
+  }),
+  blockers: changeDetails.issues,
+}
+const movePreview = z.discriminatedUnion('canMove', [
+  z.object({ ...moveDetails, canMove: z.literal(true), previewHash }),
+  z.object({
+    ...moveDetails,
+    canMove: z.literal(false),
+    previewHash: z.exactOptional(previewHash),
+  }),
+]) satisfies z.ZodMiniType<Schemas['RecordMovePreview']>
 const commentPath = recordPath + '/comments/{commentId}'
 const reactionPath = commentPath + '/reactions/{key}'
 const commentText = {
@@ -379,6 +434,21 @@ const registry: Registry = [
       conflicts: {
         ...conflicts,
         stale_workflow_migration_preview: 'repreview',
+      },
+    },
+  ],
+  ['previewRecordMove', send('POST', recordPath + ':preview-move', moveInput)],
+  [
+    'moveRecord',
+    {
+      ...send('POST', recordPath + ':move', moveCommit),
+      statuses: [201],
+      idempotency: true,
+      preconditions: ['workItemRevision'],
+      conflicts: {
+        ...conflicts,
+        stale_record_move_preview: 'repreview',
+        idempotency_conflict: 'stop',
       },
     },
   ],
@@ -477,6 +547,30 @@ export function connectRecords(token: Token) {
     ) => {
       const { value } = await request('changeRecordType', { params, body })
       return requestedRecord(params, value)
+    },
+    previewRecordMove: async (
+      params: RecordParams,
+      body: Body<'previewRecordMove'>,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('previewRecordMove', {
+        params,
+        body,
+        signal,
+      })
+      return movePreview.parse(value)
+    },
+    moveRecord: async (
+      params: RecordParams,
+      idempotencyKey: string,
+      body: Body<'moveRecord'>,
+    ) => {
+      const { value } = await request('moveRecord', {
+        params,
+        idempotencyKey,
+        body,
+      })
+      return record.parse(value)
     },
     readRecord: async (params: RecordParams, signal: Cancellation) => {
       const { value } = await request('getRecord', { params, signal })

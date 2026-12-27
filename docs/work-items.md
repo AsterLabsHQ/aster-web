@@ -162,6 +162,14 @@ Frozen and terminated items have read-only fields, formatted text, workflow, lin
 - **Copy item** uses the same creation rights as New, including on archived, frozen and ended items. The title starts with the original title. The detail has no subtask count, so the checkbox is always available. Copy accepts no revision. A retry uses the same key for the same input. The notice names fields the server could not copy fully and opens the new item.
 - **Change type** previews another active project type. The server decides which values and links survive. A person can map lost values to free fields of the same kind and supply missing values in the target form. Only the reviewed input, including its revision, can go with the returned hash. A stale preview or revision requires another review. Success reloads the item and its form, history, links and nodes. Both commands refresh the list that opened the drawer.
 
+### Move to another project
+
+The More menu offers **Move to another project** with the right to archive the item. Search the projects across spaces and choose a different one. The server checks creation rights and looks for a type with the same key. If none matches, choose a published type.
+
+The preview names the values that carry over and those that would be lost. As in Change type, a lost value can go to a free field of the same kind. An unmatched option can go to another option in its target field. Only a mapping can supply a missing required value. The preview also reports members outside the target project and what stays behind. **Take comments along** starts on. Up to 1,000 comments can travel, including the roots needed by replies. Files and reactions stay with the original.
+
+Confirming sends the reviewed choices, hash and item revision. A stale preview requires another review. The server creates an item with its own code and permanently ends the original in one step. Both project lists refresh and the new page opens. When both items are readable, **Moved from** links back to the original and **Moved to** replaces Resume there.
+
 ## Saved views
 
 The list reads `listSavedViews` alongside project metadata. For a saved address it also reads `getSavedView` for the current revision and permissions. The bar starts with All, then shared and personal lists of this type. A fixed list opens with its original membership and read-only settings. Views for other types or modes, business lines and views without query rights stay out of the bar. A module uses its readable default on entry. See [list addresses](app-shell.md).

@@ -16,6 +16,7 @@ import { myTimeFlows } from './my-time-flows'
 import { myWorkFlows } from './my-work-flows'
 import { sprintFlows } from './sprint-flows'
 import { passwordFlows } from './password-flows'
+import { reportUnfinished } from './unfinished'
 import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
 import { projectSettingsFlows } from './project-settings-flows'
@@ -24,6 +25,7 @@ import { commentFlows } from './comment-flows'
 import { fileFlows } from './file-flows'
 import { lifecycleFlows } from './lifecycle-flows'
 import { itemCommandFlows } from './item-command-flows'
+import { itemMoveFlows } from './item-move-flows'
 import { recycleFlows } from './recycle-flows'
 import { searchFlows } from './search-flows'
 import { settingsFlows } from './settings-flows'
@@ -281,12 +283,15 @@ test('a place that is not there says so', async ({ page }) => {
   await expect(heading(page)).toHaveAccessibleName('Spaces')
 })
 
+reportUnfinished()
+
 for (const [name, role, run] of [
   ...recordFlows,
   ...commentFlows,
   ...fileFlows,
   ...lifecycleFlows,
   ...itemCommandFlows,
+  ...itemMoveFlows,
   ...timeFlows,
   ...peopleFlows,
   ...createFlows,

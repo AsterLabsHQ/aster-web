@@ -453,6 +453,31 @@ const typePreview = {
   droppedLinks: [{ relationId: 'blocks', count: 2 }],
   issues: [],
 }
+const movedTo = { projectId: 'lunar', recordId: copiedId, title: record.title }
+const movedFrom = {
+  projectId: 'apollo',
+  recordId,
+  title: record.title,
+  displayCode: record.displayCode,
+}
+const movePreview = {
+  canMove: true,
+  previewHash: 'c'.repeat(64),
+  targetType: { id: 'task', key: 'task', name: 'Task' },
+  mappedFields: typePreview.fields,
+  droppedFieldIds: [],
+  droppedOptions: [],
+  missingFieldIds: [],
+  droppedMemberIds: [],
+  staysBehind: {
+    relationCount: 1,
+    workTimeEntryCount: 0,
+    hasPlan: false,
+    fileCount: 2,
+    omittedCommentCount: 3,
+  },
+  blockers: [],
+}
 const answers = new Map<string, unknown>([
   ...lifecycleAnswers,
   ...fileAnswers,
@@ -640,7 +665,7 @@ const answers = new Map<string, unknown>([
   ['applyRecordBatchTransition', { configRevision: 1, items: [saved] }],
   ['listProjectMemberCandidates', { items: [candidate] }],
   ['setProjectMember', members[0]],
-  ['getRecord', record],
+  ['getRecord', { ...record, movedTo }],
   ['getRecordDetailForm', recordForm],
   ['updateRecord', record],
   [
@@ -649,6 +674,8 @@ const answers = new Map<string, unknown>([
   ],
   ['previewRecordTypeChange', typePreview],
   ['changeRecordType', { ...record, typeId: 'task' }],
+  ['previewRecordMove', movePreview],
+  ['moveRecord', { ...record, id: copiedId, typeId: 'task', movedFrom }],
   ['listRecordHistory', { items: history, nextCursor: 'next' }],
   ['listRecordComments', { items: answered, nextCursor: 'next' }],
   ['createRecordComment', comments[0]],
@@ -1178,6 +1205,7 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.readRecord(place, signal)).toMatchObject({
     title: record.title,
     values: record.values,
+    movedTo,
   })
   const form = await api.readRecordForm(place, signal)
   expect(form.recordRevision).toBe(record.revision)
@@ -1214,6 +1242,23 @@ it('sends every listed operation as the contract describes it', async () => {
       previewHash: typePreview.previewHash,
     }),
   ).toMatchObject({ id: recordId, typeId: 'task' })
+  const move = {
+    targetProjectId: movedTo.projectId,
+    typeId: 'task',
+    fieldMapping: change.fieldMappings,
+    optionMapping: [
+      { sourceFieldId: 'area', sourceOptionId: 'web', targetOptionId: 'site' },
+    ],
+    includeComments: true,
+  }
+  expect(await api.previewRecordMove(place, move, signal)).toEqual(movePreview)
+  expect(
+    await api.moveRecord(place, 'move-key', {
+      ...move,
+      revision,
+      previewHash: movePreview.previewHash,
+    }),
+  ).toMatchObject({ id: movedTo.recordId, movedFrom })
   const batch = { expectedConfigRevision: 1 }
   expect(
     await api.changeRecords('apollo', 'key', {
@@ -1806,6 +1851,54 @@ it('requires a hash only for an actionable type preview and closes the commit in
     ],
   }
   await expect(api.changeRecordType(place, commit)).rejects.toThrow(
+    'TRANSPORT_BODY',
+  )
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('checks move references, preview counts and the closed mapping input', async () => {
+  const api = connectRecords(() => 'csrf')
+  const place = { projectId: 'apollo', recordId }
+  const input = { targetProjectId: movedTo.projectId, includeComments: false }
+  for (const answer of [
+    { ...movePreview, previewHash: undefined },
+    {
+      ...movePreview,
+      staysBehind: { ...movePreview.staysBehind, fileCount: -1 },
+    },
+    {
+      ...movePreview,
+      droppedOptions: [{ sourceFieldId: 'area', sourceOptionId: 'web' }],
+    },
+  ]) {
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(answer)))
+    await expect(api.previewRecordMove(place, input, signal)).rejects.toThrow()
+  }
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(
+      Response.json({
+        ...record,
+        movedTo: { ...movedTo, recordId: 'bad' },
+      }),
+    ),
+  )
+  await expect(api.readRecord(place, signal)).rejects.toThrow()
+  const send = vi.fn()
+  vi.stubGlobal('fetch', send)
+  const commit = {
+    ...input,
+    previewHash: movePreview.previewHash,
+    revision: record.revision,
+    optionMapping: [
+      {
+        sourceFieldId: 'area',
+        sourceOptionId: 'web',
+        targetOptionId: 'site',
+        extra: true,
+      },
+    ],
+  }
+  await expect(api.moveRecord(place, 'move-key', commit)).rejects.toThrow(
     'TRANSPORT_BODY',
   )
   expect(send).not.toHaveBeenCalled()

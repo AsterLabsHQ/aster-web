@@ -28,7 +28,7 @@ import {
 } from './record-snapshot'
 import { terminationReasons } from './termination-reasons'
 
-// Published termination reasons come from the readable schema.
+// Moves and termination reasons use the published, readable schema.
 const schemaType = z.strictObject({
   id,
   key: id,
@@ -169,8 +169,10 @@ export function connectLifecycle(token: Token) {
       const { configRevision, types } = recordSchema.parse(value)
       return {
         configRevision,
-        types: types.map(({ id, terminationReasons }) => ({
+        types: types.map(({ id, name, disabled, terminationReasons }) => ({
           id,
+          name,
+          ...(disabled !== undefined && { disabled }),
           ...(terminationReasons !== undefined && { terminationReasons }),
         })),
       }

@@ -10,7 +10,7 @@ import {
   type FormField,
   type Workflow,
 } from './fields'
-import { id, moment, type Schemas } from './operations'
+import { id, moment, recordId, type Schemas } from './operations'
 
 export const projectPath = '/open/v1/projects/{projectId}'
 export const recordPath = projectPath + '/records/{recordId}'
@@ -34,8 +34,16 @@ export const roleAssignments = z.exactOptional(
     .record(id, owners)
     .check(z.refine((roles) => Object.keys(roles).length <= 80)),
 )
+const moveReference: z.ZodMiniType<Schemas['RecordMoveReference']> = z.object({
+  projectId: id,
+  recordId,
+  title: z.string(),
+  displayCode: z.exactOptional(z.string()),
+})
 export const record = z.object({
   ...recordFields,
+  movedFrom: z.exactOptional(moveReference),
+  movedTo: z.exactOptional(moveReference),
   title: changedTitle,
   archivedAt: z.exactOptional(moment),
   // Only a reading has it. Answers to changes do not.
@@ -60,6 +68,8 @@ export const record = z.object({
     Schemas['WorkItemSnapshot'],
     | keyof typeof recordFields
     | 'title'
+    | 'movedFrom'
+    | 'movedTo'
     | 'archivedAt'
     | 'statusColor'
     | 'roleAssignments'

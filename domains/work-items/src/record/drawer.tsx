@@ -154,6 +154,7 @@ export function RecordDrawer({
           type={type}
           queue={queue}
           context={{
+            commands: found.commands,
             api,
             place,
             me,

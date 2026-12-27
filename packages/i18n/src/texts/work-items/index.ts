@@ -5,6 +5,16 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
+  movePlace: { space: string; project: string }
+  moveOption: { option: string; field: string }
+  moveDone: { project: string }
+  movedTo: { title: string }
+  movedFrom: { title: string }
+  moveMembers: { count: number }
+  moveRelations: { count: number }
+  moveWorkTime: { count: number }
+  moveFiles: { count: number }
+  moveOmitted: { count: number }
   changeTypeKeep: { field: string }
   changeTypeCount: { relation: string; count: number }
   savedCopyOf: { name: string }

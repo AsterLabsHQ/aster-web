@@ -5,6 +5,7 @@ import { openFiles } from './files'
 import { orNull, settle, type Server } from './guard'
 import {
   copyRefusal,
+  moveRefusal,
   typeRefusal,
   lifecycleRefusal,
   openEdits,
@@ -18,6 +19,7 @@ export function openItem(server: Server): ItemApi {
   const commands = connectLifecycle(token)
   const settled = settle(guard, recordRefusal)
   const duplicate = settle(guard, copyRefusal)
+  const move = settle(guard, moveRefusal)
   const migrate = settle(guard, typeRefusal)
   const run = settle(guard, lifecycleRefusal)
   return {
@@ -62,6 +64,19 @@ export function openItem(server: Server): ItemApi {
       return migrate(api.previewRecordTypeChange(place, input, signal))
     },
     changeType: (place, input) => migrate(api.changeRecordType(place, input)),
+    moveTypes: (projectId, signal) =>
+      move(
+        commands
+          .getProjectRecordSchema(projectId, signal)
+          .then(({ types }) =>
+            types
+              .filter(({ disabled }) => !disabled)
+              .map(({ id, name }) => ({ id, name })),
+          ),
+      ),
+    previewMove: (place, input, signal) =>
+      move(api.previewRecordMove(place, input, signal)),
+    move: (place, key, input) => move(api.moveRecord(place, key, input)),
     files: openFiles(server),
     archive: (place, input) => run(commands.archiveRecord(place, input)),
     unarchive: (place, input) => run(commands.restoreRecord(place, input)),

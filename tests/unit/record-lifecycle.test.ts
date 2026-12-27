@@ -47,6 +47,12 @@ const detail: RecordDetail = {
 
 it('takes only granted menu actions in product order and prompts before writes that need input', () => {
   expect(actionsFor([], false)).toEqual([lifecycle.copy])
+  expect(actionsFor(['archive'], false)).toEqual([
+    lifecycle.copy,
+    lifecycle.move,
+    lifecycle.archive,
+  ])
+  expect(actionsFor(['resume'], false, true)).toEqual([lifecycle.copy])
   expect(actionsFor(['changeType'], false)).toEqual([
     lifecycle.copy,
     lifecycle.changeType,
@@ -60,6 +66,7 @@ it('takes only granted menu actions in product order and prompts before writes t
     ['copy', 'nothing', 'default'],
     ['duplicate', 'dialog', 'default'],
     ['changeType', 'dialog', 'default'],
+    ['move', 'dialog', 'default'],
     ['freeze', 'note', 'default'],
     ['terminate', 'reason', 'default'],
     ['archive', 'nothing', 'default'],

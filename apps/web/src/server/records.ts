@@ -67,10 +67,29 @@ export function copyRefusal(error: unknown) {
   return recordRefusal(error)
 }
 export function typeRefusal(error: unknown) {
-  if (error instanceof HttpError && error.status === 409) {
+  if (
+    error instanceof HttpError &&
+    (error.status === 409 || error.code.startsWith('record_type_change_'))
+  ) {
     if (error.code === 'stale_workflow_migration_preview') return 'stalePreview'
     if (error.code === 'stale_revision') return 'stale'
     return { issue: error.code }
+  }
+  return recordRefusal(error)
+}
+export function moveRefusal(error: unknown) {
+  if (error instanceof HttpError) {
+    if (error.code === 'stale_record_move_preview') return 'stalePreview'
+    if (error.code === 'idempotency_conflict') return 'conflict'
+    if (error.code === 'stale_revision') return 'stale'
+    if (
+      error.code.startsWith('record_move_') ||
+      error.code === 'project_not_found' ||
+      error.code === 'project_unpublished' ||
+      error.code === 'record_was_moved' ||
+      error.status === 409
+    )
+      return { issue: error.code }
   }
   return recordRefusal(error)
 }
@@ -97,6 +116,8 @@ export function restoreRefusal(error: unknown) {
 export function lifecycleRefusal(error: unknown): LifecycleRefusal {
   if (error instanceof HttpError) {
     switch (error.code) {
+      case 'record_was_moved':
+        return 'moved'
       case 'record_has_active_children':
         return 'children'
       case 'record_has_active_successor':

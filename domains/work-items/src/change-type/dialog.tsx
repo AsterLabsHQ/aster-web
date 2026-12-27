@@ -21,7 +21,8 @@ import { usePickerLabels } from '../picker-labels'
 import type { CommandDialogProps } from '../record/commands'
 import { peopleOf, toMention } from '../record/members'
 import type { TypePreview } from './api'
-import { previewOf, targetsFor } from './preview'
+import { TransferFields } from '../transfer/fields'
+import { previewOf } from './preview'
 import { useChangeType } from './use-change-type'
 
 type State = ReturnType<typeof useChangeType>
@@ -63,19 +64,12 @@ function Preview({
 }: Props & { state: State; preview: TypePreview }) {
   const t = useMessages()
   const locale = useLocale()
-  const { kept, lost, links, reasons } = previewOf(preview)
+  const { links, reasons } = previewOf(preview)
   const { form, input, choices, busy, setMapping } = state
   const ends = endsOf(project.relations, detail.record.typeId)
   function list(words: string[]) {
     return new Intl.ListFormat(locale).format(words)
   }
-  function source(id: string) {
-    return detail.fields.find((field) => field.id === id)
-  }
-  function sourceName(id: string) {
-    return source(id)?.name ?? t('changeTypeField')
-  }
-  const targets = form?.fields ?? []
   function relationCount([id, count]: [string, number]) {
     const related = ends
       .filter((end) => end.relationId === id)
@@ -84,31 +78,6 @@ function Preview({
       relation: related.length ? list(related) : t('changeTypeRelation'),
       count,
     })
-  }
-  function mappingFor({
-    sourceFieldId,
-    targetFieldId,
-  }: TypePreview['fields'][number]) {
-    const field = source(sourceFieldId)
-    const mapping = choices.fieldMappings?.find(
-      (one) => one.sourceFieldId === sourceFieldId,
-    )
-    if (!field || (targetFieldId !== null && !mapping)) return null
-    const options = targetsFor(field, targets, preview, input ?? choices)
-    if (!options.length && !mapping) return null
-    return (
-      <Select
-        key={sourceFieldId}
-        label={t('changeTypeKeep', { field: field.name })}
-        value={mapping?.targetFieldId ?? ''}
-        disabled={busy}
-        options={[
-          { value: '', label: t('changeTypeDrop') },
-          ...options.map(({ id, name }) => ({ value: id, label: name })),
-        ]}
-        onValueChange={(id) => setMapping(sourceFieldId, id)}
-      />
-    )
   }
   return (
     <>
@@ -129,17 +98,14 @@ function Preview({
       {preview.availableStatuses.length > 1 && (
         <Description>{t('changeTypeNode')}</Description>
       )}
-      {kept.length > 0 && (
-        <FormValue label={t('changeTypeKept')} emptyText={t('gridBlank')}>
-          {list(kept.map(({ sourceFieldId }) => sourceName(sourceFieldId)))}
-        </FormValue>
-      )}
-      {lost.length > 0 && (
-        <FormValue label={t('changeTypeLost')} emptyText={t('gridBlank')}>
-          {list(lost.map(({ sourceFieldId }) => sourceName(sourceFieldId)))}
-        </FormValue>
-      )}
-      {preview.fields.map(mappingFor)}
+      <TransferFields
+        sources={detail.fields}
+        targets={form?.fields ?? []}
+        fields={preview.fields}
+        input={input ?? choices}
+        busy={busy}
+        setMapping={setMapping}
+      />
       {links.size > 0 && (
         <FormValue label={t('changeTypeLinks')} emptyText={t('gridBlank')}>
           {list([...links].map(relationCount))}

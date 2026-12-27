@@ -1,4 +1,5 @@
 import { useMessages } from '@aster/i18n/web'
+import { useAllProjects, useSpaces } from '@aster/spaces'
 import { FlowSkeleton, PlaceSkeleton } from '@aster/ui'
 import type { RecordDetail, RecordType, RecordProject } from '@aster/work-items'
 import type { ComponentType, ReactNode } from 'react'
@@ -65,11 +66,26 @@ const tabs: readonly Tab[] = [
 export function useRecordParts(recordId: string) {
   const t = useMessages()
   const { api, me, places } = useFrame()
+  const projects = useAllProjects(places.api)
+  const spaces = useSpaces(places.api)
+  const linkTo: RecordProject['commands']['linkTo'] = ({
+    projectId,
+    recordId: id,
+  }) => {
+    const project =
+      projects.state === 'ready'
+        ? projects.value.find((one) => one.id === projectId)
+        : undefined
+    return project && places.links.record(project.spaceId, projectId, id)
+  }
   return (
     workspace: Project,
   ): Pick<RecordProject, 'commands' | 'tabsOf' | 'flowOf'> => ({
     commands: {
       me,
+      projects,
+      spaces,
+      linkTo,
       types: workspace.types
         .filter((type) => type.disabled !== true)
         .map((type) => ({

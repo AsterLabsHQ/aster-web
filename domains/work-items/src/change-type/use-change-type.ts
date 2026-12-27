@@ -1,3 +1,5 @@
+import { confirmation, remap } from '../transfer/preview'
+import { usePreview } from '../transfer/use-preview'
 import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer, useOnScreen, useRefreshOf } from '@aster/platform'
 import { useToast } from '@aster/ui'
@@ -9,13 +11,7 @@ import type { CommandDialogProps } from '../record/commands'
 import { historyName } from '../record/use-record'
 import { useFieldForm } from '../use-field-form'
 import type { TypePreview, TypeRefusal } from './api'
-import {
-  confirmation,
-  previewInput,
-  questions,
-  remap,
-  type Choices,
-} from './preview'
+import { previewInput, questions, type Choices } from './preview'
 import { refusalText } from './texts'
 
 export function useChangeType({
@@ -68,22 +64,17 @@ export function useChangeType({
       ? previewInput(type, record.revision, choices, form, changed)
       : undefined
 
-  // A new input stops observing the previous request. The last result keeps
-  // the editors mounted while a new one loads, but never authorizes a write.
-  const answer = useAnswer({
-    kind: 'preview',
-    name: ['change-type', projectId, recordId, input, version],
-    staleTime: Infinity,
-    read: async (signal) => {
-      if (!input) return null
-      const result = await api.previewType(place, input, signal)
+  const { answer, current } = usePreview(
+    ['change-type', projectId, recordId],
+    input,
+    version,
+    async (sent, signal) => {
+      const result = await api.previewType(place, sent, signal)
       if (result === 'stale' && !signal.aborted && shown())
         await queue.kept.read()
-      return { input, result }
+      return result
     },
-    select: (value) => value,
-  })
-  const current = answer.state === 'ready' ? answer.value : null
+  )
   const preview =
     current && typeof current.result === 'object' && 'action' in current.result
       ? current.result
@@ -94,7 +85,7 @@ export function useChangeType({
   }
   const commit =
     current && preview && input
-      ? confirmation(current.input, preview)
+      ? confirmation(current.input, preview, preview.action === 'change')
       : undefined
   const loading =
     type !== undefined &&

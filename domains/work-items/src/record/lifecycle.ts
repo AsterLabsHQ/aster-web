@@ -130,6 +130,16 @@ export const lifecycle = {
       async () => (await import('../change-type/dialog')).ChangeTypeDialog,
     ),
   },
+  move: {
+    kind: 'move',
+    icon: 'ArrowRight',
+    tone: 'default',
+    text: 'moveTitle',
+    order: 4,
+    ask: 'dialog',
+    allowed: (rights) => rights.includes('archive'),
+    dialog: defer(async () => (await import('../move/dialog')).MoveDialog),
+  },
   freeze: {
     kind: 'freeze',
     icon: 'Pause',
@@ -225,11 +235,13 @@ const menu = Object.values<Entries[keyof Entries]>(lifecycle)
 export function actionsFor(
   rights: RecordDetail['lifecycleActions'],
   canCreate: boolean,
+  moved = false,
 ): MenuAction[] {
   return menu.filter((action) =>
     action.ask === 'dialog'
       ? action.allowed(rights, canCreate)
-      : action.kind === 'copy' || rights.includes(action.kind),
+      : action.kind === 'copy' ||
+        (rights.includes(action.kind) && !(moved && action.kind === 'resume')),
   )
 }
 
@@ -239,6 +251,8 @@ export function availableReasons(reasons: readonly TerminationReason[]) {
 
 export function lifecycleMessage(reason: LifecycleRefusal): Message {
   switch (reason) {
+    case 'moved':
+      return 'moveAlready'
     case 'stale':
       return 'recordStale'
     case 'gone':

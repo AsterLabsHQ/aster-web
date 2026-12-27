@@ -1106,6 +1106,46 @@ try {
         },
       ],
     },
+    '/open/v1/projects/other/record-schema': {
+      configRevision: 1,
+      types: [
+        {
+          id: 'story',
+          key: 'story',
+          name: mark('modules'),
+          isTask: false,
+          visibility: 'project',
+          fields: [],
+          workflows: [],
+        },
+      ],
+      relations: [],
+    },
+    '/open/v1/projects/other/record-types/story/create-form': {
+      typeId: 'story',
+      context: 'create',
+      configRevision: 1,
+      requiredRoleIds: [],
+      canAssignRoles: false,
+      fields: [],
+    },
+    [recordPath + ':preview-move']: {
+      canMove: false,
+      targetType: { id: 'story', key: 'story', name: mark('modules') },
+      mappedFields: [{ sourceFieldId: 'reviewer', targetFieldId: null }],
+      droppedFieldIds: ['reviewer'],
+      droppedOptions: [],
+      missingFieldIds: [],
+      droppedMemberIds: [],
+      staysBehind: {
+        relationCount: 1,
+        workTimeEntryCount: 0,
+        hasPlan: false,
+        fileCount: 0,
+        omittedCommentCount: 0,
+      },
+      blockers: [{ code: 'record_move_active_sprint', message: 'raw' }],
+    },
     [recordPath + ':preview-type-change']: {
       action: 'blocked',
       targetWorkflowId: 'flow',
@@ -1814,6 +1854,11 @@ try {
       .waitFor()
     await page.getByText(mark('itemArchivedDetail'), { exact: true }).waitFor()
     await check('archived item')
+    places['/open/v1/projects'].items.push({
+      id: 'other',
+      spaceId: 'demo',
+      name: mark('project'),
+    })
     await visit('/s/demo/p/test/r/' + recordId)
     await page
       .getByRole('button', { name: /itemFollowers_(one|other)/ })
@@ -1836,6 +1881,7 @@ try {
     for (const key of [
       'duplicateTitle',
       'changeTypeTitle',
+      'moveTitle',
       'itemFreeze',
       'itemTerminate',
       'recycleMove',
@@ -1849,15 +1895,20 @@ try {
       )
       await dialog.waitFor()
       if (key === 'itemTerminate') await dialog.getByRole('combobox').waitFor()
-      if (key === 'changeTypeTitle') {
+      if (key === 'changeTypeTitle' || key === 'moveTitle') {
         await dialog.getByRole('combobox').click()
         await page.getByRole('option').click()
-        await dialog.getByText(mark('changeTypePlan')).waitFor()
+        await dialog
+          .getByText(
+            mark(key === 'moveTitle' ? 'moveSprint' : 'changeTypePlan'),
+          )
+          .waitFor()
       }
       await check(key)
       await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })
     }
+    places['/open/v1/projects'].items.pop()
     await page
       .getByRole('tab', { name: mark('tabComments'), exact: true })
       .click()

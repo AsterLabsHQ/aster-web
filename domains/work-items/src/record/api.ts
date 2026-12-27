@@ -110,7 +110,14 @@ export type TerminationReason = {
   readonly disabled?: boolean
 }
 
+type MoveReference = RecordPlace & {
+  readonly title: string
+  readonly displayCode?: string
+}
+
 export type RecordSnapshot = {
+  readonly movedFrom?: MoveReference
+  readonly movedTo?: MoveReference
   readonly id: string
   readonly displayCode?: string
   readonly typeId: string
@@ -615,6 +622,7 @@ export type RecordsApi = {
 }
 
 export type LifecycleRefusal =
+  | 'moved'
   | 'stale'
   | 'forbidden'
   | 'gone'

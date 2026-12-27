@@ -720,7 +720,8 @@
   },
   "domains/work-items/src/record/lifecycle.ts": {
     "ARCH-LOADER import(\"../copy/dialog\")": "^import(\"../copy/api\")",
-    "ARCH-LOADER import(\"../change-type/dialog\")": "^import(\"../change-type/api\")"
+    "ARCH-LOADER import(\"../change-type/dialog\")": "^import(\"../change-type/api\")",
+    "ARCH-LOADER import(\"../move/dialog\")": "^import(\"../move/api\")"
   },
   "domains/work-items/src/records/page.tsx": {
     "ARCH-LOADER import(\"./move-dialog\")": "^import(\"./page\")",

@@ -1,4 +1,4 @@
-import type { RecordCreateForm, RecordField, RecordType } from '../record/api'
+import type { RecordCreateForm, RecordType } from '../record/api'
 import {
   describeField,
   fieldPrefix,
@@ -6,17 +6,10 @@ import {
 } from '../record/definition'
 import { rulesOn } from '../record/conditions'
 import type { FieldValues } from '../values'
-import type { FieldMapping, TypeInput, TypePreview } from './api'
-import { issueText } from './texts'
+import type { TypeInput, TypePreview } from './api'
+import { issueText } from '../transfer/texts'
 
-type Field = Pick<RecordField, 'id' | 'kind' | 'name'>
 export function previewOf(preview: TypePreview) {
-  const kept = preview.fields.filter(
-    ({ targetFieldId }) => targetFieldId !== null,
-  )
-  const lost = preview.fields.filter(
-    ({ targetFieldId }) => targetFieldId === null,
-  )
   const links = new Map<string, number>()
   for (const { relationId, count } of preview.droppedLinks)
     links.set(relationId, (links.get(relationId) ?? 0) + count)
@@ -27,39 +20,7 @@ export function previewOf(preview: TypePreview) {
     preview.missingFieldIds.length === 0
   )
     reasons.add('changeTypeBlocked')
-  return { kept, lost, links, reasons: [...reasons] }
-}
-
-export function targetsFor(
-  source: Field,
-  targets: readonly RecordField[],
-  preview: TypePreview,
-  input: Pick<TypeInput, 'values' | 'fieldMappings'>,
-) {
-  const used = new Set(Object.keys(input.values ?? {}))
-  for (const { sourceFieldId, targetFieldId } of [
-    ...preview.fields,
-    ...(input.fieldMappings ?? []),
-  ])
-    if (sourceFieldId !== source.id && targetFieldId !== null)
-      used.add(targetFieldId)
-  return targets.filter(
-    ({ id, kind, readOnly }) =>
-      kind === source.kind && !readOnly && !used.has(id),
-  )
-}
-
-export function remap(
-  mappings: readonly FieldMapping[],
-  sourceFieldId: string,
-  targetFieldId: string,
-) {
-  const others = mappings.filter(
-    (field) => field.sourceFieldId !== sourceFieldId,
-  )
-  return targetFieldId === ''
-    ? others
-    : [...others, { sourceFieldId, targetFieldId }]
+  return { links, reasons: [...reasons] }
 }
 
 export type Choices = Pick<
@@ -90,17 +51,6 @@ export function previewInput(
     ...(fieldMappings?.length && { fieldMappings }),
     ...(Object.keys(values).length > 0 && { values }),
   }
-}
-
-// Only the exact input sent to the server can be paired with its hash.
-export function confirmation(input: TypeInput, preview: TypePreview) {
-  if (
-    preview.action !== 'change' ||
-    !preview.previewHash ||
-    preview.missingFieldIds.length > 0
-  )
-    return
-  return { ...input, previewHash: preview.previewHash }
 }
 
 // The preview knows which values survived the mapping. Keep editors open for

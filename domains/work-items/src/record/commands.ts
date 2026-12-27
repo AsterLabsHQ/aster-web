@@ -1,4 +1,6 @@
-import type { EntryIconKey, ReturnFocus } from '@aster/ui'
+import type { Answer } from '@aster/platform'
+import type { EntryIconKey, NavTarget, ReturnFocus } from '@aster/ui'
+import type { MoveApi } from '../move/api'
 import type { ChangeTypeApi } from '../change-type/api'
 import type { CopyApi } from '../copy/api'
 import type { FilesApi } from '../files/api'
@@ -15,6 +17,7 @@ import type { RecordQueue } from './use-record'
 export type ItemApi = RecordsApi &
   LifecycleApi &
   CopyApi &
+  MoveApi &
   ChangeTypeApi & { readonly files: FilesApi }
 
 export type ItemActions = {
@@ -25,6 +28,17 @@ export type ItemActions = {
 }
 
 export type CommandProject = {
+  readonly projects: Answer<
+    readonly {
+      readonly id: string
+      readonly spaceId: string
+      readonly name: string
+    }[]
+  >
+  readonly spaces: Answer<
+    readonly { readonly id: string; readonly name: string }[]
+  >
+  readonly linkTo: (place: RecordPlace) => NavTarget | undefined
   readonly types: readonly (RecordType & {
     readonly icon?: EntryIconKey | undefined
   })[]

@@ -3894,11 +3894,93 @@ export interface components {
         kind: 'title' | 'status' | 'type' | 'project' | 'field'
       }[]
     }
+    RecordMoveCommit: {
+      /** @description Fields without a mapping go to the target field with the same key and kind. */
+      fieldMapping?: components['schemas']['RecordTypeChangeFieldMapping'][]
+      /**
+       * @description Copy up to 1000 comments, newest live comments first. Each selected reply needs its root, which counts once even if it is a deleted placeholder. Files and reactions stay behind.
+       * @default true
+       */
+      includeComments: boolean
+      /** @description Options without a mapping go to the option with the same ID, then to the one with the same name. */
+      optionMapping?: components['schemas']['RecordMoveOptionMapping'][]
+      /** @description From the preview of the same input. */
+      previewHash: string
+      revision: components['schemas']['WorkItemRevision']
+      /** @description A published project in which the caller can create items. */
+      targetProjectId: components['schemas']['Id']
+      /** @description A type of the target project. When omitted, the type with the same key. */
+      typeId?: components['schemas']['Id']
+    }
+    RecordMoveDroppedOption: {
+      /** @description Name of the option in the source project. */
+      label?: string
+      sourceFieldId: components['schemas']['Id']
+      sourceOptionId: components['schemas']['Id']
+      targetFieldId: components['schemas']['Id']
+    }
+    RecordMoveInput: {
+      /** @description Fields without a mapping go to the target field with the same key and kind. */
+      fieldMapping?: components['schemas']['RecordTypeChangeFieldMapping'][]
+      /**
+       * @description Copy up to 1000 comments, newest live comments first. Each selected reply needs its root, which counts once even if it is a deleted placeholder. Files and reactions stay behind.
+       * @default true
+       */
+      includeComments: boolean
+      /** @description Options without a mapping go to the option with the same ID, then to the one with the same name. */
+      optionMapping?: components['schemas']['RecordMoveOptionMapping'][]
+      /** @description A published project in which the caller can create items. */
+      targetProjectId: components['schemas']['Id']
+      /** @description A type of the target project. When omitted, the type with the same key. */
+      typeId?: components['schemas']['Id']
+    }
+    RecordMoveOptionMapping: {
+      sourceFieldId: components['schemas']['Id']
+      sourceOptionId: components['schemas']['Id']
+      targetOptionId: components['schemas']['Id']
+    }
+    RecordMovePreview: {
+      /** @description Why the move is blocked. */
+      blockers: components['schemas']['ConfigurationIssue'][]
+      canMove: boolean
+      /** @description Source fields whose value is not carried over. */
+      droppedFieldIds: string[]
+      /** @description Members in values who are not in the target project. */
+      droppedMemberIds: string[]
+      /** @description Selected options without an equivalent. */
+      droppedOptions: components['schemas']['RecordMoveDroppedOption'][]
+      /** @description The custom fields of the item that have a value. */
+      mappedFields: components['schemas']['RecordTypeChangeFieldResult'][]
+      /** @description Required target fields without a value. The move is blocked until they are mapped. */
+      missingFieldIds: string[]
+      /** @description Required to move the item. Absent when the move is blocked. */
+      previewHash?: string
+      /** @description What only the original keeps. */
+      staysBehind: components['schemas']['RecordMoveStaysBehind']
+      /** @description Absent when no type fits. */
+      targetType?: components['schemas']['RecordMoveTargetType']
+    }
     RecordMoveReference: {
       displayCode?: string
       projectId: components['schemas']['Id']
       recordId: components['schemas']['WorkItemId']
       title: string
+    }
+    RecordMoveStaysBehind: {
+      /** @description Files in readable fields plus all files on live comments, even when comments are excluded. */
+      fileCount: number
+      hasPlan: boolean
+      /** @description Live comments left out by the copy limit. Zero when includeComments is false. */
+      omittedCommentCount: number
+      /** @description Links that the caller can see. */
+      relationCount: number
+      /** @description Entries that the caller can see. */
+      workTimeEntryCount: number
+    }
+    RecordMoveTargetType: {
+      id: components['schemas']['Id']
+      key: string
+      name: string
     }
     RecordNodeAction: {
       /** @enum {string} */
@@ -8023,6 +8105,37 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  moveRecord: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry identifier scoped to the acting member and the project. Reuse the same payload for retries. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    /** @description One JSON object, up to 1 MiB. Supply the current item revision and the preview hash for the same input. */
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordMoveCommit']
+      }
+    }
+    responses: {
+      201: components['responses']['WorkItemResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   moveSprintItems: {
     parameters: {
       query?: never
@@ -8047,6 +8160,43 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['MoveSprintItemsResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordMove: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    /** @description One JSON object, up to 1 MiB. */
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordMoveInput']
+      }
+    }
+    responses: {
+      /** @description The preview. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordMovePreview']
         }
       }
       400: components['responses']['Error']

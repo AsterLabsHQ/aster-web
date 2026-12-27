@@ -1,22 +1,23 @@
 import { expect, it } from 'vitest'
 import type { TypePreview } from '../../domains/work-items/src/change-type/api'
 import {
-  confirmation,
   previewInput,
   previewOf,
   questions,
-  remap,
-  targetsFor,
 } from '../../domains/work-items/src/change-type/preview'
-import {
-  issueText,
-  refusalText,
-} from '../../domains/work-items/src/change-type/texts'
+import { refusalText } from '../../domains/work-items/src/change-type/texts'
 import type {
   RecordCreateForm,
   RecordField,
   RecordType,
 } from '../../domains/work-items/src/record/api'
+import {
+  confirmation,
+  fieldSummary,
+  remap,
+  targetsFor,
+} from '../../domains/work-items/src/transfer/preview'
+import { issueText } from '../../domains/work-items/src/transfer/texts'
 import { textValue } from '../../domains/work-items/src/values'
 
 const preview: TypePreview = {
@@ -62,10 +63,9 @@ const form: RecordCreateForm = {
 
 it('reports the kept and lost values and totals the links per relation', () => {
   const result = previewOf(preview)
-  expect(result.kept).toEqual([
-    { sourceFieldId: 'summary', targetFieldId: 'summary' },
-  ])
-  expect(result.lost).toEqual([{ sourceFieldId: 'note', targetFieldId: null }])
+  const { kept, lost } = fieldSummary(preview.fields)
+  expect(kept).toEqual([{ sourceFieldId: 'summary', targetFieldId: 'summary' }])
+  expect(lost).toEqual([{ sourceFieldId: 'note', targetFieldId: null }])
   expect([...result.links]).toEqual([
     ['parts', 4],
     ['waits', 2],
@@ -150,7 +150,7 @@ it('commits the exact preview input and never substitutes server defaults or a n
     new Map([['field/reason', textValue('ready')]]),
   )
   if (!first || !changed) throw new Error('NO_INPUT')
-  expect(confirmation(first, preview)).toBeUndefined()
+  expect(confirmation(first, preview, false)).toBeUndefined()
   const ready = {
     ...preview,
     action: 'change' as const,
@@ -158,11 +158,11 @@ it('commits the exact preview input and never substitutes server defaults or a n
     missingFieldIds: [],
     issues: [],
   }
-  expect(confirmation(first, ready)).toEqual({
+  expect(confirmation(first, ready, true)).toEqual({
     ...first,
     previewHash: ready.previewHash,
   })
-  expect(confirmation(changed, ready)).toEqual({
+  expect(confirmation(changed, ready, true)).toEqual({
     ...choices,
     targetTypeId: 'task',
     expectedRevision: 'r2',
