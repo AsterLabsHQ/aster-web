@@ -747,6 +747,316 @@
         }
       }
     },
+    "/open/v1/panorama-views": {
+      "get": {
+        "operationId": "listPanoramaViews",
+        "tags": ["Views"],
+        "summary": "List personal and space-shared panorama views visible to the member",
+        "description": "Returns only views the caller can access in their current home-space membership. Access grants and fixed membership references are omitted from view summaries.",
+        "responses": {
+          "200": {
+            "description": "View summaries in accessible home spaces.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/PanoramaView" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createPanoramaView",
+        "tags": ["Views"],
+        "summary": "Save a panorama view with one or more work item sources",
+        "description": "Personal views belong to their creator. Sharing a view requires administrator access to its home space. A new shared view defaults to space access. Provide access settings to create a restricted view or delegate editing in the same operation.\nA view supports up to 200 distinct project and work item type sources. Each source requires project and work item type access. A fixed view may start empty or include active, readable work items from its configured sources. Condition scope is the default.\nOptionally save personnel scope and display preferences for the workload timeline. The timeline must still be queried with an explicit date window. The 1 MiB request limit applies to the full payload. An oversized request returns body_too_large (413). Encoded view settings over 1 MiB return panorama_view_limit (400).\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PanoramaViewInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created view with the caller's settings revision.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaView" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/panorama-views/{viewId}": {
+      "parameters": [
+        {
+          "name": "viewId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getPanoramaView",
+        "tags": ["Views"],
+        "summary": "Read the view and permitted authoring settings",
+        "responses": {
+          "200": {
+            "description": "View metadata. Source settings and column mappings are available to editors with the corresponding source access. Fixed membership references are omitted. Workload timeline settings are projected under the caller's current access.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaView" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updatePanoramaView",
+        "tags": ["Views"],
+        "summary": "Save changes to visible panorama view settings",
+        "description": "Supply the settings revision from this caller's view detail. The home space, visibility and scope remain fixed.\nOmitted settings retain their current values. A supplied sources or columns array replaces the caller-visible entries in that section and preserves settings the caller cannot read.\nRemoving a source requires complete management authority for that source and prunes its work items from a fixed view. A new column omits its ID and receives a server-generated ID.\nAn empty defaults object clears that section where the caller has the required authority. Use the access and fixed membership endpoints to update those settings.\nThe 1 MiB limit applies to the request. A stale settings revision returns 409 when the caller's visible settings have changed.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PanoramaViewEditInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved view configuration and revision.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaView" }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "deletePanoramaView",
+        "tags": ["Views"],
+        "summary": "Move a panorama view to the space recycle bin",
+        "description": "Personal view owners and home-space administrators of shared views can delete at the current revision. The deleted view is hidden from regular view and workload endpoints and can be restored through the space recycle bin.",
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PanoramaSettingsRevision"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": { "description": "View moved to the space recycle bin." },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/panorama-views/{viewId}/access": {
+      "parameters": [
+        {
+          "name": "viewId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getPanoramaViewAccess",
+        "tags": ["Views"],
+        "summary": "Read access settings of a shared panorama view",
+        "description": "Requires a current administrator of the view's home space. Returns the access mode, member and permission group grant arrays, and an opaque revision for this administrator's access settings.",
+        "responses": {
+          "200": {
+            "description": "Current access settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanoramaViewAccessResponse"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updatePanoramaViewAccess",
+        "tags": ["Views"],
+        "summary": "Replace access settings of a shared panorama view",
+        "description": "Requires a current home-space administrator and their latest access revision from GET on this resource.\nMember grants name effective home-space members. Permission group grants name tenant-wide groups or groups from the home space.\nOmitting groupGrants keeps the current group grants. Supply an empty array to clear them. The resulting policy permits at most 200 member and group grants combined.\nRestricted access with both rosters empty admits home-space administrators. A collaborator can save view settings subject to current source permissions. Access to each source and its records and fields is evaluated for the current caller.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanoramaViewAccessInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resulting access settings and opaque access revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanoramaViewAccessResponse"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/panorama-views/{viewId}/records": {
+      "parameters": [
+        {
+          "name": "viewId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "patch": {
+        "operationId": "updatePanoramaViewMembership",
+        "tags": ["Views"],
+        "summary": "Add or remove work items in a fixed panorama view",
+        "description": "Requires permission to edit the fixed view and the caller's current panorama settings revision. Supply 1 to 500 distinct project and work item references across the two disjoint lists.\nEach reference must be readable to the caller and match a configured project and work item type source. Additions must be active. Readable archived work items may be removed.\nThe changes are atomic and preserve unsubmitted pins. Additions may leave at most 5000 pins visible through the caller's configured sources. Read selected work items through the view's records query.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanoramaViewMembershipInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved panorama metadata and its resulting revision. The fixed membership roster is omitted.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaView" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/panorama-views/{viewId}/records:query": {
+      "parameters": [
+        {
+          "name": "viewId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "queryPanoramaViewRecords",
+        "tags": ["Views"],
+        "summary": "Read a merged page of currently accessible work items",
+        "description": "Rechecks panorama access and project, type, record and field access in each data source. A fixed view restricts results to its current active work item membership.\nSource filters and effective mapped-column operations apply before pagination. Column values are keyed by the panorama column ID.\nDefaults outside the current read scope are ignored. A stale binding in the authorized scope returns 409 panorama_view_defaults_unavailable. Use skipViewDefaults to inspect authorized rows without those defaults.\nA source administrator encountering an invalid native source filter receives 409 panorama_view_source_unavailable even when skipping defaults. Inaccessible projects are excluded before checking bindings.\nExplicit operations override the defaults and compare select operands with current display names.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "search": { "type": "string", "maxLength": 200 },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 50
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "description": "Continue the same search and requested operations. Changes to effective settings, accessible sources, visible fixed membership, or the mapped pagination anchor can invalidate the cursor.",
+                    "maxLength": 4096
+                  },
+                  "filter": {
+                    "$ref": "#/components/schemas/PanoramaQueryFilter"
+                  },
+                  "sortColumnId": {
+                    "$ref": "#/components/schemas/Id",
+                    "description": "Mapped column with an operationsKind. Missing values appear last. Equal values and queries without a mapped sort use the view's saved work item order."
+                  },
+                  "sortDirection": {
+                    "type": "string",
+                    "enum": ["asc", "desc"],
+                    "default": "asc"
+                  },
+                  "groupColumnId": {
+                    "$ref": "#/components/schemas/Id",
+                    "description": "Mapped column with an operationsKind. Groups appear in ascending order, followed by the empty group. The requested sort applies within each group."
+                  },
+                  "skipViewDefaults": {
+                    "type": "boolean",
+                    "description": "Use the source filters and the supplied mapped-column operations only. Explicit mapped-column operations already override the saved defaults.",
+                    "default": false
+                  }
+                },
+                "additionalProperties": false,
+                "dependentRequired": { "sortDirection": ["sortColumnId"] }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Merged authorized records and optional continuation cursor.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaViewPage" }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/spaces/{spaceId}/workload-timeline:query": {
       "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
       "post": {
@@ -772,6 +1082,84 @@
                 "schema": {
                   "$ref": "#/components/schemas/SpaceWorkloadTimelinePage"
                 }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/panorama-view-recycle-bin": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        { "$ref": "#/components/parameters/RecordPageLimit" },
+        { "$ref": "#/components/parameters/RecordPageCursor" }
+      ],
+      "get": {
+        "operationId": "listPanoramaViewRecycleBin",
+        "tags": ["Views"],
+        "summary": "List recoverable panorama views in the space",
+        "description": "Current space members can list their own deleted private views. Current space administrators can also list deleted shared views. Returns only deletion metadata, newest first, with descending view ID as tie breaker. Use the nextCursor with the same actor, space and recycle bin.",
+        "responses": {
+          "200": {
+            "description": "Current member's eligible deleted panorama views.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanoramaViewRecycleBinPage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/panorama-view-recycle-bin/{viewId}:restore": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        { "$ref": "#/components/parameters/PanoramaViewId" }
+      ],
+      "post": {
+        "operationId": "restorePanoramaViewFromRecycleBin",
+        "tags": ["Views"],
+        "summary": "Restore a panorama view from the space recycle bin",
+        "description": "The private view owner or the current space administrator for a shared view can restore it using the revision from their current recycle bin entry. A revision mismatch returns stale_panorama_view_revision (409). The restored view retains its ID and follows current access rules.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanoramaViewRecycleBinRestoreInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Restored view projected under the caller's current access, with a settings revision.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PanoramaView" }
               }
             }
           },
@@ -3428,6 +3816,23 @@
           "409": { "$ref": "#/components/responses/Error" },
           "413": { "$ref": "#/components/responses/Error" },
           "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/permission-groups": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "listSpacePermissionGroups",
+        "tags": ["Spaces"],
+        "summary": "Discover permission group IDs available to policies in this space",
+        "description": "A space administrator receives tenant-wide and space-owned group metadata. Custom rosters and system groups are managed through the space user group API.",
+        "responses": {
+          "200": { "$ref": "#/components/responses/PermissionGroupSummaries" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -7380,6 +7785,1092 @@
           "expiresAt": { "type": "string", "format": "date-time" }
         }
       },
+      "PanoramaView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "spaceId",
+          "visibility",
+          "revision",
+          "canEdit",
+          "canDelete",
+          "canManageAccess"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "visibility": { "type": "string", "enum": ["private", "shared"] },
+          "scope": {
+            "$ref": "#/components/schemas/PanoramaViewScope",
+            "description": "Fixed scope is explicit. Omitted scope means condition."
+          },
+          "accessMode": {
+            "$ref": "#/components/schemas/PanoramaViewAccessMode"
+          },
+          "sort": { "$ref": "#/components/schemas/RecordQuerySort" },
+          "sources": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewSource" }
+          },
+          "columns": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewColumn" }
+          },
+          "revision": {
+            "$ref": "#/components/schemas/PanoramaSettingsRevision"
+          },
+          "canEdit": {
+            "type": "boolean",
+            "description": "The caller can save view settings subject to current source permissions."
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "The caller can delete this view."
+          },
+          "canManageAccess": {
+            "type": "boolean",
+            "description": "The caller can read and replace the shared view's access settings."
+          },
+          "defaultOperations": {
+            "$ref": "#/components/schemas/PanoramaViewOperations",
+            "description": "Saved defaults when available under the caller's current access. List summaries omit these settings."
+          },
+          "workloadTimelineDefaults": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineDefaults",
+            "description": "Saved timeline preferences visible under the caller's current access. List summaries omit the settings."
+          },
+          "hasWorkloadTimelineDefaults": {
+            "type": "boolean",
+            "description": "Indicates that the caller can use the saved workload preferences.",
+            "readOnly": true
+          },
+          "workloadNavigationPublished": {
+            "type": "boolean",
+            "description": "Present when this view is published in the workload navigation of its home space.",
+            "readOnly": true
+          }
+        },
+        "if": { "properties": { "visibility": { "const": "shared" } } },
+        "then": { "required": ["accessMode"] },
+        "else": { "properties": { "accessMode": false } }
+      },
+      "PanoramaViewScope": { "type": "string", "enum": ["condition", "fixed"] },
+      "PanoramaViewAccessMode": {
+        "type": "string",
+        "enum": ["space", "restricted"],
+        "description": "Space mode admits effective home-space members. Restricted mode admits current home-space administrators and effective home-space members with a direct or permission group grant."
+      },
+      "RecordQuerySort": {
+        "type": "string",
+        "enum": ["created_desc", "created_asc", "title_asc", "title_desc"]
+      },
+      "PanoramaViewSource": {
+        "type": "object",
+        "required": ["projectId", "typeId"],
+        "properties": {
+          "unavailable": {
+            "type": "boolean",
+            "description": "True when an editor who administers the source can repair an invalid native filter. The invalid filter is withheld. Supply sources with a replacement filter or remove the source.",
+            "readOnly": true
+          },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "filter": {
+            "$ref": "#/components/schemas/RecordQueryFilter",
+            "description": "A filter over eligible stored fields on this type. Field definitions with read restrictions cannot be used in a saved panorama filter."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordQueryFilter": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordQueryFilter" },
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "any": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordQueryFilter" },
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "fieldId": { "$ref": "#/components/schemas/Id" },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "eq",
+              "ne",
+              "lt",
+              "lte",
+              "gt",
+              "gte",
+              "contains",
+              "is_empty",
+              "is_set",
+              "any_of",
+              "none_of",
+              "all_of",
+              "not_contains",
+              "within"
+            ],
+            "description": "Ordering comparisons apply to numbers, percentages and calendar dates. Contains checks a case-insensitive literal substring in text or Markdown, or an exact ID or case-sensitive label in a multi-value field. Missing values do not match eq or ne. any_of and none_of take a list of option IDs, member IDs or tag labels for select, member and multi-value fields. all_of takes the same list for multi-value fields. not_contains is the opposite of contains. none_of and not_contains also match missing values. within matches a calendar date in a range that includes both ends, and a date range that shares at least one day with it."
+          },
+          "value": {
+            "$ref": "#/components/schemas/FieldValue",
+            "description": "Omit for is_empty and is_set. Attachments and compound fields support only these two operators. Multi-value contains takes one option ID, member ID or tag label. Equality of array values includes their order. Use an exact JSON number when comparing numeric formula results. Projected numeric formula values are returned as decimal strings."
+          },
+          "includeCurrentMember": {
+            "type": "boolean",
+            "description": "Adds the calling member to the list of any_of, none_of or all_of on a member field, so a shared view follows its viewer. value can then be omitted. Applications have no current member and cannot use it.",
+            "const": true
+          },
+          "relativeDate": {
+            "$ref": "#/components/schemas/RelativeDateRange",
+            "description": "Replaces value for lt, lte, gt, gte and within on a date field, and for within on a date range field. lt and gte compare with the first day of the range, lte and gt with the last day."
+          },
+          "property": {
+            "type": "string",
+            "enum": [
+              "title",
+              "number",
+              "type",
+              "status",
+              "assignee",
+              "created_at",
+              "updated_at",
+              "start_date",
+              "due_date",
+              "estimate_minutes",
+              "state",
+              "sprint"
+            ],
+            "description": "A built-in property in place of fieldId. title is a text; number and estimate_minutes are numbers; state is open, frozen or terminated and takes any_of and none_of, and an item that is both counts as terminated; sprint takes any_of and none_of with work item IDs of sprints or the word active for all active sprints, and is_empty and is_set, and treats a sprint that the caller cannot read as absent; type and status are single choices whose values are IDs; assignee is a list of members and does not accept eq and ne; the others are calendar dates. created_at and updated_at compare the day in the time zone of the space. A status ID that no current workflow has is accepted, because items can keep an earlier version."
+          },
+          "part": {
+            "type": "string",
+            "enum": ["start", "end"],
+            "description": "Compares only the start or the end of a date range field, with the operators of a date field."
+          }
+        },
+        "description": "One leaf or one nonempty logical group. At most four levels and 64 nodes.\nField predicates require exactly one effective type. Record queries and\nquery exports accept formula leaves with numeric, boolean, text, or date\nresults and use the operators for the corresponding scalar kind. Formula\npredicates only consider results the caller is authorized to read. The\nis_empty operator matches an authorized empty result, including an empty\nstring from a readable text formula.\nRecord queries, query exports and saved project views accept property, part,\nincludeCurrentMember and relativeDate. Other filters reject them. A condition\non a property needs no work item type. Detail form, panorama column\nand metric filters also reject any_of, none_of, all_of, not_contains and within.\n",
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": ["all"],
+            "not": {
+              "anyOf": [
+                { "required": ["any"] },
+                { "required": ["fieldId"] },
+                { "required": ["property"] },
+                { "required": ["part"] },
+                { "required": ["operator"] },
+                { "required": ["value"] },
+                { "required": ["includeCurrentMember"] },
+                { "required": ["relativeDate"] }
+              ]
+            }
+          },
+          {
+            "required": ["any"],
+            "not": {
+              "anyOf": [
+                { "required": ["all"] },
+                { "required": ["fieldId"] },
+                { "required": ["property"] },
+                { "required": ["part"] },
+                { "required": ["operator"] },
+                { "required": ["value"] },
+                { "required": ["includeCurrentMember"] },
+                { "required": ["relativeDate"] }
+              ]
+            }
+          },
+          {
+            "required": ["operator"],
+            "oneOf": [
+              { "required": ["fieldId"] },
+              { "required": ["property"], "not": { "required": ["part"] } }
+            ],
+            "not": {
+              "anyOf": [{ "required": ["all"] }, { "required": ["any"] }]
+            },
+            "if": {
+              "properties": { "operator": { "enum": ["is_empty", "is_set"] } }
+            },
+            "then": {
+              "not": {
+                "anyOf": [
+                  { "required": ["value"] },
+                  { "required": ["includeCurrentMember"] },
+                  { "required": ["relativeDate"] }
+                ]
+              }
+            },
+            "else": {
+              "anyOf": [
+                { "required": ["value"] },
+                { "required": ["includeCurrentMember"] },
+                { "required": ["relativeDate"] }
+              ],
+              "not": { "required": ["value", "relativeDate"] }
+            }
+          }
+        ]
+      },
+      "FieldValue": {
+        "anyOf": [
+          { "$ref": "#/components/schemas/ScalarFieldValue" },
+          { "$ref": "#/components/schemas/CompoundFieldValue" }
+        ],
+        "description": "Shape follows the bound field kind. A rich_text value is Markdown source, preserved as a string of up to 32768 UTF-8 bytes. The server keeps every character and does not interpret the text. Clients read CommonMark with tables, task lists, strikethrough and autolinks as in GitHub Flavored Markdown, and show HTML as text. An editor keeps source that it does not support unchanged. Object links are [name](aster:member/<member ID>), [title](aster:work-item/<project ID>/<work item ID>) and ![description](aster:file/<file ID>) for a file in an attachment field of the same work item. A link grants no access: a client reads the object with its own operation and shows only the text when that fails.\nA tags value is an ordered array of up to 50 distinct, case-sensitive labels. Each label has 1 to 64 Unicode code points, no control characters, and no leading or trailing whitespace.\nAn attachment value is an ordered array of up to 20 distinct file IDs. Each new ID must be a verified upload created by this caller in the same project. Reusing a consumed upload under a different command key returns 409 upload_consumed to its original uploader. A bound ID belongs to its original record and field. Removing it schedules the file for recycling. Attachment fields do not accept configuration defaults or task template presets.\nA compound value is an ordered list of groups. Each group is an object with cells keyed by the configured child IDs. Reading or replacing the whole value requires the parent's field permission.\nA formula value is computed on read for work item detail, workspaces, queries, panorama views, and CSV exports. It cannot be written. Numeric results use decimal strings rounded to at most 24 fractional digits. Boolean results are JSON booleans, and text and dates are strings. The result is absent when computation cannot produce a value, or when access to any dependency is missing.\nA rollup input includes only accessible, active work items at every hop and counts each terminal record once. A count or status count returns zero when no visible records match. Formula sums require a readable measure on every visible terminal record. An authorized sum with no numeric values is empty and can be handled by coalesce. An unavailable rollup input, including a missing definition, an unreadable measure, or a hop exceeding 10000 visible records, omits dependent formula values.\nUse configured option IDs for choices, active project member IDs for new member references, YYYY-MM-DD for dates, HTTP or HTTPS URLs for links, and a number from 0 to 100 for percentages.\n"
+      },
+      "ScalarFieldValue": {
+        "oneOf": [
+          { "type": "string" },
+          { "type": "boolean" },
+          { "type": "number" },
+          {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "uniqueItems": true,
+            "maxItems": 100
+          },
+          { "$ref": "#/components/schemas/FieldDateRange" }
+        ]
+      },
+      "FieldDateRange": {
+        "type": "object",
+        "required": ["startDate", "endDate"],
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "endDate": { "type": "string", "format": "date" }
+        },
+        "description": "Inclusive calendar dates, with startDate on or before endDate.",
+        "additionalProperties": false
+      },
+      "CompoundFieldValue": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/ScalarFieldValue"
+          },
+          "minProperties": 1,
+          "maxProperties": 16,
+          "propertyNames": { "$ref": "#/components/schemas/Id" }
+        },
+        "maxItems": 50,
+        "description": "Only supplied children appear in each group. Child IDs, required cells and types follow the field definition. An empty array is valid for an optional compound field. Replacing the field replaces the full ordered list."
+      },
+      "RelativeDateRange": {
+        "type": "object",
+        "required": ["unit", "from", "to"],
+        "properties": {
+          "unit": { "type": "string", "enum": ["day", "week", "month"] },
+          "from": { "type": "integer", "minimum": -999, "maximum": 999 },
+          "to": {
+            "type": "integer",
+            "description": "At least from.",
+            "minimum": -999,
+            "maximum": 999
+          }
+        },
+        "description": "Whole days, weeks or months counted from today, both ends included. Today follows the base time zone of the project's space. Weeks start on Monday.\nFor example, day -6 to 0 is the last seven days, week 0 to 0 is this week, and month -1 to -1 is last month.",
+        "additionalProperties": false
+      },
+      "PanoramaViewColumn": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Stable logical column ID. Project and work item type mappings use field IDs. Reusing a field key never replaces a retired mapping."
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "unavailable": {
+            "type": "boolean",
+            "description": "True for an editor administering a source with a broken mapping. Only accessible mappings are returned. Submit a replacement field ID in columns to repair the mapping.",
+            "readOnly": true
+          },
+          "operationsKind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "percentage",
+              "date",
+              "boolean",
+              "select"
+            ],
+            "description": "Available in view detail when the column supports reader filter, sort and grouping. Depends on currently accessible source definitions.",
+            "readOnly": true
+          },
+          "mappings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["projectId", "typeId", "fieldId"],
+              "properties": {
+                "projectId": { "$ref": "#/components/schemas/Id" },
+                "typeId": { "$ref": "#/components/schemas/Id" },
+                "fieldId": { "$ref": "#/components/schemas/Id" }
+              },
+              "additionalProperties": false
+            },
+            "description": "Map at most one field per data source. All mapped fields in a column use the same kind.",
+            "minItems": 1,
+            "maxItems": 200
+          }
+        },
+        "additionalProperties": false
+      },
+      "PanoramaSettingsRevision": {
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64,
+        "pattern": "^[a-f0-9]{64}$",
+        "description": "Opaque revision of settings visible to this caller."
+      },
+      "PanoramaViewOperations": {
+        "type": "object",
+        "properties": {
+          "filter": { "$ref": "#/components/schemas/PanoramaQueryFilter" },
+          "sortColumnId": { "$ref": "#/components/schemas/Id" },
+          "sortDirection": {
+            "type": "string",
+            "enum": ["asc", "desc"],
+            "default": "asc"
+          },
+          "groupColumnId": { "$ref": "#/components/schemas/Id" }
+        },
+        "description": "Saving new defaults resolves logical columns to project, type and field IDs. Select comparisons bind the matching option IDs per source.\nRenaming options preserves membership in saved filters. Display, grouping and ordering use current labels.\nUnchanged columns and operands keep their bindings across edits, including changes to sorting and grouping. New operands resolve only in the editor's accessible sources.\nAn operand a partial editor could not resolve requires a rebind by an editor with access to the source. Explicitly mapping an additional source extends the bindings to it.\n",
+        "additionalProperties": false,
+        "dependentRequired": { "sortDirection": ["sortColumnId"] }
+      },
+      "PanoramaQueryFilter": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaQueryFilter" },
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "any": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaQueryFilter" },
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "fieldId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Panorama column ID with an operationsKind."
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "eq",
+              "ne",
+              "lt",
+              "lte",
+              "gt",
+              "gte",
+              "contains",
+              "is_empty",
+              "is_set"
+            ],
+            "description": "Numeric and date columns support ordering comparisons. Text supports case-insensitive literal substring matching. Ordinary comparisons require a present value."
+          },
+          "value": {
+            "type": ["string", "number", "boolean"],
+            "description": "Omit for presence predicates. Dates use YYYY-MM-DD. Choice comparisons use the source option's displayed label."
+          }
+        },
+        "description": "One mapped-column predicate or one nonempty logical group. Maximum four levels and 64 nodes. Mapped column filters combine with each source's saved filter.",
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": ["all"],
+            "not": {
+              "anyOf": [
+                { "required": ["any"] },
+                { "required": ["fieldId"] },
+                { "required": ["operator"] },
+                { "required": ["value"] }
+              ]
+            }
+          },
+          {
+            "required": ["any"],
+            "not": {
+              "anyOf": [
+                { "required": ["all"] },
+                { "required": ["fieldId"] },
+                { "required": ["operator"] },
+                { "required": ["value"] }
+              ]
+            }
+          },
+          {
+            "required": ["fieldId", "operator"],
+            "not": {
+              "anyOf": [{ "required": ["all"] }, { "required": ["any"] }]
+            },
+            "if": {
+              "properties": { "operator": { "enum": ["is_empty", "is_set"] } }
+            },
+            "then": { "not": { "required": ["value"] } },
+            "else": { "required": ["value"] }
+          }
+        ]
+      },
+      "PanoramaWorkloadTimelineDefaults": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": ["personal", "team"],
+            "default": "personal"
+          },
+          "teamIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PlanningTeamUUID" },
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true
+          },
+          "memberIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "includeDirectSubtasks": { "type": "boolean", "default": false },
+          "includeUnscheduled": { "type": "boolean", "default": false },
+          "includeNodeTasks": { "type": "boolean", "default": false },
+          "onlyScheduledMembers": { "type": "boolean", "default": false },
+          "nodeFilters": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineNodeFilters"
+          },
+          "memberSort": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineMemberSort"
+          }
+        },
+        "description": "Preset for personnel scope and timeline presentation. An empty object clears the preset. Dates, search, and pagination are supplied to each query.",
+        "additionalProperties": false,
+        "dependentSchemas": {
+          "teamIds": {
+            "required": ["scope"],
+            "properties": { "scope": { "const": "team" } }
+          },
+          "memberIds": {
+            "required": ["scope"],
+            "properties": { "scope": { "const": "team" } }
+          }
+        }
+      },
+      "PlanningTeamUUID": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+        "not": { "const": "00000000-0000-0000-0000-000000000000" }
+      },
+      "PanoramaWorkloadTimelineNodeFilters": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["projectId", "typeId", "nodeIds"],
+          "properties": {
+            "projectId": { "$ref": "#/components/schemas/Id" },
+            "typeId": { "$ref": "#/components/schemas/Id" },
+            "nodeIds": {
+              "type": "array",
+              "items": { "$ref": "#/components/schemas/Id" },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 200,
+        "uniqueItems": true,
+        "description": "Filter specified sources to nodes with the listed pinned workflow node IDs. Each projectId and typeId pair must be distinct and currently eligible for the query. Saved panorama queries require each pair to be configured on the view. A filtered source contributes only matching node rows. Other sources are unaffected."
+      },
+      "PanoramaWorkloadTimelineMemberSort": {
+        "type": "string",
+        "enum": [
+          "allocated_minutes_asc",
+          "allocated_minutes_desc",
+          "scheduled_work_items_asc",
+          "scheduled_work_items_desc"
+        ],
+        "description": "Member order by allocated minutes or distinct scheduled work items over the full filtered window. Missing minutes sort last for both directions, and memberId breaks ties. Omit for memberId order."
+      },
+      "PanoramaViewInput": {
+        "type": "object",
+        "required": ["name", "spaceId", "visibility", "sources"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "visibility": { "type": "string", "enum": ["private", "shared"] },
+          "scope": {
+            "$ref": "#/components/schemas/PanoramaViewScope",
+            "description": "Omission means condition scope."
+          },
+          "access": {
+            "$ref": "#/components/schemas/PanoramaViewAccessSettings",
+            "description": "Create-only access settings for a shared panorama view. Omission uses space access with empty grant rosters."
+          },
+          "records": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewRecordRef" },
+            "description": "Create-only seed for a fixed panorama view. References must name active, readable work items from configured sources.",
+            "maxItems": 500,
+            "uniqueItems": true
+          },
+          "sort": { "$ref": "#/components/schemas/RecordQuerySort" },
+          "sources": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewSource" },
+            "description": "Distinct project and work item type pairs. A project may supply multiple types.",
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                { "$ref": "#/components/schemas/PanoramaViewColumn" },
+                {
+                  "required": ["mappings"],
+                  "properties": {
+                    "operationsKind": false,
+                    "unavailable": false
+                  }
+                }
+              ]
+            },
+            "maxItems": 20
+          },
+          "defaultOperations": {
+            "$ref": "#/components/schemas/PanoramaViewOperations",
+            "description": "Saved mapped-column operations for readers."
+          },
+          "workloadTimelineDefaults": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineDefaults",
+            "description": "Saved workload timeline personnel, node filtering and display preferences. These preferences are used when a timeline query opts in. A node filter source must be configured and readable when saved, or the write returns invalid_panorama_workload_defaults (400)."
+          }
+        },
+        "additionalProperties": false,
+        "dependentSchemas": {
+          "access": { "properties": { "visibility": { "const": "shared" } } },
+          "records": {
+            "required": ["scope"],
+            "properties": { "scope": { "const": "fixed" } }
+          }
+        }
+      },
+      "PanoramaViewAccessSettings": {
+        "type": "object",
+        "required": ["mode", "grants"],
+        "properties": {
+          "mode": { "$ref": "#/components/schemas/PanoramaViewAccessMode" },
+          "grants": { "$ref": "#/components/schemas/ViewAccessGrants" },
+          "groupGrants": {
+            "$ref": "#/components/schemas/ViewAccessGroupGrants",
+            "description": "Optional permission group grants at creation. Omission starts with an empty array."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ViewAccessGrants": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/ViewAccessGrant" },
+        "maxItems": 200,
+        "uniqueItems": true,
+        "description": "The array may be empty. Each memberId may appear once, regardless of role."
+      },
+      "ViewAccessGrant": {
+        "type": "object",
+        "required": ["memberId", "role"],
+        "properties": {
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "role": {
+            "type": "string",
+            "enum": ["viewer", "collaborator"],
+            "description": "A viewer can open the view and query accessible records. A collaborator can also save view settings and manage membership on a fixed project view."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ViewAccessGroupGrants": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/ViewAccessGroupGrant" },
+        "maxItems": 200,
+        "uniqueItems": true,
+        "description": "Each groupId may appear once, regardless of role. Member and group grants count toward the same 200-grant limit."
+      },
+      "ViewAccessGroupGrant": {
+        "type": "object",
+        "required": ["groupId", "role"],
+        "properties": {
+          "groupId": { "$ref": "#/components/schemas/Id" },
+          "role": {
+            "type": "string",
+            "enum": ["viewer", "collaborator"],
+            "description": "The view role for eligible members of the permission group."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PanoramaViewRecordRef": {
+        "type": "object",
+        "required": ["projectId", "recordId"],
+        "properties": {
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" }
+        },
+        "additionalProperties": false
+      },
+      "WorkItemId": {
+        "type": "string",
+        "format": "uuid",
+        "minLength": 36,
+        "maxLength": 36,
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+        "description": "Canonical lowercase UUIDv7 with the RFC variant for a persisted work item, including tasks."
+      },
+      "PanoramaViewEditInput": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": {
+            "$ref": "#/components/schemas/PanoramaSettingsRevision"
+          },
+          "rebindFields": {
+            "type": "boolean",
+            "description": "Set true with defaultOperations to resolve unchanged operands against current accessible mappings and option names. Hidden mappings retain their bindings. Rebinding a view leaves existing chart bindings unchanged.",
+            "default": false
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "sort": { "$ref": "#/components/schemas/RecordQuerySort" },
+          "sources": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewSource" },
+            "description": "Desired visible sources. Omit to retain existing sources.",
+            "maxItems": 200
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/Id",
+                  "description": "Existing visible column ID. Omit when adding a column."
+                },
+                "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "mappings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["projectId", "typeId", "fieldId"],
+                    "properties": {
+                      "projectId": { "$ref": "#/components/schemas/Id" },
+                      "typeId": { "$ref": "#/components/schemas/Id" },
+                      "fieldId": { "$ref": "#/components/schemas/Id" }
+                    },
+                    "additionalProperties": false
+                  },
+                  "description": "Visible mappings to retain or replace. Omit to preserve existing mappings.",
+                  "maxItems": 200
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                { "required": ["id"] },
+                { "required": ["name", "mappings"] }
+              ]
+            },
+            "description": "Desired visible columns. Omit to retain existing columns.",
+            "maxItems": 20
+          },
+          "defaultOperations": {
+            "$ref": "#/components/schemas/PanoramaViewOperations"
+          },
+          "workloadTimelineDefaults": {
+            "$ref": "#/components/schemas/PanoramaWorkloadTimelineDefaults"
+          }
+        },
+        "additionalProperties": false,
+        "if": {
+          "required": ["rebindFields"],
+          "properties": { "rebindFields": { "const": true } }
+        },
+        "then": { "required": ["defaultOperations"] }
+      },
+      "PanoramaViewAccessResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PanoramaViewAccessInput" },
+          { "required": ["groupGrants"] }
+        ]
+      },
+      "PanoramaViewAccessInput": {
+        "type": "object",
+        "required": ["mode", "grants", "revision"],
+        "properties": {
+          "mode": { "$ref": "#/components/schemas/PanoramaViewAccessMode" },
+          "grants": { "$ref": "#/components/schemas/ViewAccessGrants" },
+          "groupGrants": {
+            "$ref": "#/components/schemas/ViewAccessGroupGrants",
+            "description": "Omission preserves the current permission group grants. An empty array clears them."
+          },
+          "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "additionalProperties": false
+      },
+      "PanoramaViewMembershipInput": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "addRecords": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewRecordRef" },
+            "maxItems": 500,
+            "uniqueItems": true
+          },
+          "removeRecords": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewRecordRef" },
+            "maxItems": 500,
+            "uniqueItems": true
+          }
+        },
+        "description": "The combined number of distinct projectId and recordId pairs must be between 1 and 500. The two lists must be disjoint.",
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": ["addRecords"],
+            "properties": { "addRecords": { "minItems": 1 } }
+          },
+          {
+            "required": ["removeRecords"],
+            "properties": { "removeRecords": { "minItems": 1 } }
+          }
+        ]
+      },
+      "PanoramaViewPage": {
+        "type": "object",
+        "required": ["items", "viewRevision"],
+        "properties": {
+          "viewRevision": {
+            "$ref": "#/components/schemas/PanoramaReadRevision"
+          },
+          "nextCursor": { "type": "string" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PanoramaViewItem" }
+          }
+        }
+      },
+      "PanoramaReadRevision": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "Opaque revision of the effective settings and authorized sources for this read. It is stable across pages of the same query and cannot be used to update settings."
+      },
+      "PanoramaViewItem": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MetricSourceRecord" },
+          { "required": ["project"] }
+        ]
+      },
+      "MetricSourceRecord": {
+        "type": "object",
+        "required": ["spaceName", "typeName", "record"],
+        "properties": {
+          "project": { "$ref": "#/components/schemas/Project" },
+          "projectId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Only the source project ID is returned to application identities in chart drilldown."
+          },
+          "spaceName": {
+            "type": "string",
+            "description": "Empty when the reader has project access without direct membership in its space."
+          },
+          "typeName": { "type": "string" },
+          "statusName": {
+            "type": "string",
+            "description": "Status caption resolved from the work item's pinned workflow."
+          },
+          "statusCategory": {
+            "type": "string",
+            "enum": ["todo", "in_progress", "done"]
+          },
+          "statusColor": {
+            "type": "string",
+            "enum": [
+              "gray",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "teal",
+              "blue",
+              "purple",
+              "pink",
+              "brown"
+            ],
+            "description": "Named color of the status in the published workflow, so that a new color appears on all work items at once. The version that the work item uses decides for a status that is no longer published. Absent when no color was chosen."
+          },
+          "displayValues": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Display labels for visible mapped choice fields and exact decimal text for visible numeric fields, keyed by panorama column ID."
+          },
+          "groupValue": {
+            "type": "string",
+            "description": "A grouping value when grouped, including a normalized decimal for number and percentage or the option label for a choice. Omitted for missing values or ungrouped queries."
+          },
+          "record": {
+            "$ref": "#/components/schemas/WorkItemQuerySnapshot",
+            "description": "Visible record summary. Values use panorama column IDs. Open the source project to edit."
+          }
+        },
+        "oneOf": [{ "required": ["project"] }, { "required": ["projectId"] }]
+      },
+      "Project": {
+        "type": "object",
+        "required": ["id", "name", "spaceId"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "templateId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Custom template used at creation, when recorded."
+          },
+          "templateRevision": { "$ref": "#/components/schemas/Revision" },
+          "lifecycleRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "Current project lifecycle revision, independent of its configuration revision."
+          }
+        },
+        "dependentRequired": {
+          "templateId": ["templateRevision"],
+          "templateRevision": ["templateId"]
+        }
+      },
+      "WorkItemQuerySnapshot": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RecordQueryItemFields" },
+          {
+            "type": "object",
+            "required": ["revision"],
+            "properties": {
+              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+            }
+          }
+        ]
+      },
+      "RecordQueryItemFields": {
+        "type": "object",
+        "required": [
+          "id",
+          "typeId",
+          "title",
+          "status",
+          "values",
+          "assigneeIds",
+          "createdAt",
+          "canEdit"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": {
+            "$ref": "#/components/schemas/RecordDisplayCode",
+            "description": "Assigned project-local work item code, when available in this projection.",
+            "readOnly": true
+          },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "title": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/RecordStatus" },
+          "businessLineId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Assigned business line ID, when present."
+          },
+          "values": { "$ref": "#/components/schemas/Values" },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" }
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "canEdit": {
+            "type": "boolean",
+            "description": "The caller can submit ordinary edits. Field and workflow policies are checked by the corresponding commands."
+          },
+          "hasNewWorkflowVersion": {
+            "type": "boolean",
+            "description": "Present in project and cross-project work item queries. True when the pinned workflow has changed or been retired in the current published definition.",
+            "readOnly": true
+          },
+          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
+          "childCount": {
+            "type": "integer",
+            "description": "Number of active direct children visible to the caller. Present in project and cross-project work item queries.",
+            "format": "int64",
+            "minimum": 0,
+            "readOnly": true
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "The planned dates and effort of the work item itself, independent of fieldIds. Present in project and cross-project work item queries and in view rows when at least one of them is set."
+          },
+          "statusName": {
+            "type": "string",
+            "description": "Name of the status in the workflow that the work item uses, which can be an earlier version than the published one. Present in project and cross-project work item queries and in view rows.",
+            "readOnly": true
+          },
+          "statusCategory": {
+            "type": "string",
+            "enum": ["todo", "in_progress", "done"],
+            "description": "Category of the status in that workflow. Present together with statusName.",
+            "readOnly": true
+          },
+          "statusColor": {
+            "type": "string",
+            "enum": [
+              "gray",
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "teal",
+              "blue",
+              "purple",
+              "pink",
+              "brown"
+            ],
+            "description": "Named color of the status in the published workflow, so that a new color appears on all work items at once. The version that the work item uses decides for a status that is no longer published. Absent when no color was chosen.",
+            "readOnly": true
+          },
+          "termination": {
+            "$ref": "#/components/schemas/RecordTermination",
+            "description": "Present while the work item is terminated. It cannot be changed until it is resumed."
+          },
+          "freeze": {
+            "$ref": "#/components/schemas/RecordFreeze",
+            "description": "Present while the work item is frozen. It cannot be changed until it is unfrozen."
+          },
+          "sprintId": {
+            "$ref": "#/components/schemas/WorkItemId",
+            "description": "The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes."
+          },
+          "movedFrom": {
+            "$ref": "#/components/schemas/RecordMoveReference",
+            "description": "The original in another project that this item was moved from. Present in item details when the caller can read it."
+          },
+          "movedTo": {
+            "$ref": "#/components/schemas/RecordMoveReference",
+            "description": "The item in another project that continues this one. Present in item details when the caller can read it."
+          }
+        }
+      },
+      "RecordDisplayCode": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 32,
+        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
+        "examples": ["REQ-1042"],
+        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
+      },
+      "RecordStatus": {
+        "$ref": "#/components/schemas/Id",
+        "description": "A stable status ID in the record's workflow."
+      },
+      "Values": {
+        "type": "object",
+        "additionalProperties": { "$ref": "#/components/schemas/FieldValue" },
+        "description": "Typed field values keyed by stable field ID."
+      },
+      "RecordHierarchyParent": {
+        "type": "object",
+        "required": ["id", "title", "relationId"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "title": { "type": "string" },
+          "relationId": { "$ref": "#/components/schemas/Id" }
+        },
+        "description": "The visible and active parent linked by a hierarchy relation, when present.",
+        "readOnly": true,
+        "additionalProperties": false
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "dueDate": { "type": "string", "format": "date" },
+          "estimateMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 525600
+          }
+        },
+        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
+        "additionalProperties": false
+      },
+      "RecordTermination": {
+        "type": "object",
+        "required": ["at"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "memberId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Absent when the member no longer exists."
+          },
+          "reasonId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "A termination reason of the type at that time."
+          },
+          "note": { "type": "string", "maxLength": 1000 }
+        }
+      },
+      "RecordFreeze": {
+        "type": "object",
+        "required": ["at"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "memberId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Absent when the member no longer exists."
+          },
+          "note": { "type": "string", "maxLength": 1000 }
+        }
+      },
+      "RecordMoveReference": {
+        "type": "object",
+        "required": ["projectId", "recordId", "title"],
+        "properties": {
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
+          "displayCode": { "type": "string" },
+          "title": { "type": "string" }
+        },
+        "readOnly": true
+      },
+      "WorkItemRevision": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "An opaque update precondition scoped to the current caller and work item."
+      },
       "SpaceWorkloadTimelineInput": {
         "allOf": [
           { "$ref": "#/components/schemas/WorkloadTimelineInput" },
@@ -7492,45 +8983,6 @@
         },
         "description": "Calendar date window of 1 to 366 days, with both endpoints included and the start no later than the end.",
         "additionalProperties": false
-      },
-      "PlanningTeamUUID": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
-        "not": { "const": "00000000-0000-0000-0000-000000000000" }
-      },
-      "PanoramaWorkloadTimelineNodeFilters": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "required": ["projectId", "typeId", "nodeIds"],
-          "properties": {
-            "projectId": { "$ref": "#/components/schemas/Id" },
-            "typeId": { "$ref": "#/components/schemas/Id" },
-            "nodeIds": {
-              "type": "array",
-              "items": { "$ref": "#/components/schemas/Id" },
-              "minItems": 1,
-              "maxItems": 100,
-              "uniqueItems": true
-            }
-          },
-          "additionalProperties": false
-        },
-        "minItems": 1,
-        "maxItems": 200,
-        "uniqueItems": true,
-        "description": "Filter specified sources to nodes with the listed pinned workflow node IDs. Each projectId and typeId pair must be distinct and currently eligible for the query. Saved panorama queries require each pair to be configured on the view. A filtered source contributes only matching node rows. Other sources are unaffected."
-      },
-      "PanoramaWorkloadTimelineMemberSort": {
-        "type": "string",
-        "enum": [
-          "allocated_minutes_asc",
-          "allocated_minutes_desc",
-          "scheduled_work_items_asc",
-          "scheduled_work_items_desc"
-        ],
-        "description": "Member order by allocated minutes or distinct scheduled work items over the full filtered window. Missing minutes sort last for both directions, and memberId breaks ties. Omit for memberId order."
       },
       "SpaceWorkloadTimelinePage": {
         "allOf": [{ "$ref": "#/components/schemas/WorkloadTimelinePage" }],
@@ -7764,14 +9216,6 @@
           }
         ]
       },
-      "WorkItemId": {
-        "type": "string",
-        "format": "uuid",
-        "minLength": 36,
-        "maxLength": 36,
-        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-        "description": "Canonical lowercase UUIDv7 with the RFC variant for a persisted work item, including tasks."
-      },
       "PanoramaWorkloadTimelineSegment": {
         "type": "object",
         "properties": {
@@ -7859,10 +9303,50 @@
           ]
         }
       },
-      "WorkItemRevision": {
+      "PanoramaViewRecycleBinPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "visibility", "revision", "deletedAt"],
+              "properties": {
+                "id": { "$ref": "#/components/schemas/Id" },
+                "name": { "type": "string" },
+                "visibility": {
+                  "type": "string",
+                  "enum": ["private", "shared"]
+                },
+                "revision": {
+                  "$ref": "#/components/schemas/PanoramaRecycleRevision"
+                },
+                "deletedAt": { "type": "string", "format": "date-time" },
+                "deletedByMemberId": { "$ref": "#/components/schemas/Id" }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "PanoramaRecycleRevision": {
         "type": "string",
-        "pattern": "^[0-9a-f]{64}$",
-        "description": "An opaque update precondition scoped to the current caller and work item."
+        "minLength": 64,
+        "maxLength": 64,
+        "pattern": "^[a-f0-9]{64}$",
+        "description": "Current deleted view revision from this caller's recycle bin."
+      },
+      "PanoramaViewRecycleBinRestoreInput": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/PanoramaRecycleRevision" }
+        },
+        "additionalProperties": false
       },
       "GlobalSearchInput": {
         "type": "object",
@@ -8349,205 +9833,6 @@
         "additionalProperties": false,
         "not": { "required": ["sort", "formulaSort"] }
       },
-      "RecordQueryFilter": {
-        "type": "object",
-        "properties": {
-          "all": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/RecordQueryFilter" },
-            "minItems": 1,
-            "maxItems": 64
-          },
-          "any": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/RecordQueryFilter" },
-            "minItems": 1,
-            "maxItems": 64
-          },
-          "fieldId": { "$ref": "#/components/schemas/Id" },
-          "operator": {
-            "type": "string",
-            "enum": [
-              "eq",
-              "ne",
-              "lt",
-              "lte",
-              "gt",
-              "gte",
-              "contains",
-              "is_empty",
-              "is_set",
-              "any_of",
-              "none_of",
-              "all_of",
-              "not_contains",
-              "within"
-            ],
-            "description": "Ordering comparisons apply to numbers, percentages and calendar dates. Contains checks a case-insensitive literal substring in text or Markdown, or an exact ID or case-sensitive label in a multi-value field. Missing values do not match eq or ne. any_of and none_of take a list of option IDs, member IDs or tag labels for select, member and multi-value fields. all_of takes the same list for multi-value fields. not_contains is the opposite of contains. none_of and not_contains also match missing values. within matches a calendar date in a range that includes both ends, and a date range that shares at least one day with it."
-          },
-          "value": {
-            "$ref": "#/components/schemas/FieldValue",
-            "description": "Omit for is_empty and is_set. Attachments and compound fields support only these two operators. Multi-value contains takes one option ID, member ID or tag label. Equality of array values includes their order. Use an exact JSON number when comparing numeric formula results. Projected numeric formula values are returned as decimal strings."
-          },
-          "includeCurrentMember": {
-            "type": "boolean",
-            "description": "Adds the calling member to the list of any_of, none_of or all_of on a member field, so a shared view follows its viewer. value can then be omitted. Applications have no current member and cannot use it.",
-            "const": true
-          },
-          "relativeDate": {
-            "$ref": "#/components/schemas/RelativeDateRange",
-            "description": "Replaces value for lt, lte, gt, gte and within on a date field, and for within on a date range field. lt and gte compare with the first day of the range, lte and gt with the last day."
-          },
-          "property": {
-            "type": "string",
-            "enum": [
-              "title",
-              "number",
-              "type",
-              "status",
-              "assignee",
-              "created_at",
-              "updated_at",
-              "start_date",
-              "due_date",
-              "estimate_minutes",
-              "state",
-              "sprint"
-            ],
-            "description": "A built-in property in place of fieldId. title is a text; number and estimate_minutes are numbers; state is open, frozen or terminated and takes any_of and none_of, and an item that is both counts as terminated; sprint takes any_of and none_of with work item IDs of sprints or the word active for all active sprints, and is_empty and is_set, and treats a sprint that the caller cannot read as absent; type and status are single choices whose values are IDs; assignee is a list of members and does not accept eq and ne; the others are calendar dates. created_at and updated_at compare the day in the time zone of the space. A status ID that no current workflow has is accepted, because items can keep an earlier version."
-          },
-          "part": {
-            "type": "string",
-            "enum": ["start", "end"],
-            "description": "Compares only the start or the end of a date range field, with the operators of a date field."
-          }
-        },
-        "description": "One leaf or one nonempty logical group. At most four levels and 64 nodes.\nField predicates require exactly one effective type. Record queries and\nquery exports accept formula leaves with numeric, boolean, text, or date\nresults and use the operators for the corresponding scalar kind. Formula\npredicates only consider results the caller is authorized to read. The\nis_empty operator matches an authorized empty result, including an empty\nstring from a readable text formula.\nRecord queries, query exports and saved project views accept property, part,\nincludeCurrentMember and relativeDate. Other filters reject them. A condition\non a property needs no work item type. Detail form, panorama column\nand metric filters also reject any_of, none_of, all_of, not_contains and within.\n",
-        "additionalProperties": false,
-        "oneOf": [
-          {
-            "required": ["all"],
-            "not": {
-              "anyOf": [
-                { "required": ["any"] },
-                { "required": ["fieldId"] },
-                { "required": ["property"] },
-                { "required": ["part"] },
-                { "required": ["operator"] },
-                { "required": ["value"] },
-                { "required": ["includeCurrentMember"] },
-                { "required": ["relativeDate"] }
-              ]
-            }
-          },
-          {
-            "required": ["any"],
-            "not": {
-              "anyOf": [
-                { "required": ["all"] },
-                { "required": ["fieldId"] },
-                { "required": ["property"] },
-                { "required": ["part"] },
-                { "required": ["operator"] },
-                { "required": ["value"] },
-                { "required": ["includeCurrentMember"] },
-                { "required": ["relativeDate"] }
-              ]
-            }
-          },
-          {
-            "required": ["operator"],
-            "oneOf": [
-              { "required": ["fieldId"] },
-              { "required": ["property"], "not": { "required": ["part"] } }
-            ],
-            "not": {
-              "anyOf": [{ "required": ["all"] }, { "required": ["any"] }]
-            },
-            "if": {
-              "properties": { "operator": { "enum": ["is_empty", "is_set"] } }
-            },
-            "then": {
-              "not": {
-                "anyOf": [
-                  { "required": ["value"] },
-                  { "required": ["includeCurrentMember"] },
-                  { "required": ["relativeDate"] }
-                ]
-              }
-            },
-            "else": {
-              "anyOf": [
-                { "required": ["value"] },
-                { "required": ["includeCurrentMember"] },
-                { "required": ["relativeDate"] }
-              ],
-              "not": { "required": ["value", "relativeDate"] }
-            }
-          }
-        ]
-      },
-      "FieldValue": {
-        "anyOf": [
-          { "$ref": "#/components/schemas/ScalarFieldValue" },
-          { "$ref": "#/components/schemas/CompoundFieldValue" }
-        ],
-        "description": "Shape follows the bound field kind. A rich_text value is Markdown source, preserved as a string of up to 32768 UTF-8 bytes. The server keeps every character and does not interpret the text. Clients read CommonMark with tables, task lists, strikethrough and autolinks as in GitHub Flavored Markdown, and show HTML as text. An editor keeps source that it does not support unchanged. Object links are [name](aster:member/<member ID>), [title](aster:work-item/<project ID>/<work item ID>) and ![description](aster:file/<file ID>) for a file in an attachment field of the same work item. A link grants no access: a client reads the object with its own operation and shows only the text when that fails.\nA tags value is an ordered array of up to 50 distinct, case-sensitive labels. Each label has 1 to 64 Unicode code points, no control characters, and no leading or trailing whitespace.\nAn attachment value is an ordered array of up to 20 distinct file IDs. Each new ID must be a verified upload created by this caller in the same project. Reusing a consumed upload under a different command key returns 409 upload_consumed to its original uploader. A bound ID belongs to its original record and field. Removing it schedules the file for recycling. Attachment fields do not accept configuration defaults or task template presets.\nA compound value is an ordered list of groups. Each group is an object with cells keyed by the configured child IDs. Reading or replacing the whole value requires the parent's field permission.\nA formula value is computed on read for work item detail, workspaces, queries, panorama views, and CSV exports. It cannot be written. Numeric results use decimal strings rounded to at most 24 fractional digits. Boolean results are JSON booleans, and text and dates are strings. The result is absent when computation cannot produce a value, or when access to any dependency is missing.\nA rollup input includes only accessible, active work items at every hop and counts each terminal record once. A count or status count returns zero when no visible records match. Formula sums require a readable measure on every visible terminal record. An authorized sum with no numeric values is empty and can be handled by coalesce. An unavailable rollup input, including a missing definition, an unreadable measure, or a hop exceeding 10000 visible records, omits dependent formula values.\nUse configured option IDs for choices, active project member IDs for new member references, YYYY-MM-DD for dates, HTTP or HTTPS URLs for links, and a number from 0 to 100 for percentages.\n"
-      },
-      "ScalarFieldValue": {
-        "oneOf": [
-          { "type": "string" },
-          { "type": "boolean" },
-          { "type": "number" },
-          {
-            "type": "array",
-            "items": { "type": "string", "minLength": 1, "maxLength": 128 },
-            "uniqueItems": true,
-            "maxItems": 100
-          },
-          { "$ref": "#/components/schemas/FieldDateRange" }
-        ]
-      },
-      "FieldDateRange": {
-        "type": "object",
-        "required": ["startDate", "endDate"],
-        "properties": {
-          "startDate": { "type": "string", "format": "date" },
-          "endDate": { "type": "string", "format": "date" }
-        },
-        "description": "Inclusive calendar dates, with startDate on or before endDate.",
-        "additionalProperties": false
-      },
-      "CompoundFieldValue": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/components/schemas/ScalarFieldValue"
-          },
-          "minProperties": 1,
-          "maxProperties": 16,
-          "propertyNames": { "$ref": "#/components/schemas/Id" }
-        },
-        "maxItems": 50,
-        "description": "Only supplied children appear in each group. Child IDs, required cells and types follow the field definition. An empty array is valid for an optional compound field. Replacing the field replaces the full ordered list."
-      },
-      "RelativeDateRange": {
-        "type": "object",
-        "required": ["unit", "from", "to"],
-        "properties": {
-          "unit": { "type": "string", "enum": ["day", "week", "month"] },
-          "from": { "type": "integer", "minimum": -999, "maximum": 999 },
-          "to": {
-            "type": "integer",
-            "description": "At least from.",
-            "minimum": -999,
-            "maximum": 999
-          }
-        },
-        "description": "Whole days, weeks or months counted from today, both ends included. Today follows the base time zone of the project's space. Weeks start on Monday.\nFor example, day -6 to 0 is the last seven days, week 0 to 0 is this week, and month -1 to -1 is last month.",
-        "additionalProperties": false
-      },
       "RecordQueryFormulaSort": {
         "type": "object",
         "required": ["fieldId", "direction"],
@@ -9007,46 +10292,6 @@
           "groupGrants": {
             "$ref": "#/components/schemas/ViewAccessGroupGrants",
             "description": "Optional permission group grants at creation. Omission starts with an empty array."
-          }
-        },
-        "additionalProperties": false
-      },
-      "ViewAccessGrants": {
-        "type": "array",
-        "items": { "$ref": "#/components/schemas/ViewAccessGrant" },
-        "maxItems": 200,
-        "uniqueItems": true,
-        "description": "The array may be empty. Each memberId may appear once, regardless of role."
-      },
-      "ViewAccessGrant": {
-        "type": "object",
-        "required": ["memberId", "role"],
-        "properties": {
-          "memberId": { "$ref": "#/components/schemas/Id" },
-          "role": {
-            "type": "string",
-            "enum": ["viewer", "collaborator"],
-            "description": "A viewer can open the view and query accessible records. A collaborator can also save view settings and manage membership on a fixed project view."
-          }
-        },
-        "additionalProperties": false
-      },
-      "ViewAccessGroupGrants": {
-        "type": "array",
-        "items": { "$ref": "#/components/schemas/ViewAccessGroupGrant" },
-        "maxItems": 200,
-        "uniqueItems": true,
-        "description": "Each groupId may appear once, regardless of role. Member and group grants count toward the same 200-grant limit."
-      },
-      "ViewAccessGroupGrant": {
-        "type": "object",
-        "required": ["groupId", "role"],
-        "properties": {
-          "groupId": { "$ref": "#/components/schemas/Id" },
-          "role": {
-            "type": "string",
-            "enum": ["viewer", "collaborator"],
-            "description": "The view role for eligible members of the permission group."
           }
         },
         "additionalProperties": false
@@ -12383,11 +13628,6 @@
         },
         "additionalProperties": false
       },
-      "Values": {
-        "type": "object",
-        "additionalProperties": { "$ref": "#/components/schemas/FieldValue" },
-        "description": "Typed field values keyed by stable field ID."
-      },
       "TaskTemplateInitialLink": {
         "type": "object",
         "required": ["relationId", "direction"],
@@ -13319,83 +14559,6 @@
         },
         "description": "Inclusive range of 1 to 3660 recorded work dates. End date must be on or after start date. Valid for node and subtask queries that reference actualMinutes in a dimension, measure, or filter. Contributor queries may use the range with any supported measure.\nOmission considers all recorded work dates. This range is independent of the planned allocation dateRange, and recorded minutes are summed on their recorded dates without interpolation.\n",
         "additionalProperties": false
-      },
-      "PanoramaQueryFilter": {
-        "type": "object",
-        "properties": {
-          "all": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/PanoramaQueryFilter" },
-            "minItems": 1,
-            "maxItems": 64
-          },
-          "any": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/PanoramaQueryFilter" },
-            "minItems": 1,
-            "maxItems": 64
-          },
-          "fieldId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Panorama column ID with an operationsKind."
-          },
-          "operator": {
-            "type": "string",
-            "enum": [
-              "eq",
-              "ne",
-              "lt",
-              "lte",
-              "gt",
-              "gte",
-              "contains",
-              "is_empty",
-              "is_set"
-            ],
-            "description": "Numeric and date columns support ordering comparisons. Text supports case-insensitive literal substring matching. Ordinary comparisons require a present value."
-          },
-          "value": {
-            "type": ["string", "number", "boolean"],
-            "description": "Omit for presence predicates. Dates use YYYY-MM-DD. Choice comparisons use the source option's displayed label."
-          }
-        },
-        "description": "One mapped-column predicate or one nonempty logical group. Maximum four levels and 64 nodes. Mapped column filters combine with each source's saved filter.",
-        "additionalProperties": false,
-        "oneOf": [
-          {
-            "required": ["all"],
-            "not": {
-              "anyOf": [
-                { "required": ["any"] },
-                { "required": ["fieldId"] },
-                { "required": ["operator"] },
-                { "required": ["value"] }
-              ]
-            }
-          },
-          {
-            "required": ["any"],
-            "not": {
-              "anyOf": [
-                { "required": ["all"] },
-                { "required": ["fieldId"] },
-                { "required": ["operator"] },
-                { "required": ["value"] }
-              ]
-            }
-          },
-          {
-            "required": ["fieldId", "operator"],
-            "not": {
-              "anyOf": [{ "required": ["all"] }, { "required": ["any"] }]
-            },
-            "if": {
-              "properties": { "operator": { "enum": ["is_empty", "is_set"] } }
-            },
-            "then": { "not": { "required": ["value"] } },
-            "else": { "required": ["value"] }
-          }
-        ]
       },
       "PanoramaMetricDimension": {
         "oneOf": [
@@ -16366,10 +17529,6 @@
         },
         "additionalProperties": false
       },
-      "RecordStatus": {
-        "$ref": "#/components/schemas/Id",
-        "description": "A stable status ID in the record's workflow."
-      },
       "NotificationImportResult": {
         "type": "object",
         "required": ["totalRows", "createdRows", "failedRows", "skippedRows"],
@@ -17104,28 +18263,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "Project": {
-        "type": "object",
-        "required": ["id", "name", "spaceId"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/Id" },
-          "name": { "type": "string" },
-          "spaceId": { "$ref": "#/components/schemas/Id" },
-          "templateId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Custom template used at creation, when recorded."
-          },
-          "templateRevision": { "$ref": "#/components/schemas/Revision" },
-          "lifecycleRevision": {
-            "$ref": "#/components/schemas/Revision",
-            "description": "Current project lifecycle revision, independent of its configuration revision."
-          }
-        },
-        "dependentRequired": {
-          "templateId": ["templateRevision"],
-          "templateRevision": ["templateId"]
-        }
       },
       "CreateProject": {
         "type": "object",
@@ -18191,20 +19328,6 @@
             "description": "Replace the schedule. An empty object clears it."
           }
         },
-        "additionalProperties": false
-      },
-      "Schedule": {
-        "type": "object",
-        "properties": {
-          "startDate": { "type": "string", "format": "date" },
-          "dueDate": { "type": "string", "format": "date" },
-          "estimateMinutes": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 525600
-          }
-        },
-        "description": "Project calendar dates with inclusive bounds. Start and due dates may be provided independently.",
         "additionalProperties": false
       },
       "RecordBatchUpdatePreview": {
@@ -19519,26 +20642,6 @@
           }
         }
       },
-      "RecordDisplayCode": {
-        "type": "string",
-        "minLength": 3,
-        "maxLength": 32,
-        "pattern": "^[A-Z][A-Z0-9]{0,11}-[1-9][0-9]{0,18}$",
-        "examples": ["REQ-1042"],
-        "description": "An uppercase ASCII prefix followed by a hyphen and a decimal number from 1 through 9223372036854775807."
-      },
-      "RecordHierarchyParent": {
-        "type": "object",
-        "required": ["id", "title", "relationId"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "title": { "type": "string" },
-          "relationId": { "$ref": "#/components/schemas/Id" }
-        },
-        "description": "The visible and active parent linked by a hierarchy relation, when present.",
-        "readOnly": true,
-        "additionalProperties": false
-      },
       "RecordRoleAssignments": {
         "type": "object",
         "additionalProperties": {
@@ -19575,45 +20678,6 @@
             "items": { "$ref": "#/components/schemas/Field" }
           }
         }
-      },
-      "RecordTermination": {
-        "type": "object",
-        "required": ["at"],
-        "properties": {
-          "at": { "type": "string", "format": "date-time" },
-          "memberId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Absent when the member no longer exists."
-          },
-          "reasonId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "A termination reason of the type at that time."
-          },
-          "note": { "type": "string", "maxLength": 1000 }
-        }
-      },
-      "RecordFreeze": {
-        "type": "object",
-        "required": ["at"],
-        "properties": {
-          "at": { "type": "string", "format": "date-time" },
-          "memberId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Absent when the member no longer exists."
-          },
-          "note": { "type": "string", "maxLength": 1000 }
-        }
-      },
-      "RecordMoveReference": {
-        "type": "object",
-        "required": ["projectId", "recordId", "title"],
-        "properties": {
-          "projectId": { "$ref": "#/components/schemas/Id" },
-          "recordId": { "$ref": "#/components/schemas/WorkItemId" },
-          "displayCode": { "type": "string" },
-          "title": { "type": "string" }
-        },
-        "readOnly": true
       },
       "Workspace": {
         "type": "object",
@@ -20305,10 +21369,6 @@
           ]
         }
       },
-      "RecordQuerySort": {
-        "type": "string",
-        "enum": ["created_desc", "created_asc", "title_asc", "title_desc"]
-      },
       "RecordQueryPage": {
         "type": "object",
         "required": ["configRevision", "items"],
@@ -20338,121 +21398,6 @@
         "type": "string",
         "pattern": "^[0-9a-f]{64}$",
         "description": "Opaque revision of the caller's readable view settings and active fixed members."
-      },
-      "WorkItemQuerySnapshot": {
-        "allOf": [
-          { "$ref": "#/components/schemas/RecordQueryItemFields" },
-          {
-            "type": "object",
-            "required": ["revision"],
-            "properties": {
-              "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
-            }
-          }
-        ]
-      },
-      "RecordQueryItemFields": {
-        "type": "object",
-        "required": [
-          "id",
-          "typeId",
-          "title",
-          "status",
-          "values",
-          "assigneeIds",
-          "createdAt",
-          "canEdit"
-        ],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "displayCode": {
-            "$ref": "#/components/schemas/RecordDisplayCode",
-            "description": "Assigned project-local work item code, when available in this projection.",
-            "readOnly": true
-          },
-          "typeId": { "$ref": "#/components/schemas/Id" },
-          "title": { "type": "string" },
-          "status": { "$ref": "#/components/schemas/RecordStatus" },
-          "businessLineId": {
-            "$ref": "#/components/schemas/Id",
-            "description": "Assigned business line ID, when present."
-          },
-          "values": { "$ref": "#/components/schemas/Values" },
-          "assigneeIds": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/Id" }
-          },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "canEdit": {
-            "type": "boolean",
-            "description": "The caller can submit ordinary edits. Field and workflow policies are checked by the corresponding commands."
-          },
-          "hasNewWorkflowVersion": {
-            "type": "boolean",
-            "description": "Present in project and cross-project work item queries. True when the pinned workflow has changed or been retired in the current published definition.",
-            "readOnly": true
-          },
-          "parent": { "$ref": "#/components/schemas/RecordHierarchyParent" },
-          "childCount": {
-            "type": "integer",
-            "description": "Number of active direct children visible to the caller. Present in project and cross-project work item queries.",
-            "format": "int64",
-            "minimum": 0,
-            "readOnly": true
-          },
-          "schedule": {
-            "$ref": "#/components/schemas/Schedule",
-            "description": "The planned dates and effort of the work item itself, independent of fieldIds. Present in project and cross-project work item queries and in view rows when at least one of them is set."
-          },
-          "statusName": {
-            "type": "string",
-            "description": "Name of the status in the workflow that the work item uses, which can be an earlier version than the published one. Present in project and cross-project work item queries and in view rows.",
-            "readOnly": true
-          },
-          "statusCategory": {
-            "type": "string",
-            "enum": ["todo", "in_progress", "done"],
-            "description": "Category of the status in that workflow. Present together with statusName.",
-            "readOnly": true
-          },
-          "statusColor": {
-            "type": "string",
-            "enum": [
-              "gray",
-              "red",
-              "orange",
-              "yellow",
-              "green",
-              "teal",
-              "blue",
-              "purple",
-              "pink",
-              "brown"
-            ],
-            "description": "Named color of the status in the published workflow, so that a new color appears on all work items at once. The version that the work item uses decides for a status that is no longer published. Absent when no color was chosen.",
-            "readOnly": true
-          },
-          "termination": {
-            "$ref": "#/components/schemas/RecordTermination",
-            "description": "Present while the work item is terminated. It cannot be changed until it is resumed."
-          },
-          "freeze": {
-            "$ref": "#/components/schemas/RecordFreeze",
-            "description": "Present while the work item is frozen. It cannot be changed until it is unfrozen."
-          },
-          "sprintId": {
-            "$ref": "#/components/schemas/WorkItemId",
-            "description": "The sprint that the work item is in. Absent when there is none or the caller cannot read it. Filled in item details and in lists, not in the answers of changes."
-          },
-          "movedFrom": {
-            "$ref": "#/components/schemas/RecordMoveReference",
-            "description": "The original in another project that this item was moved from. Present in item details when the caller can read it."
-          },
-          "movedTo": {
-            "$ref": "#/components/schemas/RecordMoveReference",
-            "description": "The item in another project that continues this one. Present in item details when the caller can read it."
-          }
-        }
       },
       "RecordGroupInput": {
         "type": "object",
@@ -22637,6 +23582,25 @@
           }
         }
       },
+      "PermissionGroupSummaries": {
+        "description": "Permission group metadata available in the requested scope.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["items"],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TenantPermissionGroupSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "PermissionGroupResult": {
         "description": "Permission group metadata and roster for the authorized scope.",
         "content": {
@@ -22720,6 +23684,28 @@
         "schema": { "$ref": "#/components/schemas/Id" },
         "required": true
       },
+      "RecordPageLimit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      },
+      "RecordPageCursor": {
+        "name": "cursor",
+        "in": "query",
+        "schema": { "type": "string", "maxLength": 512 },
+        "description": "Opaque nextCursor returned by the previous page of this query."
+      },
+      "PanoramaViewId": {
+        "name": "viewId",
+        "in": "path",
+        "schema": { "$ref": "#/components/schemas/Id" },
+        "required": true
+      },
       "ProjectId": {
         "name": "projectId",
         "in": "path",
@@ -22732,27 +23718,11 @@
         "schema": { "$ref": "#/components/schemas/WorkItemId" },
         "required": true
       },
-      "RecordPageLimit": {
-        "name": "limit",
-        "in": "query",
-        "schema": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100,
-          "default": 50
-        }
-      },
       "AutomationRuleId": {
         "name": "ruleId",
         "in": "path",
         "schema": { "$ref": "#/components/schemas/Id" },
         "required": true
-      },
-      "RecordPageCursor": {
-        "name": "cursor",
-        "in": "query",
-        "schema": { "type": "string", "maxLength": 512 },
-        "description": "Opaque nextCursor returned by the previous page of this query."
       },
       "ProjectDefinitionRevision": {
         "name": "definitionRevision",

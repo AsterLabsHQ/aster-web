@@ -292,6 +292,17 @@ try {
   let found = true
   // The names of the server are marked as well, so only untranslated text is left.
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
+  const panorama = {
+    id: 'roadmap',
+    name: mark('panoShared'),
+    visibility: 'shared',
+    accessMode: 'space',
+    revision: 'a'.repeat(64),
+    spaceId: project.spaceId,
+    canManageAccess: true,
+    canEdit: true,
+    canDelete: true,
+  }
   const mainView = {
     id: 'main',
     name: mark('savedViews'),
@@ -933,6 +944,16 @@ try {
       name: mark('brand'),
       revision: 1,
     },
+    '/open/v1/panorama-views': { items: [panorama] },
+    '/open/v1/panorama-views/roadmap': {
+      ...panorama,
+      sources: [{ projectId: project.id, typeId: 'story' }],
+    },
+    '/open/v1/panorama-views/roadmap/records:query': {
+      viewRevision: 'b'.repeat(64),
+      items: [],
+    },
+    '/open/v1/spaces/demo/panorama-view-recycle-bin': { items: [] },
     '/open/v1/spaces/recycle-bin': {
       items: [
         {
@@ -1760,6 +1781,8 @@ try {
     '/member/': ['/', 'shellSpaces'],
     '/member/settings': ['/settings', 'personalSettings'],
     '/member/inbox': ['/inbox', 'inbox'],
+    '/member/views': ['/views', 'panoTitle'],
+    '/member/views/$viewId': ['/views/roadmap', 'panoShared'],
     '/member/my-work': ['/my-work', 'shellWork'],
     '/member/my-work/time': ['/my-work/time', 'myTimeTitle'],
     '/member/members': ['/members', 'directory'],
@@ -2058,6 +2081,19 @@ try {
           .getByRole('grid')
           .getByRole('button', { name: mark('timelineBarName') })
           .waitFor()
+      } else if (keys.includes('panoTitle')) {
+        await page
+          .getByRole('link', { name: mark('panoShared'), exact: true })
+          .waitFor()
+        await page.getByRole('button', { name: mark('panoNew') }).click()
+        await page
+          .getByRole('textbox', { name: mark('panoViewName') })
+          .waitFor()
+        await check('new cross-project view')
+        await page.keyboard.press('Escape')
+        await page.getByRole('dialog').waitFor({ state: 'hidden' })
+      } else if (keys.includes('panoShared')) {
+        await page.getByText(mark('panoGridNone'), { exact: true }).waitFor()
       } else if (keys.includes('inbox')) {
         await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
       } else if (keys.includes('personalSettings')) {

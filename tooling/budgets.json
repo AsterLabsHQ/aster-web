@@ -48,6 +48,13 @@
           "zh-CN": "../../packages/i18n/src/zh-CN-space-settings.ts"
         },
         "jsKiB": 5
+      },
+      "panoramas": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-panoramas.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-panoramas.ts"
+        },
+        "jsKiB": 8
       }
     },
     "jsKiB": 280,
@@ -766,6 +773,63 @@
       "jsKiB": 4,
       "owners": ["domains/project-settings"],
       "entries": {}
+    },
+    "src/panoramas.tsx": {
+      "jsKiB": 60,
+      "owners": ["domains/panoramas"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/alert-dialog"]
+      }
+    },
+    "src/panorama-bin.tsx": {
+      "jsKiB": 45,
+      "owners": ["domains/panoramas"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox"]
+      },
+      "parent": "src/recycle-bin.tsx"
+    },
+    "../../domains/panoramas/src/edit/dialog.tsx": {
+      "jsKiB": 48,
+      "owners": ["domains/panoramas"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group",
+          "@base-ui/react/select",
+          "@base-ui/react/alert-dialog"
+        ]
+      },
+      "parent": "src/panoramas.tsx"
+    },
+    "../../domains/panoramas/src/access/dialog.tsx": {
+      "jsKiB": 38,
+      "owners": ["domains/panoramas"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group",
+          "@base-ui/react/select"
+        ]
+      },
+      "parent": "src/panoramas.tsx"
+    },
+    "../../domains/panoramas/src/views/table.tsx": {
+      "jsKiB": 124,
+      "owners": ["domains/panoramas", "packages/grid", "packages/view-query"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/toolbar",
+          "@base-ui/react/combobox",
+          "@base-ui/react/select"
+        ],
+        "packages/grid": ["@tanstack/react-table", "@tanstack/virtual-core"]
+      },
+      "parent": "src/panoramas.tsx",
+      "heavy": ["packages/grid"],
+      "workers": ["packages/grid/src/worker/entry.ts"]
     }
   },
   "unverified": {

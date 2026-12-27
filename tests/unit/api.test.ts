@@ -63,6 +63,11 @@ import {
 import { callFiles, fileAnswers, uploadId } from './file-requests'
 import { callImports, importAnswers, importId } from './import-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
+import {
+  callPanoramas,
+  panoramaAnswers,
+  panoramaRequest,
+} from './panorama-requests'
 import { accessAnswers, accessQueries, callAccess } from './access-requests'
 import {
   automationAnswers,
@@ -529,6 +534,7 @@ const answers = new Map<string, unknown>([
   ...lifecycleAnswers,
   ...fileAnswers,
   ...sprintAnswers,
+  ...panoramaAnswers,
   ...accessAnswers,
   ...groupAnswers,
   ...automationAnswers,
@@ -932,6 +938,7 @@ function serve() {
                                   : (accessQueries.get(id) ??
                                     groupQueries.get(id) ??
                                     automationRequest(id, body) ??
+                                    panoramaRequest(id, body) ??
                                     sprintQueries.get(id) ??
                                     lifecycleRequest(id, init, body)),
     )
@@ -1159,6 +1166,7 @@ it('sends every listed operation as the contract describes it', async () => {
   await callAccess(api.token, signal)
   await callGroups(api.token, signal)
   await callAutomation(api.token, signal)
+  await callPanoramas(api.token, signal)
   const time = await api.listMyWorkTime(
     { startDate: '2026-12-21', endDate: '2026-12-22' },
     signal,

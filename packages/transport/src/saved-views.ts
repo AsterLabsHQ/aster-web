@@ -8,6 +8,7 @@ import {
   remove,
   send,
   type Body,
+  type Input,
   type Registry,
   type Schemas,
 } from './operations'
@@ -211,7 +212,6 @@ const edit = z
   .check(z.refine(validList)) satisfies z.ZodMiniType<
   Fields<Body<'updateSavedView'>>
 >
-type Input<Value> = { readonly [Key in keyof Value]: Input<Value[Key]> }
 
 const path = '/open/v1/projects/{projectId}/views'
 const one = path + '/{viewId}'

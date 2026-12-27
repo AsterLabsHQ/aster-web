@@ -13,6 +13,7 @@ import { groupFlows } from './group-flows'
 import { linkFlows } from './link-flows'
 import { liveFlows } from './live-flows'
 import { nodeFlows } from './node-flows'
+import { panoramaFlows } from './panorama-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
 import { myTimeFlows } from './my-time-flows'
@@ -337,6 +338,7 @@ for (const [name, role, run] of [
   ...nodeFlows,
   ...recycleFlows,
   ...inboxFlows,
+  ...panoramaFlows,
   ...myWorkFlows,
   ...myTimeFlows,
   ...sprintFlows,

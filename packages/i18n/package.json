@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./identity": "./src/texts/identity/index.ts",
     "./inbox": "./src/texts/inbox/index.ts",
+    "./panoramas": "./src/texts/panoramas/index.ts",
     "./project-settings": "./src/texts/project-settings/index.ts",
     "./automation": "./src/texts/automation/index.ts",
     "./record-files": "./src/texts/record-files/index.ts",

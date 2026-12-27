@@ -21,6 +21,7 @@
     "./my-time": "./src/my-time.ts",
     "./my-work": "./src/my-work.ts",
     "./nodes": "./src/nodes.ts",
+    "./panoramas": "./src/panoramas.ts",
     "./people": "./src/people.ts",
     "./places": "./src/places.ts",
     "./record-list": "./src/record-list.ts",

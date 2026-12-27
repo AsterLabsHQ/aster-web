@@ -8,6 +8,7 @@ import {
 
 // The addresses that the router knows. `pages.tsx` says what each of them shows.
 export const moduleAddress = '/s/$spaceId/p/$projectId/m/$moduleId'
+export const panoramaAddress = '/views/$viewId'
 export const viewAddress = '/s/$spaceId/p/$projectId/v/$viewId'
 
 export type Address = Exclude<
@@ -39,6 +40,8 @@ export const usePath = () =>
   useMatches({ select: (matches) => matches.at(-1)?.pathname })
 
 export type AppLinks = Places['links'] & {
+  readonly panoramas: NavTarget
+  readonly panorama: (viewId: string) => NavTarget
   readonly inbox: NavTarget
   readonly projectAccess: (projectId: string, review: boolean) => NavTarget
   readonly spaceMembers: (spaceId: string) => NavTarget
@@ -79,6 +82,15 @@ export function useLinks(onFollowed: () => void): AppLinks {
     link(router.buildLocation({ to, params: { spaceId } }))
   return {
     inSpace,
+    panoramas: link(router.buildLocation({ to: '/views' })),
+    panorama: (viewId) =>
+      link(
+        router.buildLocation({
+          to: panoramaAddress,
+          params: { viewId },
+          search: {},
+        }),
+      ),
     inbox: link(router.buildLocation({ to: '/inbox' })),
     projectAccess: (projectId, review) =>
       link(

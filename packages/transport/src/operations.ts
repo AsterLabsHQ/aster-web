@@ -3,6 +3,7 @@ import type { components, operations } from './contract'
 import type { Operation } from './index'
 
 export type Schemas = components['schemas']
+export type Input<Value> = { readonly [Key in keyof Value]: Input<Value[Key]> }
 export type Query<Id extends keyof operations> = operations[Id] extends {
   parameters: { query?: infer Parameters }
 }

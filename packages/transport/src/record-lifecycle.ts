@@ -28,7 +28,9 @@ import {
 } from './record-snapshot'
 import { terminationReasons } from './termination-reasons'
 
-// Moves and termination reasons use the published, readable schema.
+import { readableField } from './schema-field'
+
+// Views, moves and termination reasons use the published, readable schema.
 const schemaType = z.strictObject({
   id,
   key: id,
@@ -38,7 +40,10 @@ const schemaType = z.strictObject({
   workTimeTracking: z.exactOptional(displayKind),
   overallSchedule: z.exactOptional(z.object({})),
   visibility: z.enum(['project', 'participants']),
-  fields: z.array(z.object({})).check(z.maxLength(80)),
+  fields: z.array(readableField).check(
+    z.maxLength(80),
+    z.refine((items) => distinct(items.map((item) => item.id))),
+  ),
   publicFilterFieldIds: z.exactOptional(z.array(id).check(z.refine(distinct))),
   workflows: z.array(z.object({})),
   defaultWorkflowId: z.exactOptional(id),
@@ -169,12 +174,25 @@ export function connectLifecycle(token: Token) {
       const { configRevision, types } = recordSchema.parse(value)
       return {
         configRevision,
-        types: types.map(({ id, name, disabled, terminationReasons }) => ({
-          id,
-          name,
-          ...(disabled !== undefined && { disabled }),
-          ...(terminationReasons !== undefined && { terminationReasons }),
-        })),
+        types: types.map(
+          ({
+            id,
+            name,
+            isTask,
+            fields,
+            publicFilterFieldIds,
+            disabled,
+            terminationReasons,
+          }) => ({
+            isTask,
+            fields,
+            ...(publicFilterFieldIds && { publicFilterFieldIds }),
+            id,
+            name,
+            ...(disabled !== undefined && { disabled }),
+            ...(terminationReasons !== undefined && { terminationReasons }),
+          }),
+        ),
       }
     },
     followWorkItem: async (place: RecordParams): Promise<undefined> => {

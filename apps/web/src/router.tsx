@@ -15,7 +15,7 @@ import { reload, parseSearch } from '@aster/platform/browser'
 import { QueryScope } from '@aster/platform'
 import { Button, EntryPage } from '@aster/ui'
 import type { Access, Api } from './composition'
-import { moduleAddress, viewAddress } from './addresses'
+import { moduleAddress, panoramaAddress, viewAddress } from './addresses'
 import { SignIn, Unverified } from './entry'
 import { usePageTitle } from './title'
 import {
@@ -25,6 +25,7 @@ import {
   reportError,
   validateDrawer,
   validateEmpty,
+  validatePanorama,
   validateSection,
   validateView,
   validPlace,
@@ -169,11 +170,20 @@ const personal = createRoute({
   validateSearch: validateSection,
   component: Page,
 })
+const panorama = createRoute({
+  getParentRoute: () => member,
+  errorComponent: PageFailure,
+  path: panoramaAddress,
+  validateSearch: validatePanorama,
+  component: Page,
+})
 const pages = member.addChildren([
   page('/'),
   personal,
   page('/inbox'),
   page('/my-work'),
+  page('/views'),
+  panorama,
   page('/my-work/time'),
   page('/members'),
   page('/recycle-bin'),

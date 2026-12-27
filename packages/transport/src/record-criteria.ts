@@ -123,27 +123,30 @@ const leaf = z
   ])
   .check(z.refine(validOperand))
 
-export type Filter =
-  { all: Filter[] } | { any: Filter[] } | z.output<typeof leaf>
-function filterAt(level: number): z.ZodMiniType<Filter> {
-  if (level === 4) return leaf
-  const children = z
-    .array(filterAt(level + 1))
-    .check(z.minLength(1), z.maxLength(64))
-  return z.union([
-    z.strictObject({ all: children }),
-    z.strictObject({ any: children }),
-    leaf,
-  ])
-}
-function nodes(filter: Filter): number {
-  const children =
-    'all' in filter ? filter.all : 'any' in filter ? filter.any : []
+type Tree<T> = { all: Tree<T>[] } | { any: Tree<T>[] } | T
+export type Filter = Tree<z.output<typeof leaf>>
+function nodes(filter: Schemas['RecordQueryFilter']): number {
+  const children = filter.all ?? filter.any ?? []
   return children.reduce((total, item) => total + nodes(item), 1)
 }
-export const recordFilter = filterAt(1).check(
-  z.refine((filter) => nodes(filter) <= 64),
-)
+// A mapped column has fewer operators but the same tree and limits.
+export function filterTree<T extends Schemas['RecordQueryFilter']>(
+  predicate: z.ZodMiniType<T>,
+) {
+  function filterAt(level: number): z.ZodMiniType<Tree<T>> {
+    if (level === 4) return predicate
+    const children = z
+      .array(filterAt(level + 1))
+      .check(z.minLength(1), z.maxLength(64))
+    return z.union([
+      z.strictObject({ all: children }),
+      z.strictObject({ any: children }),
+      predicate,
+    ])
+  }
+  return filterAt(1).check(z.refine((filter) => nodes(filter) <= 64))
+}
+export const recordFilter: z.ZodMiniType<Filter> = filterTree(leaf)
 const direction = z.enum(['asc', 'desc'])
 
 export const formulaSort = z.strictObject({ fieldId: id, direction })

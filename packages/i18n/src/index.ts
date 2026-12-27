@@ -46,6 +46,14 @@ export async function loadTexts(locale: Locale, failed: () => Error) {
   }
   const later = new Map([
     [
+      'panoramas',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-panoramas')
+          : import('./zh-CN-panoramas'),
+      ),
+    ],
+    [
       'automation',
       group('on-demand', () =>
         locale === 'en'

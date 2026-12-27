@@ -53,6 +53,9 @@
       "path": "domains/inbox"
     },
     {
+      "path": "domains/panoramas"
+    },
+    {
       "path": "domains/project-settings"
     },
     {
