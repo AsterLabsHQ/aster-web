@@ -12,7 +12,7 @@ export type SwitchProps = {
   readonly onCheckedChange: (checked: boolean) => void
   readonly disabled?: boolean
   readonly pending?: string | undefined
-  readonly unavailable?: string
+  readonly unavailable?: string | undefined
 }
 
 export function Switch({

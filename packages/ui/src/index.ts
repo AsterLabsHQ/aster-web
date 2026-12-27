@@ -375,7 +375,12 @@ export {
   type SpaceIconOption,
   type SpaceIconPickerProps,
 } from './space-icon-picker'
-export { PageForm, type PageFormProps } from './page-form'
+export {
+  BlockForm,
+  PageForm,
+  type BlockFormProps,
+  type PageFormProps,
+} from './page-form'
 export { MetricCard, MetricCards, type MetricCardProps } from './metric-card'
 export { FactLine } from './fact-line'
 export { ProgressBar } from './progress-bar'

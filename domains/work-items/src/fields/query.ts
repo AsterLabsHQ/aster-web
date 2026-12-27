@@ -1,5 +1,6 @@
 import { useMessages } from '@aster/i18n/work-items'
 import type { ViewField } from '@aster/view-query'
+import { sprintField, sprintOptions } from '../sprints/choices'
 import type { WorkItemSchema } from '../types'
 import { fieldIcon, kindOf } from './index'
 import { everything, ungrouped } from './kind'
@@ -11,6 +12,7 @@ export function useViewFields({
   roles,
   people,
   abilities,
+  sprints,
 }: WorkItemSchema): readonly ViewField[] {
   const t = useMessages()
   const all: readonly ViewField[] = [
@@ -46,6 +48,22 @@ export function useViewFields({
         })),
       },
     },
+    ...(sprints
+      ? [
+          {
+            ...ungrouped,
+            sortable: false,
+            id: sprintField,
+            label: t('sprintPage'),
+            icon: 'Rocket' as const,
+            type: {
+              kind: 'options' as const,
+              multiple: false,
+              options: sprintOptions(sprints, t('sprintCurrent')),
+            },
+          },
+        ]
+      : []),
     ...fields.flatMap((field) =>
       kindOf(field.type)
         .queries(field, { t, people })

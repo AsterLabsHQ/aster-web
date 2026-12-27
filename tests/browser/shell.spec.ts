@@ -22,6 +22,7 @@ import { passwordFlows } from './password-flows'
 import { reportUnfinished } from './unfinished'
 import { peopleFlows } from './people-flows'
 import { placeFlows } from './place-flows'
+import { projectBasicsFlows } from './project-basics-flows'
 import { projectSettingsFlows } from './project-settings-flows'
 import { automationFlows } from './automation-flows'
 import { recordFlows } from './record-flows'
@@ -327,6 +328,7 @@ for (const [name, role, run] of [
   ...groupFlows,
   ...projectSettingsFlows,
   ...automationFlows,
+  ...projectBasicsFlows,
   ...auditFlows,
   ...directoryFlows,
   ...linkFlows,

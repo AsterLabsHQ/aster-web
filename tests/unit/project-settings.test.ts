@@ -258,6 +258,8 @@ it('makes a type with fields that others use as well', () => {
         offered: true,
         fieldIds: [],
         workflowId: '',
+        sprint: false,
+        sprintRelationIds: [],
       },
       undefined,
       () => '0198-aaaabbbb',
@@ -319,6 +321,8 @@ it('changes a type and keeps what the form does not know', () => {
     offered: true,
     fieldIds: ['goal', 'size'],
     workflowId: '',
+    sprint: false,
+    sprintRelationIds: [],
   })
   const same = typeOf(values, story, () => '')
   expect(putType(definition, same, values.fieldIds)).toEqual(definition)

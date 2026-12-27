@@ -11,6 +11,8 @@ A sprint is a work item of a type that the server marks as a sprint type. It gro
 | The tab **Sprint** of an item              | `SprintOverview` | The same as the page of the sprint, for an item whose type `isSprint`. Items are links |
 | The header of a project                    | A rocket button  | Leads to the sprints. It is only there when the project has a sprint type              |
 
+In a list of a type that a sprint type plans, the filter offers **Sprint**: the active ones, whichever these are when somebody looks, single sprints, and items without one. It is a property of the query and no field, so the table has no column for it.
+
 `SprintsPage` and `SprintPage` know no addresses and no transport. The app passes `api`, `linkTo`, the types and the drawer. `apps/web/src/server/sprints.ts` is the only adapter.
 
 ## The numbers

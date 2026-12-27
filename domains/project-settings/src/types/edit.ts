@@ -43,17 +43,30 @@ export function putType(
 // otherwise lead nowhere. Its fields stay for other types.
 export function dropType(definition: Definition, typeId: string): Definition {
   const forms = definition.forms.filter((form) => form.typeId === typeId)
+  const relations = definition.relations.filter(
+    ({ sourceTypeId, targetTypeId }) =>
+      sourceTypeId !== typeId && targetTypeId !== typeId,
+  )
+  // Sprints keep the relations that are left. Without any, nothing fills them, so the
+  // type is an ordinary one again.
+  function withoutGone({ sprint, ...type }: ItemType): ItemType {
+    const itemRelationIds = sprint?.itemRelationIds.filter((id) =>
+      relations.some((one) => one.id === id),
+    )
+    return itemRelationIds?.length
+      ? { ...type, sprint: { ...sprint, itemRelationIds } }
+      : type
+  }
   return {
     ...definition,
     workflows: withoutForms(
       definition.workflows,
       new Set(forms.map(({ id }) => id)),
     ),
-    types: definition.types.filter(({ id }) => id !== typeId),
+    types: definition.types
+      .filter(({ id }) => id !== typeId)
+      .map((type) => (type.sprint ? withoutGone(type) : type)),
     forms: definition.forms.filter((form) => !forms.includes(form)),
-    relations: definition.relations.filter(
-      ({ sourceTypeId, targetTypeId }) =>
-        sourceTypeId !== typeId && targetTypeId !== typeId,
-    ),
+    relations,
   }
 }

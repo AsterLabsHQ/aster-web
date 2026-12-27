@@ -1,5 +1,5 @@
 import { useMessages } from '@aster/i18n/project-settings'
-import { RadioGroup, Select, Switch } from '@aster/ui'
+import { Description, RadioGroup, Select, Switch } from '@aster/ui'
 import { useState } from 'react'
 import type { Definition, ItemType } from '../api'
 import { editOf } from '../edit-of'
@@ -11,6 +11,7 @@ import type { SectionProps } from '../section-props'
 import { putType } from './edit'
 import { fieldChoices, typeOf, valuesOf } from './form'
 import { allKinds, lookOfKind } from './kinds'
+import { hasNodes, mostSprintRelations, sprintChoices } from './sprint'
 
 // Makes a new type, or changes the one that it gets.
 export function TypeDialog({
@@ -29,12 +30,33 @@ export function TypeDialog({
   const workflows = definition.workflows.filter(
     ({ id }) => type?.workflowIds.includes(id) === true,
   )
+  const { sprint, sprintRelationIds } = values
+  const relations = sprintChoices(definition, type?.id, sprintRelationIds)
+  const chosen = sprintRelationIds.filter((id) =>
+    relations.some((one) => one.id === id),
+  )
+  // A new type has no relations yet, and a task belongs to another item.
+  const plans = type !== undefined && values.kind === 'item'
+  const nodes = type !== undefined && hasNodes(definition, type)
+  const missing = nodes
+    ? 'typeSprintNodes'
+    : relations.length === 0
+      ? 'typeSprintNoRelation'
+      : undefined
+  const unfilled =
+    plans &&
+    sprint &&
+    (nodes || chosen.length === 0 || chosen.length > mostSprintRelations)
   const commit = () =>
     editOf(
       type,
       (now: Definition) => now.types,
       (now, before) =>
-        putType(now, typeOf(values, before, newId), values.fieldIds),
+        putType(
+          now,
+          typeOf({ ...values, sprintRelationIds: chosen }, before, newId),
+          values.fieldIds,
+        ),
     )
   return (
     <PartDialog
@@ -42,10 +64,11 @@ export function TypeDialog({
       addTitle={t('typeNew')}
       values={values}
       onChange={setValues}
+      invalid={unfilled}
       commit={commit}
       save={save}
     >
-      {({ pending }) => (
+      {({ tried, pending }) => (
         <>
           <RadioGroup
             label={t('typePlace')}
@@ -98,6 +121,51 @@ export function TypeDialog({
               setValues({ ...values, offered })
             }}
           />
+          {plans && (
+            <Switch
+              label={t('typeSprint')}
+              description={t('typeSprintDetail')}
+              checked={sprint}
+              disabled={pending}
+              // Whoever has it can always switch it off.
+              unavailable={!sprint && missing ? t(missing) : undefined}
+              onCheckedChange={(next) => {
+                const [only, ...others] = relations
+                setValues({
+                  ...values,
+                  sprint: next,
+                  sprintRelationIds:
+                    next && only && others.length === 0 ? [only.id] : chosen,
+                })
+              }}
+            />
+          )}
+          {plans && sprint && !nodes && (
+            <PartChoice
+              label={t('typeSprintRelations')}
+              placeholder={t('typeSprintChoose')}
+              parts={relations}
+              value={chosen}
+              disabled={pending}
+              error={
+                tried && unfilled
+                  ? t(
+                      chosen.length === 0
+                        ? 'typeSprintMissing'
+                        : 'typeSprintMany',
+                    )
+                  : undefined
+              }
+              onChange={(ids) => {
+                setValues({ ...values, sprintRelationIds: ids })
+              }}
+            />
+          )}
+          {plans && sprint && (
+            <Description>
+              {t(nodes ? 'typeSprintNodes' : 'typeSprintStatus')}
+            </Description>
+          )}
         </>
       )}
     </PartDialog>

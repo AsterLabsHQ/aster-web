@@ -12,6 +12,9 @@ export type TypeValues = {
   readonly fieldIds: readonly string[]
   // The one that new items use. Empty when the type has none of its own.
   readonly workflowId: string
+  // Its items are sprints, filled through these relations.
+  readonly sprint: boolean
+  readonly sprintRelationIds: readonly string[]
 }
 
 // The picker shows the fields in the order of its choices.
@@ -38,13 +41,30 @@ export function valuesOf(
         offered: type.disabled !== true,
         fieldIds: fieldsOf(definition, type).map(({ id }) => id),
         workflowId: type.defaultWorkflowId ?? '',
+        sprint: type.sprint !== undefined,
+        sprintRelationIds: type.sprint?.itemRelationIds ?? [],
       }
-    : { name: '', kind: 'item', offered: true, fieldIds: [], workflowId: '' }
+    : {
+        name: '',
+        kind: 'item',
+        offered: true,
+        fieldIds: [],
+        workflowId: '',
+        sprint: false,
+        sprintRelationIds: [],
+      }
 }
 
 // The type as it goes into the configuration. What this form does not know stays.
 export function typeOf(
-  { name, kind, offered, workflowId }: TypeValues,
+  {
+    name,
+    kind,
+    offered,
+    workflowId,
+    sprint: isSprint,
+    sprintRelationIds,
+  }: TypeValues,
   before: ItemType | undefined,
   newId: () => string,
 ): ItemType {
@@ -53,6 +73,7 @@ export function typeOf(
     isTask: _isTask,
     overallSchedule,
     disabled: _disabled,
+    sprint,
     defaultWorkflowId: _workflow,
     ...rest
   } = before ?? {
@@ -69,6 +90,10 @@ export function typeOf(
     ...(kind === 'task' && { isTask: true }),
     ...(kind === 'item' && overallSchedule && { overallSchedule }),
     ...(!offered && { disabled: true }),
+    ...(kind === 'item' &&
+      isSprint && {
+        sprint: { ...sprint, itemRelationIds: sprintRelationIds },
+      }),
     ...(workflowId !== '' && { defaultWorkflowId: workflowId }),
   }
 }

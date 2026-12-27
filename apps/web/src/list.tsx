@@ -25,6 +25,7 @@ import { openExport } from './server/export'
 import { openImport } from './server/import'
 import { openRecordList, openSavedViews } from './server/record-list'
 import { openEdits } from './server/records'
+import { openSprintChoices } from './server/sprint-choices'
 import { useFrame, type Project } from './surroundings'
 
 type ListPlace = PlaceAt<typeof moduleAddress> | PlaceAt<typeof viewAddress>
@@ -128,6 +129,7 @@ export function ListRoute({ place }: { place: ListPlace }) {
     imports: openImport(api.server, runBeside),
     ...openEdits(api.server),
     ...openChanges(api.server),
+    ...openSprintChoices(api.server),
     files: openFiles(api.server),
     ...openRecordList(api.server),
     ...openSavedViews(api.server),
