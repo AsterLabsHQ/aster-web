@@ -28,5 +28,12 @@ export function useCheck(api: ImportApi) {
       keyFor(input),
     )
   }
-  return { read, preview, apply, clear: () => setPreview(undefined) }
+  return {
+    read,
+    preview,
+    apply,
+    clear: () => {
+      setPreview(undefined)
+    },
+  }
 }

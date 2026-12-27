@@ -56,7 +56,10 @@ it('labels selected unavailable groups and distinguishes same-named space and or
     { id: 'design', name: 'Design (space)', disabled: false },
     { id: 'global', name: 'Design (organization)', disabled: false },
   ])
-  const full = Array.from({ length: groupLimit }, (_, i) => 'group-' + i)
+  const full = Array.from(
+    { length: groupLimit },
+    (_, i) => 'group-' + String(i),
+  )
   const options = groupChoices(directory, full, labels)
   expect(options[0]).toEqual({ id: 'group-0', name: 'Removed group' })
   expect(options.at(-1)).toMatchObject({ id: 'global', disabled: true })

@@ -47,7 +47,7 @@ export function Usage({
   if (!answer.value.length) return <Description>{t('usageEmpty')}</Description>
   function rule({ typeName, targetKind, targetName, permission }: Rule) {
     const target =
-      typeName && targetKind !== 'work_item_type'
+      typeName !== undefined && targetKind !== 'work_item_type'
         ? t('usageTarget', { type: typeName, name: targetName })
         : targetName
     return t('usageRule', { target, permission: t(permissions[permission]) })

@@ -25,7 +25,10 @@ export const actionPolicy: z.ZodMiniType<
   create: z.exactOptional(
     actionRule.check(
       z.refine(
-        (rule) => !rule.creator && !rule.assignees && !rule.roleIds?.length,
+        (rule) =>
+          rule.creator !== true &&
+          rule.assignees !== true &&
+          (rule.roleIds ?? []).length === 0,
       ),
     ),
   ),

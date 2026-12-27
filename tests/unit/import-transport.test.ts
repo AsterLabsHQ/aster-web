@@ -70,8 +70,9 @@ it('sends only the validated form parts and lets fetch set the multipart boundar
 })
 
 it('refuses malformed sessions, stale preconditions and unrelated media', async () => {
-  const session = new Map(importAnswers).get('getRecordImport')
-  if (!session || typeof session !== 'object') throw new Error('Missing sample')
+  const session: unknown = new Map(importAnswers).get('getRecordImport')
+  if (typeof session !== 'object' || session === null)
+    throw new Error('Missing sample')
   const send = vi.fn(() =>
     Promise.resolve(Response.json({ ...session, status: 'ready' })),
   )

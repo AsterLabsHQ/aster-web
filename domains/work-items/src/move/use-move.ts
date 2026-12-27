@@ -53,13 +53,13 @@ export function useMove({
   })
   const catalog = typesAnswer.state === 'ready' ? typesAnswer.value : null
   const typesError =
-    catalog && (typeof catalog === 'string' || 'issue' in catalog)
+    catalog !== null && (typeof catalog === 'string' || 'issue' in catalog)
       ? catalog
       : undefined
   const types =
     useLast(
       targetProjectId,
-      catalog && typeof catalog !== 'string' && !('issue' in catalog)
+      catalog !== null && typeof catalog !== 'string' && !('issue' in catalog)
         ? catalog
         : undefined,
     ) ?? []
@@ -76,17 +76,24 @@ export function useMove({
   const typeId = last?.targetType?.id ?? choices.typeId
   const target = types.find(({ id }) => id === typeId)
   const missingType =
-    !target && preview?.targetType && typesAnswer.state === 'ready'
+    !target &&
+    preview?.targetType !== undefined &&
+    typesAnswer.state === 'ready'
   const formAnswer = useAnswer({
     kind: 'preview',
     name: ['move-form', targetProjectId, typeId, configVersion],
     staleTime: Infinity,
     read: async (signal) =>
-      typeId ? api.readCreateForm(targetProjectId, typeId, signal) : null,
+      typeId !== undefined
+        ? api.readCreateForm(targetProjectId, typeId, signal)
+        : null,
     select: (value) => value,
   })
   const read = formAnswer.state === 'ready' ? formAnswer.value : null
-  const form = useLast(targetProjectId + '/' + typeId, read ?? undefined)
+  const form = useLast(
+    targetProjectId + '/' + (typeId ?? ''),
+    read ?? undefined,
+  )
   const commit =
     current &&
     preview?.targetType &&
@@ -173,12 +180,15 @@ export function useMove({
     )
       return t('recordFailed')
     if (destinations.state === 'ready' && !projects.length) return t('moveNone')
-    if (result && (typeof result === 'string' || 'issue' in result))
+    if (
+      result !== undefined &&
+      (typeof result === 'string' || 'issue' in result)
+    )
       return t(refusalText(result))
-    if (typesError) return t(refusalText(typesError))
+    if (typesError !== undefined) return t(refusalText(typesError))
     if (missingType) return t('transferNoType')
     if (formAnswer.state === 'failed') return t('createNotLoaded')
-    if (refusal) return t(refusalText(refusal))
+    if (refusal !== undefined) return t(refusalText(refusal))
     if (initialRevision !== revision) return t('moveUpdated')
     return
   }
@@ -205,16 +215,19 @@ export function useMove({
     retry:
       failed?.state === 'failed'
         ? failed.onRetry
-        : typesError || missingType
+        : typesError !== undefined || missingType
           ? reload
           : answer.state === 'failed' || (current && !preview)
             ? retry
             : undefined,
-    setMapping: (source: string, target: string) =>
-      choose(mapField(choices, source, target)),
-    setOption: (option: DroppedOption, target: string) =>
-      choose(mapOption(choices, option, target)),
-    setComments: (includeComments: boolean) =>
-      choose({ ...choices, includeComments }),
+    setMapping: (source: string, target: string) => {
+      choose(mapField(choices, source, target))
+    },
+    setOption: (option: DroppedOption, target: string) => {
+      choose(mapOption(choices, option, target))
+    },
+    setComments: (includeComments: boolean) => {
+      choose({ ...choices, includeComments })
+    },
   }
 }

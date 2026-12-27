@@ -173,7 +173,7 @@ export function useChangeType({
       (typeof current.result === 'string' || 'issue' in current.result)
     )
       return t(refusalText(current.result))
-    if (refusal) return t(refusalText(refusal))
+    if (refusal !== undefined) return t(refusalText(refusal))
     if (record.revision !== initialRevision) return t('changeTypeUpdated')
     return
   }
@@ -201,18 +201,21 @@ export function useChangeType({
         : answer.state === 'failed' || (current && !preview)
           ? retry
           : undefined,
-    setWorkflow: (targetWorkflowId: string) =>
+    setWorkflow: (targetWorkflowId: string) => {
       choose({
         targetWorkflowId,
         ...(choices.fieldMappings && { fieldMappings: choices.fieldMappings }),
-      }),
-    setStatus: (targetStatusId: string) =>
-      choose({ ...choices, targetStatusId }),
-    setMapping: (source: string, destination: string) =>
+      })
+    },
+    setStatus: (targetStatusId: string) => {
+      choose({ ...choices, targetStatusId })
+    },
+    setMapping: (source: string, destination: string) => {
       choose({
         ...choices,
         fieldMappings: remap(choices.fieldMappings ?? [], source, destination),
-      }),
+      })
+    },
     change: (id: string, value: Parameters<typeof entry.change>[1]) => {
       retry()
       setClearing(value === undefined ? id : undefined)

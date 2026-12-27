@@ -48,7 +48,7 @@ export function Check({
         .map(({ rowNumber, column, code }, index) => (
           <Stack key={index} className="gap-1">
             <Box>
-              {column
+              {column !== undefined
                 ? t('importCell', { row: rowNumber, column })
                 : t('importRow', { row: rowNumber })}
             </Box>

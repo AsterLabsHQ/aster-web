@@ -67,7 +67,9 @@ export function FileStep({
               icon="Download"
               variant="ghost"
               disabled={pending}
-              onClick={() => act(file.template)}
+              onClick={() => {
+                act(file.template)
+              }}
             >
               {t('importTemplate')}
             </Button>
@@ -75,7 +77,7 @@ export function FileStep({
         )}
         <FormGroup
           label={t('importFile')}
-          error={file.error ? t(reason(file.error)) : undefined}
+          error={file.error !== undefined ? t(reason(file.error)) : undefined}
         >
           <Description>{t('importLimits')}</Description>
           <Inline className="items-center gap-2">

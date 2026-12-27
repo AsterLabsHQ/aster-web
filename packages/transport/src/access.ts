@@ -32,7 +32,9 @@ const details = {
   decidedByMemberId: z.exactOptional(id),
   decidedByName: z.exactOptional(z.string()),
 }
-const reason = z.string().check(z.refine((value) => [...value].length <= 500))
+const reason = z
+  .string()
+  .check(z.refine((value) => Array.from(value).length <= 500))
 const projectRequest: z.ZodMiniType<Schemas['ProjectAccessRequest']> =
   z.strictObject({
     ...details,
@@ -65,7 +67,7 @@ const spacePage: z.ZodMiniType<Schemas['SpaceAccessRequestPage']> =
 
 const submittedReason = z.string().check(
   z.trim(),
-  z.refine((value) => [...value].length <= 500),
+  z.refine((value) => Array.from(value).length <= 500),
 )
 const askProject: z.ZodMiniType<Body<'submitProjectAccessRequest'>> =
   z.strictObject({
