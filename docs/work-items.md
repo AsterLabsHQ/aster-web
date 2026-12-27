@@ -233,12 +233,11 @@ The list reads `listSavedViews` alongside project metadata. For a saved address 
 
 ## The nodes of an item
 
-A completion message appears once for the person who submitted the action. The page waits for a fresh reading that shows the same attempt completed. Acceptance, a partial vote, a return or opening an already completed node does not show the notice. The person can close it.
-
 An item whose workflow has nodes shows them above its tabs, with a card of the selected one. `@aster/work-items/nodes` loads only for such an item. `apps/web/src/record-parts.tsx` puts it there through `flowOf`. When it does not load, the item stays and its place offers another try.
 
 - **The selected node** is the one where it is this person's turn, then one that goes on. A choice of the person stays until the server moved that node.
-- **Completing** asks for what the project wants: a conclusion, a comment and the form of the node. Only the confirmation that ends the node carries the form. Without anything to ask, the button acts at once.
+- **Complete node** asks for the conclusion, comment and fields the project requires. Only the confirmation that can finish the node carries the form. If there are no questions or message, the button acts at once.
+- **A message before completion** appears at the top of the dialog on the item page and in the drawer. Screen readers announce it as the dialog description. If the message is the only thing to show, choose **Complete node** or **Cancel**. The message also appears when choosing **Complete for the owners…**. Earlier votes and **Send back…** skip it.
 - **The server takes an action first and carries it out later.** The flow is read again every 1.5 seconds until the node moved. After twelve readings, with or without an answer, the card says that the server is still working, and the person can act again. Several nodes can be on their way at the same time. A confirmation of another owner does not count as one's own.
 - **The same action keeps its key** only as long as nobody knows whether the server has it. After any other answer the next attempt is a new action.
 - **While a dialog is open** the node can move on, or the right to act can go. The dialog then sends nothing and says so.

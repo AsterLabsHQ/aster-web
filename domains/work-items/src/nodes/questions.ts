@@ -104,23 +104,25 @@ export function needsOf(
   detail: RecordDetail,
   type: RecordType,
 ) {
-  const ends = kind === 'override_confirm' || endsWithNext(step, me)
-  const form =
-    kind !== 'return' && ends
-      ? describeForm(flow, step, detail, type)
-      : { raw: [], before: new Map(), fields: [], lacking: [] }
+  const ends =
+    kind === 'override_confirm' ||
+    (kind === 'confirm' && endsWithNext(step, me))
+  const form = ends
+    ? describeForm(flow, step, detail, type)
+    : { raw: [], before: new Map(), fields: [], lacking: [] }
   const questions = questionsOf(kind, flow, step, ends)
-  return {
-    form,
-    questions,
-    // Others confirm after this person, so the node goes on.
-    ends,
-    // Nothing to ask, so the button acts at once.
-    nothing:
-      questions.length === 0 &&
-      form.fields.length === 0 &&
-      form.lacking.length === 0,
-  }
+  const { completion, completionTips } = step.definition
+  const tip =
+    ends && completion !== 'automatic' && (completionTips?.trim() ?? '') !== ''
+      ? completionTips
+      : undefined
+  const dialog =
+    questions.length > 0 || form.fields.length > 0 || form.lacking.length > 0
+      ? ({ kind: 'form', tip } as const)
+      : tip === undefined
+        ? undefined
+        : ({ kind: 'confirm', tip } as const)
+  return { form, questions, ends, dialog }
 }
 export type NodeNeeds = ReturnType<typeof needsOf>
 

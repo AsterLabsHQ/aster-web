@@ -21,7 +21,8 @@
   "numberPercent": "Show as a percentage",
   "numberCurrent": "The current draft shows {{value}}.",
   "numberPreview": "Example display · {{value}}",
-  "flowTip": "Message after completion",
+  "flowTip": "Message before completion",
+  "flowTipHelp": "People see this message before they complete the node.",
   "flowTipLimit": "Use up to 1,000 characters of plain text.",
   "flowTipRemoved": "The current draft has no completion message.",
   "flowTipCurrent": "Message in the current draft: {{tip}}"

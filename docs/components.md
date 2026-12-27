@@ -191,6 +191,8 @@ Pass a `FieldList` as children. In an owner field, give `NodeOwners` a list of i
 
 Use the APG Alert Dialog pattern for a decision that must be made before work continues. Control `open` with `onOpenChange`. Ask a question in `title`. Say what changes and what stays in `description`. Give both buttons clear verbs with `cancelLabel` and `confirmLabel`.
 
+Both `ConfirmDialog` and `FormDialog` announce the description when they open. Descriptions preserve line breaks and scroll when space is tight, keeping the buttons in reach.
+
 The last button confirms. It gets focus for the default primary tone. For `tone="destructive"`, cancel gets focus. Tab stays inside. Escape or cancel closes the dialog. A press outside leaves it open. Use `returnFocus` for a persistent target when the opener disappears.
 
 Close in `onConfirm` for an immediate action. When the action takes the opener away, close in `onConfirm` and act in `onClosed`, because the focus is back by then and can move on with the content. For a delayed reply, set `pending` to the busy label. Both buttons and Escape are blocked. Clear it on refusal and pass `error` for an alert above the buttons. See UI/Confirm dialog.

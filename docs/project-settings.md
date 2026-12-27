@@ -56,7 +56,7 @@ The nodes of a workflow open below its row. `NodeFlow` draws them as people see 
 
 - **A node after** another takes over its ways on. Ways with a condition stay with the node that decides them. **A node beside** another has the same nodes before and after it, so people work on both at the same time.
 - **"Comes after"** offers only nodes that make no loop. **"Work can go back to"** offers what comes before the node.
-- **Message after completion** holds up to 1,000 characters of plain text for a node that people finish. Clearing the message removes it. An untouched message follows the latest draft. The item shows the published text after the server confirms completion.
+- **Message before completion** holds up to 1,000 characters of plain text for a node that people finish. Once published, the message appears at the top of the dialog before someone completes the node. Line breaks stay in place. Clearing the message removes it. An untouched message follows the latest draft.
 - **Owners** come from the roles of the item, are chosen for each item among people with a role, or can be anybody. The form offers the roles that every type of the workflow has.
 - **Removing** a node joins what came before it with what came after. Two ways to the same node become one. A node stays if items could not go on without it or if removing it would lose a rule about its ways.
 - **Duration and review** are set here for nodes with owners that keep their own settings. Duration can stay empty or be a whole number from 1 to 366 workdays. A milestone has only a due date, so making a node a milestone removes its duration.

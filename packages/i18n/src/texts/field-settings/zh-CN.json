@@ -21,7 +21,8 @@
   "numberPercent": "显示为百分比",
   "numberCurrent": "当前草稿中显示为 {{value}}。",
   "numberPreview": "显示示例 · {{value}}",
-  "flowTip": "节点完成后的提示",
+  "flowTip": "节点完成前的提示",
+  "flowTipHelp": "成员在确认完成此节点前会看到这条提示。",
   "flowTipLimit": "请输入不超过 1000 个字符的纯文本。",
   "flowTipRemoved": "当前草稿没有完成提示。",
   "flowTipCurrent": "当前草稿的提示：{{tip}}"

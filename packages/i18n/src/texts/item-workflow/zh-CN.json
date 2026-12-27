@@ -1,5 +1,5 @@
 {
-  "completionNotice": "已完成“{{name}}”",
+  "nodeCompleteQuestion": "确认完成“{{name}}”吗？",
   "lineLabel": "业务线",
   "lineNone": "不选业务线",
   "lineUnavailable": "所选业务线已不可用，请重新选择。",

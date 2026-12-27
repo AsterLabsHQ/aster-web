@@ -29,8 +29,9 @@ type Action = {
   reason?: string
 }
 
+type Review = { completionTips?: string; conclusion?: undefined }
 // A server that takes an action at once and carries it out some readings later.
-export async function serveNodes(page: Page, tip?: string) {
+export async function serveNodes(page: Page, reviewSettings: Review = {}) {
   const { state } = await serveRecord(page)
   Object.assign(state.record, { hasNodeFlow: true })
   let count = 0
@@ -55,6 +56,7 @@ export async function serveNodes(page: Page, tip?: string) {
     votes: [{ memberId, confirmedAt: '2026-12-02T09:00:00Z' }],
   })
   const server = {
+    detail: state,
     nodes: [
       node(plan, 'completed', {
         confirmedMemberIds: ['liam'],
@@ -130,9 +132,7 @@ export async function serveNodes(page: Page, tip?: string) {
         nodeFlow: {
           startNodeId: plan,
           nodes: definitions.map((node) =>
-            node.id === review && tip !== undefined
-              ? { ...node, completionTips: tip }
-              : node,
+            node.id === review ? { ...node, ...reviewSettings } : node,
           ),
           edges: [
             { from: plan, to: review },

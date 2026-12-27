@@ -9,7 +9,6 @@ import {
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { RecordPlace } from '../record/api'
 import type { Flow, NodeAnswer, NodesApi, NodeState } from './api'
-import type { Completion } from './graph'
 import { advance, idle, phaseOf, type Wait } from './progress'
 import { nodeRefusalText } from './texts'
 
@@ -26,7 +25,7 @@ export function useNodes(api: NodesApi, place: RecordPlace, me: string) {
   const [unsure, setUnsure] = useState<
     ReadonlyMap<string, { readonly content: string; readonly key: string }>
   >(new Map())
-  const { reads, waits, turns, count, notices } = progress
+  const { reads, waits, turns, count } = progress
   const phases = [...waits.values()].map((wait) => phaseOf(wait, reads))
   const reading: Reading<Flow> = {
     kind: 'detail',
@@ -69,13 +68,6 @@ export function useNodes(api: NodesApi, place: RecordPlace, me: string) {
     answer,
     // How often the server moved a node because of this person.
     turnOf: (nodeId: string) => turns.get(nodeId) ?? 0,
-    notices,
-    dismiss: (notice: Completion) => {
-      setProgress((current) => ({
-        ...current,
-        notices: current.notices.filter((one) => one !== notice),
-      }))
-    },
     // `late`: it takes longer than usual.
     phaseOf: (nodeId: string) => {
       const one = waits.get(nodeId)

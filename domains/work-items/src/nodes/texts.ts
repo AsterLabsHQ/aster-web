@@ -4,8 +4,6 @@ import type { NodeCardProps } from '@aster/ui'
 import type { NodeRefusal, NodeState } from './api'
 import type { NodeActionKind, Question } from './questions'
 
-export const completionIcon = 'CircleCheck'
-
 type Translate = ReturnType<typeof useMessages>
 
 export function stateOf(

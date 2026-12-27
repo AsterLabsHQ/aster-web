@@ -5,7 +5,7 @@ import type en from './en.json'
 
 export type Variables = {
   createLineUpdated: { name: string }
-  completionNotice: { name: string }
+  nodeCompleteQuestion: { name: string }
 }
 export type Message = shared.Message | Plain<keyof typeof en, Variables>
 export const useMessages = createLaterMessages<

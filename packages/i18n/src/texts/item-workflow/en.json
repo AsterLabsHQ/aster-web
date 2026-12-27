@@ -1,5 +1,5 @@
 {
-  "completionNotice": "{{name}} completed",
+  "nodeCompleteQuestion": "Complete {{name}}?",
   "lineLabel": "Business line",
   "lineNone": "No business line",
   "lineUnavailable": "The business line you chose is no longer available. Choose again.",

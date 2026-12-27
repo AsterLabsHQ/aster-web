@@ -12,7 +12,7 @@ export function textArea(file) {
   )
     return 'field-settings'
   if (
-    /^domains\/work-items\/src\/(create\/line-picker|nodes\/completion-notice)\.tsx$/.test(
+    /^domains\/work-items\/src\/(create\/line-picker|nodes\/tip-confirmation)\.tsx$/.test(
       file,
     )
   )

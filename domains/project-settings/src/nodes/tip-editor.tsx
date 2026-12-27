@@ -25,6 +25,7 @@ export function TipEditor({
         disabled={disabled}
         error={invalid ? t('flowTipLimit') : undefined}
       />
+      <Description>{t('flowTipHelp')}</Description>
       {current !== values.originalTip && (
         <Description>
           {current === ''

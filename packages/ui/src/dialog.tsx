@@ -14,7 +14,7 @@ const popup = cva(
   {
     variants: {
       size: {
-        question: 'grid max-w-sm',
+        question: 'grid max-h-11/12 max-w-sm',
         form: 'flex max-h-11/12 max-w-md flex-col',
       },
     },
@@ -64,7 +64,10 @@ export function DialogFrame({
         <OverlayHost host={layer}>
           {leading}
           <BaseDialog.Title className="text-title-lg">{title}</BaseDialog.Title>
-          <BaseDialog.Description className="text-body-lg text-muted-foreground">
+          <BaseDialog.Description
+            data-aster-scroll=""
+            className="max-h-60 overflow-y-auto text-body-lg wrap-anywhere whitespace-pre-wrap text-muted-foreground"
+          >
             {description}
           </BaseDialog.Description>
           {children}

@@ -1511,6 +1511,7 @@ try {
           id,
           name: mark('modules'),
           completion: 'all',
+          completionTips: mark('flowTip'),
           conclusion: {
             options: [{ id: 'pass', name: mark('modules'), outcome: 'passed' }],
           },
@@ -2333,7 +2334,10 @@ try {
     await page
       .getByRole('button', { name: mark('flowComplete'), exact: true })
       .click()
-    await page.getByRole('dialog').waitFor()
+    await page
+      .getByRole('dialog')
+      .getByText(mark('flowTip'), { exact: true })
+      .waitFor()
     await check('complete a node')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
@@ -2597,6 +2601,7 @@ try {
       .click()
     await page.getByRole('switch').first().waitFor()
     await page.getByRole('textbox', { name: mark('flowTip') }).waitFor()
+    await page.getByText(mark('flowTipHelp'), { exact: true }).waitFor()
     await check('edit a node and its completion message')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
