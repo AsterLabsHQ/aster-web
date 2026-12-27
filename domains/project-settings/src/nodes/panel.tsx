@@ -1,4 +1,4 @@
-import { useLocale } from '@aster/i18n'
+import { useListText } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/project-settings'
 import { NodeFlow } from '@aster/node-flow'
 import {
@@ -25,7 +25,7 @@ import {
   mostNodes,
   wayFrom,
 } from './graph'
-import { cardStateOf, listIn, markOf, wayText } from './texts'
+import { cardStateOf, markOf, wayText } from './texts'
 import { decidersOf } from './ways'
 
 type Text = { readonly id: string; readonly text: string }
@@ -58,7 +58,7 @@ export function NodesPanel({
   readonly newId: () => string
 } & Pick<SectionProps, 'save'>) {
   const t = useMessages()
-  const list = listIn(useLocale())
+  const list = useListText()
   const menu = useRef<NonNullable<MenuProps['triggerRef']>['current']>(null)
   // A new node is the selected one as soon as it is there.
   const [chosen, setChosen] = useState<readonly string[]>([])
@@ -91,7 +91,7 @@ export function NodesPanel({
     )
   const namesOf = (ids: readonly string[] | undefined) =>
     ids && ids.length > 0
-      ? list.format(ids.map((id) => nodeOf(id)?.name ?? id))
+      ? list(ids.map((id) => nodeOf(id)?.name ?? id))
       : undefined
   const owners =
     nodeOwners(node) === 'people'
@@ -127,7 +127,7 @@ export function NodesPanel({
         onValueChange={(id) => {
           setChosen([id])
         }}
-        follows={(names) => t('flowFollows', { names: list.format(names) })}
+        follows={(names) => t('flowFollows', { names: list(names) })}
       >
         <NodeCard
           level={3}
@@ -182,7 +182,7 @@ export function NodesPanel({
           <FieldList>
             {isOwned(node) && (
               <Field label={t('flowOwners')} emptyText={t('flowOwnersPeople')}>
-                {owners.length > 0 ? list.format(owners) : undefined}
+                {owners.length > 0 ? list(owners) : undefined}
               </Field>
             )}
             <Field label={t('flowNext')} emptyText={t('flowNextNone')}>
