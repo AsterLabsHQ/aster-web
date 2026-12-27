@@ -272,7 +272,7 @@
     },
     "../../domains/project-settings/src/automation/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 43,
+      "jsKiB": 55,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -544,7 +544,7 @@
       }
     },
     "src/directory.tsx": {
-      "jsKiB": 35,
+      "jsKiB": 36,
       "owners": ["domains/identity"],
       "entries": {
         "packages/ui": ["@base-ui/react/alert-dialog"]
@@ -691,9 +691,11 @@
       }
     },
     "src/organization.tsx": {
-      "jsKiB": 15,
+      "jsKiB": 16,
       "owners": ["domains/organization"],
-      "entries": { "packages/ui": ["@base-ui/react/button"] }
+      "entries": {
+        "packages/ui": ["@base-ui/react/button"]
+      }
     },
     "src/organization-applications.tsx": {
       "parent": "src/organization.tsx",
@@ -832,7 +834,7 @@
     },
     "../../domains/project-settings/src/automation/triggers/deadline.tsx": {
       "parent": "../../domains/project-settings/src/automation/section.tsx",
-      "jsKiB": 8,
+      "jsKiB": 11,
       "owners": ["domains/project-settings"],
       "entries": {}
     },
@@ -843,7 +845,7 @@
       "entries": {}
     },
     "src/channels.tsx": {
-      "jsKiB": 36,
+      "jsKiB": 42,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
