@@ -100,7 +100,6 @@ function Days({
       )
     const chosen = cursor.day === date.day
     const { off } = value
-    const name = description(names(date), value)
     return (
       <Fragment key={value.date}>
         <td aria-selected={chosen} className="min-w-0">
@@ -108,14 +107,16 @@ function Days({
             type="button"
             ref={chosen ? active : undefined}
             tabIndex={chosen ? 0 : -1}
-            aria-label={name}
             onClick={() => {
               select({ day: date.day, focus: {} })
             }}
             className={dayBox({ chosen, off })}
           >
-            <span className="font-medium tabular-nums">{date.day}</span>
-            <span className="min-w-0 wrap-anywhere">{value.label}</span>
+            <span className="sr-only">{names(date)}</span>{' '}
+            <span aria-hidden="true" className="font-medium tabular-nums">
+              {date.day}
+            </span>
+            <span className="min-w-0 wrap-anywhere">{value.label}</span>{' '}
             {value.detail !== undefined && (
               <span className="min-w-0 truncate">{value.detail}</span>
             )}
