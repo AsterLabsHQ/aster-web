@@ -458,7 +458,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 171,
+      "jsKiB": 173,
       "owners": [
         "domains/work-items",
         "packages/view-query",

@@ -725,6 +725,7 @@
   "sprintDone_one": "已完成 {{done, number}} 项，共 {{count, number}} 项",
   "sprintDone_other": "已完成 {{done, number}} 项，共 {{count, number}} 项",
   "sprintShare": "{{done, number}}/{{count, number}}",
+  "sprintCurrent": "进行中的迭代",
   "sprintPage": "迭代",
   "sprintFailed": "迭代加载失败",
   "sprintGone": "无法查看这个迭代",

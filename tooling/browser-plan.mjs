@@ -53,6 +53,7 @@ const shell = [
   'an open item follows others, but not under an open editor',
   'a project is renamed after somebody else was faster',
   'a type becomes a sprint type and keeps the relation that fills it',
+  'a list shows what is in the active sprints',
   'a type change keeps a mapping and a required value across a stale preview',
   'a viewer can share an item without copying it or changing its type',
   'a move keeps both mappings across a stale preview and opens the new item',

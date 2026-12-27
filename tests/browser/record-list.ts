@@ -2,6 +2,7 @@ import { expect, type Page, type Route } from '@playwright/test'
 import type { components } from '../../packages/transport/src/contract'
 import { record, recordForm, serveRecord } from './records'
 import { member, modules, projects, relations } from './session'
+import { sprintId } from './sprints'
 
 type Api = components['schemas']
 type Row = Omit<Api['WorkItemQuerySnapshot'], 'canEdit'> & {
@@ -31,7 +32,7 @@ const workflow = {
     color: status.id === 'doing' ? ('purple' as const) : ('teal' as const),
   })),
 }
-const listTypes = [
+export const listTypes = [
   { id: 'story', key: 'story', name: 'Story', isTask: false, fields, workflow },
   { id: 'task', key: 'task', name: 'Task', isTask: true, fields: [], workflow },
 ]
@@ -144,6 +145,11 @@ function heldBy(
   if (by.property === 'status') return [row.status]
   if (by.property === 'type') return [row.typeId]
   if (by.property === 'assignee') return row.assigneeIds
+  // The first four stories are in the sprint that runs now.
+  if (by.property === 'sprint')
+    return [1, 2, 3, 4].some((index) => row.id === idOf(index))
+      ? ['active', sprintId]
+      : []
   const value: unknown =
     by.fieldId === undefined ? undefined : row.values[by.fieldId]
   if (Array.isArray(value)) return value

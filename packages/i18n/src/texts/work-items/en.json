@@ -725,6 +725,7 @@
   "sprintDone_one": "{{done, number}} of {{count, number}} item finished",
   "sprintDone_other": "{{done, number}} of {{count, number}} items finished",
   "sprintShare": "{{done, number}}/{{count, number}}",
+  "sprintCurrent": "Active sprints",
   "sprintPage": "Sprint",
   "sprintFailed": "Couldn’t load the sprint",
   "sprintGone": "This sprint isn’t available",
