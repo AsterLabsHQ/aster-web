@@ -37,6 +37,7 @@ export type ItemViewsProps = {
   readonly notice?: ReactNode
   readonly bar?: Omit<ViewBarProps, 'children'>
   readonly trailing?: ReactNode
+  readonly menu?: ReactNode
   readonly viewNotice?: ReactNode
 }
 
@@ -53,6 +54,7 @@ export function ItemViews({
   notice,
   bar,
   trailing,
+  menu,
   viewNotice,
 }: ItemViewsProps) {
   const { query, schema, today, calendar, onCreate } = source
@@ -132,18 +134,21 @@ export function ItemViews({
           </TabList>
         }
         actions={
-          onCreate && (
-            <Button
-              size="sm"
-              variant="primary"
-              icon="Plus"
-              onClick={(event) => {
-                onCreate({}, { current: event.currentTarget })
-              }}
-            >
-              {t('itemsNew')}
-            </Button>
-          )
+          <>
+            {onCreate && (
+              <Button
+                size="sm"
+                variant="primary"
+                icon="Plus"
+                onClick={(event) => {
+                  onCreate({}, { current: event.currentTarget })
+                }}
+              >
+                {t('itemsNew')}
+              </Button>
+            )}
+            {menu}
+          </>
         }
       />
       <TabPanel value={current} focusable={false}>

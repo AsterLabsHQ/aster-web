@@ -4,7 +4,7 @@ import { setTitle } from '@aster/platform/browser'
 import { SpaceSidebar } from '@aster/spaces'
 import { AppRail, AppShell, ErrorMessage, IconButton, Toaster } from '@aster/ui'
 import { Outlet, useParams } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Account } from './account'
 import { useAddress, useLinks, usePath } from './addresses'
 import type { Access, Api } from './composition'
@@ -35,6 +35,9 @@ export function Frame({
 }: FrameProps) {
   const t = useMessages()
   const [expiring, setExpiring] = useState(false)
+  const [beside, setBeside] = useState<
+    readonly { id: string; node: ReactNode }[]
+  >([])
   useEffect(() => api.maintain(setExpiring), [api])
   const { spaceId, projectId } = useParams({ strict: false })
   const at = pageAt(useAddress())
@@ -60,6 +63,12 @@ export function Frame({
   })
   const menuOf = useSpaceMenu(links)
   const surroundings: Surroundings = {
+    runBeside(id, render) {
+      const node = render(() =>
+        setBeside((current) => current.filter((entry) => entry.id !== id)),
+      )
+      setBeside((current) => [...current, { id, node }])
+    },
     api,
     me: person.memberId,
     login: person.login,
@@ -141,6 +150,9 @@ export function Frame({
         api={api}
         dialog={search.dialog}
       />
+      {beside.map(({ id, node }) => (
+        <Fragment key={id}>{node}</Fragment>
+      ))}
     </Toaster>
   )
 }

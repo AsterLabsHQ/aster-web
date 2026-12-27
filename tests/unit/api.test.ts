@@ -4,6 +4,7 @@ import { connectDirectory } from '@aster/transport/directory'
 import { connectFiles } from '@aster/transport/files'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectDevelopment } from '@aster/transport/development'
+import { connectExport } from '@aster/transport/export'
 import { connectLinks } from '@aster/transport/links'
 import { connectMyTime } from '@aster/transport/my-time'
 import { connectMyWork } from '@aster/transport/my-work'
@@ -257,6 +258,31 @@ const messages = [...someMessages, ...otherMessages.map(([, one]) => one)]
 const businessLine = {
   createMode: 'optional',
   requiredWhen: { fieldId: 'urgent', equals: true },
+}
+const exportJob = {
+  id: recordId,
+  status: 'queued',
+  format: 'xlsx',
+  exportedRows: 0,
+  createdAt: '2026-12-26T09:00:00Z',
+  expiresAt: '2026-12-27T09:00:00Z',
+}
+const readyExport = {
+  ...exportJob,
+  status: 'ready',
+  exportedRows: 2,
+  totalRows: 2,
+  sizeBytes: 500,
+}
+const exportFile = {
+  fileName: 'stories.xlsx',
+  sizeBytes: 500,
+  sha256: 'a'.repeat(64),
+  download: {
+    url: 'https://files.test/stories',
+    headers: { 'x-file': 'stories' },
+    expiresAt: '2026-12-26T09:10:00Z',
+  },
 }
 const developmentLink = {
   id: recordId,
@@ -581,6 +607,11 @@ const answers = new Map<string, unknown>([
   ],
   ['createLink', link],
   ['listDevelopmentLinks', { items: [developmentLink] }],
+  ['createRecordExport', exportJob],
+  ['listRecordExports', { items: [exportJob] }],
+  ['getRecordExport', readyExport],
+  ['cancelRecordExport', { ...exportJob, status: 'canceled' }],
+  ['downloadRecordExport', exportFile],
   [
     'reportDevelopmentLink',
     { items: [], rejections: [{ recordId, code: 'development_link_limit' }] },
@@ -727,6 +758,7 @@ function serve() {
           .replace('{projectId}', 'apollo')
           .replace('{viewId}', savedView.id)
           .replace('{recordId}', recordId)
+          .replace('{exportId}', exportJob.id)
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
           .replace(
@@ -877,6 +909,7 @@ function createApi() {
     ...connectInbox(token),
     ...connectLinks(token),
     ...connectDevelopment(token),
+    ...connectExport(token),
     ...connectMyWork(token),
     ...connectMyTime(token),
     ...connectNodes(token),
@@ -1108,6 +1141,25 @@ it('sends every listed operation as the contract describes it', async () => {
     await api.addDevelopmentLink(place, { kind: 'branch', url, title }),
   ).toBe('development_link_limit')
   await api.removeDevelopmentLink(place, developmentLink.id)
+  expect(
+    await api.createRecordExport('apollo', {
+      query: { typeIds: ['story'], search: 'plan' },
+      columns: ['__title', '__code'],
+      importable: true,
+      format: 'xlsx',
+    }),
+  ).toEqual(exportJob)
+  expect(await api.listRecordExports('apollo', signal)).toEqual([exportJob])
+  expect(await api.getRecordExport('apollo', exportJob.id, signal)).toEqual(
+    readyExport,
+  )
+  expect(await api.downloadRecordExport('apollo', exportJob.id)).toEqual(
+    exportFile,
+  )
+  expect(await api.cancelRecordExport('apollo', exportJob.id)).toEqual({
+    ...exportJob,
+    status: 'canceled',
+  })
   expect(await api.readNodeFlow(place, signal)).toEqual(nodeFlow)
   await api.actOnNode({ ...place, nodeId: 'plan' }, 'key-of-the-action', {
     action: 'return',

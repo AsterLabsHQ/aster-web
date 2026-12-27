@@ -131,6 +131,7 @@ export function useSelection(
         values: new Map([[owner.id, idsValue([schema.people.me])]]),
       }),
     )
+  if (count > 0 && rules?.actions) actions.push(...rules.actions(selection))
   const bulkBar: GridBulkBar = {
     label: t('bulkLabel'),
     moreLabel: t('bulkMore'),

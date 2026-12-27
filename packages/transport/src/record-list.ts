@@ -33,6 +33,7 @@ import {
   type Query,
 } from './record-query'
 export { connectSavedViews } from './saved-views'
+export type { RecordSet } from './record-query'
 
 function records(max: number) {
   return z.strictObject({

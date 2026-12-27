@@ -12,7 +12,7 @@
           "en": "../../packages/i18n/src/en-items.ts",
           "zh-CN": "../../packages/i18n/src/zh-CN-items.ts"
         },
-        "jsKiB": 14
+        "jsKiB": 15
       },
       "settings": {
         "languages": {
@@ -433,7 +433,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 165,
+      "jsKiB": 168,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -605,6 +605,12 @@
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
       }
+    },
+    "../../domains/work-items/src/export/dialog.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 16,
+      "owners": ["domains/work-items"],
+      "entries": {}
     }
   },
   "unverified": {

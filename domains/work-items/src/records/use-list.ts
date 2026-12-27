@@ -465,6 +465,8 @@ export function useRecordList({
     rows,
     days,
     rules,
+    shown: list.answered ? list.shown : undefined,
+    total,
     answered: list.answered,
     busy: list.busy,
     onRetry: list.onRetry,

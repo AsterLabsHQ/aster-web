@@ -20,6 +20,7 @@ import { NewItemPart } from './new-item'
 import { PlaceLoading } from './page-states'
 import { part } from './part'
 import { openFiles } from './server/files'
+import { openExport } from './server/export'
 import { openRecordList, openSavedViews } from './server/record-list'
 import { openEdits } from './server/records'
 import { useFrame, type Project } from './surroundings'
@@ -119,8 +120,9 @@ function useListAddress(place: ListPlace) {
 }
 
 export function ListRoute({ place }: { place: ListPlace }) {
-  const { places, api } = useFrame()
+  const { places, api, runBeside } = useFrame()
   const [records] = useState(() => ({
+    exports: openExport(api.server, runBeside),
     ...openEdits(api.server),
     files: openFiles(api.server),
     ...openRecordList(api.server),

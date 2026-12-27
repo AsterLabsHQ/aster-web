@@ -4114,6 +4114,142 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/record-exports": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listRecordExports",
+        "tags": ["Records"],
+        "summary": "List the current member's exports of a project",
+        "description": "The latest 20 exports that have not expired, newest first. Exports of other members are never listed.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The member's exports.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordExportList" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createRecordExport",
+        "tags": ["Records"],
+        "summary": "Export work items to a file in the background",
+        "description": "Takes the same body as the direct export and returns a queued export immediately. The service writes the file from one project snapshot using the member's work item visibility, export grants and field read permissions at that time. It checks those permissions again before issuing a download link. If the member can no longer read every exported work item and field, the download request returns 409 record_export_outdated. The limit is 50000 work items and 50 MiB. Larger exports fail with record_export_limit. Formula filters have the same work item limit as in a query. A member can have up to 3 queued or running exports per project. Another request returns 409 record_export_busy. The service deletes the export and its file after 24 hours. Without file storage it returns 503 file_storage_unavailable. Only members can use background exports. Applications use the direct export. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordExportInput" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The queued export.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordExport" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-exports/{exportId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "exportId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getRecordExport",
+        "tags": ["Records"],
+        "summary": "Read one export",
+        "description": "Ask every few seconds while the status is queued or running. An export of another member, or an expired one, returns 404.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The current state of the export.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordExport" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-exports/{exportId}:cancel": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "exportId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "cancelRecordExport",
+        "tags": ["Records"],
+        "summary": "Cancel an export",
+        "description": "Stops a queued or running export. A finished export becomes canceled as well and its file is deleted. A repeated call returns the same result. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The canceled export.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordExport" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-exports/{exportId}:download": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "exportId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "downloadRecordExport",
+        "tags": ["Records"],
+        "summary": "Get a download address for a finished export",
+        "description": "Returns a short-lived signed download link only if the member still has the required export grants and can read every exported work item and field, including the fields used by formulas. If any of these checks fails, the call returns 409 record_export_outdated. Request a new export. Without access to the project the call returns 404. An export that is not ready returns 409 record_export_not_ready. The service records each successful download request in the audit log. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The signed address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordExportDownload"
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "post": {
@@ -17554,6 +17690,134 @@
             "description": "True only when count exceeds limit. Transitions remain available."
           }
         }
+      },
+      "RecordExportList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordExport" },
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordExport": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "format",
+          "exportedRows",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "status": {
+            "type": "string",
+            "enum": ["queued", "running", "ready", "failed", "canceled"]
+          },
+          "format": { "type": "string", "enum": ["csv", "xlsx"] },
+          "exportedRows": {
+            "type": "integer",
+            "description": "Rows written so far. It is updated every few seconds and can start again when an attempt is repeated.",
+            "minimum": 0
+          },
+          "totalRows": {
+            "type": "integer",
+            "description": "Rows of the file. Absent until the export has counted them.",
+            "minimum": 0
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "description": "Size of the file. Present when the export is ready.",
+            "format": "int64",
+            "minimum": 1
+          },
+          "errorCode": {
+            "type": "string",
+            "description": "Reason of a failure, with the codes of the direct export. record_export_failed stands for an unexpected failure."
+          },
+          "errorMessage": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "finishedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": {
+            "type": "string",
+            "description": "The export and its file are deleted after this time, 24 hours after it was created.",
+            "format": "date-time"
+          }
+        },
+        "description": "A work item export that runs in the background. It belongs to the member who created it; nobody else can see it.",
+        "additionalProperties": false
+      },
+      "RecordExportInput": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "allOf": [
+              { "$ref": "#/components/schemas/RecordQueryInput" },
+              {
+                "not": {
+                  "anyOf": [
+                    { "required": ["cursor"] },
+                    { "required": ["limit"] },
+                    { "required": ["fieldIds"] },
+                    { "required": ["displayCode"] },
+                    { "required": ["includeTotal"] },
+                    { "required": ["offset"] },
+                    { "required": ["positionOf"] }
+                  ]
+                }
+              }
+            ]
+          },
+          "recordIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "minItems": 1,
+            "maxItems": 5000,
+            "uniqueItems": true
+          },
+          "omitUnavailable": {
+            "type": "boolean",
+            "description": "With recordIds, omit unavailable or unauthorized items. The default fails if any selected item cannot be exported."
+          },
+          "columns": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Columns in export order. Built-in columns include __id, __code (display code), __title, __type, __status, __parent, __assignees and __schedule. Relation columns use __relation.<relationId> or __relation_reverse.<relationId>. Other columns are custom field IDs. Omit columns for __title only. A file for mode update needs __id or __code.",
+            "minItems": 1,
+            "maxItems": 84,
+            "uniqueItems": true
+          },
+          "format": {
+            "type": "string",
+            "enum": ["csv", "xlsx"],
+            "description": "Export file format.",
+            "default": "csv"
+          },
+          "importable": {
+            "type": "boolean",
+            "description": "When true, writes row 1 as field IDs, row 2 as display names, and formats multi-values, schedules and date ranges so the exported file can be imported again: as new work items, or with mode update as changes of the same items when it has the column __id or __code.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "not": { "required": ["query", "recordIds"] },
+        "dependentRequired": { "omitUnavailable": ["recordIds"] }
+      },
+      "RecordExportDownload": {
+        "type": "object",
+        "required": ["fileName", "sizeBytes", "sha256", "download"],
+        "properties": {
+          "fileName": { "type": "string" },
+          "sizeBytes": { "type": "integer", "format": "int64", "minimum": 1 },
+          "sha256": { "$ref": "#/components/schemas/FileSHA256" },
+          "download": { "$ref": "#/components/schemas/FileSignedRequest" }
+        },
+        "additionalProperties": false
       },
       "CreateRecord": {
         "type": "object",

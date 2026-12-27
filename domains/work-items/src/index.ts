@@ -1,4 +1,5 @@
 export { WorkItemsPage } from './page'
+export type { ExportApi } from './export/api'
 export {
   RecordDrawer,
   type RecordDrawerProps,

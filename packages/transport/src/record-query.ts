@@ -77,11 +77,11 @@ const criteria = {
   filter: z.exactOptional(recordFilter),
   fieldSorts: z.exactOptional(fieldSorts),
 }
-type RecordSet = Omit<
+type SetInput = Omit<
   Query,
   'fieldIds' | 'limit' | 'offset' | 'positionOf' | 'includeTotal'
 >
-function validSet(query: RecordSet) {
+function validSet(query: SetInput) {
   return (
     (query.quickFilterIds === undefined || query.viewId !== undefined) &&
     [query.sort, query.formulaSort, query.fieldSorts].filter(
@@ -103,7 +103,7 @@ export const recordQuery: z.ZodMiniType<Query> = z
 // A count takes precisely the conditions of the windows, without their field projection or paging.
 // The generated allOf keeps RecordQueryInput's paging defaults. RecordSetQuery forbids them.
 type GroupInput = Pick<Body<'groupRecords'>, 'groupBy' | 'swimlaneBy'> & {
-  query: RecordSet
+  query: SetInput
 }
 export const recordGroupBy = z.union([
   z.strictObject({ fieldId: id }),
@@ -113,9 +113,11 @@ export const boardLaneBy = z.union([
   z.strictObject({ fieldId: id }),
   z.strictObject({ property: z.literal('assignee') }),
 ])
+export const recordSet = z.strictObject(criteria).check(z.refine(validSet))
+export type RecordSet = z.output<typeof recordSet>
 export const recordGrouping = z
   .strictObject({
-    query: z.strictObject(criteria).check(z.refine(validSet)),
+    query: recordSet,
     groupBy: recordGroupBy,
     swimlaneBy: z.exactOptional(boardLaneBy),
   })

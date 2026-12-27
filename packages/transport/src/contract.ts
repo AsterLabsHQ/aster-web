@@ -3572,6 +3572,64 @@ export interface components {
      * @example REQ-1042
      */
     RecordDisplayCode: string
+    /** @description A work item export that runs in the background. It belongs to the member who created it; nobody else can see it. */
+    RecordExport: {
+      /** Format: date-time */
+      createdAt: string
+      /** @description Reason of a failure, with the codes of the direct export. record_export_failed stands for an unexpected failure. */
+      errorCode?: string
+      errorMessage?: string
+      /**
+       * Format: date-time
+       * @description The export and its file are deleted after this time, 24 hours after it was created.
+       */
+      expiresAt: string
+      /** @description Rows written so far. It is updated every few seconds and can start again when an attempt is repeated. */
+      exportedRows: number
+      /** Format: date-time */
+      finishedAt?: string
+      /** @enum {string} */
+      format: 'csv' | 'xlsx'
+      id: components['schemas']['WorkItemId']
+      /**
+       * Format: int64
+       * @description Size of the file. Present when the export is ready.
+       */
+      sizeBytes?: number
+      /** @enum {string} */
+      status: 'queued' | 'running' | 'ready' | 'failed' | 'canceled'
+      /** @description Rows of the file. Absent until the export has counted them. */
+      totalRows?: number
+    }
+    RecordExportDownload: {
+      download: components['schemas']['FileSignedRequest']
+      fileName: string
+      sha256: components['schemas']['FileSHA256']
+      /** Format: int64 */
+      sizeBytes: number
+    }
+    RecordExportInput: {
+      /** @description Columns in export order. Built-in columns include __id, __code (display code), __title, __type, __status, __parent, __assignees and __schedule. Relation columns use __relation.<relationId> or __relation_reverse.<relationId>. Other columns are custom field IDs. Omit columns for __title only. A file for mode update needs __id or __code. */
+      columns?: components['schemas']['Id'][]
+      /**
+       * @description Export file format.
+       * @default csv
+       * @enum {string}
+       */
+      format: 'csv' | 'xlsx'
+      /**
+       * @description When true, writes row 1 as field IDs, row 2 as display names, and formats multi-values, schedules and date ranges so the exported file can be imported again: as new work items, or with mode update as changes of the same items when it has the column __id or __code.
+       * @default false
+       */
+      importable: boolean
+      /** @description With recordIds, omit unavailable or unauthorized items. The default fails if any selected item cannot be exported. */
+      omitUnavailable?: boolean
+      query?: components['schemas']['RecordQueryInput']
+      recordIds?: components['schemas']['WorkItemId'][]
+    }
+    RecordExportList: {
+      items: components['schemas']['RecordExport'][]
+    }
     RecordFields: {
       /**
        * Format: date-time
@@ -7622,6 +7680,118 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listRecordExports: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The member's exports. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordExportList']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  createRecordExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordExportInput']
+      }
+    }
+    responses: {
+      /** @description The queued export. */
+      202: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordExport']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  getRecordExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exportId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The current state of the export. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordExport']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  cancelRecordExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exportId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The canceled export. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordExport']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  downloadRecordExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exportId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The signed address. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordExportDownload']
+        }
+      }
       default: components['responses']['Error']
     }
   }

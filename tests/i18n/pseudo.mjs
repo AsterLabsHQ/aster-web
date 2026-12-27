@@ -869,6 +869,7 @@ try {
     [sprintPath + '/sprint-report']: sprintReport,
     '/open/v1/projects/test/views': { items: [mainView] },
     '/open/v1/projects/test/views/main': mainView,
+    '/open/v1/projects/test/record-exports': { items: [] },
     '/open/v1/projects/test/records:query': {
       items: [
         {
@@ -1707,6 +1708,11 @@ try {
       await modal.waitFor({ state: 'hidden' })
     }
     if (!saved) {
+      await button('listActions').click()
+      await page
+        .getByRole('menuitem', { name: mark('exportTitle'), exact: true })
+        .click()
+      await inspect('exportTitle')
       await button('savedNew').click()
       await dialog.getByRole('textbox').fill(mark('project'))
       await dialog.getByRole('radio', { name: mark('savedShared') }).click()

@@ -8,6 +8,7 @@
     "./configuration": "./src/configuration.ts",
     "./definition": "./src/definition.ts",
     "./development": "./src/development.ts",
+    "./export": "./src/export.ts",
     "./directory": "./src/directory.ts",
     "./files": "./src/files.ts",
     "./inbox": "./src/inbox.ts",

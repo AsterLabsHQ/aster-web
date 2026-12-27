@@ -7,6 +7,7 @@ import { lifecycle } from '../record/lifecycle'
 import type { WorkItem, WorkItemField } from '../types'
 import { currentStatus, type ViewContext } from '../view-props'
 import { useFieldCell } from './cell-content'
+import { tableColumns } from '../table-columns'
 
 type Column = GridColumn<WorkItem>
 type Content = Pick<Column, 'cell' | 'edit' | 'copyText' | 'align'>
@@ -149,7 +150,7 @@ export function useColumns({
     cell: (row) => ({ kind: 'text', text: row.key }),
   })
   return {
-    table: [title, status, ...rest, key],
+    table: tableColumns(title, status, rest, key),
     plan: [
       { ...title, width: widths.get('title') ?? 248 },
       status,

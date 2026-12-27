@@ -723,6 +723,9 @@
     "ARCH-LOADER import(\"../change-type/dialog\")": "^import(\"../change-type/api\")",
     "ARCH-LOADER import(\"../move/dialog\")": "^import(\"../move/api\")"
   },
+  "domains/work-items/src/records/registry.ts": {
+    "ARCH-LOADER import(\"../export/dialog\")": "^import(\"../export/api\")"
+  },
   "domains/work-items/src/records/page.tsx": {
     "ARCH-LOADER import(\"./move-dialog\")": "^import(\"./page\")",
     "ARCH-HEAVY import type {A} from \"./move-dialog\"": "^import {A} from \"./move-dialog\""

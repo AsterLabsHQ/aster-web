@@ -47,6 +47,14 @@ An owner that `schema.people.find` does not know shows as an unknown value, not 
 
 The package also exports the hooks that turn the message catalog into the labels of other parts: `useViewLabels`, `useReorderLabels`, `usePickerLabels`, `useComposerLabels` and `useDateLabels`.
 
+## Exporting a list
+
+Choose **Export** beside **New** or in the actions of a selection. The list sends its search, filters and order, including saved views and quick filters, without a page or a column projection. Selecting all uses the answered query. Individual selections send up to 5,000 IDs. The API cannot exclude individual IDs from a query, so a selection with exceptions has no export action.
+
+Excel is the first choice. CSV is also available. Start with the table columns and choose and order up to 84. **Can be imported again** includes field IDs and adds the item code if neither identifier is present.
+
+The signed-in frame keeps watching each submitted job across page changes. While a job runs, the shared query client reads progress every three seconds in the foreground. A notice offers a download when the file is ready. Reopen the dialog for the latest 20 unexpired exports in this project, to cancel a pending job or to download again. Files expire after 24 hours. Each download asks the server to check access again and sign a fresh address.
+
 ## Fields
 
 `schema.fields` holds the fields of the type in the order in which the page shows them. An item keeps its values by field ID in `values`. An empty field has no value there. The IDs `title`, `status` and `key` belong to the page.
