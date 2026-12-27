@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { serveLifecycleBatch, serveProgress } from './bulk'
 import { editFields } from './bulk-edit'
 import { workflowChanges } from './bulk-workflow'
+import { openDialog } from './list-page'
 
 const button = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', { name, exact: true })
@@ -14,8 +15,6 @@ const check = (page: Page, title: string) =>
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Bulk actions' })
 const notice = (page: Page) =>
   page.getByRole('region', { name: 'Notifications' })
-const dialog = (page: Page, name: string) =>
-  page.getByRole('dialog', { name, exact: true })
 const item = ({ id, revision }: { id: string; revision: string }) => ({
   id,
   revision,
@@ -37,7 +36,7 @@ async function command(page: Page, name: string) {
   await expect(more).toBeInViewport()
   await more.press('Enter')
   await page.getByRole('menuitem', { name, exact: true }).press('Enter')
-  return dialog(page, name)
+  return openDialog(page, name)
 }
 
 async function frozen(page: Page) {
@@ -81,7 +80,7 @@ async function frozen(page: Page) {
   complete()
   await expect(notice(page)).toContainText('50 items changed. Refused 1.', soon)
   await button(notice(page), 'View results').click()
-  const results = dialog(page, 'Bulk change complete')
+  const results = openDialog(page, 'Bulk change complete')
   await expect(results.getByRole('link', { name: 'Item 1' })).toHaveAttribute(
     'href',
     project + '/r/' + first.id,
@@ -96,7 +95,7 @@ async function frozen(page: Page) {
   await expect(grid(page)).toHaveAttribute('aria-rowcount', '4')
   await button(page, 'List actions').click()
   await page.getByRole('menuitem', { name: 'Bulk changes' }).click()
-  await button(dialog(page, 'Bulk changes'), 'View results').click()
+  await button(openDialog(page, 'Bulk changes'), 'View results').click()
   await expect(results.getByRole('link', { name: first.title })).toBeVisible()
   await button(results, 'Select refused items').click()
   await expect(check(page, first.title)).toBeChecked()
@@ -116,7 +115,7 @@ async function cancel(page: Page) {
   expect(progress.created).toEqual([])
   await button(notice(page), 'View progress').click()
   await button(
-    dialog(page, 'Bulk change in progress'),
+    openDialog(page, 'Bulk change in progress'),
     'Cancel bulk change',
   ).click()
   const question = page.getByRole('alertdialog', {
@@ -125,7 +124,7 @@ async function cancel(page: Page) {
   await expect(question).toContainText('Changes already made will stay.')
   expect(progress.cancels).toBe(0)
   await button(question, 'Cancel bulk change').click()
-  const result = dialog(page, 'Bulk change canceled')
+  const result = openDialog(page, 'Bulk change canceled')
   await expect(result).toContainText('25 items changed')
   await expect(result).toContainText('26 items left unprocessed.')
   expect(progress.cancels).toBe(1)
@@ -215,7 +214,7 @@ async function bins(page: Page) {
   await page.goto(project + '/archive', { waitUntil: 'commit' })
   await page.getByRole('checkbox', { name: 'Select loaded items' }).click(soon)
   await button(page, 'Restore').click()
-  await button(dialog(page, 'Restore'), 'Apply changes').click()
+  await button(openDialog(page, 'Restore'), 'Apply changes').click()
   await expect.poll(() => actions.saved[1]?.items).toEqual(archived)
   await expect(page.getByRole('main')).not.toContainText('Story number 17')
   await page.getByRole('tab', { name: 'Recycle bin' }).click()
@@ -224,7 +223,7 @@ async function bins(page: Page) {
   await pick(first.title).click()
   await pick(second.title).click()
   await button(page, 'Recover').click()
-  await button(dialog(page, 'Recover'), 'Apply changes').click()
+  await button(openDialog(page, 'Recover'), 'Apply changes').click()
   await expect.poll(() => actions.saved[2]?.items).toEqual(recovering)
   await expect(pick(first.title)).toHaveCount(0)
   await expect(pick(second.title)).toHaveCount(0)

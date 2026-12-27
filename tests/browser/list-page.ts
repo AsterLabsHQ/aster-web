@@ -1,5 +1,11 @@
 import type { Locator, Page } from '@playwright/test'
 
+// A notice has the role of a dialog too, and can still be there when one opens.
+export const openDialog = (page: Page, name?: string) =>
+  page
+    .getByRole('dialog', name === undefined ? {} : { name, exact: true })
+    .and(page.locator(':not([data-toast])'))
+
 export const button = (scope: Page | Locator, name: string | RegExp) =>
   scope.getByRole('button', { name, exact: typeof name === 'string' })
 export const table = (page: Page) =>

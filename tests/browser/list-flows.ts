@@ -1,6 +1,14 @@
 import { expect, type Page } from '@playwright/test'
 import { serveCreating } from './creates'
-import { button, pick, row, selectionBar, story, table } from './list-page'
+import {
+  button,
+  openDialog,
+  pick,
+  row,
+  selectionBar,
+  story,
+  table,
+} from './list-page'
 import { record, recordId } from './records'
 import { listTypes, rowsInAll, serveList } from './record-list'
 import { member, modules, projects } from './session'
@@ -291,8 +299,8 @@ async function together(page: Page) {
     tenth.revision = 'b'.repeat(64)
   }
   await button(bar, 'Mark done').click()
-  await expect(page.getByRole('dialog')).toContainText('don’t have permission')
-  await expect(button(page.getByRole('dialog'), 'Apply changes')).toBeDisabled()
+  await expect(openDialog(page)).toContainText('don’t have permission')
+  await expect(button(openDialog(page), 'Apply changes')).toBeDisabled()
   expect(state.previews).toHaveLength(2)
   expect(state.batches).toHaveLength(1)
   await page.keyboard.press('Escape')

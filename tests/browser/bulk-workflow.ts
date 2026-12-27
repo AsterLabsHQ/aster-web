@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { components } from '../../packages/transport/src/contract'
+import { openDialog } from './list-page'
 import { serveList } from './record-list'
 import { member } from './session'
 
@@ -129,7 +130,7 @@ export async function workflowChanges(page: Page) {
   const check = (title: string) =>
     row(title).getByRole('checkbox', { name: /^Select/ })
   const bar = page.getByRole('toolbar', { name: 'Bulk actions' })
-  const dialog = page.getByRole('dialog')
+  const dialog = openDialog(page)
   const review = button(dialog, 'Review changes')
   const apply = button(dialog, 'Apply changes')
   await expect(row(first.title)).toBeVisible({ timeout: 20_000 })
