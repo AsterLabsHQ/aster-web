@@ -30,7 +30,9 @@ function Values({
               choose={numberPicker(plot, column, category)}
             >
               {columns.length > 1 && <ChartSwatch color={column.color} />}
-              <span className="truncate text-foreground tabular-nums">{text}</span>
+              <span className="truncate text-foreground tabular-nums">
+                {text}
+              </span>
             </NumberAction>
           )}
         </span>
