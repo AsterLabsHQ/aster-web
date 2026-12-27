@@ -1,0 +1,3 @@
+// A small landscape, drawn here so that no story loads anything.
+export const picture =
+  'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22960%22 height=%22600%22%3E%3Cdefs%3E%3ClinearGradient id=%22a%22 x2=%221%22 y2=%221%22%3E%3Cstop stop-color=%22%23684aff%22/%3E%3Cstop offset=%221%22 stop-color=%22%232bb8a6%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22960%22 height=%22600%22 fill=%22url%28%23a%29%22/%3E%3Ccircle cx=%22700%22 cy=%22180%22 r=%2270%22 fill=%22%23fff%22 fill-opacity=%22.7%22/%3E%3Cpath d=%22M0 600 300 260 520 480 660 340 960 600Z%22 fill=%22%23fff%22 fill-opacity=%22.35%22/%3E%3C/svg%3E'

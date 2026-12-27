@@ -346,6 +346,12 @@ try {
     contentType: 'text/csv',
     uploadedAt: moment,
   }
+  const image = {
+    ...file,
+    id: file.id.replace(/.$/, '2'),
+    fileName: mark('itemsNotMoved'),
+    contentType: 'image/png',
+  }
   const comment = {
     id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e91',
     recordId,
@@ -1076,7 +1082,7 @@ try {
       typeId: 'story',
       title: [mark('shellProjects'), mark('modules')].join(' '),
       status: 'open',
-      values: { reviewer: 'maya', contracts: [file.id] },
+      values: { reviewer: 'maya', contracts: [file.id, image.id] },
       assigneeIds: [],
       roleDefinitions: [{ id: 'owner', name: mark('brand') }],
       hasNodeFlow: true,
@@ -1147,7 +1153,11 @@ try {
       fields: [],
     },
     [recordPath.replace(/records\/.*$/, 'records:attachments')]: {
-      items: [{ recordId, attachments: [file] }],
+      items: [{ recordId, attachments: [file, image] }],
+    },
+    // The browser may not show this one.
+    [recordPath + '/attachments/' + image.id]: {
+      download: { url: 'https://files.test/image', expiresAt: moment },
     },
     [recordPath + '/followers']: {
       items: [{ memberId: 'maya', name: mark('brand'), followedAt: moment }],
@@ -1757,9 +1767,15 @@ try {
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await page
       .getByRole('list', { name: mark('brand'), exact: true })
-      .getByRole('listitem')
+      .getByRole('button')
+      .last()
       .waitFor()
     await check('files of an item')
+    await page.getByRole('button', { name: image.fileName }).first().click()
+    await page.getByText(mark('fileOnlySaved'), { exact: true }).waitFor()
+    await check('a file that opens in the page')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     for (const key of ['itemFreeze', 'itemTerminate', 'recycleMove']) {
       await page
         .getByRole('button', { name: mark('itemMore'), exact: true })

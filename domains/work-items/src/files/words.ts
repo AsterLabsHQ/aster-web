@@ -27,5 +27,8 @@ export function useFileWords() {
     },
     refusal: (reason: FileReason) =>
       typeof reason === 'string' ? t(refusals[reason]) : reason.text,
+    // Why a file that the server has does not open.
+    openRefusal: (reason: FileRefusal) =>
+      t(reason === 'failed' ? 'recordFailed' : refusals[reason]),
   }
 }

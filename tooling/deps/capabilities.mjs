@@ -193,6 +193,38 @@ export function textLink(file, opening, bindings) {
   )
 }
 
+// A file of the storage, at an address that the server signed. The storage learns nothing of
+// the page that shows it.
+const viewedFiles = new Map([
+  [
+    'ViewedImage',
+    { tag: 'img', label: 'alt', handlers: ['onLoad', 'onError'] },
+  ],
+  ['ViewedDocument', { tag: 'iframe', label: 'title', handlers: ['onLoad'] }],
+])
+function viewedFile(file, opening, bindings) {
+  if (file !== 'packages/ui/src/file-viewer.tsx') return false
+  return [...viewedFiles].some(([name, { tag, label, handlers }]) => {
+    const owner = component(opening, bindings.parent, name, 'Program')
+    const value = (name) => unique(opening, name, bindings)?.value
+    const own = (attribute, prop) =>
+      bindings.direct(
+        value(attribute)?.expression,
+        propertyBinding(owner.params[0], prop),
+      )
+    return (
+      !!owner &&
+      opening.name.name === tag &&
+      opening.attributes.length === handlers.length + 4 &&
+      own('src', 'url') &&
+      own(label, 'name') &&
+      value('referrerPolicy')?.value === 'no-referrer' &&
+      handlers.every((handler) => value(handler)) &&
+      !!value('className')
+    )
+  })
+}
+
 // A numbered list of a comment starts where its text says.
 function listStart(file, opening, attr, bindings) {
   const owner = component(opening, bindings.parent, 'TextList')
@@ -1254,7 +1286,8 @@ export function capabilities(source, owner, receivers) {
       const navigation =
         tag === 'a' && n.name.name === 'a' && shellLink(file, n, bindings)
       const external =
-        tag === 'a' && n.name.name === 'a' && textLink(file, n, bindings)
+        (tag === 'a' && n.name.name === 'a' && textLink(file, n, bindings)) ||
+        viewedFile(file, n, bindings)
       if (tag !== undefined) {
         const grant = tags.get(tag)
         const list =

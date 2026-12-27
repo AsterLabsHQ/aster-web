@@ -182,7 +182,55 @@ async function creates(page: Page) {
   await expect(form.getByRole('list', { name: 'Files' })).toHaveCount(0)
 }
 
+async function looks(page: Page) {
+  const { state, files } = await serveRecord(page)
+  state.moreFields.push(contracts)
+  const names = ['scene.png', 'plan.csv', 'brief.pdf']
+  Object.assign(state.record.values, {
+    contracts: names.map((name) => files.keep(name, 1200)),
+  })
+  const list = page.getByRole('list', { name: 'Contracts' })
+  const scene = list.getByRole('button', { name: /^scene\.png/ })
+  await page.goto(recordPath, { waitUntil: 'commit' })
+  await scene.click({ timeout: 20_000 })
+  const viewer = page.getByRole('dialog', { name: 'scene.png' })
+  await expect(viewer.getByRole('img', { name: 'scene.png' })).toBeVisible()
+  await expect(viewer).toContainText('1 of 2')
+  await expect(button(viewer, 'Previous file')).toBeDisabled()
+  // The keys pass over the table, which can only be saved.
+  await page.keyboard.press('ArrowRight')
+  const brief = page.getByRole('dialog', { name: 'brief.pdf' })
+  await expect(
+    page.frameLocator('iframe[title="brief.pdf"]').getByText('First page'),
+  ).toBeVisible()
+  await expect(button(brief, 'Next file')).toBeDisabled()
+  const saved = page.waitForEvent('download')
+  await button(brief, 'Download').click()
+  await saved
+  // An answer that says no can be asked for again.
+  const address = '**/attachments/*'
+  await page.route(address, (route) =>
+    route.fulfill({
+      status: 404,
+      json: { code: 'attachment_not_found', message: '' },
+    }),
+  )
+  await button(brief, 'Previous file').click()
+  await expect(viewer.getByRole('alert')).toContainText('no longer there')
+  await page.unroute(address)
+  await button(viewer, 'Try again').click()
+  await expect(viewer.getByRole('img', { name: 'scene.png' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await expect(scene).toBeFocused()
+  const table = page.waitForEvent('download')
+  await list.getByRole('button', { name: /^plan\.csv/ }).click()
+  await table
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
 export const fileFlows = [
+  ['a picture of an item opens in the page', 'editor', looks],
   ['a field of an item keeps files', 'editor', fields],
   ['a new item waits for its files', 'editor', creates],
   ['a comment waits for its files and shows them', 'editor', comments],

@@ -67,7 +67,12 @@ const followers: z.ZodMiniType<Schemas['RecordFollowerPage']> = z.strictObject({
   nextCursor: z.exactOptional(followerCursor),
 })
 const archived = z.object({
-  items: z.array(z.extend(record, { archivedAt: moment })),
+  items: z.array(
+    z.extend(record, {
+      archivedAt: moment,
+      archivedByMemberId: z.exactOptional(id),
+    }),
+  ),
   nextCursor: z.exactOptional(cursorValue),
 })
 const recycled: z.ZodMiniType<Schemas['RecordRecycleBinEntry']> = z.object({

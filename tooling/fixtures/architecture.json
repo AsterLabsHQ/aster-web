@@ -158,6 +158,18 @@
       "function ChartPath({line}){return ^<path strokeDasharray='4 3'/>}"
     ]
   },
+  "packages/ui/src/file-viewer.tsx": {
+    "ARCH-NETWORK function ViewedImage({url,name,done,lost}){return <img src={url} alt={name} referrerPolicy='no-referrer' onLoad={done} onError={lost} className='size-full'/>}": [
+      "function ViewedImage({url,name,done,lost}){return ^<img src='https://example.com/a.png' alt={name} referrerPolicy='no-referrer' onLoad={done} onError={lost} className='size-full'/>}",
+      "function ViewedImage({url,name,done,lost}){return ^<img src={url} alt={name} referrerPolicy='origin' onLoad={done} onError={lost} className='size-full'/>}",
+      "function ViewedImage({url,name,done,lost}){return ^<img src={url} srcSet={url} alt={name} referrerPolicy='no-referrer' onLoad={done} onError={lost} className='size-full'/>}",
+      "function Other({url,name,done,lost}){return ^<img src={url} alt={name} referrerPolicy='no-referrer' onLoad={done} onError={lost} className='size-full'/>}"
+    ],
+    "ARCH-NETWORK function ViewedDocument({url,name,done}){return <iframe src={url} title={name} referrerPolicy='no-referrer' onLoad={done} className='size-full'/>}": [
+      "function ViewedDocument({url,name,done}){return ^<iframe srcDoc={url} title={name} referrerPolicy='no-referrer' onLoad={done} className='size-full'/>}",
+      "function ViewedImage({url,name,done}){return ^<iframe src={url} title={name} referrerPolicy='no-referrer' onLoad={done} className='size-full'/>}"
+    ]
+  },
   "packages/ui/src/node-flow-parts.tsx": {
     "ARCH-NETWORK function DependencyPath({line}){return <path d={line.d}/>}": [
       "function Other({line}){return ^<path d={line.d}/>}",

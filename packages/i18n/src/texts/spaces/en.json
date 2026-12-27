@@ -81,6 +81,7 @@
   "archiveReturned": "“{{name}}” returned to the archive",
   "archiveRestoreForbidden": "You don’t have permission to restore this item. Ask a project administrator.",
   "archiveWhen": "Archived on {{date}}",
+  "archiveBy": "Archived by {{actor}} on {{date}}",
   "archiveDeletedWhen": "Deleted by {{actor}} on {{date}}",
   "recycleRestoreOne": "Restore {{name}}",
   "recycleRestoring": "Restoring…",

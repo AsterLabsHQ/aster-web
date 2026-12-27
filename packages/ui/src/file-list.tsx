@@ -1,7 +1,7 @@
 import type { IconName } from '@aster/ui/icons'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { cva } from 'class-variance-authority'
-import { Fragment } from 'react'
+import { Fragment, type MouseEvent } from 'react'
 import { Glyph } from './glyph'
 import { IconButton } from './icon-button'
 import { ProgressBar } from './progress-bar'
@@ -52,7 +52,9 @@ function FileFace({
   onOpen,
 }: FileProps) {
   const { room, clipped, probe } = useClippedText(name)
-  function open() {
+  function open(event: MouseEvent<HTMLButtonElement>) {
+    // WebKit gives none to a pressed button, and what opens leads back to it.
+    event.currentTarget.focus({ preventScroll: true })
     onOpen?.(id)
   }
   const face = (

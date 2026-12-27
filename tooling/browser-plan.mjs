@@ -18,6 +18,7 @@ const shell = [
   'a comment waits for its files and shows them',
   'files can be dropped, sent again and removed',
   'a field of an item keeps files',
+  'a picture of an item opens in the page',
   'a new item waits for its files',
   'the activity shows changes and comments in order',
   'a longer text and tags change in place',

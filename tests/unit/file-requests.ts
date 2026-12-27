@@ -29,7 +29,10 @@ export const fileAnswers: readonly (readonly [string, unknown])[] = [
   ['getFileUpload', raw],
   ['signFileUploadParts', { parts: [{ number: 1, upload: signed }] }],
   ['completeFileUpload', { ...raw, state: 'sealing' }],
-  ['getWorkItemAttachmentDownload', { attachment, download: signed }],
+  [
+    'getWorkItemAttachmentDownload',
+    { attachment, download: signed, preview: signed },
+  ],
   [
     'listRecordAttachments',
     { items: [{ recordId, attachments: [attachment] }] },
@@ -83,6 +86,9 @@ export async function callFiles(files: Files, signal: AbortSignal) {
   expect(onProgress).toHaveBeenLastCalledWith(5)
   await files.completeUpload(params, [{ number: 1, etag: 'e1' }], signal)
   await files.cancelUpload(params)
-  expect(await files.readDownload(place, uploadId)).toEqual({ url })
+  expect(await files.readDownload(place, uploadId)).toEqual({
+    url,
+    previewUrl: url,
+  })
   expect(await files.listAttachments(place, signal)).toEqual([attachment])
 }

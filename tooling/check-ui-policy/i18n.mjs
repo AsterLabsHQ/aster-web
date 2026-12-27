@@ -125,6 +125,15 @@ const closedProps = new Map([
   ['packages/ui/src/ordered-list.tsx', { 'IconButton.icon': ['X'] }],
   ['packages/ui/src/file-list.tsx', { 'ProgressBar.size': ['xs'] }],
   [
+    'packages/ui/src/file-viewer.tsx',
+    {
+      'img.referrerPolicy': ['no-referrer'],
+      'iframe.referrerPolicy': ['no-referrer'],
+      'EmptyState.icon': ['FileText'],
+      'IconButton.icon': ['ChevronLeft', 'ChevronRight', 'Download', 'X'],
+    },
+  ],
+  [
     'packages/ui/src/file-input.tsx',
     {
       'IconButton.icon': ['Paperclip'],

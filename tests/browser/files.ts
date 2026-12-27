@@ -22,7 +22,11 @@ const expiresAt = '2027-01-01T00:00:00Z'
 const types = new Map([
   ['csv', 'text/csv'],
   ['png', 'image/png'],
+  ['pdf', 'application/pdf'],
 ])
+
+const picture =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="teal"/></svg>'
 
 // A server that opens uploads, and a storage of its own address that takes their parts.
 export async function serveFiles(page: Page) {
@@ -128,6 +132,15 @@ export async function serveFiles(page: Page) {
   })
   await page.route(storage + '**', async (route) => {
     const request = route.request()
+    const { pathname } = new URL(request.url())
+    if (pathname.startsWith('/shown/')) {
+      await route.fulfill(
+        pathname.endsWith('.png')
+          ? { contentType: 'image/svg+xml', body: picture }
+          : { contentType: 'text/html', body: '<h1>First page</h1>' },
+      )
+      return
+    }
     await state.hold
     if (state.lose > 0) {
       state.lose -= 1
@@ -163,13 +176,20 @@ export async function serveFiles(page: Page) {
         const contentType = types.get(ending) ?? 'application/octet-stream'
         return [{ id, name, size, contentType }]
       }),
-    downloadOf: (id: string) => ({
-      attachment: { id },
-      download: {
-        url: new URL('/saved-file/' + id, page.url()).href,
-        expiresAt,
-      },
-    }),
+    downloadOf: (id: string) => {
+      const name = state.uploads.get(id)?.fileName ?? ''
+      return {
+        attachment: { id },
+        download: {
+          url: new URL('/saved-file/' + id, page.url()).href,
+          expiresAt,
+        },
+        // Only what a browser can show safely.
+        ...(/\.(?:png|pdf)$/.test(name) && {
+          preview: { url: `${storage}shown/${name}`, expiresAt },
+        }),
+      }
+    },
     holdParts: () => {
       const release: (() => void)[] = []
       state.hold = new Promise((resolve) => release.push(resolve))

@@ -11,6 +11,20 @@ export function openArchive({ token, guard }: Server): ArchiveApi {
   const people = connectPeople(token)
   const settled = settle(guard, restoreRefusal)
 
+  // The members only load when somebody of them did something here.
+  async function actors(
+    projectId: string,
+    ids: readonly (string | undefined)[],
+    signal: CancellationSignal,
+  ) {
+    const members = ids.some((id) => id !== undefined)
+      ? await guard(people.listMembers(projectId, signal))
+      : []
+    const names = new Map(members.map(({ id, name }) => [id, name]))
+    return (id: string | undefined) =>
+      id === undefined ? undefined : names.get(id)
+  }
+
   async function archive(
     projectId: string,
     cursor: string | undefined,
@@ -19,12 +33,18 @@ export function openArchive({ token, guard }: Server): ArchiveApi {
     const page = await guard(api.listArchivedRecords(projectId, cursor, signal))
     const ids = new Set(page.items.map((item) => item.id))
     if (ids.size !== page.items.length) throw new Error('ARCHIVE_IDS')
+    const nameOf = await actors(
+      projectId,
+      page.items.map((item) => item.archivedByMemberId),
+      signal,
+    )
     const items = page.items.map((item) => ({
       id: item.id,
       title: item.title,
       displayCode: item.displayCode,
       typeId: item.typeId,
       at: item.archivedAt,
+      actor: nameOf(item.archivedByMemberId),
       revision: item.revision,
     }))
     return { ...page, items }
@@ -38,22 +58,18 @@ export function openArchive({ token, guard }: Server): ArchiveApi {
     const page = await guard(
       api.listRecordRecycleBin(projectId, cursor, signal),
     )
-    const members = page.items.some(
-      (item) => item.deletedByMemberId !== undefined,
+    const nameOf = await actors(
+      projectId,
+      page.items.map((item) => item.deletedByMemberId),
+      signal,
     )
-      ? await guard(people.listMembers(projectId, signal))
-      : []
-    const names = new Map(members.map((member) => [member.id, member.name]))
     const items = page.items.map((item) => ({
       id: item.id,
       title: item.title,
       typeId: item.typeId,
       displayCode: item.displayCode,
       at: item.deletedAt,
-      actor:
-        item.deletedByMemberId === undefined
-          ? undefined
-          : names.get(item.deletedByMemberId),
+      actor: nameOf(item.deletedByMemberId),
       revision: item.revision,
     }))
     return { ...page, items }
