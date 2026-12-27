@@ -15,6 +15,11 @@ export type Body<Id extends keyof operations> = operations[Id] extends {
   : never
 export const id = z.string().check(z.regex(/^[a-zA-Z0-9_.-]{1,128}$/))
 export const moment = z.iso.datetime({ offset: true })
+export const signedAddress = {
+  url: z.url({ protocol: /^https?$/ }),
+  headers: z.exactOptional(z.record(z.string(), z.string())),
+}
+export const fileSHA256 = z.string().check(z.regex(/^[0-9a-f]{64}$/))
 // Display-only classifications can grow independently of the calls we send.
 export const displayKind = z.string().check(z.minLength(1))
 export const positiveRevision = z.int().check(z.positive())

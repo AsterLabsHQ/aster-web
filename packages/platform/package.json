@@ -5,6 +5,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./save-file": "./src/save-file.ts",
     "./browser": "./src/browser.ts"
   },
   "dependencies": {

@@ -2,8 +2,9 @@ import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer, type Answer } from '@aster/platform'
 import { ItemBody, ItemPage, ItemSkeleton, PageHeader } from '@aster/ui'
 import { useLayoutEffect, type ReactNode } from 'react'
+import type { CommandProject, ItemApi } from './commands'
 import { RecordActions } from './actions'
-import type { ItemApi, RecordRead, RecordPlace, RecordType } from './api'
+import type { RecordRead, RecordPlace, RecordType } from './api'
 import {
   RecordContent,
   RecordFailed,
@@ -17,6 +18,7 @@ export type RecordPageProps = {
   readonly href: string
   readonly place: RecordPlace
   readonly types: readonly RecordType[]
+  readonly commands: CommandProject
   // What this person may do there.
   readonly role: RecordContext['role']
   // The member who is signed in.
@@ -102,6 +104,7 @@ export function RecordPage(props: RecordPageProps) {
             page={props}
             actions={
               <RecordActions
+                project={props.commands}
                 item={{ api, place, queue }}
                 detail={detail}
                 href={props.href}

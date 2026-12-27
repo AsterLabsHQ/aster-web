@@ -25,6 +25,7 @@ function placeRefusal(error: unknown): PlaceRefusal {
 
 // A type of a project, with everything that its pages need.
 export type ProjectType = RecordType & {
+  readonly disabled?: boolean
   readonly workTimeTracking?: 'disabled' | 'work_item' | 'node' | 'all'
   readonly teamWorkTime?: boolean
   readonly isSprint?: boolean

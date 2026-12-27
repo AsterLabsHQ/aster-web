@@ -3,6 +3,9 @@ export interface components {
   schemas: {
     /** Format: uuid */
     AgentRunId: string
+    ApplyRecordImportInput: {
+      previewHash: string
+    }
     ArchivedRecordPage: {
       items: (components['schemas']['WorkItemSnapshot'] & {
         /** @description The member who archived the work item. Omitted when an automation rule or an application archived it. */
@@ -435,6 +438,17 @@ export interface components {
        * @description Open this address in the same browser.
        */
       url: string
+    }
+    CopyRecordInput: {
+      /** @description Also copy the readable subtasks at every level, at most 100. */
+      includeSubtasks?: boolean
+      /** @description The title of the source when omitted. */
+      title?: string
+    }
+    CopyRecordResult: {
+      /** @description Readable fields of the source or its subtasks with a value that was not copied completely, because the field, an option or a member is gone, or because the value is a file. */
+      droppedFieldIds: components['schemas']['Id'][]
+      item: components['schemas']['WorkItemSnapshot']
     }
     CreateProject: {
       /** @description Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty. */
@@ -3561,6 +3575,64 @@ export interface components {
      * @example REQ-1042
      */
     RecordDisplayCode: string
+    /** @description A work item export that runs in the background. It belongs to the member who created it; nobody else can see it. */
+    RecordExport: {
+      /** Format: date-time */
+      createdAt: string
+      /** @description Reason of a failure, with the codes of the direct export. record_export_failed stands for an unexpected failure. */
+      errorCode?: string
+      errorMessage?: string
+      /**
+       * Format: date-time
+       * @description The export and its file are deleted after this time, 24 hours after it was created.
+       */
+      expiresAt: string
+      /** @description Rows written so far. It is updated every few seconds and can start again when an attempt is repeated. */
+      exportedRows: number
+      /** Format: date-time */
+      finishedAt?: string
+      /** @enum {string} */
+      format: 'csv' | 'xlsx'
+      id: components['schemas']['WorkItemId']
+      /**
+       * Format: int64
+       * @description Size of the file. Present when the export is ready.
+       */
+      sizeBytes?: number
+      /** @enum {string} */
+      status: 'queued' | 'running' | 'ready' | 'failed' | 'canceled'
+      /** @description Rows of the file. Absent until the export has counted them. */
+      totalRows?: number
+    }
+    RecordExportDownload: {
+      download: components['schemas']['FileSignedRequest']
+      fileName: string
+      sha256: components['schemas']['FileSHA256']
+      /** Format: int64 */
+      sizeBytes: number
+    }
+    RecordExportInput: {
+      /** @description Columns in export order. Built-in columns include __id, __code (display code), __title, __type, __status, __parent, __assignees and __schedule. Relation columns use __relation.<relationId> or __relation_reverse.<relationId>. Other columns are custom field IDs. Omit columns for __title only. A file for mode update needs __id or __code. */
+      columns?: components['schemas']['Id'][]
+      /**
+       * @description Export file format.
+       * @default csv
+       * @enum {string}
+       */
+      format: 'csv' | 'xlsx'
+      /**
+       * @description When true, writes row 1 as field IDs, row 2 as display names, and formats multi-values, schedules and date ranges so the exported file can be imported again: as new work items, or with mode update as changes of the same items when it has the column __id or __code.
+       * @default false
+       */
+      importable: boolean
+      /** @description With recordIds, omit unavailable or unauthorized items. The default fails if any selected item cannot be exported. */
+      omitUnavailable?: boolean
+      query?: components['schemas']['RecordQueryInput']
+      recordIds?: components['schemas']['WorkItemId'][]
+    }
+    RecordExportList: {
+      items: components['schemas']['RecordExport'][]
+    }
     RecordFields: {
       /**
        * Format: date-time
@@ -3844,6 +3916,106 @@ export interface components {
       comment?: string
       conclusionId: components['schemas']['Id']
     }
+    RecordImportColumn: {
+      errorCode?: string
+      errorMessage?: string
+      ignored?: boolean
+      index: number
+      labelHeader?: string
+      rawHeader: string
+      /** @enum {string} */
+      status: 'matched' | 'ignored' | 'error'
+      target?: string
+      targetKind?: string
+      targetName?: string
+      warningCode?: string
+      warningMessage?: string
+    }
+    RecordImportColumnMappingInput: {
+      ignored?: boolean
+      index: number
+      target?: string
+    }
+    RecordImportPreviewResult: {
+      columnErrors: components['schemas']['RecordImportColumn'][]
+      columns: components['schemas']['RecordImportColumn'][]
+      configRevision: components['schemas']['Revision']
+      creatableRows: number
+      errorRows: number
+      importId: components['schemas']['WorkItemId']
+      mappingRevision: components['schemas']['Revision']
+      previewHash?: string
+      rowErrors: components['schemas']['RecordImportRowError'][]
+      totalRows: number
+      /** @description Rows of an update that change nothing. */
+      unchangedRows: number
+      /** @description Rows that change an existing item. */
+      updatableRows: number
+    }
+    RecordImportRowError: {
+      code: string
+      column?: string
+      message: string
+      rowNumber: number
+    }
+    RecordImportSession: {
+      /** Format: date-time */
+      canceledAt?: string
+      columns: components['schemas']['RecordImportColumn'][]
+      /** Format: date-time */
+      createdAt: string
+      createdRows: number
+      errorCode?: string
+      errorRows: number
+      /** Format: date-time */
+      expiresAt: string
+      failedRows: number
+      /** @enum {string} */
+      fileFormat: 'csv' | 'xlsx'
+      fileName: string
+      /** Format: date-time */
+      finishedAt?: string
+      /** @enum {string} */
+      headerMode: 'id' | 'name'
+      /** @enum {integer} */
+      headerRows: 1 | 2
+      id: components['schemas']['WorkItemId']
+      mappingRevision: components['schemas']['Revision']
+      /** @enum {string} */
+      mode: 'create' | 'update'
+      previewConfigRevision?: components['schemas']['Revision']
+      /** Format: date-time */
+      previewedAt?: string
+      previewHash?: string
+      previewMappingRevision?: components['schemas']['Revision']
+      projectId: components['schemas']['Id']
+      /** Format: date-time */
+      queuedAt?: string
+      skippedRows: number
+      /**
+       * @description Source format adapter used by this import session (`ones` only in Phase 6).
+       * @enum {string}
+       */
+      sourceFormat: 'ones'
+      /** Format: date-time */
+      startedAt?: string
+      /** @enum {string} */
+      status:
+        | 'pending'
+        | 'running'
+        | 'succeeded'
+        | 'partially_succeeded'
+        | 'failed'
+        | 'canceled'
+      totalRows: number
+      typeId: components['schemas']['Id']
+      /** @description Rows of an update whose values the item had already. */
+      unchangedRows: number
+      /** Format: date-time */
+      updatedAt: string
+      updatedRows: number
+      validRows: number
+    }
     RecordLifecycleInput: {
       note?: string
       revision: components['schemas']['WorkItemRevision']
@@ -3883,11 +4055,93 @@ export interface components {
         kind: 'title' | 'status' | 'type' | 'project' | 'field'
       }[]
     }
+    RecordMoveCommit: {
+      /** @description Fields without a mapping go to the target field with the same key and kind. */
+      fieldMapping?: components['schemas']['RecordTypeChangeFieldMapping'][]
+      /**
+       * @description Copy up to 1000 comments, newest live comments first. Each selected reply needs its root, which counts once even if it is a deleted placeholder. Files and reactions stay behind.
+       * @default true
+       */
+      includeComments: boolean
+      /** @description Options without a mapping go to the option with the same ID, then to the one with the same name. */
+      optionMapping?: components['schemas']['RecordMoveOptionMapping'][]
+      /** @description From the preview of the same input. */
+      previewHash: string
+      revision: components['schemas']['WorkItemRevision']
+      /** @description A published project in which the caller can create items. */
+      targetProjectId: components['schemas']['Id']
+      /** @description A type of the target project. When omitted, the type with the same key. */
+      typeId?: components['schemas']['Id']
+    }
+    RecordMoveDroppedOption: {
+      /** @description Name of the option in the source project. */
+      label?: string
+      sourceFieldId: components['schemas']['Id']
+      sourceOptionId: components['schemas']['Id']
+      targetFieldId: components['schemas']['Id']
+    }
+    RecordMoveInput: {
+      /** @description Fields without a mapping go to the target field with the same key and kind. */
+      fieldMapping?: components['schemas']['RecordTypeChangeFieldMapping'][]
+      /**
+       * @description Copy up to 1000 comments, newest live comments first. Each selected reply needs its root, which counts once even if it is a deleted placeholder. Files and reactions stay behind.
+       * @default true
+       */
+      includeComments: boolean
+      /** @description Options without a mapping go to the option with the same ID, then to the one with the same name. */
+      optionMapping?: components['schemas']['RecordMoveOptionMapping'][]
+      /** @description A published project in which the caller can create items. */
+      targetProjectId: components['schemas']['Id']
+      /** @description A type of the target project. When omitted, the type with the same key. */
+      typeId?: components['schemas']['Id']
+    }
+    RecordMoveOptionMapping: {
+      sourceFieldId: components['schemas']['Id']
+      sourceOptionId: components['schemas']['Id']
+      targetOptionId: components['schemas']['Id']
+    }
+    RecordMovePreview: {
+      /** @description Why the move is blocked. */
+      blockers: components['schemas']['ConfigurationIssue'][]
+      canMove: boolean
+      /** @description Source fields whose value is not carried over. */
+      droppedFieldIds: string[]
+      /** @description Members in values who are not in the target project. */
+      droppedMemberIds: string[]
+      /** @description Selected options without an equivalent. */
+      droppedOptions: components['schemas']['RecordMoveDroppedOption'][]
+      /** @description The custom fields of the item that have a value. */
+      mappedFields: components['schemas']['RecordTypeChangeFieldResult'][]
+      /** @description Required target fields without a value. The move is blocked until they are mapped. */
+      missingFieldIds: string[]
+      /** @description Required to move the item. Absent when the move is blocked. */
+      previewHash?: string
+      /** @description What only the original keeps. */
+      staysBehind: components['schemas']['RecordMoveStaysBehind']
+      /** @description Absent when no type fits. */
+      targetType?: components['schemas']['RecordMoveTargetType']
+    }
     RecordMoveReference: {
       displayCode?: string
       projectId: components['schemas']['Id']
       recordId: components['schemas']['WorkItemId']
       title: string
+    }
+    RecordMoveStaysBehind: {
+      /** @description Files in readable fields plus all files on live comments, even when comments are excluded. */
+      fileCount: number
+      hasPlan: boolean
+      /** @description Live comments left out by the copy limit. Zero when includeComments is false. */
+      omittedCommentCount: number
+      /** @description Links that the caller can see. */
+      relationCount: number
+      /** @description Entries that the caller can see. */
+      workTimeEntryCount: number
+    }
+    RecordMoveTargetType: {
+      id: components['schemas']['Id']
+      key: string
+      name: string
     }
     RecordNodeAction: {
       /** @enum {string} */
@@ -4525,9 +4779,72 @@ export interface components {
       /** @description On direct project publication, omission preserves the existing policy. Changes to managed types are published from their definitions. */
       workTimeTracking?: components['schemas']['WorkTimeTrackingMode']
     }
+    RecordTypeChangeCommit: {
+      expectedRevision: components['schemas']['WorkItemRevision']
+      /** @description Fields without a mapping go to the target field with the same key and kind. */
+      fieldMappings?: components['schemas']['RecordTypeChangeFieldMapping'][]
+      /** @description From the preview of the same input. */
+      previewHash: string
+      /** @description When omitted, the status with the present ID if the target workflow has it, otherwise its initial status. A node workflow always starts at its initial status. */
+      targetStatusId?: components['schemas']['Id']
+      targetTypeId: components['schemas']['Id']
+      /** @description The default workflow of the target type when omitted. */
+      targetWorkflowId?: components['schemas']['Id']
+      /** @description Values of target fields. They win over mapped values. */
+      values?: Record<string, components['schemas']['FieldValue']>
+    }
+    RecordTypeChangeDroppedLink: {
+      count: number
+      relationId: components['schemas']['Id']
+    }
+    RecordTypeChangeFieldMapping: {
+      sourceFieldId: components['schemas']['Id']
+      targetFieldId: components['schemas']['Id']
+    }
+    RecordTypeChangeFieldResult: {
+      sourceFieldId: components['schemas']['Id']
+      /** @description null when the value is lost. */
+      targetFieldId: string | null
+    }
+    RecordTypeChangeInput: {
+      expectedRevision: components['schemas']['WorkItemRevision']
+      /** @description Fields without a mapping go to the target field with the same key and kind. */
+      fieldMappings?: components['schemas']['RecordTypeChangeFieldMapping'][]
+      /** @description When omitted, the status with the present ID if the target workflow has it, otherwise its initial status. A node workflow always starts at its initial status. */
+      targetStatusId?: components['schemas']['Id']
+      targetTypeId: components['schemas']['Id']
+      /** @description The default workflow of the target type when omitted. */
+      targetWorkflowId?: components['schemas']['Id']
+      /** @description Values of target fields. They win over mapped values. */
+      values?: Record<string, components['schemas']['FieldValue']>
+    }
+    RecordTypeChangePreview: {
+      /** @enum {string} */
+      action: 'change' | 'blocked'
+      availableStatuses: components['schemas']['WorkflowStatus'][]
+      availableWorkflows: components['schemas']['RecordWorkflowMigrationOption'][]
+      /** @description Links that the target type has no equivalent relation for. */
+      droppedLinks: components['schemas']['RecordTypeChangeDroppedLink'][]
+      /** @description The custom fields of the item that have a value. */
+      fields: components['schemas']['RecordTypeChangeFieldResult'][]
+      /** @description Why the change is blocked. */
+      issues: components['schemas']['ConfigurationIssue'][]
+      /** @description Required fields of the target type without a value. */
+      missingFieldIds: components['schemas']['Id'][]
+      /** @description Required to commit the change. Absent when the change is blocked. */
+      previewHash?: string
+      targetStatusId: string
+      targetWorkflowId: string
+    }
     /** @enum {string} */
     RecordWorkflowMigrationNodeDisposition:
       'carried' | 'restarted' | 'confirmed_by_migration'
+    RecordWorkflowMigrationOption: {
+      /** @description This node uses automatic linkage completion. */
+      automatic?: boolean
+      id: components['schemas']['Id']
+      name: string
+    }
     RecycleSpaceInput: {
       /** @description Exact current space name, entered to confirm recycling. */
       confirmName: string
@@ -5291,6 +5608,10 @@ export interface components {
       /** @description Omit to preserve the existing mentions. Supply an empty array to clear them. A supplied list replaces the existing mentions and uses the same eligibility rules as creation. */
       mentionMemberIds?: components['schemas']['RecordCommentMentionMemberIds']
       revision: components['schemas']['Revision']
+    }
+    UpdateRecordImportMappingInput: {
+      columns: components['schemas']['RecordImportColumnMappingInput'][]
+      expectedMappingRevision?: components['schemas']['Revision']
     }
     UpdateSpaceSettings: {
       baseTimeZone: components['schemas']['SpaceBaseTimeZone']
@@ -7469,6 +7790,376 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listRecordExports: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The member's exports. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordExportList']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  createRecordExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordExportInput']
+      }
+    }
+    responses: {
+      /** @description The queued export. */
+      202: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordExport']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  getRecordExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exportId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The current state of the export. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordExport']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  cancelRecordExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exportId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The canceled export. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordExport']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  downloadRecordExport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exportId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The signed address. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordExportDownload']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  downloadRecordImportTemplate: {
+    parameters: {
+      query: {
+        format?: 'xlsx' | 'csv'
+        typeId: components['schemas']['Id']
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Import template attachment. */
+      200: {
+        headers: {
+          'Content-Disposition'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string
+          'text/csv': string
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createRecordImport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /** Format: binary */
+          file: string
+          /** @enum {string} */
+          format?: 'xlsx' | 'csv'
+          /**
+           * @description create makes a new work item of every row. update changes existing items: each row names one by the column __id or __code, and an empty cell keeps the value. It needs the update and the batch update rights, and an application also the scope work_items:read. A row whose item changed after the preview fails with import_row_changed. A custom field with the ID __code wins over the display code; use __id then. create refuses __id and __code. Fixed for the session.
+           * @default create
+           * @enum {string}
+           */
+          mode?: 'create' | 'update'
+          /**
+           * @description Source format adapter used to match headers and parse cell values. Phase 6 provides only the native ONES template format (`ones`).
+           * @default ones
+           * @enum {string}
+           */
+          sourceFormat?: 'ones'
+          typeId: components['schemas']['Id']
+        }
+      }
+    }
+    responses: {
+      /** @description Created import session with column recognition and mapping state. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportSession']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getRecordImport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Import session metadata, column mappings, preview summary and execution progress. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportSession']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  applyRecordImport: {
+    parameters: {
+      query?: never
+      header: {
+        'Idempotency-Key': string
+      }
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ApplyRecordImportInput']
+      }
+    }
+    responses: {
+      /** @description Import session queued for background execution. */
+      202: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportSession']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  cancelRecordImport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Canceled import session. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportSession']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordImport: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Validation counts, column errors, per-row errors, configuration revision and previewHash. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportPreviewResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  downloadRecordImportErrors: {
+    parameters: {
+      query?: {
+        format?: 'csv' | 'xlsx'
+      }
+      header?: never
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Error report file in CSV or XLSX format. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string
+          'text/csv': string
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateRecordImportMapping: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        importId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateRecordImportMappingInput']
+      }
+    }
+    responses: {
+      /** @description Updated import session with re-evaluated column recognition status. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordImportSession']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listRecordRecycleBin: {
     parameters: {
       query?: {
@@ -7856,6 +8547,72 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  changeRecordType: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordTypeChangeCommit']
+      }
+    }
+    responses: {
+      200: components['responses']['WorkItemResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  copyRecord: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry identifier scoped to the acting member and the project. Reuse the same payload for retries. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CopyRecordInput']
+      }
+    }
+    responses: {
+      /** @description The copy, or the original result projected through current permissions for a repeated idempotent request. */
+      201: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CopyRecordResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   freezeRecord: {
     parameters: {
       query?: never
@@ -7873,6 +8630,37 @@ export interface operations {
     }
     responses: {
       200: components['responses']['WorkItemResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  moveRecord: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry identifier scoped to the acting member and the project. Reuse the same payload for retries. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    /** @description One JSON object, up to 1 MiB. Supply the current item revision and the preview hash for the same input. */
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordMoveCommit']
+      }
+    }
+    responses: {
+      201: components['responses']['WorkItemResult']
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
@@ -7907,6 +8695,79 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['MoveSprintItemsResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordMove: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    /** @description One JSON object, up to 1 MiB. */
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordMoveInput']
+      }
+    }
+    responses: {
+      /** @description The preview. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordMovePreview']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordTypeChange: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordTypeChangeInput']
+      }
+    }
+    responses: {
+      /** @description What would happen. A change that is not possible is blocked and has issues. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordTypeChangePreview']
         }
       }
       400: components['responses']['Error']

@@ -1,4 +1,5 @@
 import type { Places, Workspace } from '@aster/spaces'
+import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 import type { AppLinks } from './addresses'
 import type { Access, Api, ProjectType } from './composition'
@@ -7,6 +8,12 @@ import type { Access, Api, ProjectType } from './composition'
 export type Project = Workspace<ProjectType>
 // What the frame gives to every page.
 export type Surroundings = {
+  // Work that goes on while the person walks to other pages, such as a file
+  // that the server writes. It stays mounted until it calls `finish`.
+  readonly runBeside: (
+    id: string,
+    render: (finish: () => void) => ReactNode,
+  ) => void
   readonly places: Omit<Places<ProjectType>, 'links'> & {
     readonly links: AppLinks
   }

@@ -338,6 +338,41 @@ try {
   // DateField shows today's ISO date by default in the log work time dialog.
   messages.unshift(today)
   const moment = '2020-03-05T12:00:00Z'
+  const imports = '/open/v1/projects/test/record-imports'
+  const upload = {
+    id: recordId.replace(/.$/, '8'),
+    projectId: 'test',
+    typeId: 'story',
+    mode: 'create',
+    fileName: mark('fileList') + '.csv',
+    sourceFormat: 'ones',
+    fileFormat: 'csv',
+    headerMode: 'name',
+    headerRows: 1,
+    columns: [
+      {
+        index: 0,
+        rawHeader: mark('title'),
+        target: '__title',
+        status: 'matched',
+      },
+    ],
+    mappingRevision: 1,
+    status: 'pending',
+    totalRows: 2,
+    validRows: 0,
+    errorRows: 0,
+    failedRows: 0,
+    createdRows: 0,
+    updatedRows: 0,
+    skippedRows: 0,
+    unchangedRows: 0,
+    createdAt: moment,
+    updatedAt: moment,
+    expiresAt: '2020-03-12T12:00:00Z',
+  }
+  const importPath = imports + '/' + upload.id
+  messages.unshift(upload.fileName)
   const file = {
     id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5f01',
     fieldId: 'contracts',
@@ -869,6 +904,27 @@ try {
     [sprintPath + '/sprint-report']: sprintReport,
     '/open/v1/projects/test/views': { items: [mainView] },
     '/open/v1/projects/test/views/main': mainView,
+    '/open/v1/projects/test/record-exports': { items: [] },
+    [importPath + ':preview']: {
+      importId: upload.id,
+      configRevision: 1,
+      mappingRevision: 1,
+      totalRows: 2,
+      creatableRows: 2,
+      updatableRows: 0,
+      unchangedRows: 0,
+      errorRows: 0,
+      columns: upload.columns,
+      columnErrors: [],
+      rowErrors: [],
+      previewHash: 'a'.repeat(64),
+    },
+    [importPath]: {
+      ...upload,
+      status: 'running',
+      validRows: 2,
+      createdRows: 1,
+    },
     '/open/v1/projects/test/records:query': {
       items: [
         {
@@ -1089,6 +1145,91 @@ try {
       workflow,
       revision: '1'.repeat(64),
     },
+    '/open/v1/projects/test/record-types/sprint/create-form': {
+      typeId: 'sprint',
+      context: 'create',
+      configRevision: 1,
+      requiredRoleIds: [],
+      canAssignRoles: true,
+      fields: [
+        {
+          id: 'goal',
+          key: 'goal',
+          name: mark('space'),
+          kind: 'text',
+          required: true,
+          readOnly: false,
+        },
+      ],
+    },
+    '/open/v1/projects/other/record-schema': {
+      configRevision: 1,
+      types: [
+        {
+          id: 'story',
+          key: 'story',
+          name: mark('modules'),
+          isTask: false,
+          visibility: 'project',
+          fields: [],
+          workflows: [],
+        },
+      ],
+      relations: [],
+    },
+    '/open/v1/projects/test/record-types/story/create-form': {
+      typeId: 'story',
+      context: 'create',
+      configRevision: 1,
+      requiredRoleIds: [],
+      canAssignRoles: false,
+      fields: [],
+    },
+    '/open/v1/projects/other/record-types/story/create-form': {
+      typeId: 'story',
+      context: 'create',
+      configRevision: 1,
+      requiredRoleIds: [],
+      canAssignRoles: false,
+      fields: [],
+    },
+    [recordPath + ':preview-move']: {
+      canMove: false,
+      targetType: { id: 'story', key: 'story', name: mark('modules') },
+      mappedFields: [{ sourceFieldId: 'reviewer', targetFieldId: null }],
+      droppedFieldIds: ['reviewer'],
+      droppedOptions: [],
+      missingFieldIds: [],
+      droppedMemberIds: [],
+      staysBehind: {
+        relationCount: 1,
+        workTimeEntryCount: 0,
+        hasPlan: false,
+        fileCount: 0,
+        omittedCommentCount: 0,
+      },
+      blockers: [{ code: 'record_move_active_sprint', message: 'raw' }],
+    },
+    [recordPath + ':preview-type-change']: {
+      action: 'blocked',
+      targetWorkflowId: 'flow',
+      targetStatusId: 'open',
+      availableWorkflows: [
+        { id: 'flow', name: mark('modules') },
+        { id: 'other', name: mark('space') },
+      ],
+      availableStatuses: [
+        { id: 'open', name: mark('modules'), category: 'todo' },
+        { id: 'done', name: mark('space'), category: 'done' },
+      ],
+      fields: [
+        { sourceFieldId: 'reviewer', targetFieldId: 'goal' },
+        { sourceFieldId: 'deputy', targetFieldId: null },
+      ],
+      missingFieldIds: ['goal'],
+      droppedLinks: [{ relationId: 'modules', count: 2 }],
+      issues: [{ code: 'record_type_change_has_plan', message: 'raw' }],
+    },
     [recordPath + '/detail-form']: {
       typeId: 'story',
       recordRevision: '1'.repeat(64),
@@ -1097,7 +1238,13 @@ try {
       requiredRoleIds: [],
       followed: true,
       followerCount: 1,
-      lifecycleActions: ['freeze', 'terminate', 'archive', 'delete'],
+      lifecycleActions: [
+        'changeType',
+        'freeze',
+        'terminate',
+        'archive',
+        'delete',
+      ],
       canAssignRoles: true,
       fields: ['reviewer', 'deputy', 'contracts'].map((id) => ({
         id,
@@ -1383,6 +1530,13 @@ try {
           ],
         },
       })
+    if (url.pathname === imports)
+      return route.fulfill({ status: 201, json: upload })
+    if (url.pathname === importPath + ':apply')
+      return route.fulfill({
+        status: 202,
+        json: { ...upload, status: 'running', validRows: 2 },
+      })
     if (Object.hasOwn(places, url.pathname))
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
@@ -1624,6 +1778,39 @@ try {
       await modal.waitFor({ state: 'hidden' })
     }
     if (!saved) {
+      await button('listActions').click()
+      await page
+        .getByRole('menuitem', { name: mark('exportTitle'), exact: true })
+        .click()
+      await inspect('exportTitle')
+      await button('listActions').click()
+      await page
+        .getByRole('menuitem', { name: mark('importTitle'), exact: true })
+        .click()
+      await button('importNext').waitFor()
+      await check('import file')
+      await dialog.locator('input[type=file]').setInputFiles({
+        name: upload.fileName,
+        mimeType: 'text/csv',
+        buffer: Buffer.from('Title\nFirst\nSecond\n'),
+      })
+      await button('importNext').click()
+      await button('importCheck').waitFor()
+      await check('import columns')
+      await button('importCheck').click()
+      await button('importApply_other').waitFor()
+      await check('import preview')
+      await button('importApply_other').click()
+      await button('importCancel').waitFor()
+      await check('import progress')
+      places[importPath] = {
+        ...upload,
+        status: 'succeeded',
+        validRows: 2,
+        createdRows: 2,
+      }
+      await dialog.getByText(mark('importCreated_other')).waitFor()
+      await inspect('importTitle')
       await button('savedNew').click()
       await dialog.getByRole('textbox').fill(mark('project'))
       await dialog.getByRole('radio', { name: mark('savedShared') }).click()
@@ -1771,6 +1958,11 @@ try {
       .waitFor()
     await page.getByText(mark('itemArchivedDetail'), { exact: true }).waitFor()
     await check('archived item')
+    places['/open/v1/projects'].items.push({
+      id: 'other',
+      spaceId: 'demo',
+      name: mark('project'),
+    })
     await visit('/s/demo/p/test/r/' + recordId)
     await page
       .getByRole('button', { name: /itemFollowers_(one|other)/ })
@@ -1790,7 +1982,14 @@ try {
     await check('a file that opens in the page')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
-    for (const key of ['itemFreeze', 'itemTerminate', 'recycleMove']) {
+    for (const key of [
+      'duplicateTitle',
+      'changeTypeTitle',
+      'moveTitle',
+      'itemFreeze',
+      'itemTerminate',
+      'recycleMove',
+    ]) {
       await page
         .getByRole('button', { name: mark('itemMore'), exact: true })
         .click()
@@ -1800,10 +1999,20 @@ try {
       )
       await dialog.waitFor()
       if (key === 'itemTerminate') await dialog.getByRole('combobox').waitFor()
+      if (key === 'changeTypeTitle' || key === 'moveTitle') {
+        await dialog.getByRole('combobox').click()
+        await page.getByRole('option').click()
+        await dialog
+          .getByText(
+            mark(key === 'moveTitle' ? 'moveSprint' : 'changeTypePlan'),
+          )
+          .waitFor()
+      }
       await check(key)
       await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })
     }
+    places['/open/v1/projects'].items.pop()
     await page
       .getByRole('tab', { name: mark('tabComments'), exact: true })
       .click()

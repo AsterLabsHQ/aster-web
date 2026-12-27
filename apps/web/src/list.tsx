@@ -15,10 +15,13 @@ import {
 } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { moduleAddress, viewAddress, type PlaceAt } from './addresses'
+import { creationTypes } from './creation'
 import { NewItemPart } from './new-item'
 import { PlaceLoading } from './page-states'
 import { part } from './part'
 import { openFiles } from './server/files'
+import { openExport } from './server/export'
+import { openImport } from './server/import'
 import { openRecordList, openSavedViews } from './server/record-list'
 import { openEdits } from './server/records'
 import { useFrame, type Project } from './surroundings'
@@ -118,8 +121,10 @@ function useListAddress(place: ListPlace) {
 }
 
 export function ListRoute({ place }: { place: ListPlace }) {
-  const { places, api } = useFrame()
+  const { places, api, runBeside } = useFrame()
   const [records] = useState(() => ({
+    exports: openExport(api.server, runBeside),
+    imports: openImport(api.server, runBeside),
     ...openEdits(api.server),
     files: openFiles(api.server),
     ...openRecordList(api.server),
@@ -188,7 +193,7 @@ function ListNotice({
 
 function ModuleItems({
   place,
-  workspace: { configRevision, role, types, modules, project },
+  workspace,
   records,
   answer,
 }: {
@@ -197,6 +202,7 @@ function ModuleItems({
   records: RecordListPageProps['api']
   answer: ReturnType<typeof useSavedViews>
 }) {
+  const { configRevision, role, types, modules, project } = workspace
   const { spaceId, projectId } = place
   const { places, api, me } = useFrame()
   const address = useListAddress(place)
@@ -276,6 +282,7 @@ function ModuleItems({
         void refresh()
       }}
       readOnly={role === 'viewer'}
+      canCreate={creationTypes(workspace).some((entry) => entry.id === type.id)}
       views={{
         items: ofType,
         current,

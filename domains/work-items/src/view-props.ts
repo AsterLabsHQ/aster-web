@@ -1,4 +1,4 @@
-import type { useListFocus } from '@aster/ui'
+import type { BulkAction, useListFocus } from '@aster/ui'
 import type { GridSelection } from '@aster/grid'
 import type {
   WorkItem,
@@ -11,6 +11,7 @@ import type { Saves } from './use-saves'
 import type { ViewLooks } from './view-preferences'
 
 export type ListRules = {
+  readonly actions?: (selection: GridSelection) => readonly BulkAction[]
   readonly current: (item: WorkItem) => WorkItemStatus
   readonly canEdit: (item: WorkItem, field: string) => boolean
   readonly selection: (

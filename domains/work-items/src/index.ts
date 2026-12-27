@@ -1,4 +1,6 @@
 export { WorkItemsPage } from './page'
+export type { ExportApi } from './export/api'
+export type { ImportApi } from './import/api'
 export {
   RecordDrawer,
   type RecordDrawerProps,
@@ -16,8 +18,8 @@ export { PeopleSchedulePage, type PeopleSchedulePageProps } from './people/page'
 export type { OpenedWork } from './record/opened'
 export { NewItemDialog, type NewItemProps } from './create/dialog'
 export type { WorkloadApi } from './people/api'
+export type { ItemApi } from './record/commands'
 export type {
-  ItemApi,
   LifecycleRefusal,
   RecordComment,
   RecordDetail,

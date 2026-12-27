@@ -51,6 +51,7 @@ export {
 export { AccountMenu, type AccountMenuProps } from './account-menu'
 export {
   Place,
+  PlaceLink,
   PlaceList,
   PlaceSkeleton,
   type PlaceListProps,

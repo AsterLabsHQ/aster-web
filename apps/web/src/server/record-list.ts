@@ -3,6 +3,7 @@ import { HttpError } from '@aster/transport'
 import {
   connectRecordList,
   connectSavedViews,
+  type RecordSet,
 } from '@aster/transport/record-list'
 import type {
   RecordListApi,
@@ -22,28 +23,31 @@ function batchRefusal(code: string): RecordRefusal | 'placement' {
   return itemRefusal(code) ?? 'invalid'
 }
 // The answer in the words of the server.
-function recordQuery({
+export function recordSet({
   typeId,
   search,
   filter,
   sorts,
   viewId,
   quickFilterIds,
-  fieldIds,
   formulaSort,
   sort,
-}: RecordQuestion) {
+}: Omit<RecordQuestion, 'projectId' | 'fieldIds'>): RecordSet {
   return {
     typeIds: [typeId],
     ...(viewId !== undefined && { viewId }),
     ...(quickFilterIds !== undefined && { quickFilterIds }),
-    ...(fieldIds !== undefined && { fieldIds }),
     ...(formulaSort !== undefined && { formulaSort }),
     ...(sort !== undefined && { sort }),
     ...(search !== '' && { search }),
     ...(filter && { filter }),
     ...(sorts.length > 0 && { fieldSorts: sorts }),
   }
+}
+
+function recordQuery(question: RecordQuestion) {
+  const { fieldIds } = question
+  return { ...recordSet(question), ...(fieldIds !== undefined && { fieldIds }) }
 }
 
 export function openRecordList({ token, guard }: Server): RecordListApi {
@@ -76,7 +80,7 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
   }
   return {
     group: (question, { groupBy, swimlaneBy }, signal) => {
-      const { fieldIds: _, ...query } = recordQuery(question)
+      const query = recordSet(question)
       return read(
         question,
         api.groupRecords(

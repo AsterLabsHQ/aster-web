@@ -62,7 +62,12 @@ const workTimeTracking = z.enum(['disabled', 'work_item', 'node', 'all'])
 const recordType: z.ZodMiniType<
   Pick<
     Schemas['RecordType'],
-    'id' | 'name' | 'isTask' | 'overallSchedule' | 'workTimeTracking'
+    | 'id'
+    | 'name'
+    | 'isTask'
+    | 'disabled'
+    | 'overallSchedule'
+    | 'workTimeTracking'
   > & {
     actionPolicy?: { teamWorkTime?: Record<string, unknown> }
     sprint?: Record<string, unknown>
@@ -73,6 +78,7 @@ const recordType: z.ZodMiniType<
   id,
   name: z.string().check(z.minLength(1)),
   isTask: z.boolean(),
+  disabled: z.exactOptional(z.boolean()),
   workTimeTracking: z.exactOptional(workTimeTracking),
   actionPolicy: z.exactOptional(
     z.object({

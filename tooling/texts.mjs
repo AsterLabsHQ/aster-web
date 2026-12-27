@@ -13,11 +13,14 @@ export function textArea(file) {
     return 'identity-settings'
   if (file.startsWith('domains/inbox/src/preferences/'))
     return 'inbox-preferences'
+  if (/^domains\/work-items\/src\/(import|export)\//.test(file))
+    return 'record-files'
   return file.split('/')[1]
 }
 function domainOf(part) {
   if (part === 'identity-settings') return 'identity'
   if (part === 'inbox-preferences') return 'inbox'
+  if (part === 'record-files') return 'work-items'
   return part
 }
 

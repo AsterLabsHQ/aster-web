@@ -32,7 +32,7 @@ import type {
 import { rulesOn } from './conditions'
 import { hueOf, statusHue } from './hues'
 import { assignmentsAfter, roleField, roleValues } from './roles'
-import { itemAccess } from './lifecycle'
+import { itemAccess } from './access'
 
 export type RecordItem = Omit<WorkItem, 'type'>
 

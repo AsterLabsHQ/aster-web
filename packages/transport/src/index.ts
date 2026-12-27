@@ -1,4 +1,25 @@
 import * as z from 'zod/mini'
+import {
+  HttpError,
+  type Operation,
+  opaqueRevisions,
+  plainRevisions,
+  protectedKeys,
+  address,
+} from './request'
+export { HttpError, type Operation } from './request'
+
+// The signal of a caller that compiles without the DOM types.
+export type Cancellation = Pick<AbortSignal, 'aborted'>
+type RequestOptions = {
+  body?: unknown
+  idempotencyKey?: string
+  // One value for each name in braces in the path of the operation.
+  params?: Readonly<Record<string, string>>
+  // A list repeats its name for each value.
+  query?: Readonly<Record<string, string | readonly string[]>>
+  signal?: Cancellation
+}
 
 async function json(response: Response) {
   const media = response.headers.get('Content-Type')
@@ -35,113 +56,8 @@ export async function loadConfig() {
   return configSchema.parse(await json(response))
 }
 
-type Condition =
-  | 'workItemRevision'
-  | 'expectedConfigRevision'
-  | 'submissionRevision'
-  | 'viewRevision'
-  | 'commentRevision'
-  | 'lifecycleRevision'
-  | 'entryRevision'
-  // 0: nobody has saved the draft yet.
-  | 'draftRevision'
-  | 'configurationRevision'
-  | 'baseProjectRevision'
-  | 'attempt'
-type Recovery = 'diff' | 'rebuild' | 'repreview' | 'blocked' | 'stop'
-
-export class HttpError extends Error {
-  readonly kind = 'http'
-  readonly status: number
-  readonly code: string
-  readonly recovery: Recovery | null
-  readonly requestId?: string
-  constructor(
-    status: number,
-    code: string,
-    recovery: Recovery | null,
-    requestId?: string,
-  ) {
-    super('TRANSPORT_HTTP_' + String(status))
-    this.status = status
-    this.code = code
-    this.recovery = recovery
-    if (requestId !== undefined) this.requestId = requestId
-  }
-}
-
-export type Operation = {
-  browser: boolean
-  // The names that may follow the path, each at most once.
-  query?: readonly string[]
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-  path: string
-  csrf: boolean
-  timeoutMs: number
-  idempotency: boolean
-  preconditions: readonly Condition[]
-  conflicts: Readonly<Record<string, Recovery>>
-  validateBody: (body: unknown) => boolean
-  statuses: readonly number[]
-  response: 'json' | 'empty'
-  decode: (body: unknown) => unknown
-}
-// The signal of a caller that compiles without the DOM types.
-export type Cancellation = Pick<AbortSignal, 'aborted'>
-type RequestOptions = {
-  body?: unknown
-  idempotencyKey?: string
-  // One value for each name in braces in the path of the operation.
-  params?: Readonly<Record<string, string>>
-  // A list repeats its name for each value.
-  query?: Readonly<Record<string, string | readonly string[]>>
-  signal?: Cancellation
-}
-
-// What the body calls `revision`. Some are texts that nobody reads, the others count.
-const opaqueRevisions: ReadonlySet<Condition> = new Set([
-  'submissionRevision',
-  'viewRevision',
-  'workItemRevision',
-])
-const plainRevisions: ReadonlySet<Condition> = new Set([
-  'commentRevision',
-  'lifecycleRevision',
-  'entryRevision',
-  'draftRevision',
-  'configurationRevision',
-])
-const protectedKeys = [
-  'workItemRevision',
-  'submissionRevision',
-  'revision',
-  'expectedConfigRevision',
-  'baseProjectRevision',
-  'attempt',
-  'idempotencyKey',
-  'Idempotency-Key',
-]
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-// A path can end with an action, as in `/items/{itemId}:restore`.
-const template =
-  /^\/open(?:\/(?:[a-zA-Z0-9_-]+|\{[a-zA-Z]+\}))+(?::[a-z]+(?:-[a-z]+)*)?$/
-function address(path: string, params: Readonly<Record<string, string>> = {}) {
-  if (!template.test(path)) throw new Error('TRANSPORT_PATH')
-  const values = new Map(Object.entries(params))
-  const used = new Set<string>()
-  const target = path.replace(/\{([a-zA-Z]+)\}/g, (_, name: string) => {
-    const value = values.get(name)
-    // `.` and `..` would lead to another address.
-    if (value === undefined || !/^(?!\.+$)[a-zA-Z0-9_.-]{1,128}$/.test(value))
-      throw new Error('TRANSPORT_PATH')
-    used.add(name)
-    return value
-  })
-  if (used.size !== values.size) throw new Error('TRANSPORT_PATH')
-  return target
 }
 
 function search(
@@ -158,15 +74,37 @@ function search(
   return text && '?' + text
 }
 
+export function isBlob(value: unknown) {
+  return value instanceof Blob
+}
+
+function multipart(input: unknown) {
+  if (!isObject(input)) throw new Error('TRANSPORT_BODY')
+  const entries = Object.entries(input)
+  const payload = new FormData()
+  for (const [name, value] of entries) {
+    if (typeof value !== 'string' && !isBlob(value))
+      throw new Error('TRANSPORT_BODY')
+    payload.append(name, value)
+  }
+  return { payload, body: Object.fromEntries(entries) }
+}
+
+function encode(input: unknown) {
+  const payload = input === undefined ? undefined : JSON.stringify(input)
+  const body: unknown = payload === undefined ? undefined : JSON.parse(payload)
+  if (input !== undefined && payload === undefined)
+    throw new Error('TRANSPORT_BODY')
+  return { payload, body }
+}
+
 function validate(operation: Operation, input: RequestOptions['body']) {
   if (operation.method === 'GET' && input !== undefined)
     throw new Error('TRANSPORT_BODY')
   if (!Number.isSafeInteger(operation.timeoutMs) || operation.timeoutMs <= 0)
     throw new Error('TRANSPORT_TIMEOUT')
-  const payload = input === undefined ? undefined : JSON.stringify(input)
-  const body: unknown = payload === undefined ? undefined : JSON.parse(payload)
-  if (input !== undefined && payload === undefined)
-    throw new Error('TRANSPORT_BODY')
+  const { payload, body } =
+    operation.multipart === true ? multipart(input) : encode(input)
   const expected = new Set<string>()
   for (const field of operation.preconditions) {
     const opaque = opaqueRevisions.has(field)
@@ -220,12 +158,25 @@ export function createTransport(
         registry,
         ([
           id,
-          { preconditions, conflicts, statuses, query = [], ...descriptor },
+          {
+            preconditions,
+            conflicts,
+            statuses,
+            query = [],
+            response,
+            ...descriptor
+          },
         ]) =>
           [
             id,
             Object.freeze({
               ...descriptor,
+              response:
+                typeof response === 'string'
+                  ? response
+                  : Object.freeze({
+                      media: Object.freeze([...response.media]),
+                    }),
               preconditions: Object.freeze([...preconditions]),
               conflicts: Object.freeze({ ...conflicts }),
               statuses: Object.freeze([...statuses]),
@@ -245,7 +196,11 @@ export function createTransport(
     const { idempotencyKey, body, params, query, signal: caller } = options
     if (caller !== undefined && !(caller instanceof AbortSignal))
       throw new Error('TRANSPORT_SIGNAL')
-    const headers = new Headers({ Accept: 'application/json' })
+    const accept =
+      typeof operation.response === 'string'
+        ? 'application/json'
+        : [...operation.response.media, 'application/json'].join(', ')
+    const headers = new Headers({ Accept: accept })
     if (operation.idempotency)
       setGuard(headers, 'Idempotency-Key', idempotencyKey, 'TRANSPORT_KEY')
     else if (idempotencyKey !== undefined) throw new Error('TRANSPORT_KEY')
@@ -254,7 +209,8 @@ export function createTransport(
     const payload = validate(operation, body)
     if (operation.csrf)
       setGuard(headers, 'X-CSRF-Token', token(), 'TRANSPORT_CSRF')
-    if (payload !== undefined) headers.set('Content-Type', 'application/json')
+    if (typeof payload === 'string')
+      headers.set('Content-Type', 'application/json')
     const timeout = AbortSignal.timeout(operation.timeoutMs)
     const signal = caller ? AbortSignal.any([timeout, caller]) : timeout
     signal.throwIfAborted()
@@ -306,8 +262,20 @@ export function createTransport(
         )
           throw new Error('TRANSPORT_EMPTY')
         break
-      default:
-        throw new Error('TRANSPORT_MEDIA')
+      default: {
+        const media = response.headers
+          .get('Content-Type')
+          ?.split(';')[0]
+          ?.trim()
+          .toLowerCase()
+        if (
+          media === undefined ||
+          media === '' ||
+          !operation.response.media.includes(media)
+        )
+          throw new Error('TRANSPORT_MEDIA')
+        value = await response.blob()
+      }
     }
     signal.throwIfAborted()
     return {

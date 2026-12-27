@@ -13,8 +13,9 @@ import { FilesScope } from '../files/scope'
 import { WorkItemContent, type ItemTab } from '../content'
 import { useSaves } from '../use-saves'
 import { RecordBars } from './actions'
-import type { ItemApi, RecordDetail, RecordPlace, RecordType } from './api'
-import { itemAccess } from './lifecycle'
+import type { CommandProject, ItemApi } from './commands'
+import type { RecordDetail, RecordPlace, RecordType } from './api'
+import { itemAccess } from './access'
 import { useLifecycle } from './use-lifecycle'
 import { applyPatch, describeRecord } from './definition'
 import { peopleOf, toMention } from './members'
@@ -26,6 +27,7 @@ import {
 } from './use-record'
 
 export type RecordContext = {
+  readonly commands: CommandProject
   readonly api: ItemApi
   readonly place: RecordPlace
   // What this person may do there.
@@ -48,7 +50,17 @@ export function RecordContent({
   detail,
   type,
   queue,
-  context: { api, place, role, me, onChanged, onLeave, flowOf, tabsOf },
+  context: {
+    api,
+    place,
+    role,
+    me,
+    onChanged,
+    onLeave,
+    flowOf,
+    tabsOf,
+    commands,
+  },
   children,
 }: {
   detail: RecordDetail
@@ -131,8 +143,10 @@ export function RecordContent({
         }}
       >
         <WorkItemContent
+          key={type.id}
           notices={
             <RecordBars
+              linkTo={commands.linkTo}
               item={actions}
               act={act}
               detail={detail}

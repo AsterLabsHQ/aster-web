@@ -6,12 +6,13 @@ import type {
   RecordDetail,
   RecordSnapshot,
 } from '../../domains/work-items/src/record/api'
+import { itemAccess } from '../../domains/work-items/src/record/access'
 import { describeRecord } from '../../domains/work-items/src/record/definition'
 import { stepsOf } from '../../domains/work-items/src/record/history'
 import {
+  type StateCommand,
   actionsFor,
   availableReasons,
-  itemAccess,
   lifecycle,
   lifecycleMessage,
 } from '../../domains/work-items/src/record/lifecycle'
@@ -45,33 +46,45 @@ const detail: RecordDetail = {
 }
 
 it('takes only granted menu actions in product order and prompts before writes that need input', () => {
-  expect(actionsFor([])).toEqual([lifecycle.copy])
-  expect(actionsFor(['changeType'])).toEqual([lifecycle.copy])
-  const actions = actionsFor([
-    'delete',
-    'archive',
-    'changeType',
-    'terminate',
-    'freeze',
+  expect(actionsFor([], false)).toEqual([lifecycle.copy])
+  expect(actionsFor(['archive'], false)).toEqual([
+    lifecycle.copy,
+    lifecycle.move,
+    lifecycle.archive,
   ])
+  expect(actionsFor(['resume'], false, true)).toEqual([lifecycle.copy])
+  expect(actionsFor(['changeType'], false)).toEqual([
+    lifecycle.copy,
+    lifecycle.changeType,
+  ])
+  expect(actionsFor([], true)).toEqual([lifecycle.copy, lifecycle.duplicate])
+  const actions = actionsFor(
+    ['delete', 'archive', 'changeType', 'terminate', 'freeze'],
+    true,
+  )
   expect(actions.map(({ kind, ask, tone }) => [kind, ask, tone])).toEqual([
     ['copy', 'nothing', 'default'],
+    ['duplicate', 'dialog', 'default'],
+    ['changeType', 'dialog', 'default'],
+    ['move', 'dialog', 'default'],
     ['freeze', 'note', 'default'],
     ['terminate', 'reason', 'default'],
     ['archive', 'nothing', 'default'],
     ['delete', 'confirmation', 'destructive'],
   ])
-  expect(actionsFor(['unarchive', 'unfreeze', 'resume'])).toEqual([
+  expect(actionsFor(['unarchive', 'unfreeze', 'resume'], true)).toEqual([
     lifecycle.copy,
+    lifecycle.duplicate,
     lifecycle.unfreeze,
     lifecycle.resume,
     lifecycle.unarchive,
   ])
-  expect(
-    [lifecycle.unfreeze, lifecycle.resume, lifecycle.unarchive].map(
-      ({ ends, ask }) => [ends, ask],
-    ),
-  ).toEqual([
+  const endings: StateCommand[] = [
+    lifecycle.unfreeze,
+    lifecycle.resume,
+    lifecycle.unarchive,
+  ]
+  expect(endings.map(({ ends, ask }) => [ends, ask])).toEqual([
     ['freeze', 'nothing'],
     ['termination', 'nothing'],
     [undefined, 'nothing'],
@@ -258,6 +271,7 @@ it('names each whole-item event in both history languages', async () => {
   const en = await words('en')
   const zh = await words('zh-CN')
   for (const [type, key, verb] of [
+    ['type_changed', 'historyTypeChanged', /changed the item type/i],
     ['archived', 'historyArchived', /archived/],
     ['restored', 'historyRestored', /restored|unarchived/],
     ['deleted', 'historyDeleted', /moved/],

@@ -47,6 +47,22 @@ An owner that `schema.people.find` does not know shows as an unknown value, not 
 
 The package also exports the hooks that turn the message catalog into the labels of other parts: `useViewLabels`, `useReorderLabels`, `usePickerLabels`, `useComposerLabels` and `useDateLabels`.
 
+## Exporting a list
+
+Choose **Export** beside **New** or in the actions of a selection. The list sends its search, filters and order, including saved views and quick filters, without a page or a column projection. Selecting all uses the answered query. Individual selections send up to 5,000 IDs. The API cannot exclude individual IDs from a query, so a selection with exceptions has no export action.
+
+Excel is the first choice. CSV is also available. Start with the table columns and choose and order up to 84. **Can be imported again** includes field IDs and adds the item code if neither identifier is present.
+
+The signed-in frame keeps watching each submitted job across page changes. While a job runs, the shared query client reads progress every three seconds in the foreground. A notice offers a download when the file is ready. Reopen the dialog for the latest 20 unexpired exports in this project, to cancel a pending job or to download again. Files expire after 24 hours. Each download asks the server to check access again and sign a fresh address.
+
+## Importing items
+
+Open **List actions** and choose **Import items**. For new items, download an Excel or CSV template for the current type. For changes, include exactly one identifier column (`__id` or `__code`). Empty cells keep existing values and imports never change status. Each file can have up to 5,000 rows and 200 columns and must fit within 10 MB.
+
+Review the recognized columns, correct the field assignments or ignore columns, then choose **Check**. The server reports which rows can be imported and which need attention. Download the rows with problems to correct them. Changing the file or mode starts another session. Changing a mapping invalidates the preview. If a preview expires, review the new counts and confirm again.
+
+One import can run per project and three per organization. Closing the dialog during an import leaves it running across pages. The frame reports completion and refreshes lists. Canceling stops the remaining rows and keeps items already created or changed.
+
 ## Fields
 
 `schema.fields` holds the fields of the type in the order in which the page shows them. An item keeps its values by field ID in `values`. An empty field has no value there. The IDs `title`, `status` and `key` belong to the page.
@@ -147,7 +163,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 
 The drawer and the page share `RecordActions`. Follow changes the star and count immediately. The server leaves the item revision alone. A refusal restores the last count and explains why. Press the count to page through followers. On a narrow drawer the star keeps its accessible name while its label is hidden.
 
-The registry in `record/lifecycle.ts` orders the More menu, binds each command to its request and names the action that ends each state. Everyone can copy the link to the item page. The other commands come from the latest detail form's `lifecycleActions`. Changing type is outside this menu.
+The registry in `record/lifecycle.ts` orders the More menu, binds each command to its request and names the action that ends each state. Everyone can copy the link to the item page. A registry entry can load its own dialog on demand. The latest detail form grants Change type and the other changes through `lifecycleActions`.
 
 - **Freeze** takes an optional note. **Terminate** also asks for a reason if the published type has any enabled reasons. The reason stays on an old item after it is disabled. Termination leaves the item out of completed work. Resume returns it to its previous step.
 - **Archive** closes the drawer or returns to the project and refreshes the underlying list. A workflow step that archives the item does the same. Undo uses the revision returned by the write. A stale revision asks for a fresh decision.
@@ -156,6 +172,19 @@ The registry in `record/lifecycle.ts` orders the More menu, binds each command t
 The header and the body queue writes together. Each command checks the current grant and uses the revision left by the preceding save. The item and its history are read again after a change. A conflict ends that sequence, shows the new state and leaves the next decision to the person. The activity feed describes archiving, unarchiving, deletion, recovery, termination, resumption, freezing and unfreezing. Its renderer and the action dialogs load when opened.
 
 Frozen and terminated items have read-only fields, formatted text, workflow, links and work time. Each state has a bar above the title with its time, available details and the permitted action to end it. Editors can still comment and members with read access can still follow. In the project list a small sign beside the status says frozen or terminated. The status itself always shows. My work relies on the server to remove finished and terminated items.
+
+### Copy item and Change type
+
+- **Copy item** uses the same creation rights as New, including on archived, frozen and ended items. The title starts with the original title. The detail has no subtask count, so the checkbox is always available. Copy accepts no revision. A retry uses the same key for the same input. The notice names fields the server could not copy fully and opens the new item.
+- **Change type** previews another active project type. The server decides which values and links survive. A person can map lost values to free fields of the same kind and supply missing values in the target form. Only the reviewed input, including its revision, can go with the returned hash. A stale preview or revision requires another review. Success reloads the item and its form, history, links and nodes. Both commands refresh the list that opened the drawer.
+
+### Move to another project
+
+The More menu offers **Move to another project** with the right to archive the item. Search the projects across spaces and choose a different one. The server checks creation rights and looks for a type with the same key. If none matches, choose a published type.
+
+The preview names the values that carry over and those that would be lost. As in Change type, a lost value can go to a free field of the same kind. An unmatched option can go to another option in its target field. Only a mapping can supply a missing required value. The preview also reports members outside the target project and what stays behind. **Take comments along** starts on. Up to 1,000 comments can travel, including the roots needed by replies. Files and reactions stay with the original.
+
+Confirming sends the reviewed choices, hash and item revision. A stale preview requires another review. The server creates an item with its own code and permanently ends the original in one step. Both project lists refresh and the new page opens. When both items are readable, **Moved from** links back to the original and **Moved to** replaces Resume there.
 
 ## Saved views
 

@@ -1,5 +1,5 @@
 import type { ComposerMessage } from '@aster/editor'
-import type { FilesApi, RecordFile } from '../files/api'
+import type { RecordFile } from '../files/api'
 import type { CancellationSignal } from '@aster/platform'
 
 export type RecordPlace = {
@@ -110,7 +110,14 @@ export type TerminationReason = {
   readonly disabled?: boolean
 }
 
+type MoveReference = RecordPlace & {
+  readonly title: string
+  readonly displayCode?: string
+}
+
 export type RecordSnapshot = {
+  readonly movedFrom?: MoveReference
+  readonly movedTo?: MoveReference
   readonly id: string
   readonly displayCode?: string
   readonly typeId: string
@@ -615,6 +622,7 @@ export type RecordsApi = {
 }
 
 export type LifecycleRefusal =
+  | 'moved'
   | 'stale'
   | 'forbidden'
   | 'gone'
@@ -683,5 +691,3 @@ export type LifecycleApi = {
   ) => Promise<readonly TerminationReason[]>
   readonly copyLink: (href: string) => Promise<boolean>
 }
-
-export type ItemApi = RecordsApi & LifecycleApi & { readonly files: FilesApi }

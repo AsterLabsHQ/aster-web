@@ -15,7 +15,16 @@ const builtins = new Set(
 const adapters = new Map([
   [
     'packages/transport/src/index.ts',
-    ['fetch', 'Headers', 'TextDecoder', 'AbortSignal', 'URLSearchParams'],
+    [
+      'fetch',
+      'Headers',
+      'TextDecoder',
+      'AbortSignal',
+      'URLSearchParams',
+      // A form with a file goes out, and a file that the server writes comes back.
+      'Blob',
+      'FormData',
+    ],
   ],
   [
     'packages/platform/src/browser.ts',
@@ -29,6 +38,8 @@ const adapters = new Map([
     'packages/transport/src/bytes.ts',
     ['crypto', 'Uint8Array', 'AbortSignal', 'XMLHttpRequest', 'Blob'],
   ],
+  // A file that the server wrote goes to the downloads.
+  ['packages/platform/src/save-file.ts', ['document', 'URL']],
   ['packages/ui/src/choice-search.ts', ['AbortController']],
   ['packages/editor/src/dom.ts', ['DOMRect']],
   ['packages/platform/src/resource-owner.ts', ['AbortController']],
@@ -1253,7 +1264,8 @@ export function capabilities(source, owner, receivers) {
     }
     if (
       n.type === 'MemberExpression' &&
-      file !== 'packages/platform/src/browser.ts'
+      file !== 'packages/platform/src/browser.ts' &&
+      file !== 'packages/platform/src/save-file.ts'
     ) {
       const panApproved = panBridge.has(n)
       const motionApproved = reducedMotion.members.has(n)

@@ -12,7 +12,7 @@ import type {
   RecordType,
 } from './api'
 import { toRecordChange } from './definition'
-import { itemAccess } from './lifecycle'
+import { itemAccess } from './access'
 import { createRow } from './row'
 
 export function recordKey(place: RecordPlace) {

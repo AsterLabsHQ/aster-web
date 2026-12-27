@@ -4,6 +4,8 @@ import { connectDirectory } from '@aster/transport/directory'
 import { connectFiles } from '@aster/transport/files'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectDevelopment } from '@aster/transport/development'
+import { connectExport } from '@aster/transport/export'
+import { connectImport } from '@aster/transport/import'
 import { connectLinks } from '@aster/transport/links'
 import { connectMyTime } from '@aster/transport/my-time'
 import { connectMyWork } from '@aster/transport/my-work'
@@ -58,6 +60,7 @@ import {
   lifecycleRequest,
 } from './lifecycle-requests'
 import { callFiles, fileAnswers, uploadId } from './file-requests'
+import { callImports, importAnswers, importId } from './import-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
 
 type Schema = {
@@ -66,7 +69,11 @@ type Schema = {
   properties?: Record<string, Schema>
   allOf?: Schema[]
 }
-type RequestBody = { content: { 'application/json': { schema: Schema } } }
+type RequestBody = {
+  content: Partial<
+    Record<'application/json' | 'multipart/form-data', { schema: Schema }>
+  >
+}
 const methods = ['get', 'post', 'put', 'patch', 'delete'] as const
 const answered = comments.map((comment) => ({
   ...comment,
@@ -258,6 +265,31 @@ const businessLine = {
   createMode: 'optional',
   requiredWhen: { fieldId: 'urgent', equals: true },
 }
+const exportJob = {
+  id: recordId,
+  status: 'queued',
+  format: 'xlsx',
+  exportedRows: 0,
+  createdAt: '2026-12-26T09:00:00Z',
+  expiresAt: '2026-12-27T09:00:00Z',
+}
+const readyExport = {
+  ...exportJob,
+  status: 'ready',
+  exportedRows: 2,
+  totalRows: 2,
+  sizeBytes: 500,
+}
+const exportFile = {
+  fileName: 'stories.xlsx',
+  sizeBytes: 500,
+  sha256: 'a'.repeat(64),
+  download: {
+    url: 'https://files.test/stories',
+    headers: { 'x-file': 'stories' },
+    expiresAt: '2026-12-26T09:10:00Z',
+  },
+}
 const developmentLink = {
   id: recordId,
   recordId,
@@ -440,6 +472,44 @@ const definitionPreview = {
   workflowUpgrade: { eligible: 2, needsConfirmation: 1 },
   previewHash: 'hash',
 }
+const copiedId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e92'
+const typePreview = {
+  action: 'change',
+  previewHash: 'b'.repeat(64),
+  targetWorkflowId: 'flow',
+  targetStatusId: 'open',
+  availableWorkflows: [{ id: 'flow', name: 'Task flow' }],
+  availableStatuses: [{ id: 'open', name: 'Open', category: 'todo' }],
+  fields: [{ sourceFieldId: 'effort', targetFieldId: 'hours' }],
+  missingFieldIds: [],
+  droppedLinks: [{ relationId: 'blocks', count: 2 }],
+  issues: [],
+}
+const movedTo = { projectId: 'lunar', recordId: copiedId, title: record.title }
+const movedFrom = {
+  projectId: 'apollo',
+  recordId,
+  title: record.title,
+  displayCode: record.displayCode,
+}
+const movePreview = {
+  canMove: true,
+  previewHash: 'c'.repeat(64),
+  targetType: { id: 'task', key: 'task', name: 'Task' },
+  mappedFields: typePreview.fields,
+  droppedFieldIds: [],
+  droppedOptions: [],
+  missingFieldIds: [],
+  droppedMemberIds: [],
+  staysBehind: {
+    relationCount: 1,
+    workTimeEntryCount: 0,
+    hasPlan: false,
+    fileCount: 2,
+    omittedCommentCount: 3,
+  },
+  blockers: [],
+}
 const answers = new Map<string, unknown>([
   ...lifecycleAnswers,
   ...fileAnswers,
@@ -543,6 +613,12 @@ const answers = new Map<string, unknown>([
   ],
   ['createLink', link],
   ['listDevelopmentLinks', { items: [developmentLink] }],
+  ['createRecordExport', exportJob],
+  ['listRecordExports', { items: [exportJob] }],
+  ['getRecordExport', readyExport],
+  ['cancelRecordExport', { ...exportJob, status: 'canceled' }],
+  ['downloadRecordExport', exportFile],
+  ...importAnswers,
   [
     'reportDevelopmentLink',
     { items: [], rejections: [{ recordId, code: 'development_link_limit' }] },
@@ -627,9 +703,17 @@ const answers = new Map<string, unknown>([
   ['applyRecordBatchTransition', { configRevision: 1, items: [saved] }],
   ['listProjectMemberCandidates', { items: [candidate] }],
   ['setProjectMember', members[0]],
-  ['getRecord', record],
+  ['getRecord', { ...record, movedTo }],
   ['getRecordDetailForm', recordForm],
   ['updateRecord', record],
+  [
+    'copyRecord',
+    { item: { ...record, id: copiedId }, droppedFieldIds: ['effort'] },
+  ],
+  ['previewRecordTypeChange', typePreview],
+  ['changeRecordType', { ...record, typeId: 'task' }],
+  ['previewRecordMove', movePreview],
+  ['moveRecord', { ...record, id: copiedId, typeId: 'task', movedFrom }],
   ['listRecordHistory', { items: history, nextCursor: 'next' }],
   ['listRecordComments', { items: answered, nextCursor: 'next' }],
   ['createRecordComment', comments[0]],
@@ -681,6 +765,8 @@ function serve() {
           .replace('{projectId}', 'apollo')
           .replace('{viewId}', savedView.id)
           .replace('{recordId}', recordId)
+          .replace('{exportId}', exportJob.id)
+          .replace('{importId}', importId)
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
           .replace(
@@ -710,11 +796,16 @@ function serve() {
       request && '$ref' in request
         ? requestBodies[request.$ref.replace('#/components/requestBodies/', '')]
         : request
-    const schema = definition?.content['application/json'].schema
-    const body =
-      typeof init.body === 'string'
-        ? (JSON.parse(init.body) as Record<string, unknown>)
-        : undefined
+    const form = init.body instanceof FormData
+    const schema =
+      definition?.content[form ? 'multipart/form-data' : 'application/json']
+        ?.schema
+    const body: Record<string, unknown> | undefined =
+      init.body instanceof FormData
+        ? Object.fromEntries(init.body)
+        : typeof init.body === 'string'
+          ? (JSON.parse(init.body) as Record<string, unknown>)
+          : undefined
     const sent = Object.keys(body ?? {})
     const { required, properties } = shapeOf(schema)
     expect(sent, id).toEqual(expect.arrayContaining(required))
@@ -740,72 +831,80 @@ function serve() {
     )
     if (id === 'createSpace')
       expect(headers.get('Idempotency-Key')).toBe('space-key')
+    if (id === 'applyRecordImport')
+      expect(headers.get('Idempotency-Key')).toBe('import-key')
     expect([...searchParams], id).toEqual(
-      id === 'listMemberNotifications'
+      id === 'downloadRecordImportTemplate'
         ? [
-            ['limit', '30'],
-            ['cursor', 'a+b'],
+            ['typeId', 'story'],
+            ['format', 'csv'],
           ]
-        : id === 'listSpaceAudit'
+        : id === 'listMemberNotifications'
           ? [
-              ['limit', '20'],
+              ['limit', '30'],
               ['cursor', 'a+b'],
-              ['eventType', 'space.membership_updated'],
-              ['actorMemberId', 'maya'],
-              ['from', '2026-12-20T00:00:00.000Z'],
-              ['to', '2026-12-21T00:00:00.000Z'],
             ]
-          : id === 'listSpaceRecycleBin' ||
-              id === 'listProjectRecycleBin' ||
-              id === 'listWorkTimeEntries'
+          : id === 'listSpaceAudit'
             ? [
                 ['limit', '20'],
                 ['cursor', 'a+b'],
+                ['eventType', 'space.membership_updated'],
+                ['actorMemberId', 'maya'],
+                ['from', '2026-12-20T00:00:00.000Z'],
+                ['to', '2026-12-21T00:00:00.000Z'],
               ]
-            : id === 'deleteProject' || id === 'voidWorkTimeEntry'
-              ? [['revision', '2']]
-              : id === 'deleteSavedView'
-                ? [['revision', savedView.lifecycleRevision]]
-                : id === 'listProjectDefinitionReleases' ||
-                    id === 'getProjectWorkflowUpgrade'
-                  ? [['limit', '1']]
-                  : id === 'workTimeSummary'
-                    ? [['groupBy', 'member']]
-                    : id === 'listRecordLinks'
-                      ? [
-                          ['limit', '50'],
-                          ['cursor', 'a+b'],
-                        ]
-                      : id === 'listRecordComments'
+            : id === 'listSpaceRecycleBin' ||
+                id === 'listProjectRecycleBin' ||
+                id === 'listWorkTimeEntries'
+              ? [
+                  ['limit', '20'],
+                  ['cursor', 'a+b'],
+                ]
+              : id === 'deleteProject' || id === 'voidWorkTimeEntry'
+                ? [['revision', '2']]
+                : id === 'deleteSavedView'
+                  ? [['revision', savedView.lifecycleRevision]]
+                  : id === 'listProjectDefinitionReleases' ||
+                      id === 'getProjectWorkflowUpgrade'
+                    ? [['limit', '1']]
+                    : id === 'workTimeSummary'
+                      ? [['groupBy', 'member']]
+                      : id === 'listRecordLinks'
                         ? [
-                            ['topLevel', 'true'],
+                            ['limit', '50'],
                             ['cursor', 'a+b'],
                           ]
-                        : id === 'deleteRecordComment'
-                          ? [['revision', '1']]
-                          : id === 'listRecordHistory'
-                            ? [['cursor', 'a+b']]
-                            : id === 'listMyWorkTime'
-                              ? [
-                                  ['startDate', '2026-12-21'],
-                                  ['endDate', '2026-12-22'],
-                                  ['limit', '50'],
-                                ]
-                              : id === 'listMyWork'
+                        : id === 'listRecordComments'
+                          ? [
+                              ['topLevel', 'true'],
+                              ['cursor', 'a+b'],
+                            ]
+                          : id === 'deleteRecordComment'
+                            ? [['revision', '1']]
+                            : id === 'listRecordHistory'
+                              ? [['cursor', 'a+b']]
+                              : id === 'listMyWorkTime'
                                 ? [
+                                    ['startDate', '2026-12-21'],
+                                    ['endDate', '2026-12-22'],
                                     ['limit', '50'],
-                                    ['sort', 'dueDate'],
-                                    ['includeCompleted', 'false'],
-                                    ['handlingStates', 'frozen'],
                                   ]
-                                : (sprintQueries.get(id) ??
-                                  lifecycleRequest(id, init, body)),
+                                : id === 'listMyWork'
+                                  ? [
+                                      ['limit', '50'],
+                                      ['sort', 'dueDate'],
+                                      ['includeCompleted', 'false'],
+                                      ['handlingStates', 'frozen'],
+                                    ]
+                                  : (sprintQueries.get(id) ??
+                                    lifecycleRequest(id, init, body)),
     )
     seen.push(id)
     const answer =
       id === 'globalSearch' && typeof body?.query === 'string'
         ? searchAnswer(body.query, true)
         : answers.get(id)
+    if (answer instanceof Blob) return Promise.resolve(new Response(answer))
     return Promise.resolve(
       operation.responses['204']
         ? new Response(null, { status: 204 })
@@ -831,6 +930,8 @@ function createApi() {
     ...connectInbox(token),
     ...connectLinks(token),
     ...connectDevelopment(token),
+    ...connectExport(token),
+    ...connectImport(token),
     ...connectMyWork(token),
     ...connectMyTime(token),
     ...connectNodes(token),
@@ -1062,6 +1163,25 @@ it('sends every listed operation as the contract describes it', async () => {
     await api.addDevelopmentLink(place, { kind: 'branch', url, title }),
   ).toBe('development_link_limit')
   await api.removeDevelopmentLink(place, developmentLink.id)
+  expect(
+    await api.createRecordExport('apollo', {
+      query: { typeIds: ['story'], search: 'plan' },
+      columns: ['__title', '__code'],
+      importable: true,
+      format: 'xlsx',
+    }),
+  ).toEqual(exportJob)
+  expect(await api.listRecordExports('apollo', signal)).toEqual([exportJob])
+  expect(await api.getRecordExport('apollo', exportJob.id, signal)).toEqual(
+    readyExport,
+  )
+  expect(await api.downloadRecordExport('apollo', exportJob.id)).toEqual(
+    exportFile,
+  )
+  expect(await api.cancelRecordExport('apollo', exportJob.id)).toEqual({
+    ...exportJob,
+    status: 'canceled',
+  })
   expect(await api.readNodeFlow(place, signal)).toEqual(nodeFlow)
   await api.actOnNode({ ...place, nodeId: 'plan' }, 'key-of-the-action', {
     action: 'return',
@@ -1159,6 +1279,7 @@ it('sends every listed operation as the contract describes it', async () => {
   expect(await api.readRecord(place, signal)).toMatchObject({
     title: record.title,
     values: record.values,
+    movedTo,
   })
   const form = await api.readRecordForm(place, signal)
   expect(form.recordRevision).toBe(record.revision)
@@ -1171,6 +1292,47 @@ it('sends every listed operation as the contract describes it', async () => {
   ])
   const { revision } = record
   await api.changeRecord(place, { revision, values: { effort: null } })
+  expect(
+    await api.copyRecord(place, 'copy-key', {
+      title: 'Plan',
+      includeSubtasks: true,
+    }),
+  ).toMatchObject({
+    item: { id: copiedId },
+    droppedFieldIds: ['effort'],
+  })
+  const change = {
+    expectedRevision: revision,
+    targetTypeId: 'task',
+    fieldMappings: [{ sourceFieldId: 'effort', targetFieldId: 'hours' }],
+    values: { area: 'web' },
+  }
+  expect(await api.previewRecordTypeChange(place, change, signal)).toEqual(
+    typePreview,
+  )
+  expect(
+    await api.changeRecordType(place, {
+      ...change,
+      previewHash: typePreview.previewHash,
+    }),
+  ).toMatchObject({ id: recordId, typeId: 'task' })
+  const move = {
+    targetProjectId: movedTo.projectId,
+    typeId: 'task',
+    fieldMapping: change.fieldMappings,
+    optionMapping: [
+      { sourceFieldId: 'area', sourceOptionId: 'web', targetOptionId: 'site' },
+    ],
+    includeComments: true,
+  }
+  expect(await api.previewRecordMove(place, move, signal)).toEqual(movePreview)
+  expect(
+    await api.moveRecord(place, 'move-key', {
+      ...move,
+      revision,
+      previewHash: movePreview.previewHash,
+    }),
+  ).toMatchObject({ id: movedTo.recordId, movedFrom })
   const batch = { expectedConfigRevision: 1 }
   expect(
     await api.changeRecords('apollo', 'key', {
@@ -1372,6 +1534,7 @@ it('sends every listed operation as the contract describes it', async () => {
     }),
   ).toEqual({ revision: 5 })
   await callFiles(connectFiles(api.token), signal)
+  await callImports(api, signal)
   await api.signOut()
   expect([...new Set(seen)].sort()).toEqual([...operations.keys()].sort())
 })
@@ -1732,6 +1895,88 @@ it('keeps the token of the newest reading', async () => {
   serve()
   await api.signOut()
   await expect(api.signOut()).rejects.toThrow('TRANSPORT_CSRF')
+})
+
+it('requires a hash only for an actionable type preview and closes the commit input', async () => {
+  const api = connectRecords(() => 'csrf')
+  const place = { projectId: 'apollo', recordId }
+  const input = { targetTypeId: 'task', expectedRevision: record.revision }
+  for (const answer of [
+    { ...typePreview, action: 'blocked' },
+    { ...typePreview, previewHash: undefined },
+    { ...typePreview, previewHash: 'bad' },
+    { ...typePreview, droppedLinks: [{ relationId: 'blocks', count: 0 }] },
+    {
+      ...typePreview,
+      availableStatuses: [{ ...typePreview.availableStatuses[0], extra: true }],
+    },
+  ]) {
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(answer)))
+    await expect(
+      api.previewRecordTypeChange(place, input, signal),
+    ).rejects.toThrow()
+  }
+  const send = vi.fn()
+  vi.stubGlobal('fetch', send)
+  const commit = {
+    ...input,
+    previewHash: typePreview.previewHash,
+    fieldMappings: [
+      { sourceFieldId: 'effort', targetFieldId: 'hours', unexpected: true },
+    ],
+  }
+  await expect(api.changeRecordType(place, commit)).rejects.toThrow(
+    'TRANSPORT_BODY',
+  )
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('checks move references, preview counts and the closed mapping input', async () => {
+  const api = connectRecords(() => 'csrf')
+  const place = { projectId: 'apollo', recordId }
+  const input = { targetProjectId: movedTo.projectId, includeComments: false }
+  for (const answer of [
+    { ...movePreview, previewHash: undefined },
+    {
+      ...movePreview,
+      staysBehind: { ...movePreview.staysBehind, fileCount: -1 },
+    },
+    {
+      ...movePreview,
+      droppedOptions: [{ sourceFieldId: 'area', sourceOptionId: 'web' }],
+    },
+  ]) {
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(answer)))
+    await expect(api.previewRecordMove(place, input, signal)).rejects.toThrow()
+  }
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(
+      Response.json({
+        ...record,
+        movedTo: { ...movedTo, recordId: 'bad' },
+      }),
+    ),
+  )
+  await expect(api.readRecord(place, signal)).rejects.toThrow()
+  const send = vi.fn()
+  vi.stubGlobal('fetch', send)
+  const commit = {
+    ...input,
+    previewHash: movePreview.previewHash,
+    revision: record.revision,
+    optionMapping: [
+      {
+        sourceFieldId: 'area',
+        sourceOptionId: 'web',
+        targetOptionId: 'site',
+        extra: true,
+      },
+    ],
+  }
+  await expect(api.moveRecord(place, 'move-key', commit)).rejects.toThrow(
+    'TRANSPORT_BODY',
+  )
+  expect(send).not.toHaveBeenCalled()
 })
 
 it('refuses an answer that is not a session', async () => {

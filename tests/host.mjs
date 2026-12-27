@@ -23,6 +23,22 @@ pair(
   'function f(el:HTMLElement){el.focus()}',
   'function f(el:HTMLElement){const r=^el.getBoundingClientRect();return ^r.left+^r.right}',
 )
+// One adapter saves a file that the server sent, the other sends and reads one.
+pair(
+  'packages/platform/src/save-file.ts',
+  'function f(link:HTMLAnchorElement){link.download="a.csv";link.click()}',
+  'function f(link:HTMLAnchorElement){^link.remove()}',
+)
+pair(
+  'packages/transport/src/index.ts',
+  'function f(form:FormData,answer:Response){form.append("a","b");return answer.blob()}',
+  'function f(form:FormData,answer:Response){^form.delete("a");return ^answer.formData()}',
+)
+pair(
+  web,
+  'const saved="a.csv"',
+  'function f(answer:^Response){return ^answer.blob()}',
+)
 const field = (props, attrs) =>
   `function field(C:(p:${props})=>null){return <C ${attrs}/>}`
 const dom =

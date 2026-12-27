@@ -5,6 +5,7 @@ import {
   conflicts,
   distinct,
   lifecycleGrants,
+  previewHash,
   recordRevision,
   schedule,
 } from './fields'
@@ -32,6 +33,7 @@ import {
   type Query,
 } from './record-query'
 export { connectSavedViews } from './saved-views'
+export type { RecordSet } from './record-query'
 
 function records(max: number) {
   return z.strictObject({
@@ -174,7 +176,6 @@ function validPlacement(batch: z.output<typeof recordTransitions>) {
   return !place || !batch.items.some((item) => item.id === anchor(place))
 }
 const movePreview = recordTransitions.check(z.refine(validPlacement))
-const previewHash = z.string().check(z.regex(/^[0-9a-f]{64}$/))
 const issue = { code: z.string(), message: z.string() }
 const fieldError = z.union([
   z.strictObject({ ...issue, fieldId: id }),

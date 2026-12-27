@@ -2,6 +2,8 @@ import * as z from 'zod/mini'
 import { readPart, type Bytes } from './bytes'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
+  fileSHA256,
+  signedAddress,
   id,
   moment,
   read,
@@ -44,10 +46,7 @@ export type Upload = z.output<typeof upload>
 
 const signedRequest: z.ZodMiniType<
   Pick<Schemas['FileSignedRequest'], 'url' | 'headers'>
-> = z.object({
-  url: z.url({ protocol: /^https?$/ }),
-  headers: z.exactOptional(z.record(z.string(), z.string())),
-})
+> = z.object(signedAddress)
 const signedParts = z.object({
   parts: z.array(z.object({ number, upload: signedRequest })),
 })
@@ -82,7 +81,7 @@ const partsToSign: z.ZodMiniType<Body<'signFileUploadParts'>> = z.strictObject({
     .array(
       z.strictObject({
         number,
-        sha256: z.string().check(z.regex(/^[0-9a-f]{64}$/)),
+        sha256: fileSHA256,
       }),
     )
     .check(z.minLength(1), z.maxLength(16)),

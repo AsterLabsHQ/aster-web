@@ -58,6 +58,7 @@ const matrix = {
     '@aster/work-items/sprints',
     '@aster/work-items/work-time',
     '@aster/platform/browser',
+    '@aster/platform/save-file',
     'react-dom/client',
     '@tanstack/react-router',
     'zod/mini',
@@ -222,7 +223,15 @@ const loaders = new Map([
     ],
   ],
   ['domains/work-items/src/feed-part.ts', ['./feed-view']],
+  [
+    'domains/work-items/src/record/lifecycle.ts',
+    ['../copy/dialog', '../change-type/dialog', '../move/dialog'],
+  ],
   ['domains/work-items/src/record/actions.tsx', ['./dialogs']],
+  [
+    'domains/work-items/src/records/registry.ts',
+    ['../export/dialog', '../import/dialog'],
+  ],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
   ['domains/work-items/src/records/view-tools.tsx', ['./view-editor']],
   ['domains/work-items/src/records/page.tsx', ['./move-dialog']],

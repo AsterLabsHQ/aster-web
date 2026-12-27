@@ -34,6 +34,8 @@ import { PartLoader } from '../part-loader'
 import type { MoveContext } from './move-dialog'
 import { canFilter, groupBy, sortKey } from './question'
 import { useRecordList } from './use-list'
+import { useListCommands } from './commands'
+import type { ListCommandContext } from './command-context'
 import { useViewTools, type ViewSelection } from './view-tools'
 import type { FilesApi } from '../files/api'
 import type { SavedViewsApi } from './view-types'
@@ -48,7 +50,8 @@ const moves = createPart<MoveContext>(loadMoves)
 export type RecordListPageProps = {
   readonly api: Pick<RecordsApi, 'members' | 'change' | 'newKey' | 'readStep'> &
     RecordListApi &
-    SavedViewsApi & { readonly files: FilesApi }
+    SavedViewsApi &
+    ListCommandContext['api'] & { readonly files: FilesApi }
   readonly views: ViewSelection
   readonly projectId: string
   readonly type: RecordType
@@ -58,6 +61,7 @@ export type RecordListPageProps = {
   readonly onOutdated: () => void
   // This person may not change anything in the project.
   readonly readOnly: boolean
+  readonly canCreate: boolean
   // The member who is signed in.
   readonly me: string
   readonly title: string
@@ -90,6 +94,7 @@ export function RecordListPage({
   configRevision = Infinity,
   onOutdated,
   readOnly,
+  canCreate,
   me,
   title,
   mark,
@@ -167,6 +172,16 @@ export function RecordListPage({
     calendar: isCalendar(view),
     calendarFields: draft.calendar,
   })
+  const commands = useListCommands(
+    api,
+    schema,
+    readOnly,
+    canCreate,
+    tools.question,
+    list.shown,
+    list.total,
+    focus.ref,
+  )
   const outdated = (list.configRevision ?? 0) > configRevision
   const tellOutdated = useEffectEvent(onOutdated)
   useEffect(() => {
@@ -207,6 +222,7 @@ export function RecordListPage({
   return (
     <>
       <ItemViews
+        menu={commands.menu}
         title={title}
         mark={mark}
         sidebarButton={sidebarButton}
@@ -232,9 +248,9 @@ export function RecordListPage({
           rows: list.rows,
           board: list.board,
           days: list.days,
-          rules: list.rules,
+          rules: { ...list.rules, actions: commands.actions },
           onBulkChange: readOnly ? undefined : list.changeAll,
-          onCreate: readOnly ? undefined : create,
+          onCreate: canCreate ? create : undefined,
         }}
         saves={saves}
         opened={opened}
@@ -262,6 +278,7 @@ export function RecordListPage({
         }
       />
       {tools.dialog}
+      {commands.dialog}
       {list.prompt && (
         <PartLoader
           part={moves}
@@ -276,7 +293,7 @@ export function RecordListPage({
           }}
         />
       )}
-      {!readOnly &&
+      {canCreate &&
         renderNewItem({
           open: creating,
           day,

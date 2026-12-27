@@ -37,6 +37,7 @@ export function RecordRoute({
               }
             />
           )}
+          commands={partsOf(workspace).commands}
           flowOf={partsOf(workspace).flowOf}
           tabsOf={partsOf(workspace).tabsOf}
           sidebarButton={places.sidebarButton}

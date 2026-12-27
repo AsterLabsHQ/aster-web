@@ -3571,6 +3571,383 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/record-import-template": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "downloadRecordImportTemplate",
+        "tags": ["Records"],
+        "summary": "Download a work item batch import template",
+        "description": "Generates an XLSX (default) or CSV template for the specified creatable work item type. Row 1 contains field IDs, row 2 contains field display names, and data starts at row 3. Includes only fields writable by the current caller. XLSX templates lock header rows with protection guidance and store select/multi-select dropdown options in a hidden _options sheet.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "parameters": [
+          {
+            "name": "typeId",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["xlsx", "csv"],
+              "default": "xlsx"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Import template attachment.",
+            "headers": {
+              "Content-Disposition": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": { "type": "string", "format": "binary" }
+              },
+              "text/csv": { "schema": { "type": "string" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "createRecordImport",
+        "tags": ["Records"],
+        "summary": "Upload a CSV or XLSX file to create a work item batch import session",
+        "description": "Streams and parses a UTF-8 CSV or XLSX file (up to 10 MB, 5000 data rows, 200 columns) into row records for the specified creatable work item type without retaining the raw uploaded file. Matches headers by readable field ID (optional 2-row template header) or unique readable field name. Sessions expire after 7 days. With mode update, the rows change existing items instead: map exactly one of the columns __id and __code. missing_identifier_column and conflicting_identifier_mapping report a wrong mapping, duplicate_import_record a second row for the same item. The status of an item is not changed by an import.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["typeId", "file"],
+                "properties": {
+                  "typeId": { "$ref": "#/components/schemas/Id" },
+                  "format": { "type": "string", "enum": ["xlsx", "csv"] },
+                  "sourceFormat": {
+                    "type": "string",
+                    "enum": ["ones"],
+                    "description": "Source format adapter used to match headers and parse cell values. Phase 6 provides only the native ONES template format (`ones`).",
+                    "default": "ones"
+                  },
+                  "file": { "type": "string", "format": "binary" },
+                  "mode": {
+                    "type": "string",
+                    "enum": ["create", "update"],
+                    "description": "create makes a new work item of every row. update changes existing items: each row names one by the column __id or __code, and an empty cell keeps the value. It needs the update and the batch update rights, and an application also the scope work_items:read. A row whose item changed after the preview fails with import_row_changed. A custom field with the ID __code wins over the display code; use __id then. create refuses __id and __code. Fixed for the session.",
+                    "default": "create"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created import session with column recognition and mapping state.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordImportSession" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getRecordImport",
+        "tags": ["Records"],
+        "summary": "Read a work item batch import session, column mappings and progress",
+        "description": "Accessible to the session initiator or a project administrator.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Import session metadata, column mappings, preview summary and execution progress.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordImportSession" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}/mapping": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "put": {
+        "operationId": "updateRecordImportMapping",
+        "tags": ["Records"],
+        "summary": "Update column-to-field mappings or mark columns as ignored on a pending import session",
+        "description": "Only editable by the initiator while the session has not been applied. Increments mappingRevision and invalidates any previous previewHash. Unreadable and unknown mapping targets both produce unknown_column. Readable fields without a matching write grant produce field_write_forbidden.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRecordImportMappingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated import session with re-evaluated column recognition status.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordImportSession" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}:preview": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "previewRecordImport",
+        "tags": ["Records"],
+        "summary": "Validate all rows of a pending import session without creating work items",
+        "description": "Re-evaluates column write permissions against the current configuration and validates field types, parent references, relations and shared CreateRecord or update rules, including form visibleWhen and readOnlyWhen conditions (hidden fields are not required; changing a hidden or locked field reports form_field_hidden or form_field_read_only).\nChecking a relation limit on an existing endpoint requires complete authority for that endpoint.\nConfigured hierarchy parents, including file row references, require project administration. Task owner references use the same rules as task creation.\nReturns previewHash when there are no column errors and at least one creatable row.\n",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validation counts, column errors, per-row errors, configuration revision and previewHash.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordImportPreviewResult"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}:apply": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "schema": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "applyRecordImport",
+        "tags": ["Records"],
+        "summary": "Queue a previewed import session for background batch execution",
+        "description": "Verifies previewHash against the current project configuration and column mapping revisions. A mismatch returns 409 stale_import_preview. Enforces one concurrent import per project and three per tenant and queues resumable 100-row batches using the shared work item creation pipeline. During execution, each row uses the submitting actor's current permissions to read the inputs for cross-project date defaults. Defaults that need administrator review remain pending on the created work item. Supports idempotent replay via Idempotency-Key.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyRecordImportInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Import session queued for background execution.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordImportSession" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}:cancel": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "cancelRecordImport",
+        "tags": ["Records"],
+        "summary": "Cancel a pending or running import session while preserving already created work items",
+        "description": "Marks remaining pending rows as skipped and transitions the import session to canceled. Work items already committed in earlier batches remain preserved.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canceled import session.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordImportSession" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-imports/{importId}/errors": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "importId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        },
+        {
+          "name": "format",
+          "in": "query",
+          "schema": { "type": "string", "enum": ["csv", "xlsx"] },
+          "required": false
+        }
+      ],
+      "get": {
+        "operationId": "downloadRecordImportErrors",
+        "tags": ["Records"],
+        "summary": "Download failed or skipped import rows with an error description column",
+        "description": "Streams failed and skipped rows (or preview-invalid rows before apply) with their original cells plus an __import_error annotation column so users can fix values and re-import directly.",
+        "security": [
+          { "bearerAuth": [] },
+          { "memberSessionCookie": [] },
+          { "applicationOAuth": ["work_items:write"] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Error report file in CSV or XLSX format.",
+            "content": {
+              "text/csv": {
+                "schema": { "type": "string", "format": "binary" }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/file-uploads": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -4114,6 +4491,142 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/record-exports": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listRecordExports",
+        "tags": ["Records"],
+        "summary": "List the current member's exports of a project",
+        "description": "The latest 20 exports that have not expired, newest first. Exports of other members are never listed.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The member's exports.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordExportList" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createRecordExport",
+        "tags": ["Records"],
+        "summary": "Export work items to a file in the background",
+        "description": "Takes the same body as the direct export and returns a queued export immediately. The service writes the file from one project snapshot using the member's work item visibility, export grants and field read permissions at that time. It checks those permissions again before issuing a download link. If the member can no longer read every exported work item and field, the download request returns 409 record_export_outdated. The limit is 50000 work items and 50 MiB. Larger exports fail with record_export_limit. Formula filters have the same work item limit as in a query. A member can have up to 3 queued or running exports per project. Another request returns 409 record_export_busy. The service deletes the export and its file after 24 hours. Without file storage it returns 503 file_storage_unavailable. Only members can use background exports. Applications use the direct export. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordExportInput" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The queued export.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordExport" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-exports/{exportId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "exportId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getRecordExport",
+        "tags": ["Records"],
+        "summary": "Read one export",
+        "description": "Ask every few seconds while the status is queued or running. An export of another member, or an expired one, returns 404.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The current state of the export.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordExport" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-exports/{exportId}:cancel": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "exportId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "cancelRecordExport",
+        "tags": ["Records"],
+        "summary": "Cancel an export",
+        "description": "Stops a queued or running export. A finished export becomes canceled as well and its file is deleted. A repeated call returns the same result. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The canceled export.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordExport" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-exports/{exportId}:download": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "exportId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "downloadRecordExport",
+        "tags": ["Records"],
+        "summary": "Get a download address for a finished export",
+        "description": "Returns a short-lived signed download link only if the member still has the required export grants and can read every exported work item and field, including the fields used by formulas. If any of these checks fails, the call returns 409 record_export_outdated. Request a new export. Without access to the project the call returns 404. An export that is not ready returns 409 record_export_not_ready. The service records each successful download request in the audit log. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The signed address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordExportDownload"
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "post": {
@@ -4386,6 +4899,225 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:copy": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "copyRecord",
+        "tags": ["Records"],
+        "summary": "Copy a work item",
+        "description": "Creates a new item of the same type from the readable values of the source, with the rules, defaults and events of createRecord. Fields that the caller cannot read are left out without a hint. The copy starts at the beginning of the current workflow. It has no comments, history, relations, dependencies, work time or files. Role assignments are copied for administrators of the project; other callers get the role defaults. An archived item can be copied. The copy of a subtask stays under the parent when that is active and readable.\nWith includeSubtasks, all copies are created together or not at all. More than 100 readable subtasks return copy_subtask_limit_exceeded (400).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CopyRecordInput" }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Retry identifier scoped to the acting member and the project. Reuse the same payload for retries."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The copy, or the original result projected through current permissions for a repeated idempotent request.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CopyRecordResult" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:preview-type-change": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "previewRecordTypeChange",
+        "tags": ["Records"],
+        "summary": "Preview another type for a work item",
+        "description": "Shows what a change of the type within the project keeps and loses. ID, code, title, comments, history, followers and work time always stay. An option of a select field stays when the target field has the same ID or label. A link stays when the target type has a relation with the same name, direction and other type.\nThe caller needs the rights to update the item and to create the target type. 409 type_change_requires_administrator means that the change concerns data that the caller cannot read or write. Explicit values in the request follow the target creation form's visibleWhen and readOnlyWhen rules (400 form_field_hidden or form_field_read_only), while mapped values count as initial values and hidden fields are not required.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordTypeChangeInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What would happen. A change that is not possible is blocked and has issues.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordTypeChangePreview"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:change-type": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "changeRecordType",
+        "tags": ["Records"],
+        "summary": "Change the type of a work item",
+        "description": "Applies the previewed change with one event, work_item.type_changed. 409 stale_workflow_migration_preview means that something changed since the preview, and 409 stale_revision that the item changed. A blocked change answers 409 with the code of the first issue of the preview, for example record_type_change_has_plan, record_type_change_bound_task or record_type_change_has_cross_space_links. Callers who are not administrators get record_type_change_blocked for all dependencies of the item, because the reason could reveal hidden data.",
+        "success": {
+          "description": "The item with its new type.",
+          "headers": {
+            "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTypeChangeCommit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/WorkItemResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:preview-move": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "previewRecordMove",
+        "tags": ["Records"],
+        "summary": "Preview a move to another project",
+        "description": "Shows what a move would carry over without changing either project. The caller needs write access to both projects, permission to archive the source and permission to create items of the target type. An inaccessible project returns 404 project_not_found. An unpublished project returns 409 project_unpublished. Check canMove even when the preview includes a hash.\nBy default the move considers the newest live comments first and reserves space for each reply's root. Each root, including a deleted root shown as a placeholder, counts once toward the 1,000-comment limit. staysBehind.omittedCommentCount counts live comments skipped by the limit and is zero when includeComments is false. staysBehind.fileCount includes files in readable fields and all files on live comments, even when comments are excluded.",
+        "requestBody": {
+          "description": "One JSON object, up to 1 MiB.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordMoveInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The preview.",
+            "headers": {
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordMovePreview" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/{recordId}:move": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        { "$ref": "#/components/parameters/RecordId" }
+      ],
+      "post": {
+        "operationId": "moveRecord",
+        "tags": ["Records"],
+        "summary": "Move a work item to another project",
+        "description": "Creates an item in the target project with the mapped title, values and assignees under the rules, defaults and events of createRecord. The same transaction terminates the original. The new item has its own identifier and display code. movedFrom and movedTo link the items when the caller can read both.\nUnless includeComments is false, the move copies up to 1,000 comments as described by previewRecordMove. It assigns new IDs, links each reply to its copied root and keeps deleted roots as redacted placeholders. Only mentions of active members who can read the new item carry over. Copying comments emits no comment events. Reactions, comment files, field attachments, relations, work time, the plan and history stay with the original, which cannot be resumed (409 record_was_moved).\nA preview that became blocked, and changes to the selected comments or the counts in staysBehind return 409 stale_record_move_preview. Reactions alone do not invalidate a preview.",
+        "requestBody": {
+          "description": "One JSON object, up to 1 MiB. Supply the current item revision and the preview hash for the same input.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordMoveCommit" }
+            }
+          }
+        },
+        "success": {
+          "description": "The new item in the target project.",
+          "headers": {
+            "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Retry identifier scoped to the acting member and the project. Reuse the same payload for retries."
+          }
+        ],
+        "responses": {
+          "201": { "$ref": "#/components/responses/WorkItemResult" },
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
@@ -15768,6 +16500,215 @@
           }
         }
       },
+      "RecordImportSession": {
+        "type": "object",
+        "required": [
+          "id",
+          "projectId",
+          "typeId",
+          "sourceFormat",
+          "fileFormat",
+          "fileName",
+          "headerMode",
+          "headerRows",
+          "columns",
+          "mappingRevision",
+          "status",
+          "totalRows",
+          "validRows",
+          "errorRows",
+          "createdRows",
+          "failedRows",
+          "skippedRows",
+          "createdAt",
+          "updatedAt",
+          "expiresAt",
+          "mode",
+          "updatedRows",
+          "unchangedRows"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "sourceFormat": {
+            "type": "string",
+            "enum": ["ones"],
+            "description": "Source format adapter used by this import session (`ones` only in Phase 6)."
+          },
+          "fileFormat": { "type": "string", "enum": ["csv", "xlsx"] },
+          "fileName": { "type": "string" },
+          "headerMode": { "type": "string", "enum": ["id", "name"] },
+          "headerRows": { "type": "integer", "enum": [1, 2] },
+          "columns": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordImportColumn" }
+          },
+          "mappingRevision": { "$ref": "#/components/schemas/Revision" },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "partially_succeeded",
+              "failed",
+              "canceled"
+            ]
+          },
+          "totalRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "validRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "errorRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "createdRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "failedRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "skippedRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "previewConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "previewMappingRevision": { "$ref": "#/components/schemas/Revision" },
+          "previewedAt": { "type": "string", "format": "date-time" },
+          "queuedAt": { "type": "string", "format": "date-time" },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "finishedAt": { "type": "string", "format": "date-time" },
+          "canceledAt": { "type": "string", "format": "date-time" },
+          "errorCode": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "mode": { "type": "string", "enum": ["create", "update"] },
+          "updatedRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "unchangedRows": {
+            "type": "integer",
+            "description": "Rows of an update whose values the item had already.",
+            "minimum": 0,
+            "maximum": 5000
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordImportColumn": {
+        "type": "object",
+        "required": ["index", "rawHeader", "status"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "rawHeader": { "type": "string" },
+          "labelHeader": { "type": "string" },
+          "target": { "type": "string" },
+          "targetName": { "type": "string" },
+          "targetKind": { "type": "string" },
+          "ignored": { "type": "boolean" },
+          "status": {
+            "type": "string",
+            "enum": ["matched", "ignored", "error"]
+          },
+          "warningCode": { "type": "string" },
+          "warningMessage": { "type": "string" },
+          "errorCode": { "type": "string" },
+          "errorMessage": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "UpdateRecordImportMappingInput": {
+        "type": "object",
+        "required": ["columns"],
+        "properties": {
+          "expectedMappingRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordImportColumnMappingInput"
+            },
+            "minItems": 1,
+            "maxItems": 200
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordImportColumnMappingInput": {
+        "type": "object",
+        "required": ["index"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "target": { "type": "string", "maxLength": 256 },
+          "ignored": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "RecordImportPreviewResult": {
+        "type": "object",
+        "required": [
+          "importId",
+          "configRevision",
+          "mappingRevision",
+          "totalRows",
+          "creatableRows",
+          "errorRows",
+          "columns",
+          "columnErrors",
+          "rowErrors",
+          "updatableRows",
+          "unchangedRows"
+        ],
+        "properties": {
+          "importId": { "$ref": "#/components/schemas/WorkItemId" },
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "mappingRevision": { "$ref": "#/components/schemas/Revision" },
+          "totalRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "creatableRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "errorRows": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "columns": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordImportColumn" }
+          },
+          "columnErrors": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordImportColumn" }
+          },
+          "rowErrors": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordImportRowError" }
+          },
+          "previewHash": { "type": "string" },
+          "updatableRows": {
+            "type": "integer",
+            "description": "Rows that change an existing item.",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "unchangedRows": {
+            "type": "integer",
+            "description": "Rows of an update that change nothing.",
+            "minimum": 0,
+            "maximum": 5000
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordImportRowError": {
+        "type": "object",
+        "required": ["rowNumber", "code", "message"],
+        "properties": {
+          "rowNumber": { "type": "integer", "minimum": 1 },
+          "column": { "type": "string" },
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "ApplyRecordImportInput": {
+        "type": "object",
+        "required": ["previewHash"],
+        "properties": {
+          "previewHash": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false
+      },
       "FileUploadInput": {
         "type": "object",
         "required": ["fileName", "sizeBytes"],
@@ -17336,6 +18277,134 @@
           }
         }
       },
+      "RecordExportList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordExport" },
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordExport": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "format",
+          "exportedRows",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "status": {
+            "type": "string",
+            "enum": ["queued", "running", "ready", "failed", "canceled"]
+          },
+          "format": { "type": "string", "enum": ["csv", "xlsx"] },
+          "exportedRows": {
+            "type": "integer",
+            "description": "Rows written so far. It is updated every few seconds and can start again when an attempt is repeated.",
+            "minimum": 0
+          },
+          "totalRows": {
+            "type": "integer",
+            "description": "Rows of the file. Absent until the export has counted them.",
+            "minimum": 0
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "description": "Size of the file. Present when the export is ready.",
+            "format": "int64",
+            "minimum": 1
+          },
+          "errorCode": {
+            "type": "string",
+            "description": "Reason of a failure, with the codes of the direct export. record_export_failed stands for an unexpected failure."
+          },
+          "errorMessage": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "finishedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": {
+            "type": "string",
+            "description": "The export and its file are deleted after this time, 24 hours after it was created.",
+            "format": "date-time"
+          }
+        },
+        "description": "A work item export that runs in the background. It belongs to the member who created it; nobody else can see it.",
+        "additionalProperties": false
+      },
+      "RecordExportInput": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "allOf": [
+              { "$ref": "#/components/schemas/RecordQueryInput" },
+              {
+                "not": {
+                  "anyOf": [
+                    { "required": ["cursor"] },
+                    { "required": ["limit"] },
+                    { "required": ["fieldIds"] },
+                    { "required": ["displayCode"] },
+                    { "required": ["includeTotal"] },
+                    { "required": ["offset"] },
+                    { "required": ["positionOf"] }
+                  ]
+                }
+              }
+            ]
+          },
+          "recordIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "minItems": 1,
+            "maxItems": 5000,
+            "uniqueItems": true
+          },
+          "omitUnavailable": {
+            "type": "boolean",
+            "description": "With recordIds, omit unavailable or unauthorized items. The default fails if any selected item cannot be exported."
+          },
+          "columns": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Columns in export order. Built-in columns include __id, __code (display code), __title, __type, __status, __parent, __assignees and __schedule. Relation columns use __relation.<relationId> or __relation_reverse.<relationId>. Other columns are custom field IDs. Omit columns for __title only. A file for mode update needs __id or __code.",
+            "minItems": 1,
+            "maxItems": 84,
+            "uniqueItems": true
+          },
+          "format": {
+            "type": "string",
+            "enum": ["csv", "xlsx"],
+            "description": "Export file format.",
+            "default": "csv"
+          },
+          "importable": {
+            "type": "boolean",
+            "description": "When true, writes row 1 as field IDs, row 2 as display names, and formats multi-values, schedules and date ranges so the exported file can be imported again: as new work items, or with mode update as changes of the same items when it has the column __id or __code.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "not": { "required": ["query", "recordIds"] },
+        "dependentRequired": { "omitUnavailable": ["recordIds"] }
+      },
+      "RecordExportDownload": {
+        "type": "object",
+        "required": ["fileName", "sizeBytes", "sha256", "download"],
+        "properties": {
+          "fileName": { "type": "string" },
+          "sizeBytes": { "type": "integer", "format": "int64", "minimum": 1 },
+          "sha256": { "$ref": "#/components/schemas/FileSHA256" },
+          "download": { "$ref": "#/components/schemas/FileSignedRequest" }
+        },
+        "additionalProperties": false
+      },
       "CreateRecord": {
         "type": "object",
         "required": ["typeId"],
@@ -17761,6 +18830,414 @@
         "type": "object",
         "required": ["revision"],
         "properties": {
+          "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
+        },
+        "additionalProperties": false
+      },
+      "CopyRecordInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The title of the source when omitted."
+          },
+          "includeSubtasks": {
+            "type": "boolean",
+            "description": "Also copy the readable subtasks at every level, at most 100."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CopyRecordResult": {
+        "type": "object",
+        "required": ["item", "droppedFieldIds"],
+        "properties": {
+          "item": { "$ref": "#/components/schemas/WorkItemSnapshot" },
+          "droppedFieldIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Readable fields of the source or its subtasks with a value that was not copied completely, because the field, an option or a member is gone, or because the value is a file.",
+            "uniqueItems": true
+          }
+        }
+      },
+      "RecordTypeChangeInput": {
+        "type": "object",
+        "required": ["targetTypeId", "expectedRevision"],
+        "properties": {
+          "targetTypeId": { "$ref": "#/components/schemas/Id" },
+          "targetWorkflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The default workflow of the target type when omitted."
+          },
+          "targetStatusId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "When omitted, the status with the present ID if the target workflow has it, otherwise its initial status. A node workflow always starts at its initial status."
+          },
+          "fieldMappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordTypeChangeFieldMapping"
+            },
+            "description": "Fields without a mapping go to the target field with the same key and kind.",
+            "maxItems": 200
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "description": "Values of target fields. They win over mapped values.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/WorkItemRevision"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordTypeChangeFieldMapping": {
+        "type": "object",
+        "required": ["sourceFieldId", "targetFieldId"],
+        "properties": {
+          "sourceFieldId": { "$ref": "#/components/schemas/Id" },
+          "targetFieldId": { "$ref": "#/components/schemas/Id" }
+        },
+        "additionalProperties": false
+      },
+      "RecordTypeChangePreview": {
+        "type": "object",
+        "required": [
+          "action",
+          "targetWorkflowId",
+          "targetStatusId",
+          "availableWorkflows",
+          "availableStatuses",
+          "fields",
+          "missingFieldIds",
+          "droppedLinks",
+          "issues"
+        ],
+        "properties": {
+          "previewHash": {
+            "type": "string",
+            "description": "Required to commit the change. Absent when the change is blocked.",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "action": { "type": "string", "enum": ["change", "blocked"] },
+          "targetWorkflowId": { "type": "string" },
+          "targetStatusId": { "type": "string" },
+          "availableWorkflows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordWorkflowMigrationOption"
+            }
+          },
+          "availableStatuses": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkflowStatus" }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordTypeChangeFieldResult"
+            },
+            "description": "The custom fields of the item that have a value."
+          },
+          "missingFieldIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Required fields of the target type without a value."
+          },
+          "droppedLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordTypeChangeDroppedLink"
+            },
+            "description": "Links that the target type has no equivalent relation for."
+          },
+          "issues": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ConfigurationIssue" },
+            "description": "Why the change is blocked."
+          }
+        },
+        "if": { "properties": { "action": { "const": "change" } } },
+        "then": { "required": ["previewHash"] },
+        "else": { "not": { "required": ["previewHash"] } }
+      },
+      "RecordWorkflowMigrationOption": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "automatic": {
+            "type": "boolean",
+            "description": "This node uses automatic linkage completion."
+          }
+        }
+      },
+      "RecordTypeChangeFieldResult": {
+        "type": "object",
+        "required": ["sourceFieldId", "targetFieldId"],
+        "properties": {
+          "sourceFieldId": { "$ref": "#/components/schemas/Id" },
+          "targetFieldId": {
+            "type": ["string", "null"],
+            "description": "null when the value is lost."
+          }
+        }
+      },
+      "RecordTypeChangeDroppedLink": {
+        "type": "object",
+        "required": ["relationId", "count"],
+        "properties": {
+          "relationId": { "$ref": "#/components/schemas/Id" },
+          "count": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "RecordTypeChangeCommit": {
+        "type": "object",
+        "required": ["targetTypeId", "expectedRevision", "previewHash"],
+        "properties": {
+          "targetTypeId": { "$ref": "#/components/schemas/Id" },
+          "targetWorkflowId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The default workflow of the target type when omitted."
+          },
+          "targetStatusId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "When omitted, the status with the present ID if the target workflow has it, otherwise its initial status. A node workflow always starts at its initial status."
+          },
+          "fieldMappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordTypeChangeFieldMapping"
+            },
+            "description": "Fields without a mapping go to the target field with the same key and kind.",
+            "maxItems": 200
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "description": "Values of target fields. They win over mapped values.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/WorkItemRevision"
+          },
+          "previewHash": {
+            "type": "string",
+            "description": "From the preview of the same input.",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordMoveInput": {
+        "type": "object",
+        "required": ["targetProjectId"],
+        "properties": {
+          "targetProjectId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "A published project in which the caller can create items."
+          },
+          "typeId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "A type of the target project. When omitted, the type with the same key."
+          },
+          "fieldMapping": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordTypeChangeFieldMapping"
+            },
+            "description": "Fields without a mapping go to the target field with the same key and kind.",
+            "maxItems": 200
+          },
+          "optionMapping": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordMoveOptionMapping" },
+            "description": "Options without a mapping go to the option with the same ID, then to the one with the same name.",
+            "maxItems": 500
+          },
+          "includeComments": {
+            "type": "boolean",
+            "description": "Copy up to 1000 comments, newest live comments first. Each selected reply needs its root, which counts once even if it is a deleted placeholder. Files and reactions stay behind.",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordMoveOptionMapping": {
+        "type": "object",
+        "required": ["sourceFieldId", "sourceOptionId", "targetOptionId"],
+        "properties": {
+          "sourceFieldId": { "$ref": "#/components/schemas/Id" },
+          "sourceOptionId": { "$ref": "#/components/schemas/Id" },
+          "targetOptionId": { "$ref": "#/components/schemas/Id" }
+        },
+        "additionalProperties": false
+      },
+      "RecordMovePreview": {
+        "type": "object",
+        "required": [
+          "canMove",
+          "mappedFields",
+          "droppedFieldIds",
+          "droppedOptions",
+          "missingFieldIds",
+          "droppedMemberIds",
+          "staysBehind",
+          "blockers"
+        ],
+        "properties": {
+          "previewHash": {
+            "type": "string",
+            "description": "Required to move the item. Absent when the move is blocked.",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "canMove": { "type": "boolean" },
+          "targetType": {
+            "$ref": "#/components/schemas/RecordMoveTargetType",
+            "description": "Absent when no type fits."
+          },
+          "mappedFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordTypeChangeFieldResult"
+            },
+            "description": "The custom fields of the item that have a value."
+          },
+          "droppedFieldIds": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Source fields whose value is not carried over."
+          },
+          "droppedOptions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordMoveDroppedOption" },
+            "description": "Selected options without an equivalent."
+          },
+          "missingFieldIds": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Required target fields without a value. The move is blocked until they are mapped."
+          },
+          "droppedMemberIds": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Members in values who are not in the target project."
+          },
+          "staysBehind": {
+            "$ref": "#/components/schemas/RecordMoveStaysBehind",
+            "description": "What only the original keeps."
+          },
+          "blockers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ConfigurationIssue" },
+            "description": "Why the move is blocked."
+          }
+        },
+        "if": { "properties": { "canMove": { "const": true } } },
+        "then": { "required": ["previewHash"] },
+        "else": { "not": { "required": ["previewHash"] } }
+      },
+      "RecordMoveTargetType": {
+        "type": "object",
+        "required": ["id", "key", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "key": { "type": "string" },
+          "name": { "type": "string" }
+        }
+      },
+      "RecordMoveDroppedOption": {
+        "type": "object",
+        "required": ["sourceFieldId", "targetFieldId", "sourceOptionId"],
+        "properties": {
+          "sourceFieldId": { "$ref": "#/components/schemas/Id" },
+          "targetFieldId": { "$ref": "#/components/schemas/Id" },
+          "sourceOptionId": { "$ref": "#/components/schemas/Id" },
+          "label": {
+            "type": "string",
+            "description": "Name of the option in the source project."
+          }
+        }
+      },
+      "RecordMoveStaysBehind": {
+        "type": "object",
+        "required": [
+          "relationCount",
+          "workTimeEntryCount",
+          "hasPlan",
+          "fileCount",
+          "omittedCommentCount"
+        ],
+        "properties": {
+          "relationCount": {
+            "type": "integer",
+            "description": "Links that the caller can see.",
+            "minimum": 0
+          },
+          "workTimeEntryCount": {
+            "type": "integer",
+            "description": "Entries that the caller can see.",
+            "minimum": 0
+          },
+          "hasPlan": { "type": "boolean" },
+          "fileCount": {
+            "type": "integer",
+            "description": "Files in readable fields plus all files on live comments, even when comments are excluded.",
+            "minimum": 0
+          },
+          "omittedCommentCount": {
+            "type": "integer",
+            "description": "Live comments left out by the copy limit. Zero when includeComments is false.",
+            "minimum": 0
+          }
+        }
+      },
+      "RecordMoveCommit": {
+        "type": "object",
+        "required": ["targetProjectId", "previewHash", "revision"],
+        "properties": {
+          "targetProjectId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "A published project in which the caller can create items."
+          },
+          "typeId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "A type of the target project. When omitted, the type with the same key."
+          },
+          "fieldMapping": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordTypeChangeFieldMapping"
+            },
+            "description": "Fields without a mapping go to the target field with the same key and kind.",
+            "maxItems": 200
+          },
+          "optionMapping": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordMoveOptionMapping" },
+            "description": "Options without a mapping go to the option with the same ID, then to the one with the same name.",
+            "maxItems": 500
+          },
+          "includeComments": {
+            "type": "boolean",
+            "description": "Copy up to 1000 comments, newest live comments first. Each selected reply needs its root, which counts once even if it is a deleted placeholder. Files and reactions stay behind.",
+            "default": true
+          },
+          "previewHash": {
+            "type": "string",
+            "description": "From the preview of the same input.",
+            "pattern": "^[0-9a-f]{64}$"
+          },
           "revision": { "$ref": "#/components/schemas/WorkItemRevision" }
         },
         "additionalProperties": false

@@ -368,6 +368,12 @@
   "packages/platform/src/browser.ts": {
     "ARCH-NETWORK window.addEventListener(\"load\",()=>{})": "^fetch(\"/\")"
   },
+  "packages/platform/src/save-file.ts": {
+    "ARCH-NETWORK const url=(file)=>URL.createObjectURL(file)": "const file=new ^Blob([])"
+  },
+  "packages/transport/src/index.ts": {
+    "ARCH-NETWORK const form=new FormData();const bytes=(file)=>file instanceof Blob": "const url=(file)=>^URL.createObjectURL(file)"
+  },
   "packages/ui/src/index.ts": {
     "ARCH-ALIAS import \"@base-ui/react\"": "^import \"@base-ui/react/../../plugin\"",
     "ARCH-HEAVY export {cn} from \"./cn\"": [
@@ -718,6 +724,21 @@
     "ARCH-LOADER import(\"./view-editor\")": "^import(\"./page\")",
     "ARCH-HEAVY import type {A} from \"./view-editor\"": "^import {A} from \"./view-editor\""
   },
+  "domains/work-items/src/record/lifecycle.ts": {
+    "ARCH-LOADER import(\"../copy/dialog\")": "^import(\"../copy/api\")",
+    "ARCH-LOADER import(\"../change-type/dialog\")": "^import(\"../change-type/api\")",
+    "ARCH-LOADER import(\"../move/dialog\")": "^import(\"../move/api\")"
+  },
+  "domains/work-items/src/records/registry.ts": {
+    "ARCH-LOADER import(\"../import/dialog\")": "^import(\"../import/api\")",
+    "ARCH-LOADER import(\"../export/dialog\")": "^import(\"../export/api\")"
+  },
+  "domains/work-items/src/import/dialog.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/record-files\"": "^import \"@aster/i18n/work-items\""
+  },
+  "domains/work-items/src/export/dialog.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/record-files\"": "^import \"@aster/i18n/work-items\""
+  },
   "domains/work-items/src/records/page.tsx": {
     "ARCH-LOADER import(\"./move-dialog\")": "^import(\"./page\")",
     "ARCH-HEAVY import type {A} from \"./move-dialog\"": "^import {A} from \"./move-dialog\""
@@ -878,6 +899,7 @@
     "ARCH-HEAVY import a from \"./texts/web/en.json\"": "^import a from \"./texts/web/zh-CN.json\""
   },
   "packages/i18n/src/index.ts": {
+    "ARCH-LOADER import(\"./en-record-files\"); import(\"./zh-CN-record-files\")": "^import(\"./en-files\")",
     "ARCH-LOADER import(\"./en-items\"); import(\"./zh-CN-settings\")": "^import(\"./en-other\")",
     "ARCH-HEAVY import type en from \"./en-items\"": [
       "^import en from \"./en-items\"",

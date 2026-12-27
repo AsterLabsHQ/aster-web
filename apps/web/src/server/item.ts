@@ -1,9 +1,16 @@
-import { copyLink } from '@aster/platform/browser'
+import { copyLink, pause } from '@aster/platform/browser'
 import { connectLifecycle, connectRecords } from '@aster/transport/records'
 import type { ItemApi } from '@aster/work-items'
 import { openFiles } from './files'
 import { orNull, settle, type Server } from './guard'
-import { lifecycleRefusal, openEdits, recordRefusal } from './records'
+import {
+  copyRefusal,
+  moveRefusal,
+  typeRefusal,
+  lifecycleRefusal,
+  openEdits,
+  recordRefusal,
+} from './records'
 
 export function openItem(server: Server): ItemApi {
   const { token, guard } = server
@@ -11,6 +18,9 @@ export function openItem(server: Server): ItemApi {
   const api = connectRecords(token)
   const commands = connectLifecycle(token)
   const settled = settle(guard, recordRefusal)
+  const duplicate = settle(guard, copyRefusal)
+  const move = settle(guard, moveRefusal)
+  const migrate = settle(guard, typeRefusal)
   const run = settle(guard, lifecycleRefusal)
   return {
     ...edits,
@@ -46,6 +56,27 @@ export function openItem(server: Server): ItemApi {
         ),
       ),
     copyLink,
+    duplicate: (place, key, input) =>
+      duplicate(api.copyRecord(place, key, input)),
+    previewType: async (place, input, signal) => {
+      // While somebody writes, only the last text needs an answer.
+      if (input.values) await pause(250, signal)
+      return migrate(api.previewRecordTypeChange(place, input, signal))
+    },
+    changeType: (place, input) => migrate(api.changeRecordType(place, input)),
+    moveTypes: (projectId, signal) =>
+      move(
+        commands
+          .getProjectRecordSchema(projectId, signal)
+          .then(({ types }) =>
+            types
+              .filter(({ disabled }) => disabled !== true)
+              .map(({ id, name }) => ({ id, name })),
+          ),
+      ),
+    previewMove: (place, input, signal) =>
+      move(api.previewRecordMove(place, input, signal)),
+    move: (place, key, input) => move(api.moveRecord(place, key, input)),
     files: openFiles(server),
     archive: (place, input) => run(commands.archiveRecord(place, input)),
     unarchive: (place, input) => run(commands.restoreRecord(place, input)),

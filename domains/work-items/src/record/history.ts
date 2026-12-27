@@ -26,6 +26,10 @@ export type RecordStep =
   | { readonly text: Message; readonly icon: IconName }
 
 const happened = new Map<string, { text: Message; icon: IconName }>([
+  [
+    'work_item.type_changed',
+    { text: 'historyTypeChanged', icon: lifecycle.changeType.icon },
+  ],
   ['work_item.created', { text: 'historyCreated', icon: 'Plus' }],
   [
     'work_item.archived',
