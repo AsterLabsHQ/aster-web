@@ -68,14 +68,17 @@ const numberAction = cva(
   },
 )
 
+// The name holds the visible text word for word, the hint can say more.
 export function NumberAction({
   label,
+  hint = label,
   children,
   column = false,
   focusRequest,
   choose,
 }: {
   label: string
+  hint?: string
   children: ReactNode
   column?: boolean
   focusRequest?: object | undefined
@@ -95,7 +98,7 @@ export function NumberAction({
   return (
     <Tooltip.Trigger
       handle={handle}
-      payload={label}
+      payload={hint}
       type="button"
       ref={ref}
       aria-label={label}
