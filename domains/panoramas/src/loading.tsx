@@ -29,9 +29,10 @@ export function Later<Part>({
   part: Deferred<Part>
   children: (part: Part) => ReactNode
 }) {
+  const t = useMessages()
   const answer = useDeferred(part)
   return answer.state === 'ready' ? (
-    <Suspense fallback={<Loading answer={{ state: 'loading' }} />}>
+    <Suspense fallback={<PlaceSkeleton label={t('placesLoading')} />}>
       {children(answer.value)}
     </Suspense>
   ) : (
