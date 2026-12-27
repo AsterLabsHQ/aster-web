@@ -17,6 +17,7 @@ export type Variables = {
   methodDisconnectDetail: { name: string }
   directoryCount: { count: number }
   directoryActionsOf: { name: string }
+  directoryHandoverTitle: { name: string }
   directoryLinkTitle: { name: string }
   directoryLinkExpires: { time: string }
   directoryNotChanged: { name: string }

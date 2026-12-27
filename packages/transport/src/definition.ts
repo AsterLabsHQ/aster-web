@@ -309,6 +309,7 @@ const nodeFlow: z.ZodMiniType<
         name,
         completionTips,
         completion: z.exactOptional(z.enum(['any', 'all', 'automatic'])),
+        restricted: z.exactOptional(z.boolean()),
         assigneeMode: z.exactOptional(
           z.enum(['', 'role_linked', 'direct', 'role_scope']),
         ),

@@ -1,5 +1,6 @@
 import { ProjectMembersPage, SpaceMembersPage } from '@aster/spaces/members'
 import { useState } from 'react'
+import { useHandoverDialog } from './handover'
 import { openRequests } from './server/access-requests'
 import { openMembers } from './server/members'
 import { useFrame } from './surroundings'
@@ -13,6 +14,7 @@ export function MembersRoute({
     | { readonly projectId: string; readonly spaceId?: string }
 }) {
   const { places, api, me } = useFrame()
+  const handover = useHandoverDialog()
   const [members] = useState(() => openMembers(api.server))
   const [requests] = useState(() =>
     openRequests(api.server)(
@@ -30,13 +32,19 @@ export function MembersRoute({
       spaceId={place.spaceId}
     />
   ) : (
-    <ProjectMembersPage
-      places={places}
-      api={members}
-      requests={requests}
-      me={me}
-      spaceId={place.spaceId}
-      projectId={place.projectId}
-    />
+    <>
+      <ProjectMembersPage
+        onHandover={({ project }, member) => {
+          handover.show({ projectId: project.id, member })
+        }}
+        places={places}
+        api={members}
+        requests={requests}
+        me={me}
+        spaceId={place.spaceId}
+        projectId={place.projectId}
+      />
+      {handover.dialog}
+    </>
   )
 }

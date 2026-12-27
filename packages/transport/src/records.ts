@@ -184,6 +184,7 @@ const changeDetails = {
     }),
   ),
   availableStatuses: z.array(workflowStatus),
+
   fields: z.array(
     z.object({ sourceFieldId: id, targetFieldId: z.nullable(z.string()) }),
   ),

@@ -1,7 +1,17 @@
 import type { CancellationSignal } from '@aster/platform'
 import type { Definition, Workflow } from '../api'
+import type { Condition } from './condition'
+import type { Collection, Deadline, Dwell, Schedule } from './schedule'
+import type { CollectionTrial, PreviewTarget } from './trial'
 
+export type { Condition } from './condition'
+type Channel = {
+  readonly id: string
+  readonly name: string
+  readonly kind: 'webhook' | 'feishu_bot'
+}
 export type AutomationDefinition = Definition & {
+  readonly channels: readonly Channel[]
   readonly defaults?: readonly {
     readonly id: string
     readonly workflow?: Pick<Workflow, 'statuses' | 'transitions'>
@@ -40,35 +50,20 @@ export type Trigger = {
   readonly nodeIds?: readonly string[]
   readonly workflowId?: string
   readonly includeImported?: boolean
-  // Only the server and transport interpret these. Resuming keeps them intact.
-  readonly deadline?: object
-  readonly dwell?: object
-  readonly collection?: object
-  readonly schedule?: object
+  readonly deadline?: Deadline
+  readonly dwell?: Dwell
+  readonly collection?: Collection
+  readonly schedule?: Schedule
 }
 
 export type Context = {
+  readonly conditionCount?: number
+  readonly previousMove?: Step
+  readonly earlierValues?: ReadonlyMap<string, unknown>
   readonly definition: AutomationDefinition
   readonly members: readonly Member[]
   readonly trigger: Trigger
   readonly executor: Executor | undefined
-}
-
-export type Condition = {
-  readonly property?: 'status' | 'assignee' | 'type' | 'due_date'
-  readonly fieldId?: string
-  readonly operator?:
-    | 'eq'
-    | 'ne'
-    | 'gt'
-    | 'lt'
-    | 'contains'
-    | 'any_of'
-    | 'none_of'
-    | 'is_empty'
-    | 'is_set'
-  readonly equals?: string | boolean | number
-  readonly value?: string | boolean | number | readonly string[]
 }
 
 export type Assignees = {
@@ -152,6 +147,7 @@ export type Template = {
 }
 
 export type Catalog = {
+  readonly channels: readonly Channel[]
   readonly configRevision: number
   readonly templates: readonly Template[]
   readonly executors: readonly Executor[]
@@ -183,6 +179,9 @@ export type StepResult = Outcome & {
 export type Result = Outcome & {
   readonly ruleId: string
   readonly ruleRevision: number
+  readonly scheduledFor?: string
+  readonly sourceEnteredAt?: string
+  readonly sourceNodeId?: string
   readonly sourceRecordId?: string
   readonly steps?: readonly StepResult[]
 }
@@ -208,6 +207,10 @@ export type Refusal =
   | 'noAssignmentRight'
   | 'invalidAssignee'
   | 'invalidDates'
+  | 'channelGone'
+  | 'recipientLost'
+  | 'missingItem'
+  | 'trialSelector'
 
 type FoundItem = {
   readonly id: string
@@ -261,7 +264,7 @@ export type AutomationApi = {
   ) => Promise<Page<Event>>
   readonly preview: (
     rule: Rule,
-    eventId: string,
+    target: PreviewTarget,
     signal: CancellationSignal,
-  ) => Promise<Result | Refusal>
+  ) => Promise<Result | CollectionTrial<StepResult> | Refusal>
 }

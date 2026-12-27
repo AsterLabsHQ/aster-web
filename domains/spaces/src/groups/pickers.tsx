@@ -98,7 +98,7 @@ export function Departments({
   const t = useMessages()
   const [query, setQuery] = useState('')
   const text = query.trim()
-  const tooLong = [...text].length > 120
+  const tooLong = Array.from(text).length > 120
   const { matches, phase } = useDepartments(api, tooLong ? '' : text)
   return (
     <SearchSelect

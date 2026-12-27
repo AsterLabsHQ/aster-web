@@ -19,7 +19,11 @@
     "./work-items": "./src/texts/work-items/index.ts",
     "./stories": "./src/stories.ts",
     "./identity-settings": "./src/texts/identity-settings/index.ts",
-    "./inbox-preferences": "./src/texts/inbox-preferences/index.ts"
+    "./inbox-preferences": "./src/texts/inbox-preferences/index.ts",
+    "./organization": "./src/texts/organization/index.ts",
+    "./applications": "./src/texts/applications/index.ts",
+    "./planning-teams": "./src/texts/planning-teams/index.ts",
+    "./automation-events": "./src/texts/automation-events/index.ts"
   },
   "dependencies": {
     "i18next": "catalog:",

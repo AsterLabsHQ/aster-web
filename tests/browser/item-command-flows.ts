@@ -174,7 +174,7 @@ async function changes(page: Page) {
       targetTypeId: 'task',
       expectedRevision: state.record.revision,
     })
-    const missing = input.values?.['reason'] !== reason
+    const missing = input.values?.reason !== reason
     const preview = {
       ...(missing
         ? { action: 'blocked' as const }

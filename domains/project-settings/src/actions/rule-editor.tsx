@@ -99,13 +99,17 @@ export function RuleEditor({
                     placeholder: t('actionRolesPick'),
                     available: roles,
                     value: roleIds,
-                    onChange: (next) => onChange(withRoles(choice, next)),
+                    onChange: (next) => {
+                      onChange(withRoles(choice, next))
+                    },
                   }
                 : undefined
             }
             groups={groups}
             disabled={disabled}
-            onChange={(next) => onChange({ ...choice, groups: next })}
+            onChange={(next) => {
+              onChange({ ...choice, groups: next })
+            }}
           />
           {applications && <Description>{t('actionKeptApps')}</Description>}
         </FormGroup>

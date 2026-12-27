@@ -2,45 +2,43 @@ import { useMessages } from '@aster/i18n/automation'
 import {
   Button,
   Description,
-  ErrorMessage,
   FormGroup,
   SearchSelect,
   type Choice,
 } from '@aster/ui'
 import { useState } from 'react'
 import { choiceOf, useSelectLabels } from '../choices'
-import { useEvents, useItems, usePreview, type Project } from './data'
-import { failureText, More, Reading } from './feedback'
+import { useEvents, useItems, type Project } from './data'
+import { More, Reading } from './feedback'
+import { PartChoice } from './part-choice'
 import type { Event, Rule } from './port'
 import { triggerEntries } from './registry'
-import { reasonText, statusText } from './results'
-import { StepResults, useTime } from './runs'
+import { useTime } from './runs'
+import { nodesOf } from './selectors'
+import type { PreviewTarget } from './trial'
+import { Outcome } from './trial-outcome'
 
 type Props = { readonly project: Project; readonly rule: Rule }
-type Trial = { readonly eventId: string; readonly number: number }
 
-function Outcome({ project, rule, trial }: Props & { trial: Trial }) {
+function Trial({ project, rule, target }: Props & { target: PreviewTarget }) {
   const t = useMessages()
-  const answer = usePreview(project, rule, trial.eventId, trial.number)
+  const [attempt, setAttempt] = useState(0)
   return (
-    <Reading answer={answer}>
-      {(result) =>
-        typeof result === 'string' ? (
-          <ErrorMessage>{t(failureText(result))}</ErrorMessage>
-        ) : (
-          <>
-            <Description>{t(statusText(result))}</Description>
-            {result.reasonCode && (
-              <Description>{t(reasonText(result.reasonCode))}</Description>
-            )}
-            {result.status === 'failed' && (
-              <Description>{t('autoAtomic')}</Description>
-            )}
-            <StepResults project={project} result={result} rule={rule} />
-          </>
-        )
-      }
-    </Reading>
+    <>
+      <div className="flex">
+        <Button
+          size="sm"
+          onClick={() => {
+            setAttempt(attempt + 1)
+          }}
+        >
+          {t('autoPreview')}
+        </Button>
+      </div>
+      {attempt > 0 && (
+        <Outcome key={attempt} project={project} rule={rule} target={target} />
+      )}
+    </>
   )
 }
 
@@ -50,7 +48,6 @@ function Events({ project, rule, id }: Props & { id: string }) {
   const time = useTime()
   const { answer, more } = useEvents(project, id)
   const [event, setEvent] = useState<Choice | null>(null)
-  const [trial, setTrial] = useState<Trial>()
   function eventChoice(item: Event) {
     const entry = triggerEntries.find((one) => one.id === item.type)
     if (!entry) return []
@@ -77,29 +74,18 @@ function Events({ project, rule, id }: Props & { id: string }) {
             placeholder={t('autoChooseEvent')}
             items={events}
             value={event}
-            onValueChange={(next) => {
-              setEvent(next)
-              setTrial(undefined)
-            }}
+            onValueChange={setEvent}
           />
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          <More more={more} />
-          {event && (
-            <Button
-              size="sm"
-              onClick={() => {
-                setTrial({
-                  eventId: event.id,
-                  number: (trial?.number ?? 0) + 1,
-                })
-              }}
-            >
-              {t('autoPreview')}
-            </Button>
-          )}
-        </div>
-        {trial && <Outcome project={project} rule={rule} trial={trial} />}
+        <More more={more} />
+        {event && (
+          <Trial
+            key={event.id}
+            project={project}
+            rule={rule}
+            target={{ eventId: event.id }}
+          />
+        )}
       </>
     )
   }
@@ -114,6 +100,45 @@ function Events({ project, rule, id }: Props & { id: string }) {
 
 function searchPhase(state: ReturnType<typeof useItems>['state']) {
   return state === 'loading' ? ('searching' as const) : state
+}
+
+function ItemTrial({ project, rule, id }: Props & { id: string }) {
+  const t = useMessages()
+  const [nodeId, setNodeId] = useState('')
+  const { trigger } = rule
+  if (!trigger.deadline && !trigger.dwell)
+    return <Events project={project} rule={rule} id={id} />
+  const nodes =
+    trigger.workflowId !== undefined &&
+    trigger.workflowId !== '' &&
+    (trigger.statusId === undefined || trigger.statusId === '') &&
+    (trigger.nodeId === undefined || trigger.nodeId === '')
+      ? nodesOf(project.definition, trigger).filter(
+          (node) => !trigger.nodeIds || trigger.nodeIds.includes(node.id),
+        )
+      : []
+  return (
+    <>
+      {nodes.length > 1 && (
+        <PartChoice
+          optional
+          label={t('whenNodeName')}
+          prompt={t('autoTrialFirstNode')}
+          parts={nodes}
+          value={nodeId}
+          onChange={setNodeId}
+          disabled={false}
+          showErrors={false}
+        />
+      )}
+      <Trial
+        key={nodeId}
+        project={project}
+        rule={rule}
+        target={{ recordId: id, ...(nodeId && { nodeId }) }}
+      />
+    </>
+  )
 }
 
 function PickItem({
@@ -131,7 +156,7 @@ function PickItem({
       ? found.value.map(({ id, title, displayCode }) =>
           choiceOf(
             id,
-            displayCode
+            displayCode !== undefined && displayCode !== ''
               ? t('autoItemName', { code: displayCode, title })
               : title,
           ),
@@ -154,21 +179,33 @@ function PickItem({
         onValueChange={setItem}
       />
       {item && (
-        <Events key={item.id} project={project} rule={rule} id={item.id} />
+        <ItemTrial key={item.id} project={project} rule={rule} id={item.id} />
       )}
     </>
   )
 }
 
-// The server trials a recorded event against a saved revision. Selecting an
-// item or changing a field must never publish anything.
 export function TryRule({ project, rule }: Props) {
   const t = useMessages()
-  const { typeId } = rule.trigger
+  const { typeId, eventType, dwell, deadline } = rule.trigger
+  const collection = eventType === 'automation.collection_scheduled'
+  if (collection || eventType === 'automation.recurring_scheduled')
+    return (
+      <FormGroup label={t('autoTrySchedule')}>
+        <Description>
+          {t(collection ? 'autoTryCollection' : 'autoTryDigest')}
+        </Description>
+        <Trial project={project} rule={rule} target={eventType} />
+      </FormGroup>
+    )
   return (
     <FormGroup label={t('autoTry')}>
-      <Description>{t('autoTrialHint')}</Description>
-      {typeId && <PickItem project={project} rule={rule} typeId={typeId} />}
+      <Description>
+        {t(dwell || deadline ? 'autoTryDate' : 'autoTrialHint')}
+      </Description>
+      {typeId !== undefined && typeId !== '' && (
+        <PickItem project={project} rule={rule} typeId={typeId} />
+      )}
     </FormGroup>
   )
 }

@@ -8,8 +8,8 @@ import {
 } from '@aster/ui'
 import { useState } from 'react'
 import { same } from '../changes'
-import { nameProblem } from '../limits'
 import { Application } from './application'
+import { Conflict } from './conflict'
 import {
   useMembers,
   useRule,
@@ -21,13 +21,14 @@ import { failureText, Reading } from './feedback'
 import {
   canOpen,
   contextOf,
+  ruleNameProblem,
   formOf,
   inputOf,
   type Form,
   type Options,
 } from './model'
 import { Parts } from './parts'
-import type { Executor, Refusal, Rule } from './port'
+import type { Executor, Rule } from './port'
 import { TryRule } from './preview'
 import { ruleLine } from './registry'
 
@@ -40,7 +41,14 @@ type Props = {
   readonly dialog: NonNullable<ReturnType<typeof useOpening<Target>>['now']>
 }
 
-function ReadOnly({ project, dialog, rule }: Props & { rule: Rule }) {
+function ReadOnly({
+  source,
+  rule,
+}: {
+  readonly source: Props
+  readonly rule: Rule
+}) {
+  const { project, dialog } = source
   const t = useMessages()
   return (
     <FormDialog
@@ -55,27 +63,6 @@ function ReadOnly({ project, dialog, rule }: Props & { rule: Rule }) {
     >
       <Description>{ruleLine(t, project.definition, rule)}</Description>
     </FormDialog>
-  )
-}
-
-function Conflict({ project, id }: { project: Project; id: string }) {
-  const current = useRule(project, id, -1)
-  const t = useMessages()
-  return (
-    <Reading answer={current}>
-      {(latest) =>
-        typeof latest === 'string' ? (
-          t(failureText(latest))
-        ) : (
-          <Description>
-            {t('autoCurrent', {
-              name: latest.name,
-              summary: ruleLine(t, project.definition, latest),
-            })}
-          </Description>
-        )
-      }
-    </Reading>
   )
 }
 
@@ -101,7 +88,7 @@ function Editor({
   const context = contextOf(options, form)
   const dirty = !same(initial, form)
   const stale = error === 'stale'
-  const invalid = nameProblem(form.name)
+  const invalid = ruleNameProblem(form.name)
   function change(next: Form) {
     if (!stale) clear()
     setForm(next)
@@ -140,7 +127,9 @@ function Editor({
             : undefined
       }
     >
-      {stale && <Conflict project={project} id={dialog.value.id} />}
+      {stale && (
+        <Conflict project={project} id={dialog.value.id} options={options} />
+      )}
       <Input
         label={t('autoName')}
         value={form.name}
@@ -151,12 +140,16 @@ function Editor({
             : undefined
         }
         disabled={pending}
-        onChange={(name) => change({ ...form, name })}
+        onChange={(name) => {
+          change({ ...form, name })
+        }}
       />
       <Application
         executors={options.executors}
         value={form.installationId}
-        onChange={(installationId) => change({ ...form, installationId })}
+        onChange={(installationId) => {
+          change({ ...form, installationId })
+        }}
         disabled={pending}
         showErrors={tried}
       />
@@ -210,15 +203,7 @@ function Prepared({
   const [start] = useState(() => ({ rule, initial: formOf(options, rule) }))
   const { project, actions, dialog, executors } = source
   if (!start.initial && start.rule)
-    return (
-      <ReadOnly
-        project={project}
-        actions={actions}
-        dialog={dialog}
-        executors={executors}
-        rule={start.rule}
-      />
-    )
+    return <ReadOnly source={source} rule={start.rule} />
   if (!start.initial) return null
   return (
     <Editor
@@ -255,10 +240,10 @@ function WithMembers({ source, rule }: { source: Props; rule?: Rule }) {
 // A rule that cannot be opened says so where the person looks, not below the list.
 function Unopened({
   dialog,
-  reason,
+  description,
   onRetry,
 }: Pick<Props, 'dialog'> & {
-  readonly reason: Refusal
+  readonly description: string
   readonly onRetry?: () => void
 }) {
   const t = useMessages()
@@ -269,7 +254,7 @@ function Unopened({
       onOpenChange={dialog.onClose}
       returnFocus={dialog.returnFocus}
       title={dialog.value.name ?? t('autoRules')}
-      description={t(failureText(reason))}
+      description={description}
       submitLabel={t(onRetry ? 'drawerRetry' : 'close')}
       onSubmit={onRetry ?? dialog.onClose}
     >
@@ -279,13 +264,14 @@ function Unopened({
 }
 
 function Existing({ source }: { source: Props }) {
-  const { project, dialog, executors, actions } = source
+  const { project, dialog } = source
+  const t = useMessages()
   const answer = useRule(project, dialog.value.id, dialog.number)
   if (answer.state === 'failed')
     return (
       <Unopened
         dialog={dialog}
-        reason={answer.state}
+        description={t('recordFailed')}
         onRetry={answer.onRetry}
       />
     )
@@ -293,17 +279,11 @@ function Existing({ source }: { source: Props }) {
     <Reading answer={answer}>
       {(rule) =>
         typeof rule === 'string' ? (
-          <Unopened dialog={dialog} reason={rule} />
+          <Unopened dialog={dialog} description={t(failureText(rule))} />
         ) : canOpen(rule) ? (
           <WithMembers source={source} rule={rule} />
         ) : (
-          <ReadOnly
-            project={project}
-            actions={actions}
-            dialog={dialog}
-            executors={executors}
-            rule={rule}
-          />
+          <ReadOnly source={source} rule={rule} />
         )
       }
     </Reading>

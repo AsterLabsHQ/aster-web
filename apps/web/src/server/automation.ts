@@ -32,6 +32,14 @@ function refusal(error: unknown): AutomationRefusal {
       return 'noAssignmentRight'
     case 'invalid_assignee':
       return 'invalidAssignee'
+    case 'automation_notification_channel_unavailable':
+      return 'channelGone'
+    case 'metric_digest_recipient_unavailable':
+      return 'recipientLost'
+    case 'record_not_found':
+      return 'missingItem'
+    case 'invalid_automation_preview_selector':
+      return 'trialSelector'
     case 'invalid_schedule_range':
       return 'invalidDates'
   }
@@ -53,13 +61,15 @@ export function openAutomation(
   return {
     list: async (signal) => {
       try {
-        const [rules, executors, { items, configRevision }] = await guard(
-          Promise.all([
-            api.listAutomationRules(projectId, signal),
-            api.listProjectAutomationExecutors(projectId, signal),
-            api.listProjectAutomationTemplates(projectId, signal),
-          ]),
-        )
+        const [rules, executors, channels, { items, configRevision }] =
+          await guard(
+            Promise.all([
+              api.listAutomationRules(projectId, signal),
+              api.listProjectAutomationExecutors(projectId, signal),
+              api.listProjectNotificationChannels(projectId, signal),
+              api.listProjectAutomationTemplates(projectId, signal),
+            ]),
+          )
         const templates = items.map(
           ({ id, name, trigger, rule, action, actions }) => {
             // Templates have exactly one of the two representations.
@@ -68,7 +78,7 @@ export function openAutomation(
             return { id, name, trigger, actions: steps, ...(rule && { rule }) }
           },
         )
-        return { rules, executors, templates, configRevision }
+        return { rules, executors, channels, templates, configRevision }
       } catch (error) {
         if (
           error instanceof HttpError &&
@@ -125,13 +135,18 @@ export function openAutomation(
     },
     events: (recordId, cursor, signal) =>
       guard(records.listHistory({ projectId, recordId }, cursor, signal)),
-    preview: ({ id, revision }, eventId, signal) =>
-      settled(
-        api.previewAutomationRule(
-          params(id),
-          { eventId, expectedRevision: revision },
-          signal,
-        ),
-      ),
+    preview: ({ id, revision }, target, signal) =>
+      target === 'automation.collection_scheduled'
+        ? settled(api.previewAutomationCollection(params(id), revision, signal))
+        : settled(
+            api.previewAutomationRule(
+              params(id),
+              {
+                ...(target !== 'automation.recurring_scheduled' && target),
+                expectedRevision: revision,
+              },
+              signal,
+            ),
+          ),
   }
 }

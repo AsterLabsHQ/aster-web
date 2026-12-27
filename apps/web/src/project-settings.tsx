@@ -34,7 +34,7 @@ export function ProjectSettingsRoute({
 }: {
   place: PlaceAt<'/s/$spaceId/p/$projectId'>
 }) {
-  const { places, api } = useFrame()
+  const { places, api, tenantAdmin } = useFrame()
   const t = useMessages()
   const { section } = useSearch({ from: route })
   const [settings] = useState(() => openProjectSettings(api.server))
@@ -51,6 +51,9 @@ export function ProjectSettingsRoute({
             api={settings}
             automation={{
               calls,
+              applications: tenantAdmin
+                ? places.links.organization()
+                : undefined,
               defaults: types,
               item: (id) => places.links.record(spaceId, projectId, id),
               Guard: NavigationGuard,

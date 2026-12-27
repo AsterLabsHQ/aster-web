@@ -176,12 +176,22 @@ An administrator can say for each type who may make, change, batch-edit, move, a
 
 Open **Automation** in project settings. Rules use the published types, fields and workflows. Saving, switching a rule on or off, removing it and activating a template take effect immediately, independently of the project draft.
 
-- **New rule** needs an installed application with editor access to this project and permission to read events and read and write items. Assigning people needs a separate grant. **Templates** shows the project’s presets. Choose one and an application to turn it on.
-- **When** can be creation (including imports if selected), an edit, a change of status or assignees, or a node starting or finishing. **Only if** compares the item with up to 20 conditions. Choose whether all or any must match.
-- **Then** runs one to ten steps in order. Set fields, change status, set dates, assign people, create another item or send a notification. Move a step with the grip, the keyboard or its menu. A skipped step leaves the others running. If a step fails, none of the changes take effect.
-- **Try it with an item** uses a saved rule. Choose an item and an event in its history. The server checks that event and the application’s current permissions without making changes. It cannot try an unsaved edit. New rules turn on when created.
+- **New rule** needs an installed application with editor access to this project and permission to read events and read and write items. Assigning people needs a separate grant. When no application can run a rule, organization administrators can follow **Manage applications** to [Organization](organization.md#applications) to install one and grant access. **Templates** shows the project’s presets. Choose one and an application to turn it on.
+- **When** can be creation (including imports if selected), an edit, a change of status or assignees, or a node starting or finishing. An item can also reach a date, stay in a status or node, or belong to a scheduled collection.
+- **Only if** compares the item with up to 20 conditions. Choose whether all or any must match.
+- **Then** runs one to ten steps in order. Set fields, change status, set dates, assign people, create another item, send a notification or send a message to a channel. Each kind of message can appear once. Move a step with the grip, the keyboard or its menu. A skipped step leaves the others running. If a step fails, none of the changes take effect.
+- **Send to a channel** offers the enabled channels of the project’s space. A [space administrator](app-shell.md) manages their addresses and signing secrets. A removed or disabled channel stays in the rule with a warning until you replace it or remove the step.
 - **Runs** shows the newest results first. Open the item, inspect each step, or choose **Show rule** to read the version in effect at the time. Older receipts can lack step details.
-- **A conflict** keeps your input and shows the latest saved rule. Reopen it to edit that version. Scheduled rules, channel messages, metric digests and rules with settings the editor cannot represent stay read-only. You can still pause, resume or remove them. Resuming sends the complete saved definition with the revision you saw.
+- **A conflict** keeps your input and shows the latest saved rule. Reopen it to edit that version. Rules with settings the editor cannot represent stay read-only. You can still pause, resume or remove them. Resuming sends the complete saved definition with the revision you saw.
+
+### Scheduled rules
+
+- A date can be an item’s planned due date, a date field, or the planned start or due date of a node. Choose the local time and zone. Offset the date by up to 365 days in either direction. A reminder can repeat every 1–365 days until its stop conditions match.
+- For elapsed time choose a nonterminal status or a workflow node and a duration of 1–525,600 minutes.
+- A calendar repeats every 1–365 days, weeks or months from a start date, with an optional end date. Choose a weekday for weekly rules and a numbered day or the last day for monthly rules. A month without that numbered day is skipped. Summaries and results use the rule’s time zone.
+- A collection needs 1–20 filters and conditions in total. Its filters cover status categories, statuses, active or other workflow nodes, and date windows relative to the run date. They use the automation contract, which differs from a saved view query. Scheduled events have no actor. Node assignees require explicitly selected eligible nodes. A status change must fit the workflow and the preceding status.
+- A standalone calendar allows only a single metrics digest with no conditions. You can change the schedule of an existing digest. Its charts and recipients are kept exactly as saved. Creating and editing digests is outside this editor.
+- **Try rule** checks the saved revision without changing items. Choose an item and an event from its history for an event rule, or just an item for a date or elapsed-time rule. A collection preview shows matching items and possible problems. A digest can show its next scheduled run. Save edits before trying them.
 
 The section loads its own adapter, text catalog and the forms for the chosen events and actions. The registries in `automation/triggers.ts` and `automation/steps.ts` supply the wording, form, checks and conversions for each kind.
 
@@ -213,6 +223,7 @@ Use `useOpening` for a dialog that can open again. Give `start` the value to edi
 
 ## Verification
 
+- Automation tests cover unchanged requests, calendars, collection filters, step restrictions, trial results and server refusals. `tests/browser/automation-schedule-flows.ts` covers local times, retained filters during a conflict, replacing an unavailable channel and editing a digest schedule. The pause and resume flow in `automation-flows.ts` also checks elapsed time.
 - **Unit tests:** what counts as a change, what happens to types and forms when a field or a type changes, and how group permissions survive unavailable groups and concurrent edits.
 - **Browser tests** of the app over a simulated server: a new field from the form to the publication, a type that is made, retired and removed, the section in the address, the navigation with its order, an effect that changed meanwhile, a draft that somebody else changed, a project that went on, reasons against publishing, removing a field, giving the draft up, and a person without the rights.
 - **Stories `UI/NoticeBar`, `UI/FormGroup` and `UI/OrderedList`:** the parts that the page is made of.

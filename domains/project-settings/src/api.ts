@@ -218,6 +218,7 @@ export type Conclusion = {
 export type FlowNode = {
   readonly id: string
   readonly name: string
+  readonly restricted?: boolean
   // Who has to say that it is done: one of its owners, all of them, or nobody.
   readonly completion?: 'any' | 'all' | 'automatic'
   readonly completionTips?: string

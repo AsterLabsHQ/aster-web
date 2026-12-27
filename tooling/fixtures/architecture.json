@@ -1,4 +1,7 @@
 {
+  "apps/web/src/handover.tsx": {
+    "ARCH-LOADER import(\"./handover-dialog\")": "^import(\"./other\")"
+  },
   "apps/web/src/project-settings.tsx": {
     "ARCH-LOADER import(\"./server/automation\")": "^import(\"./other\")"
   },
@@ -24,7 +27,12 @@
     "ARCH-LOADER import(\"./triggers/status\")": "^import(\"./other\")",
     "ARCH-LOADER import(\"./triggers/assignees\")": "^import(\"./other\")",
     "ARCH-LOADER import(\"./triggers/activated\")": "^import(\"./other\")",
-    "ARCH-LOADER import(\"./triggers/completed\")": "^import(\"./other\")"
+    "ARCH-LOADER import(\"./triggers/completed\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./triggers/deadline\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./triggers/dwell\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./triggers/collection\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./triggers/recurring\")": "^import(\"./other\")",
+    "ARCH-DEEP import \"@aster/i18n/automation-events\"": "^import \"@aster/i18n/automation\""
   },
   "domains/project-settings/src/automation/steps.ts": {
     "ARCH-LOADER import(\"./steps/fields\")": "^import(\"./other\")",
@@ -32,7 +40,8 @@
     "ARCH-LOADER import(\"./steps/dates\")": "^import(\"./other\")",
     "ARCH-LOADER import(\"./steps/assignees\")": "^import(\"./other\")",
     "ARCH-LOADER import(\"./steps/create\")": "^import(\"./other\")",
-    "ARCH-LOADER import(\"./steps/notification\")": "^import(\"./other\")"
+    "ARCH-LOADER import(\"./steps/notification\")": "^import(\"./other\")",
+    "ARCH-LOADER import(\"./steps/channel\")": "^import(\"./other\")"
   },
   "packages/ui/src/activity-feed.tsx": {
     "prefix": "import {memo} from 'react';import {usePanelFocus} from './panel-focus'\n",
@@ -356,7 +365,11 @@
       "^import type {A} from \"@aster/work-items\""
     ],
     "ARCH-LOADER import(\"./personal\")": "^import(\"./frame\")",
-    "ARCH-HEAVY import type {A} from \"./personal\"": "^import \"./personal\""
+    "ARCH-HEAVY import type {A} from \"./personal\"": "^import \"./personal\"",
+    "ARCH-LOADER import(\"./organization\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./organization\"": "^import \"./organization\"",
+    "ARCH-LOADER import(\"./channels\")": "^import(\"./other\")",
+    "ARCH-HEAVY import type {A} from \"./channels\"": "^import {A} from \"./channels\""
   },
   "apps/web/src/search-layer.tsx": {
     "ARCH-HEAVY import type {A} from \"./search\"": "^import {A} from \"./search.js\"",
@@ -967,7 +980,8 @@
       "^import zh from \"./zh-CN-settings\""
     ],
     "ARCH-LOADER import(\"./en-account\")": "^import(\"./en-extra\")",
-    "ARCH-LOADER import(\"./zh-CN-account\")": "^import(\"./zh-CN-extra\")"
+    "ARCH-LOADER import(\"./zh-CN-account\")": "^import(\"./zh-CN-extra\")",
+    "ARCH-LOADER import(\"./en-organization\"); import(\"./zh-CN-organization\")": "^import(\"./en-org\")"
   },
   "packages/i18n/src/zh-CN-items.ts": {
     "ARCH-HEAVY import a from \"./texts/search/zh-CN.json\"": "^import a from \"./texts/search/en.json\""
@@ -1006,7 +1020,10 @@
   "apps/web/src/frame.tsx": {
     "ARCH-DEEP import {Security} from \"@aster/identity\"": "^import \"@aster/identity/security\"",
     "ARCH-DEEP import {Renewal} from \"@aster/identity\"": "^import \"@aster/identity/renewal\"",
-    "ARCH-DEEP import {Preferences} from \"@aster/inbox\"": "^import \"@aster/inbox/preferences\""
+    "ARCH-DEEP import {Preferences} from \"@aster/inbox\"": "^import \"@aster/inbox/preferences\"",
+    "ARCH-EDGE import \"@aster/identity\"": "^import \"@aster/organization\"",
+    "ARCH-DEEP import {applications} from \"@aster/identity\"": "^import \"@aster/organization/applications\"",
+    "ARCH-DEEP import {teams} from \"@aster/identity\"": "^import \"@aster/organization/teams\""
   },
   "apps/web/src/personal-notifications.tsx": {
     "ARCH-DEEP import \"@aster/inbox/preferences\"": "^import \"@aster/inbox/preferences/other\""
@@ -1033,5 +1050,46 @@
   },
   "domains/inbox/src/preferences/section.tsx": {
     "ARCH-DEEP import \"@aster/i18n/inbox-preferences\"": "^import \"@aster/i18n/inbox\""
+  },
+  "apps/web/src/organization-sections.ts": {
+    "ARCH-LOADER import(\"./organization-applications\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./organization-applications\"": "^import \"./organization-applications\"",
+    "ARCH-LOADER import(\"./organization-teams\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./organization-teams\"": "^import \"./organization-teams\""
+  },
+  "apps/web/src/organization.tsx": {
+    "ARCH-EDGE import \"@aster/organization\"": "^import \"@aster/other\""
+  },
+  "apps/web/src/organization-applications.tsx": {
+    "ARCH-DEEP import \"@aster/organization/applications\"": "^import \"@aster/organization/applications/other\""
+  },
+  "apps/web/src/server/applications.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/organization/applications\"": "^import \"@aster/organization/applications\"",
+    "ARCH-DEEP import \"@aster/transport/applications\"": "^import \"@aster/transport/applications/other\""
+  },
+  "apps/web/src/server/application-refusal.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/organization/applications\"": "^import \"@aster/organization/applications\""
+  },
+  "domains/organization/src/applications/section.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/applications\"": "^import \"@aster/i18n/organization\""
+  },
+  "apps/web/src/organization-teams.tsx": {
+    "ARCH-DEEP import \"@aster/organization/teams\"": "^import \"@aster/organization/teams/other\""
+  },
+  "apps/web/src/server/planning-teams.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/organization/teams\"": "^import \"@aster/organization/teams\"",
+    "ARCH-DEEP import \"@aster/transport/planning-teams\"": "^import \"@aster/transport/planning-teams/other\""
+  },
+  "apps/web/src/server/team-refusal.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/organization/teams\"": "^import \"@aster/organization/teams\""
+  },
+  "domains/organization/src/teams/section.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/planning-teams\"": "^import \"@aster/i18n/organization\""
+  },
+  "domains/organization/src/page.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/organization\"": "^import \"@aster/i18n/web\""
+  },
+  "domains/spaces/src/channels/page.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/space-settings\"": "^import \"@aster/i18n/spaces\""
   }
 }

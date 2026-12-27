@@ -50,7 +50,7 @@ export function useImport(context: ListCommandContext) {
   }
   async function reload() {
     const result = await latest.read()
-    if (!result) return 'connection'
+    if (result === undefined) return 'connection'
     if (typeof result === 'string') return result
     if (started(result)) watch(result)
     else {
@@ -71,7 +71,7 @@ export function useImport(context: ListCommandContext) {
   }
   async function upload() {
     const result = await file.upload()
-    if (!result || typeof result === 'string') return result
+    if (typeof result !== 'object') return result
     if (!shown()) {
       await api.cancel(projectId, result.id)
       return
@@ -120,7 +120,7 @@ export function useImport(context: ListCommandContext) {
           const issue = await read()
           return issue ?? result
         }
-        if (!result || typeof result === 'string') return result
+        if (typeof result !== 'object') return result
         watch(result)
         return
       })
@@ -149,13 +149,17 @@ export function useImport(context: ListCommandContext) {
     submit,
     row: columns.row,
     cancelFailed: cancelFailed && step !== 'progress',
-    close: () => request('close'),
+    close: () => {
+      request('close')
+    },
     back: () => {
       setError(undefined)
       check.clear()
       setStep(step === 'check' ? 'columns' : 'file')
     },
-    cancelDiscard: () => setDiscard(undefined),
+    cancelDiscard: () => {
+      setDiscard(undefined)
+    },
     confirmDiscard: () => {
       if (discard) void run(() => leave(discard))
     },

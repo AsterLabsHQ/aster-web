@@ -191,7 +191,7 @@ it('follows opaque usage cursors even across empty result pages and includes tem
         expect(id).toBe('editors')
         expect(readSignal).toBe(signal)
         cursors.push(cursor)
-        if (!cursor)
+        if (cursor === undefined)
           return Promise.resolve({ items: [project], nextCursor: 'a+1/' })
         if (cursor === 'a+1/')
           return Promise.resolve({ items: [], nextCursor: 'b+2/' })

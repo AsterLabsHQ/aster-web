@@ -134,16 +134,17 @@ async function open(page: Page, blocked: boolean) {
         { sourceFieldId: 'area', targetFieldId: 'platform' },
       ],
       droppedFieldIds: field ? [] : ['effort'],
-      droppedOptions: input.optionMapping?.length
-        ? []
-        : [
-            {
-              sourceFieldId: 'area',
-              targetFieldId: 'platform',
-              sourceOptionId: 'web',
-              label: 'Web',
-            },
-          ],
+      droppedOptions:
+        input.optionMapping !== undefined && input.optionMapping.length > 0
+          ? []
+          : [
+              {
+                sourceFieldId: 'area',
+                targetFieldId: 'platform',
+                sourceOptionId: 'web',
+                label: 'Web',
+              },
+            ],
       missingFieldIds: field ? [] : ['estimate'],
       droppedMemberIds: ['liam'],
       staysBehind: {

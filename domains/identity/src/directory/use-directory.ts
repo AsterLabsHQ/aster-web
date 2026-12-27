@@ -36,6 +36,7 @@ export function useDirectory(api: DirectoryApi) {
   const [notes, setNotes] = useState<ReadonlyMap<string, DirectoryNote>>(
     new Map(),
   )
+  const [deactivated, setDeactivated] = useState<string>()
   const answer = useAnswer({
     ...reading,
     select: (members) => members,
@@ -50,6 +51,7 @@ export function useDirectory(api: DirectoryApi) {
     { id, name }: DirectoryMember,
     going: DirectoryNote,
     send: () => Promise<DirectoryMember | DirectoryRefusal>,
+    onSaved?: (current: DirectoryMember) => void,
   ) {
     note(id, { ...going, pending: t('memberSaving') })
     void enqueue(async () => {
@@ -59,6 +61,7 @@ export function useDirectory(api: DirectoryApi) {
           (all) =>
             all?.map((member) => (member.id === id ? result : member)) ?? null,
         )
+        if (isOnScreen()) onSaved?.(result)
         await refresh()
         note(id, {})
         return
@@ -78,12 +81,27 @@ export function useDirectory(api: DirectoryApi) {
 
   return {
     answer,
+    offer: {
+      id: deactivated,
+      dismiss: () => {
+        setDeactivated(undefined)
+      },
+    },
     noteOf: (id: string) => notes.get(id) ?? {},
     changeRole: (member: DirectoryMember, role: TenantRole) => {
       change(member, { role }, () => api.setRole(member.id, role))
     },
     setActive: (member: DirectoryMember, active: boolean) => {
-      change(member, {}, () => api.setActive(member.id, active))
+      change(
+        member,
+        {},
+        () => api.setActive(member.id, active),
+        (current) => {
+          if (current.kind !== 'human') return
+          if (!current.active) setDeactivated(current.id)
+          else setDeactivated((id) => (id === current.id ? undefined : id))
+        },
+      )
     },
   }
 }

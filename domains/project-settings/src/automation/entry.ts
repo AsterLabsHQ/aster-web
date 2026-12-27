@@ -22,6 +22,7 @@ export type Entry<Id, Value> = {
   readonly icon: IconName
   readonly form: Deferred<ComponentType<PartProps<Value>>>
   readonly maxOne?: true
+  readonly unavailable?: (context: Context) => Message | undefined
   readonly start: (context: Context) => Value
   readonly read: (value: Value, context: Context) => Value | undefined
   readonly write: (value: Value, context: Context) => Value

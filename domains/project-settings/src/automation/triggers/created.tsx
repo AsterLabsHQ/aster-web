@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n/automation'
+import { useMessages } from '@aster/i18n/automation-events'
 import { Checkbox } from '@aster/ui'
 import type { TriggerProps } from '../entry'
 import { WhenType } from './parts'

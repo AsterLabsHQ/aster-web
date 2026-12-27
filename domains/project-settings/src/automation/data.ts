@@ -6,7 +6,7 @@ import {
   useQueue,
   type Reading,
 } from '@aster/platform'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { SectionProps } from '../section-props'
 import type {
   AutomationApi,
@@ -17,6 +17,7 @@ import type {
   RuleInput,
   Template,
 } from './port'
+import type { PreviewTarget } from './trial'
 
 export type Project = {
   readonly projectId: string
@@ -148,7 +149,11 @@ export function useWrite() {
   }
 }
 
-export function useRule(project: Project, id: string, opening: number) {
+export function useRule(
+  project: Project,
+  id: string,
+  opening: number | string,
+) {
   return useAnswer({
     ...reading(project, ['rule', id, opening], (signal) =>
       project.api.get(id, signal),
@@ -206,15 +211,16 @@ export function useEvents(project: Project, id: string) {
 export function usePreview(
   project: Project,
   rule: Rule,
-  eventId: string,
-  trial: number,
+  target: PreviewTarget,
 ) {
+  const trial = useId()
   return useAnswer({
     ...reading(
       project,
-      ['trial', rule.id, rule.revision, eventId, trial],
-      (signal) => project.api.preview(rule, eventId, signal),
+      ['trial', rule.id, rule.revision, target, trial],
+      (signal) => project.api.preview(rule, target, signal),
     ),
+    staleTime: Infinity,
     select: valueOf,
   })
 }

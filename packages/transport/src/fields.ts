@@ -5,6 +5,10 @@ export function distinct(values: readonly string[]) {
   return new Set(values).size === values.length
 }
 
+export function uniqueIds(items: readonly { id: string }[]) {
+  return distinct(items.map(({ id }) => id))
+}
+
 export const scalar = z.union([
   z.string(),
   z.boolean(),

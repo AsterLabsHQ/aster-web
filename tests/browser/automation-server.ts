@@ -44,6 +44,9 @@ export async function serveAutomation(
   await page.route(root + 'members', (route) =>
     route.fulfill({ json: { items: members } }),
   )
+  await page.route(root + 'notification-channels', (route) =>
+    route.fulfill({ json: { items: [] } }),
+  )
   await page.route(root + 'automation-executors', (route) =>
     route.fulfill({ json: { items: available ? [app] : [] } }),
   )

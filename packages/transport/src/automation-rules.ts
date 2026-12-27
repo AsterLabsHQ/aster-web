@@ -12,13 +12,14 @@ import {
 const match = z.enum(['all', 'any'])
 const name = z
   .string()
-  .check(z.refine((text) => text.length > 0 && [...text].length <= 120))
+  .check(z.refine((text) => text.length > 0 && Array.from(text).length <= 120))
 
 type Trigger = z.output<typeof trigger>
 type Step = z.output<typeof action>
 type Plan = {
   trigger: Trigger
   actions: Step[]
+  conditionMatch?: 'all' | 'any'
   conditions?: z.output<typeof conditions>
 }
 
@@ -39,7 +40,7 @@ function hasTriggerNode({
   )
 }
 
-function validPlan({ trigger, actions, conditions }: Plan) {
+function validPlan({ trigger, actions, conditions, conditionMatch }: Plan) {
   const count = conditions?.length ?? 0
   if (trigger.collection) {
     const total = count + (trigger.collection.filters?.length ?? 0)
@@ -48,6 +49,7 @@ function validPlan({ trigger, actions, conditions }: Plan) {
   if (trigger.schedule)
     return (
       count === 0 &&
+      conditionMatch !== 'any' &&
       actions.length === 1 &&
       actions[0]?.kind === 'send_metric_digest'
     )
@@ -85,7 +87,7 @@ const settings = {
   actions,
 }
 
-type PlanFields = keyof Plan | 'action'
+type PlanFields = Exclude<keyof Plan, 'conditionMatch'> | 'action'
 type Rule = Omit<Schemas['AutomationRule'], PlanFields> &
   Required<Plan> & {
     action?: Step

@@ -83,6 +83,16 @@ export function targets({ definition, trigger }: Context): readonly Target[] {
   ]
 }
 
+export function stopTargets(choices: readonly Target[], condition: Condition) {
+  const current = targetOf(choices, condition)
+  return choices.filter(
+    (choice) =>
+      choice === current ||
+      (choice.subject.fieldId !== undefined &&
+        comparisonsOf(choice.field).includes('eq')),
+  )
+}
+
 export function targetOf(
   choices: readonly Target[],
   { property, fieldId }: Condition,
@@ -115,6 +125,15 @@ export function operand(value: unknown): Condition['value'] {
     typeof value === 'string'
     ? value
     : stringsOf(value)
+}
+
+export function comparisonValue(
+  op: Comparison,
+  value: NonNullable<Condition['value']>,
+) {
+  return op === 'eq' && typeof value !== 'object'
+    ? { equals: value }
+    : { value }
 }
 
 function readOperand(
@@ -168,6 +187,8 @@ function write(
     return undefined
   if (op !== 'eq') return { ...base, value }
   if (typeof value === 'object') return undefined
+  if (condition.value !== undefined && same(value, condition.value))
+    return condition
   return { ...base, equals: value }
 }
 

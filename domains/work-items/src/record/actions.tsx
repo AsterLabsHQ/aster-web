@@ -262,7 +262,7 @@ export function RecordBars({
           t('itemArchivedDetail'),
         )}
       {notice(lifecycle.unfreeze)}
-      {movedTo && destination ? (
+      {movedTo && destination !== undefined ? (
         <NoticeBar
           icon={lifecycle.move.icon}
           label={destination}
@@ -273,7 +273,7 @@ export function RecordBars({
       ) : (
         notice(lifecycle.resume)
       )}
-      {movedFrom && origin && (
+      {movedFrom && origin !== undefined && (
         <Description>{link(movedFrom, origin) ?? origin}</Description>
       )}
     </>

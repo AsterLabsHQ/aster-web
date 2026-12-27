@@ -56,6 +56,9 @@
       "path": "../domains/inbox"
     },
     {
+      "path": "../domains/organization"
+    },
+    {
       "path": "../domains/project-settings"
     },
     {

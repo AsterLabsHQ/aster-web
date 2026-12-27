@@ -3,6 +3,10 @@ import { addTexts, createMessages, type Locale, type Plain } from './catalog'
 import { loadTexts } from './index'
 import type * as fieldSettings from './texts/field-settings'
 import type * as itemWorkflow from './texts/item-workflow'
+import type * as organization from './texts/organization'
+import type * as applications from './texts/applications'
+import type * as planningTeams from './texts/planning-teams'
+import type * as events from './texts/automation-events'
 import type * as automation from './texts/automation'
 import type * as identity from './texts/identity'
 import type * as inbox from './texts/inbox'
@@ -110,9 +114,12 @@ type StoryVariables = {
   actionListRestoreOne: { name: string }
   actionListActionsOf: { name: string }
 }
-type Product = automation.Variables &
+type Product = applications.Variables &
   fieldSettings.Variables &
   itemWorkflow.Variables &
+  planningTeams.Variables &
+  events.Variables &
+  automation.Variables &
   identity.Variables &
   inbox.Variables &
   identitySettings.Variables &
@@ -128,6 +135,9 @@ type Product = automation.Variables &
 export type Message =
   | fieldSettings.Message
   | itemWorkflow.Message
+  | organization.Message
+  | applications.Message
+  | planningTeams.Message
   | automation.Message
   | identity.Message
   | inbox.Message

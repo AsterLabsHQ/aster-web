@@ -2,7 +2,8 @@ import { useMessages } from '@aster/i18n/automation'
 import { Description } from '@aster/ui'
 import type { StepProps } from '../entry'
 import { PartChoice } from '../part-choice'
-import { movesOf, statusesOf, workflowsOf } from '../selectors'
+import { statusesOf, workflowsOf } from '../selectors'
+import { moveWorkflows, possibleMoves } from '../transitions'
 
 export function Transition({
   value,
@@ -18,7 +19,7 @@ export function Transition({
   } = context
   const { kind, workflowId, fromStatusId, toStatusId } = value
   const workflows = workflowsOf(definition, typeId)
-  const moves = movesOf(definition, typeId, workflowId)
+  const moves = possibleMoves(context, workflowId)
   const statuses =
     workflows.find(({ id }) => id === workflowId)?.statuses ??
     statusesOf(definition, typeId)
@@ -34,7 +35,7 @@ export function Transition({
       {(named || workflowId !== undefined) && (
         <PartChoice
           label={t('autoWorkflow')}
-          parts={workflows.filter((workflow) => !workflow.nodeFlow)}
+          parts={moveWorkflows(context)}
           value={workflowId}
           optional={!named}
           disabled={disabled}

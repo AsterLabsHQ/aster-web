@@ -4,18 +4,21 @@ import { connectMembers } from '@aster/transport/members'
 import { connectPeople } from '@aster/transport/people'
 import { settle, type Server } from './guard'
 
-function memberRefusal(error: unknown): MemberRefusal {
+export function memberRefusal(error: unknown): MemberRefusal {
   if (!(error instanceof HttpError)) return 'failed'
-  switch (error.code) {
-    case 'last_project_admin':
-    case 'last_space_admin':
-      return 'lastAdmin'
-    case 'member_has_assignments':
-      return 'assigned'
+  if (error.status === 409) {
+    switch (error.code) {
+      case 'last_project_admin':
+      case 'last_space_admin':
+        return 'lastAdmin'
+      case 'member_has_assignments':
+        return 'assigned'
+    }
   }
   if (error.status === 403) return 'forbidden'
   return error.status === 404 ? 'gone' : 'failed'
 }
+
 export function openMembers({ token, guard }: Server): MembersApi {
   const api = connectMembers(token)
   const people = connectPeople(token)
