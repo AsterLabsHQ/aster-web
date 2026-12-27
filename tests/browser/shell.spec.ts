@@ -17,6 +17,7 @@ import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
 import { myTimeFlows } from './my-time-flows'
 import { myWorkFlows } from './my-work-flows'
+import { metricFlows } from './metric-flows'
 import { sprintFlows } from './sprint-flows'
 import { passwordFlows } from './password-flows'
 import { reportUnfinished } from './unfinished'
@@ -339,6 +340,7 @@ for (const [name, role, run] of [
   ...inboxFlows,
   ...myWorkFlows,
   ...myTimeFlows,
+  ...metricFlows,
   ...sprintFlows,
   ...searchFlows,
   ...passwordFlows,

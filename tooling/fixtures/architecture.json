@@ -327,6 +327,8 @@
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
   "apps/web/src/pages.tsx": {
+    "ARCH-LOADER import(\"./metrics\")": "^import(\"./metric\")",
+    "ARCH-HEAVY import type {A} from \"./metrics\"": "^import {A} from \"./metrics\"",
     "ARCH-LOADER import(\"./groups\")": "^import(\"./server/groups\")",
     "ARCH-HEAVY import type {A} from \"./groups\"": "^import {A} from \"./groups\"",
     "ARCH-LOADER import(\"./access\")": "^import(\"./server/access-requests\")",
@@ -801,6 +803,14 @@
   "apps/web/src/inbox.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")"
   },
+  "apps/web/src/metrics.tsx": {
+    "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
+    "ARCH-DEEP import \"@aster/metrics\"": "^import \"@aster/metrics/src/data/api\""
+  },
+  "domains/metrics/src/board-page.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/metrics\"": "^import \"@aster/i18n/work-items\"",
+    "ARCH-EDGE import \"@aster/ui\"": "^import \"@aster/inbox\""
+  },
   "apps/web/src/my-work.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
     "ARCH-HEAVY import {A} from \"@aster/work-items/mine\"": "^import {A} from \"./work\""
@@ -943,6 +953,7 @@
     "ARCH-HEAVY import a from \"./texts/web/en.json\"": "^import a from \"./texts/web/zh-CN.json\""
   },
   "packages/i18n/src/index.ts": {
+    "ARCH-LOADER import(\"./en-metrics\"); import(\"./zh-CN-metrics\")": "^import(\"./en-metric\")",
     "ARCH-LOADER import(\"./en-automation\"); import(\"./zh-CN-automation\")": "^import(\"./en-auto\")",
     "ARCH-LOADER import(\"./en-record-files\"); import(\"./zh-CN-record-files\")": "^import(\"./en-files\")",
     "ARCH-LOADER import(\"./en-space-settings\"); import(\"./zh-CN-space-settings\")": "^import(\"./en-files\")",

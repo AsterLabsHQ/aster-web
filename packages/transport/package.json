@@ -18,6 +18,7 @@
     "./inbox": "./src/inbox.ts",
     "./links": "./src/links.ts",
     "./members": "./src/members.ts",
+    "./metric-boards": "./src/metric-boards.ts",
     "./my-time": "./src/my-time.ts",
     "./my-work": "./src/my-work.ts",
     "./nodes": "./src/nodes.ts",

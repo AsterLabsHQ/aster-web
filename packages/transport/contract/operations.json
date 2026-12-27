@@ -184,5 +184,16 @@
   "listProjectSprints",
   "getSprintReport",
   "moveSprintItems",
-  "listRecordChanges"
+  "listRecordChanges",
+  "listProjectMetricBoards",
+  "createProjectMetricBoard",
+  "getMetricBoard",
+  "updateMetricBoard",
+  "deleteMetricBoard",
+  "listMetricBoardCharts",
+  "createMetricBoardChart",
+  "updateMetricBoardChart",
+  "deleteMetricBoardChart",
+  "queryMetricBoardChart",
+  "drilldownMetricBoardChart"
 ]

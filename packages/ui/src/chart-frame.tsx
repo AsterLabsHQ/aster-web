@@ -55,9 +55,77 @@ const heightSlot = 1
 // So many names fit below their points on a phone.
 const mostNames = 7
 
-function ChartPath({ line }: { line: Drawn }) {
+export type ChartInk = {
+  readonly d: string
+  readonly color: number
+  readonly mark: 'solid' | 'line' | 'area' | 'slice' | 'point'
+}
+
+const slots = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const
+const colored = cva('', {
+  variants: {
+    color: {
+      0: 'text-chart-1',
+      1: 'text-chart-2',
+      2: 'text-chart-3',
+      3: 'text-chart-4',
+      4: 'text-chart-5',
+      5: 'text-chart-6',
+      6: 'text-chart-7',
+      7: 'text-chart-8',
+      8: 'text-option-gray',
+    },
+    mark: {
+      solid: '',
+      line: 'fill-none stroke-2',
+      area: 'opacity-10',
+      slice: 'stroke-card stroke-2',
+      point: 'stroke-card stroke-1',
+      key: 'size-2 shrink-0 rounded-xs bg-current',
+    },
+  },
+})
+
+export function ChartSwatch({ color: index }: { color: number }) {
+  const color = slots.at(index)
+  return <span aria-hidden="true" className={colored({ color, mark: 'key' })} />
+}
+
+function ChartPath({ line }: { line: Drawn | ChartInk }) {
+  if ('mark' in line) {
+    const { mark } = line
+    const color = slots.at(line.color)
+    return (
+      <path
+        d={line.d}
+        data-metric-mark={mark}
+        data-slot={color}
+        className={colored({ color, mark })}
+      />
+    )
+  }
   const { tone } = line
   return <path d={line.d} data-trend-line={tone} className={paint({ tone })} />
+}
+
+export function ChartSurface({
+  label,
+  shapes,
+}: {
+  label: string
+  shapes: readonly (Drawn | ChartInk)[]
+}) {
+  return (
+    <svg
+      role="img"
+      aria-label={label}
+      className="pointer-events-none absolute inset-0 size-full overflow-visible"
+    >
+      {shapes.map((shape, index) => (
+        <ChartPath key={index} line={shape} />
+      ))}
+    </svg>
+  )
 }
 
 function Key({ tone, name }: ChartKey) {
@@ -75,6 +143,26 @@ function Tick({ text }: { text: string }) {
 
 function Name({ text }: { text: string }) {
   return <span className="min-w-0 flex-1 truncate text-center">{text}</span>
+}
+
+export function ChartLabel({
+  text,
+  handle,
+}: {
+  text: string
+  handle: ReturnType<typeof Tooltip.createHandle<string>>
+}) {
+  return (
+    <Tooltip.Trigger
+      handle={handle}
+      payload={text}
+      render={<span />}
+      tabIndex={-1}
+      className="block max-w-48 min-w-0 truncate"
+    >
+      {text}
+    </Tooltip.Trigger>
+  )
 }
 
 function Names({ points }: { points: readonly ChartPoint[] }) {
@@ -126,15 +214,7 @@ export function ChartFrame({
               ref={tall}
               className="pointer-events-none invisible absolute w-48"
             />
-            <svg
-              role="img"
-              aria-label={label}
-              className="pointer-events-none absolute inset-0 size-full overflow-visible"
-            >
-              {shapes.map((shape, index) => (
-                <ChartPath key={index} line={shape} />
-              ))}
-            </svg>
+            <ChartSurface label={label} shapes={shapes} />
             <div aria-hidden="true" className="absolute inset-0 flex">
               {points.map(({ id, hint }) => (
                 <Tooltip.Trigger

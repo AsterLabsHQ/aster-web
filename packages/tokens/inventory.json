@@ -1,5 +1,13 @@
 {
   "palette": {
+    "chart-1": ["#684aff", "#8b74ff"],
+    "chart-2": ["#f47230", "#e76624"],
+    "chart-3": ["#00b894", "#00a888"],
+    "chart-4": ["#f2a600", "#d28e05"],
+    "chart-5": ["#ee7fac", "#e24d8b"],
+    "chart-6": ["#008a17", "#0aac23"],
+    "chart-7": ["#257de0", "#338ced"],
+    "chart-8": ["#ec4647", "#eb6263"],
     "background": ["#f7f8fa", "#131519"],
     "foreground": ["#1c2026", "#e8eaee"],
     "shell": ["#f4f5f7", "#0f1115"],

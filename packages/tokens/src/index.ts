@@ -9,6 +9,14 @@ export const layoutClasses = [
   'gap-8',
 ] as const
 export const colors = [
+  'chart-1',
+  'chart-2',
+  'chart-3',
+  'chart-4',
+  'chart-5',
+  'chart-6',
+  'chart-7',
+  'chart-8',
   'background',
   'foreground',
   'shell',

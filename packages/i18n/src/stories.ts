@@ -4,6 +4,7 @@ import { loadTexts } from './index'
 import type * as automation from './texts/automation'
 import type * as identity from './texts/identity'
 import type * as inbox from './texts/inbox'
+import type * as metrics from './texts/metrics'
 import type * as identitySettings from './texts/identity-settings'
 import type * as inboxPreferences from './texts/inbox-preferences'
 import type * as projectSettings from './texts/project-settings'
@@ -111,6 +112,7 @@ type StoryVariables = {
 type Product = automation.Variables &
   identity.Variables &
   inbox.Variables &
+  metrics.Variables &
   identitySettings.Variables &
   inboxPreferences.Variables &
   projectSettings.Variables &
@@ -125,6 +127,7 @@ export type Message =
   | automation.Message
   | identity.Message
   | inbox.Message
+  | metrics.Message
   | identitySettings.Message
   | inboxPreferences.Message
   | projectSettings.Message

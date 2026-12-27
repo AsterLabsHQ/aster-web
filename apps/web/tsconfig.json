@@ -25,6 +25,7 @@
     {
       "path": "../../domains/inbox"
     },
+    { "path": "../../domains/metrics" },
     {
       "path": "../../domains/project-settings"
     },

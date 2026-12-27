@@ -162,6 +162,10 @@
       "gridPendingDot": ["info-text", "fields", "rows", "selected"]
     },
     "on": {
+      "chart-1": ["card"],
+      "chart-6": ["card"],
+      "chart-7": ["card"],
+      "chart-8": ["card"],
       "input": ["fields", "rows"],
       "option-yellow-text": ["card"],
       "selected-foreground": ["border", "muted", "muted-hover", "accent"],

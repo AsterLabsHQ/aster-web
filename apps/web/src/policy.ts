@@ -34,6 +34,7 @@ const place = z.strictObject({
   viewId: z.optional(id),
   recordId,
   sprintId: recordId,
+  boardId: z.optional(z.uuidv7().check(z.lowercase())),
 })
 const section = z.strictObject({ section: z.optional(id) })
 const empty = z.strictObject({})

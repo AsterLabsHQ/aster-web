@@ -1,6 +1,14 @@
 {
   "semantic": {
     "color": {
+      "chart-1": { "$type": "color", "$value": "{primitive.chart.light.1}" },
+      "chart-2": { "$type": "color", "$value": "{primitive.chart.light.2}" },
+      "chart-3": { "$type": "color", "$value": "{primitive.chart.light.3}" },
+      "chart-4": { "$type": "color", "$value": "{primitive.chart.light.4}" },
+      "chart-5": { "$type": "color", "$value": "{primitive.chart.light.5}" },
+      "chart-6": { "$type": "color", "$value": "{primitive.chart.light.6}" },
+      "chart-7": { "$type": "color", "$value": "{primitive.chart.light.7}" },
+      "chart-8": { "$type": "color", "$value": "{primitive.chart.light.8}" },
       "background": { "$type": "color", "$value": "{primitive.gray.light.2}" },
       "foreground": { "$type": "color", "$value": "{primitive.gray.light.12}" },
       "shell": { "$type": "color", "$value": "{primitive.gray.light.3}" },

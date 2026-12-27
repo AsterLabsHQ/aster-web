@@ -382,6 +382,9 @@ export {
   type PageFormProps,
 } from './page-form'
 export { MetricCard, MetricCards, type MetricCardProps } from './metric-card'
+export { MetricGrid, MetricTile } from './metric-chart/tile-layout'
+export { MetricChart } from './metric-chart'
+export type { MetricChartProps, MetricSeries } from './metric-chart/model'
 export { FactLine } from './fact-line'
 export { ProgressBar } from './progress-bar'
 export { PlainTable, type PlainTableProps } from './plain-table'

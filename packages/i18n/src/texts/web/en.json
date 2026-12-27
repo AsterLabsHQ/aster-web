@@ -33,6 +33,7 @@
   "workTimeTab": "Work time",
   "sprintTab": "Sprint",
   "sprints": "Sprints",
+  "projectBoards": "Metric boards",
   "sprintNew": "New sprint",
   "invitationPage": "Invitation",
   "projectSettingsAdminOnly": "Only project administrators can change settings",

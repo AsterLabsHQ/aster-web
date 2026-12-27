@@ -44,6 +44,14 @@ function trendScale({ width, height }: PlotSize, count: number, top: number) {
   // Each point stands in the middle of its column.
   const x = (index: number) => rounded(((index + 0.5) * width) / count)
   const y = (value: number) => rounded(height - (value * height) / top)
+  return trendShapes(x, y, height)
+}
+
+export function trendShapes(
+  x: (index: number) => number,
+  y: (value: number) => number,
+  height: number,
+) {
   // A value that nobody knows leaves a gap.
   function runs(values: TrendLine['values']) {
     const all: { readonly x: number; readonly y: number }[][] = [[]]

@@ -178,6 +178,13 @@ const shell = [
   'my work retries a failed read and shows an empty list',
   'my work time stands against the available time',
   'my work time moves through the weeks',
+  'an administrator creates a board and a chart',
+  'a conflicting chart edit keeps the draft until a decision',
+  'a bar opens its items at the displayed revisions',
+  'a failed chart retries independently of its neighbours',
+  'a board viewer sees no editing commands',
+  'an unsupported chart stays intact when resized',
+  'a stale drilldown refreshes its chart',
   'sprints lead from their list to how each one goes',
   'a sprint hands on what is not finished',
   'the items of a sprint open beside it',
@@ -292,6 +299,10 @@ const textSections = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
     ['rest', 'editing', 'states', 'narrow'].map(
       (name) => 'text-section-' + name + '-' + cell,
     ),
+)
+const metricCharts = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['kinds', 'extremes'].map((name) => 'metric-chart-' + name + '-' + cell),
 )
 const workItems = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
@@ -818,6 +829,7 @@ const baselines = engines.flatMap((engine) => [
     ...markdown,
     ...composer,
     ...textSections,
+    ...metricCharts,
     ...workItems,
     ...entry,
     ...agent,
@@ -879,6 +891,7 @@ function plan(matrix) {
           ...markdown,
           ...composer,
           ...textSections,
+          ...metricCharts,
           ...workItems,
           ...entry,
           ...agent,
@@ -941,6 +954,7 @@ function comparisons(matrix, engine, spec) {
     markdown.includes(spec.title) ||
     composer.includes(spec.title) ||
     textSections.includes(spec.title) ||
+    metricCharts.includes(spec.title) ||
     workItems.includes(spec.title) ||
     entry.includes(spec.title) ||
     agent.includes(spec.title) ||
@@ -1175,6 +1189,7 @@ export function fixtures() {
                 markdown.length +
                 composer.length +
                 textSections.length +
+                metricCharts.length +
                 workItems.length +
                 entry.length +
                 agent.length +
@@ -1195,6 +1210,7 @@ export function fixtures() {
             markdown.length +
             composer.length +
             textSections.length +
+            metricCharts.length +
             workItems.length +
             entry.length +
             agent.length +

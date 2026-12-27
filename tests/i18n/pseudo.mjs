@@ -325,6 +325,19 @@ try {
   const recordPath = '/open/v1/projects/test/records/' + recordId
   const archivedId = recordId.replace(/.$/, '3')
   const archivedPath = '/open/v1/projects/test/records/' + archivedId
+  const boardId = recordId.replace(/.$/, '8')
+  const boardPath = '/open/v1/metric-boards/' + boardId
+  const metricBoard = {
+    id: boardId,
+    spaceId: 'demo',
+    projectId: 'test',
+    name: mark('mbName'),
+    accessMode: 'restricted',
+    canEdit: true,
+    canDelete: true,
+    canManageAccess: true,
+    revision: 1,
+  }
   const sprintId = recordId.replace(/.$/, '7')
   const sprintPath = '/open/v1/projects/test/records/' + sprintId
   const workflow = {
@@ -1026,6 +1039,9 @@ try {
         targetTypeId: 'story',
       })),
     },
+    '/open/v1/projects/test/metric-boards': { items: [metricBoard] },
+    [boardPath]: metricBoard,
+    [boardPath + '/charts']: { items: [] },
     '/open/v1/projects/test/sprints': { items: [sprint] },
     [sprintPath + '/sprint-report']: sprintReport,
     '/open/v1/projects/test/views': { items: [mainView] },
@@ -1793,6 +1809,14 @@ try {
       '/s/demo/p/test/v/main',
       'requirement',
     ],
+    '/member/s/$spaceId/p/$projectId/boards': [
+      '/s/demo/p/test/boards',
+      'mbBoards',
+    ],
+    '/member/s/$spaceId/p/$projectId/boards/$boardId': [
+      '/s/demo/p/test/boards/' + boardId,
+      'mbName',
+    ],
     '/member/s/$spaceId/p/$projectId/sprints': [
       '/s/demo/p/test/sprints',
       'sprintsOf',
@@ -2065,6 +2089,19 @@ try {
           .getByRole('switch', { name: mark('preferenceAssigned') })
           .waitFor()
         await page.getByRole('radiogroup').waitFor()
+      } else if (path.endsWith(boardId)) {
+        const addChart = page.getByRole('button', {
+          name: mark('mcNew'),
+          exact: true,
+        })
+        await addChart.waitFor()
+        await page.getByText(mark('mbNoCharts')).waitFor()
+        await addChart.click()
+        const dialog = page.getByRole('dialog', { name: mark('mcNew') })
+        await dialog.getByRole('textbox', { name: mark('mcName') }).waitFor()
+        await check('new chart')
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'hidden' })
       } else if (path.endsWith(sprintId)) {
         await sprintStates()
       } else if (keys.includes('shellWork')) {

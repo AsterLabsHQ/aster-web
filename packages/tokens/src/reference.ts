@@ -1,6 +1,38 @@
 // Generated from generate.mjs
 export const colorReference = {
   light: {
+    'chart-1': {
+      alias: '{primitive.chart.light.1}',
+      value: '#684aff',
+    },
+    'chart-2': {
+      alias: '{primitive.chart.light.2}',
+      value: '#f47230',
+    },
+    'chart-3': {
+      alias: '{primitive.chart.light.3}',
+      value: '#00b894',
+    },
+    'chart-4': {
+      alias: '{primitive.chart.light.4}',
+      value: '#f2a600',
+    },
+    'chart-5': {
+      alias: '{primitive.chart.light.5}',
+      value: '#ee7fac',
+    },
+    'chart-6': {
+      alias: '{primitive.chart.light.6}',
+      value: '#008a17',
+    },
+    'chart-7': {
+      alias: '{primitive.chart.light.7}',
+      value: '#257de0',
+    },
+    'chart-8': {
+      alias: '{primitive.chart.light.8}',
+      value: '#ec4647',
+    },
     background: {
       alias: '{primitive.gray.light.2}',
       value: '#f7f8fa',
@@ -435,6 +467,38 @@ export const colorReference = {
     },
   },
   dark: {
+    'chart-1': {
+      alias: '{primitive.chart.dark.1}',
+      value: '#8b74ff',
+    },
+    'chart-2': {
+      alias: '{primitive.chart.dark.2}',
+      value: '#e76624',
+    },
+    'chart-3': {
+      alias: '{primitive.chart.dark.3}',
+      value: '#00a888',
+    },
+    'chart-4': {
+      alias: '{primitive.chart.dark.4}',
+      value: '#d28e05',
+    },
+    'chart-5': {
+      alias: '{primitive.chart.dark.5}',
+      value: '#e24d8b',
+    },
+    'chart-6': {
+      alias: '{primitive.chart.dark.6}',
+      value: '#0aac23',
+    },
+    'chart-7': {
+      alias: '{primitive.chart.dark.7}',
+      value: '#338ced',
+    },
+    'chart-8': {
+      alias: '{primitive.chart.dark.8}',
+      value: '#eb6263',
+    },
     background: {
       alias: '{primitive.gray.dark.2}',
       value: '#131519',

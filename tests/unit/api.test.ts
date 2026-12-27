@@ -63,6 +63,13 @@ import {
 import { callFiles, fileAnswers, uploadId } from './file-requests'
 import { callImports, importAnswers, importId } from './import-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
+import {
+  boardId,
+  callMetricBoards,
+  chartId,
+  metricAnswers,
+  metricRequest,
+} from './metric-requests'
 import { accessAnswers, accessQueries, callAccess } from './access-requests'
 import {
   automationAnswers,
@@ -529,6 +536,7 @@ const answers = new Map<string, unknown>([
   ...lifecycleAnswers,
   ...fileAnswers,
   ...sprintAnswers,
+  ...metricAnswers,
   ...accessAnswers,
   ...groupAnswers,
   ...automationAnswers,
@@ -790,6 +798,8 @@ function serve() {
       ([, item]) =>
         item.path
           .replace('{spaceId}', 'design')
+          .replace('{boardId}', boardId)
+          .replace('{chartId}', chartId)
           .replace('{groupId}', groupId)
           .replace('{ruleId}', ruleId)
           .replace('{presetId}', presetId)
@@ -932,6 +942,7 @@ function serve() {
                                   : (accessQueries.get(id) ??
                                     groupQueries.get(id) ??
                                     automationRequest(id, body) ??
+                                    metricRequest(id, body) ??
                                     sprintQueries.get(id) ??
                                     lifecycleRequest(id, init, body)),
     )
@@ -1156,6 +1167,7 @@ it('sends every listed operation as the contract describes it', async () => {
     nextCursor: 'second',
   })
   await callSprints(api.token, signal)
+  await callMetricBoards(api.token, signal)
   await callAccess(api.token, signal)
   await callGroups(api.token, signal)
   await callAutomation(api.token, signal)

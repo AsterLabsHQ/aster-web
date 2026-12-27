@@ -188,6 +188,8 @@ const pages = member.addChildren([
   page('/s/$spaceId/p/$projectId'),
   page('/s/$spaceId/p/$projectId/archive'),
   page('/s/$spaceId/p/$projectId/members'),
+  page('/s/$spaceId/p/$projectId/boards'),
+  page('/s/$spaceId/p/$projectId/boards/$boardId'),
   page('/s/$spaceId/p/$projectId/sprints'),
   page('/s/$spaceId/p/$projectId/sprints/$sprintId'),
   settings,

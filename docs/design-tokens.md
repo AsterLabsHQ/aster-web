@@ -8,6 +8,22 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 
 | Path               | sRGB      |
 | ------------------ | --------- |
+| chart.light.1      | #684aff   |
+| chart.light.2      | #f47230   |
+| chart.light.3      | #00b894   |
+| chart.light.4      | #f2a600   |
+| chart.light.5      | #ee7fac   |
+| chart.light.6      | #008a17   |
+| chart.light.7      | #257de0   |
+| chart.light.8      | #ec4647   |
+| chart.dark.1       | #8b74ff   |
+| chart.dark.2       | #e76624   |
+| chart.dark.3       | #00a888   |
+| chart.dark.4       | #d28e05   |
+| chart.dark.5       | #e24d8b   |
+| chart.dark.6       | #0aac23   |
+| chart.dark.7       | #338ced   |
+| chart.dark.8       | #eb6263   |
 | white              | #ffffff   |
 | scrim.light        | #14182066 |
 | scrim.dark         | #000000a3 |
@@ -101,6 +117,14 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 
 | Role                   | Light     | Light alias                 | Dark      | Dark alias                 |
 | ---------------------- | --------- | --------------------------- | --------- | -------------------------- |
+| chart-1                | #684aff   | {primitive.chart.light.1}   | #8b74ff   | {primitive.chart.dark.1}   |
+| chart-2                | #f47230   | {primitive.chart.light.2}   | #e76624   | {primitive.chart.dark.2}   |
+| chart-3                | #00b894   | {primitive.chart.light.3}   | #00a888   | {primitive.chart.dark.3}   |
+| chart-4                | #f2a600   | {primitive.chart.light.4}   | #d28e05   | {primitive.chart.dark.4}   |
+| chart-5                | #ee7fac   | {primitive.chart.light.5}   | #e24d8b   | {primitive.chart.dark.5}   |
+| chart-6                | #008a17   | {primitive.chart.light.6}   | #0aac23   | {primitive.chart.dark.6}   |
+| chart-7                | #257de0   | {primitive.chart.light.7}   | #338ced   | {primitive.chart.dark.7}   |
+| chart-8                | #ec4647   | {primitive.chart.light.8}   | #eb6263   | {primitive.chart.dark.8}   |
 | background             | #f7f8fa   | {primitive.gray.light.2}    | #131519   | {primitive.gray.dark.2}    |
 | foreground             | #1c2026   | {primitive.gray.light.12}   | #e8eaee   | {primitive.gray.dark.12}   |
 | shell                  | #f4f5f7   | {primitive.gray.light.3}    | #0f1115   | {primitive.gray.dark.1}    |
@@ -433,6 +457,10 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | option-foreground on option-teal             | light | 5.2103  | 4.5       | Pass   |
 | option-foreground on option-red              | light | 5.6933  | 4.5       | Pass   |
 | option-foreground on option-yellow           | light | 5.3271  | 4.5       | Pass   |
+| chart-1 on card                              | light | 5.2341  | 3         | Pass   |
+| chart-6 on card                              | light | 4.5183  | 3         | Pass   |
+| chart-7 on card                              | light | 4.1270  | 3         | Pass   |
+| chart-8 on card                              | light | 3.7950  | 3         | Pass   |
 | input on background                          | light | 3.1483  | 3         | Pass   |
 | input on card                                | light | 3.3455  | 3         | Pass   |
 | input on popover                             | light | 3.3455  | 3         | Pass   |
@@ -686,6 +714,10 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | option-foreground on option-teal             | dark  | 5.2103  | 4.5       | Pass   |
 | option-foreground on option-red              | dark  | 5.6933  | 4.5       | Pass   |
 | option-foreground on option-yellow           | dark  | 5.3271  | 4.5       | Pass   |
+| chart-1 on card                              | dark  | 5.0576  | 3         | Pass   |
+| chart-6 on card                              | dark  | 5.8097  | 3         | Pass   |
+| chart-7 on card                              | dark  | 5.1203  | 3         | Pass   |
+| chart-8 on card                              | dark  | 5.4091  | 3         | Pass   |
 | input on background                          | dark  | 3.7805  | 3         | Pass   |
 | input on card                                | dark  | 3.6373  | 3         | Pass   |
 | input on popover                             | dark  | 3.3361  | 3         | Pass   |

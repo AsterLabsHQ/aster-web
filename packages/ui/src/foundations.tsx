@@ -122,6 +122,14 @@ export function Panel({
 
 // Keep utilities visible to Tailwind and make every new role require a swatch.
 const swatches: Record<Color, string> = {
+  'chart-1': 'bg-chart-1',
+  'chart-2': 'bg-chart-2',
+  'chart-3': 'bg-chart-3',
+  'chart-4': 'bg-chart-4',
+  'chart-5': 'bg-chart-5',
+  'chart-6': 'bg-chart-6',
+  'chart-7': 'bg-chart-7',
+  'chart-8': 'bg-chart-8',
   background: 'bg-background',
   foreground: 'bg-foreground',
   shell: 'bg-shell',

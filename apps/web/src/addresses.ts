@@ -50,6 +50,12 @@ export type AppLinks = Places['links'] & {
   readonly projectArchive: (spaceId: string, projectId: string) => NavTarget
   readonly projectMembers: (spaceId: string, projectId: string) => NavTarget
   readonly projectSprints: (spaceId: string, projectId: string) => NavTarget
+  readonly projectBoards: (spaceId: string, projectId: string) => NavTarget
+  readonly projectBoard: (
+    spaceId: string,
+    projectId: string,
+    boardId: string,
+  ) => NavTarget
   readonly projectSprint: (
     spaceId: string,
     projectId: string,
@@ -122,6 +128,20 @@ export function useLinks(onFollowed: () => void): AppLinks {
         router.buildLocation({
           to: '/s/$spaceId/p/$projectId/members',
           params: { spaceId, projectId },
+        }),
+      ),
+    projectBoards: (spaceId, projectId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/p/$projectId/boards',
+          params: { spaceId, projectId },
+        }),
+      ),
+    projectBoard: (spaceId, projectId, boardId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/p/$projectId/boards/$boardId',
+          params: { spaceId, projectId, boardId },
         }),
       ),
     projectSprints: (spaceId, projectId) =>

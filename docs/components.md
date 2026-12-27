@@ -81,6 +81,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `FactLine`                                                     | A state, a few short facts and an action above the content of a page                           | done   |
 | `ProgressBar`                                                  | How much of something is done. The text beside it says the same                                | done   |
 | `TrendChart`                                                   | [Counts over the days](#trendchart-trend-charttsx) as lines, with a line to aim at             | done   |
+| `MetricChart`, `MetricGrid`, `MetricTile`                      | [Charts and their table view](design-system.md#metric-charts) in responsive cards              | done   |
 | `AmountChart`                                                  | [Amounts of each day](#amountchart-amount-charttsx) as bars, against what fits                 | done   |
 | `PlainTable`                                                   | A small table of numbers, such as those of a chart. It has no controls                         | done   |
 | `ActionList`                                                   | Bordered row list with a link, a trailing action, busy/error state and focus recovery          | done   |
