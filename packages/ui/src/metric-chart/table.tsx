@@ -27,6 +27,7 @@ function NumberCell({
   }
   return (
     <NumberAction
+      column
       label={choiceLabel(chart, category, column.name, text)}
       focusRequest={request}
       choose={onSelect && selectCell}
