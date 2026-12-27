@@ -31,6 +31,34 @@ export function partOf(page: PanoramaPage | Refusal, cursor?: string): Part {
 
 export type Range = { readonly start: number; readonly end: number }
 
+function sameOrder(a: readonly string[], b: readonly string[]) {
+  return (
+    a === b || (a.length === b.length && a.every((id, i) => id === b.at(i)))
+  )
+}
+
+type Layout = {
+  readonly pages: readonly (readonly string[])[]
+  readonly revision: number
+}
+
+// A refresh can reorder rows without changing the number of items. Eviction keeps the IDs.
+export function layoutOf(parts: readonly Part[], previous?: Layout): Layout {
+  if (
+    previous &&
+    previous.pages.length === parts.length &&
+    parts.every((part, index) => {
+      const ids = previous.pages.at(index)
+      return ids !== undefined && sameOrder(ids, part.ids)
+    })
+  )
+    return previous
+  return {
+    pages: parts.map((part) => part.ids),
+    revision: previous ? previous.revision + 1 : 0,
+  }
+}
+
 // Keep the cursor and row identities so a return to this range can read exactly that page.
 export function windowOf(parts: readonly Part[], range: Range) {
   const revision = parts.at(0)?.revision
@@ -69,11 +97,7 @@ export function windowOf(parts: readonly Part[], range: Range) {
 // Even when the settings match, the order may have changed after an item edit.
 export function checkPart(previous: Part, next: Part): Refusal | undefined {
   if (next.refusal) return next.refusal
-  if (
-    previous.revision !== next.revision ||
-    previous.ids.length !== next.ids.length ||
-    previous.ids.some((id, index) => id !== next.ids.at(index))
-  )
+  if (previous.revision !== next.revision || !sameOrder(previous.ids, next.ids))
     return 'cursor'
   return
 }

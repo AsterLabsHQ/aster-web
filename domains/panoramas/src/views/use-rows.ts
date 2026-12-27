@@ -2,7 +2,14 @@ import { useAnswer, usePages, type CancellationSignal } from '@aster/platform'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { PanoramaApi, PanoramaQuery, Refusal } from '../data/api'
 import { identity } from '../data/readings'
-import { checkPart, partOf, windowOf, type Part, type Range } from './pages'
+import {
+  checkPart,
+  layoutOf,
+  partOf,
+  windowOf,
+  type Part,
+  type Range,
+} from './pages'
 
 export function useRows(
   api: PanoramaApi,
@@ -22,6 +29,9 @@ export function useRows(
   const pages = usePages({ kind: 'window', name, read, staleTime: 0 })
   const { answer, more } = pages
   const parts = answer.state === 'ready' ? answer.value : []
+  const [layout, setLayout] = useState(() => layoutOf(parts))
+  const nextLayout = layoutOf(parts, layout)
+  if (nextLayout !== layout) setLayout(nextLayout)
   const result = windowOf(parts, range)
   const { missing, drop } = result
   async function back(
@@ -99,7 +109,11 @@ export function useRows(
     )
   }
   return {
-    result,
+    result: {
+      ...result,
+      key: JSON.stringify([...name, result.revision]),
+      layoutRevision: nextLayout.revision,
+    },
     report,
     retry,
     refusal,

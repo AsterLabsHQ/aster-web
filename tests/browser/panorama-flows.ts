@@ -21,6 +21,49 @@ async function choose(page: Page, label: string, name: string) {
   await page.getByRole('option', { name, exact: true }).click()
 }
 
+async function stableColumns(page: Page, table: Locator) {
+  const header = (name: string) =>
+    table
+      .getByRole('columnheader', { name, exact: true })
+      .evaluateHandle((element) => element)
+  const title = await header('Title')
+  const effort = await header('Effort')
+  const widths = () =>
+    page.evaluate(
+      ([left, right]) => {
+        if (!left.isConnected || !right.isConnected)
+          throw Error('Headers were replaced')
+        return [
+          left.getBoundingClientRect().width,
+          right.getBoundingClientRect().width,
+        ] as const
+      },
+      [title, effort] as const,
+    )
+  const before = await widths()
+  const rows = table.getByRole('row')
+  const visible = await rows.count()
+  await page.setViewportSize({ width: 1440, height: 1100 })
+  await expect.poll(() => rows.count()).toBeGreaterThan(visible)
+  expect(await widths()).toEqual(before)
+  await page.setViewportSize({ width: 1640, height: 900 })
+  await expect(rows).toHaveCount(visible)
+  expect(await widths()).toEqual(before)
+  await table.press('Control+Home')
+  await table.press('End')
+  await table.press('F2')
+  const column = table.getByRole('columnheader', { name: 'Effort' })
+  await expect(column.getByRole('separator')).toBeFocused()
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(table).toBeFocused()
+  await expect.poll(async () => (await widths())[1]).toBeGreaterThan(before[1])
+  const [, chosen] = await widths()
+  await title.dispose()
+  await effort.dispose()
+  return chosen
+}
+
 async function read(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   const state = await servePanoramas(page, false)
@@ -45,6 +88,7 @@ async function read(page: Page) {
   ).toContainText('12.50')
   await expect(button(page, 'View actions')).toHaveCount(0)
   await expect(table.getByText('Remove from view')).toHaveCount(0)
+  const chosen = await stableColumns(page, table)
   await title.click()
   const drawer = page.getByRole('dialog', { name: 'STORY-42 ' + record.title })
   await expect(drawer).toBeFocused()
@@ -77,6 +121,10 @@ async function read(page: Page) {
   await page.getByRole('option', { name: 'Effort', exact: true }).click()
   await expect.poll(() => state.queries.at(-1)?.groupColumnId).toBe('cost')
   await page.keyboard.press('Escape')
+  const grouped = table.getByRole('columnheader', { name: 'Group by Effort' })
+  expect(await grouped.evaluate((el) => el.getBoundingClientRect().width)).toBe(
+    chosen,
+  )
   await button(page, 'Filter').click()
   await page.getByRole('option', { name: 'Effort', exact: true }).click()
   const value = page.getByRole('textbox', { name: 'Value for Effort' })

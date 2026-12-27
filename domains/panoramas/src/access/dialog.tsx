@@ -28,6 +28,7 @@ import {
   available,
   change,
   grants,
+  initialRole,
   input,
   modeName,
   modes,
@@ -100,7 +101,7 @@ function GrantList({
         value={null}
         disabled={full}
         onValueChange={(choice) => {
-          if (choice) onChange(change(draft, section, choice.id, roles[0]))
+          if (choice) onChange(change(draft, section, choice.id, initialRole))
         }}
       />
       {current.length > 0 && (

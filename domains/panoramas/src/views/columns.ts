@@ -124,26 +124,42 @@ type Layout = {
   readonly onOpen: (place: Place) => void
   readonly onRemove: (item: PanoramaItem) => void
   readonly widths: ReadonlyMap<string, number>
-  readonly unit: number
+}
+
+function mappedWidth(kind: Column['operationsKind']) {
+  switch (kind) {
+    case 'boolean':
+      return 96
+    case 'select':
+      return 108
+    case 'number':
+    case 'percentage':
+      return 124
+    case 'date':
+      return 140
+    case 'text':
+    case undefined:
+      return 220
+  }
 }
 
 export function columnsFor(
   t: Say,
-  { view, group, sort, onSort, onOpen, onRemove, widths, unit }: Layout,
+  { view, group, sort, onSort, onOpen, onRemove, widths }: Layout,
 ) {
   function column(
     id: string,
     header: string,
-    scale: number,
+    width: number,
     cell: (row: Row) => CellContent,
   ): GridColumn<Row> {
     return {
       id,
       header,
       cell,
-      width: widths.get(id) ?? Math.round(unit * scale),
-      minWidth: Math.round(unit / 2),
-      maxWidth: unit * 4,
+      width: widths.get(id) ?? width,
+      minWidth: 96,
+      maxWidth: 560,
     }
   }
   function link(row: Row, text: string): CellContent {
@@ -155,12 +171,12 @@ export function columnsFor(
       },
     }
   }
-  const title = column('title', t('panoGridTitle'), 2, (row) =>
+  const title = column('title', t('panoGridTitle'), 340, (row) =>
     link(row, row.item.record.title),
   )
   const result: GridColumn<Row>[] = [
-    { ...title, rowHeader: true, pinned: 'start', minWidth: unit },
-    column('type', t('panoGridType'), 1, (row) => mark(t, row)),
+    { ...title, rowHeader: true, pinned: 'start', minWidth: 180 },
+    column('type', t('panoGridType'), 148, (row) => mark(t, row)),
   ]
   function mapped(field: Column, grouped: boolean) {
     function cell(row: Row): CellContent {
@@ -185,7 +201,12 @@ export function columnsFor(
     const heading = grouped
       ? t('panoGridGroupName', { name: field.name })
       : field.name
-    const config = column('mapped:' + field.id, heading, 1, cell)
+    const config = column(
+      'mapped:' + field.id,
+      heading,
+      mappedWidth(field.operationsKind),
+      cell,
+    )
     if (field.operationsKind === undefined) return config
     return {
       ...config,
@@ -202,18 +223,18 @@ export function columnsFor(
   )
   if (grouped) result.push(mapped(grouped, true))
   result.push(
-    column('project', t('project'), 1, ({ item }) => ({
+    column('project', t('project'), 220, ({ item }) => ({
       kind: 'text',
       text: item.project.name,
     })),
-    column('status', t('panoGridStatus'), 1, (row) => status(t, row)),
+    column('status', t('panoGridStatus'), 124, (row) => status(t, row)),
     ...fields
       .filter((field) => field !== grouped)
       .map((field) => mapped(field, false)),
   )
   if (mayRemove(view))
     result.push(
-      column('actions', t('panoGridActions'), 1, ({ item }) => ({
+      column('actions', t('panoGridActions'), 180, ({ item }) => ({
         kind: 'link',
         text: t('panoGridRemoveItem'),
         onOpen: () => {

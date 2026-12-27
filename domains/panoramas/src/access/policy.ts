@@ -12,7 +12,8 @@ export type Draft = {
   readonly groups: readonly Grant[]
 }
 export const sections = ['members', 'groups'] as const
-export const roles = ['viewer', 'collaborator'] as const
+export const initialRole = 'viewer'
+export const roles = [initialRole, 'collaborator'] as const
 export const modes = ['space', 'restricted'] as const
 
 export function openAccess(access: Access): Draft {

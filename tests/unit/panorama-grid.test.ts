@@ -6,11 +6,13 @@ import type {
 } from '../../domains/panoramas/src/data/api'
 import { decimal, operators } from '../../domains/panoramas/src/comparisons'
 import {
+  columnsFor,
   mappedValue,
   projected,
 } from '../../domains/panoramas/src/views/columns'
 import {
   checkPart,
+  layoutOf,
   partOf,
   windowOf,
 } from '../../domains/panoramas/src/views/pages'
@@ -129,6 +131,84 @@ function row(id: string, project = 'design'): PanoramaItem {
 }
 
 describe('cross-project results', () => {
+  it('sizes columns by kind and keeps a manual size when grouping moves a column', () => {
+    const options: Parameters<typeof columnsFor>[1] = {
+      view: {
+        id: 'release',
+        name: 'Release',
+        visibility: 'private',
+        spaceId: 'design',
+        revision: 'current',
+        canEdit: false,
+        canDelete: false,
+        canManageAccess: false,
+        columns: [
+          number,
+          state,
+          readOnly,
+          { id: 'start', name: 'Start', operationsKind: 'date' },
+          { id: 'done', name: 'Done', operationsKind: 'boolean' },
+          { id: 'notes', name: 'Notes', operationsKind: 'text' },
+          { id: 'progress', name: 'Progress', operationsKind: 'percentage' },
+        ],
+      },
+      group: undefined,
+      sort: undefined,
+      widths: new Map(),
+      onSort: () => undefined,
+      onOpen: () => undefined,
+      onRemove: () => undefined,
+    }
+    const columns = columnsFor(() => '', options)
+    expect(columns.map(({ id, width }) => [id, width])).toEqual([
+      ['title', 340],
+      ['type', 148],
+      ['project', 220],
+      ['status', 124],
+      ['mapped:effort', 124],
+      ['mapped:state', 108],
+      ['mapped:lead', 220],
+      ['mapped:start', 140],
+      ['mapped:done', 96],
+      ['mapped:notes', 220],
+      ['mapped:progress', 124],
+    ])
+    const grouped = columnsFor(() => '', {
+      ...options,
+      group: number.id,
+      widths: new Map([
+        ['mapped:effort', 192],
+        ['title', 400],
+      ]),
+    })
+    expect(grouped.at(0)).toMatchObject({
+      width: 400,
+      minWidth: 180,
+      maxWidth: 560,
+    })
+    expect(grouped.at(2)).toMatchObject({
+      id: 'mapped:effort',
+      width: 192,
+      minWidth: 96,
+      maxWidth: 560,
+    })
+  })
+
+  it('tracks changes of row order independently of the page count and loaded cells', () => {
+    const items = [row('one'), row('two')]
+    const page = partOf({ viewRevision: 'current', items })
+    const before = layoutOf([page])
+    const empty = layoutOf([{ ...page, items: undefined }], before)
+    expect(empty.revision).toBe(before.revision)
+    const same = partOf({ viewRevision: 'current', items })
+    expect(layoutOf([same], empty).revision).toBe(before.revision)
+    const reordered = partOf({
+      viewRevision: 'current',
+      items: items.toReversed(),
+    })
+    expect(layoutOf([reordered], before).revision).not.toBe(before.revision)
+  })
+
   it('shows display values even when the raw values are IDs or rounded numbers', () => {
     const data = projected({
       ...row('one'),

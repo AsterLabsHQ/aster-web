@@ -85,17 +85,23 @@ const formula = z.strictObject({
     z.refine((value) => countNodes(value) <= 64),
   ),
 })
-const helpUrl = z.url({ protocol: /^https?$/, hostname: /.+/ }).check(
-  z.refine((value) => {
-    const link = value.trim()
-    if (
-      /[\p{Cc}\p{Cs}]/u.test(link) ||
-      !/^https?:[/][/][^@/?#\\\s]+(?:[/?#]|$)/i.test(link)
-    )
-      return false
-    // Percent escapes count one UTF-8 byte each.
-    return encodeURIComponent(link).replace(/%[A-F\d]{2}/g, '_').length <= 2048
-  }),
+function validHelpUrl(value: string) {
+  // Check controls before URL parsing can remove tabs and newlines.
+  if (/[\p{Cc}\p{Cs}]/u.test(value)) return false
+  const link = value.trim()
+  if (!/^https?:\/\/[^@/?#\\\s]+(?:[/?#][^\\\s]*)?$/i.test(link)) return false
+  // The server limits the trimmed URL to 2048 UTF-8 bytes.
+  let bytes = 0
+  for (const character of link) {
+    const code = character.codePointAt(0) ?? 0
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+    if (bytes > 2048) return false
+  }
+  return true
+}
+const helpUrl = z.pipe(
+  z.string().check(z.refine(validHelpUrl)),
+  z.url({ protocol: /^https?$/, hostname: /.+/ }),
 )
 const format = z.exactOptional(
   z.strictObject({

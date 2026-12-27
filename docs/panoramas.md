@@ -6,7 +6,7 @@ Open **Cross-project views** in the rail to see the views available across your 
 
 A title opens the same item drawer as My work. Back returns to the table. A direct link can carry the project and record together. Closing a directly linked drawer keeps the view open. Searches, criteria, cursors and revisions stay out of the address.
 
-The table uses the shared Grid and its keyboard navigation. The Type column next to the title shows the published task or item mark. Mapped cells use display labels supplied by the server. If an identifier cannot be resolved safely, open the item for its details. The table has no edit cursor.
+The table uses the shared Grid and its keyboard navigation. Column widths start at the project list defaults for each field kind. Resizing the window keeps the chosen widths. On narrow screens Grid can temporarily reduce the pinned title's visible width to leave room to scroll. The Type column next to the title shows the published task or item mark. Mapped cells use display labels supplied by the server. If an identifier cannot be resolved safely, open the item for its details. The table has no edit cursor.
 
 - Search sends `search` and starts a new result. Only columns with `operationsKind` can take part in comparisons, ordering and grouping.
 - The server accepts one sort, one grouping and a filter tree. The controls use the match and sort types of `@aster/view-query` and the shared filter toolbar. The server orders groups and supplies a group value per row. The grouped column moves forward in the table. There are no group totals.

@@ -6,6 +6,7 @@ import { validAddress, validatePanorama } from '../../apps/web/src/policy'
 import type { Access, PanoramaView } from '../../domains/panoramas/src/data/api'
 import {
   change,
+  initialRole,
   input,
   openAccess,
 } from '../../domains/panoramas/src/access/policy'
@@ -62,7 +63,11 @@ it('uses only disclosed sources and the separate permissions of the view', () =>
 
 it('changes grants explicitly, even when a directory omits a saved entry', () => {
   const original = openAccess(access)
-  const added = change(original, 'members', 'maya', 'viewer')
+  const added = change(original, 'members', 'maya', initialRole)
+  expect(input(added, access)?.grants).toEqual([
+    ...access.grants,
+    { memberId: 'maya', role: 'viewer' },
+  ])
   const promoted = change(added, 'members', 'maya', 'collaborator')
   expect(input({ ...promoted, mode: 'space' }, access)).toEqual({
     ...access,
@@ -160,6 +165,12 @@ it('checks project metadata before offering a field or a source filter', async (
   const read = () =>
     api.getProjectRecordSchema('apollo', new AbortController().signal)
   const link = { label: 'More', url: 'https://example.com' }
+  const prefix = link.url + '/é文😀'
+  const limit =
+    prefix + 'a'.repeat(2048 - new TextEncoder().encode(prefix).length)
+  const linked = (url: string) => ({ ...field, helpLinks: [{ ...link, url }] })
+  fetch.mockResolvedValueOnce(response([linked(' ' + limit + ' ')]))
+  expect((await read()).types.at(0)?.fields).toEqual([linked(limit)])
   const formula = { ...field, kind: 'formula' }
   for (const fields of [
     [{ ...formula, required: true }],
@@ -190,15 +201,11 @@ it('checks project metadata before offering a field or a source filter', async (
       },
     ],
     [{ ...field, helpLinks: [link, { ...link, label: '  More' }] }],
-    [{ ...field, helpLinks: [{ ...link, url: 'https://person@example.com' }] }],
-    [
-      {
-        ...field,
-        helpLinks: [
-          { ...link, url: 'https://example.com/' + '文'.repeat(700) },
-        ],
-      },
-    ],
+    [linked('https://person@example.com')],
+    [linked('https://exam\tple.com')],
+    [linked('https://example.com/path with spaces')],
+    [linked('https://example.com/path\\to')],
+    [linked(limit + 'a')],
     [field, field],
     [{ ...field, kind: 'unrecognized' }],
     [{ ...field, required: 1 }],

@@ -1,39 +1,20 @@
-import {
-  Grid,
-  clearSelection,
-  useObservedRef,
-  useRect,
-  type DisplayRow,
-} from '@aster/grid'
+import { Grid, clearSelection, type DisplayRow } from '@aster/grid'
 import { useMessages } from '@aster/i18n/panoramas'
 import type { ViewSort } from '@aster/view-query'
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { columnsFor, projected, type Row } from './columns'
-import { keyOf, type windowOf } from './pages'
-import type { TableProps } from './table'
+import { keyOf } from './pages'
+import type { ColumnSizes, TableProps } from './table-props'
+import type { useRows } from './use-rows'
 import type { useTypes } from './use-types'
 
 function ignore() {
   return undefined
 }
 
-function useColumnSize(focusRef: TableProps['focusRef']) {
-  const { node, attach } = useObservedRef()
-  const focus = useCallback(
-    (element: typeof node) => {
-      attach(element)
-      focusRef(element)
-    },
-    [attach, focusRef],
-  )
-  const { width, height } = useRect(node)
-  // Ordinary columns share the available space. The title starts twice as wide.
-  const unit = width > 0 && height > 0 ? Math.round((width + height) / 12) : 0
-  return { focus, unit }
-}
-
 export function ResultsGrid({
   view,
+  sizes,
   focusRef,
   opened,
   onOpen,
@@ -45,7 +26,8 @@ export function ResultsGrid({
   group,
   onSort,
 }: Pick<TableProps, 'view' | 'focusRef' | 'opened' | 'onOpen' | 'onRemove'> & {
-  readonly result: ReturnType<typeof windowOf>
+  readonly result: ReturnType<typeof useRows>['result']
+  readonly sizes: ColumnSizes
   readonly find: ReturnType<typeof useTypes>['find']
   readonly report: (start: number, end: number) => void
   readonly sort: ViewSort | undefined
@@ -54,8 +36,6 @@ export function ResultsGrid({
 }) {
   const t = useMessages()
   const [selection, setSelection] = useState(clearSelection)
-  const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map())
-  const { focus, unit } = useColumnSize(focusRef)
   const columns = columnsFor(t, {
     view,
     sort,
@@ -63,10 +43,9 @@ export function ResultsGrid({
     onSort,
     onOpen,
     onRemove,
-    widths,
-    unit,
+    widths: sizes.widths,
   })
-  const { rows, ids, revision } = result
+  const { rows, ids } = result
   const current = opened && keyOf(opened)
   const row = current === undefined ? -1 : ids.indexOf(current)
   function getRow(index: number): DisplayRow<Row> | undefined {
@@ -88,22 +67,20 @@ export function ResultsGrid({
       rowNumbers
       label={view.name}
       columns={columns}
-      onColumnResize={(id, size) => {
-        setWidths((previous) => new Map(previous).set(id, size))
-      }}
+      onColumnResize={sizes.resize}
       rowCount={ids.length}
       itemCount={ids.length}
       getRow={getRow}
       rowIds={(start, end) => Promise.resolve(ids.slice(start, end))}
-      resultKey={revision}
-      layoutRevision={ids.length}
+      resultKey={result.key}
+      layoutRevision={result.layoutRevision}
       onRangeChange={report}
       opened={
         current !== undefined && row >= 0
           ? { id: current, index: row }
           : undefined
       }
-      focusRef={focus}
+      focusRef={focusRef}
       selection={selection}
       onSelectionChange={setSelection}
       onGroupToggle={ignore}

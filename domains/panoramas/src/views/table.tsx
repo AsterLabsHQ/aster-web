@@ -7,16 +7,9 @@ import {
   SearchField,
   Spinner,
   ViewFrame,
-  type useListFocus,
 } from '@aster/ui'
 import { useEffect, useEffectEvent, useState } from 'react'
-import type {
-  PanoramaApi,
-  PanoramaItem,
-  PanoramaQuery,
-  PanoramaView,
-  Place,
-} from '../data/api'
+import type { PanoramaQuery } from '../data/api'
 import { commands } from '../context'
 import { useRefusal } from '../texts'
 import { ResultsGrid } from './results'
@@ -28,27 +21,20 @@ import {
   usesDefaults,
   type Query,
 } from './query'
+import type { ColumnSizes, TableProps } from './table-props'
 import { Toolbar } from './toolbar'
 import { useRows } from './use-rows'
 import { useTypes } from './use-types'
 
-export type TableProps = {
-  readonly api: PanoramaApi
-  readonly view: PanoramaView
-  readonly opened: Place | undefined
-  readonly onOpen: (place: Place) => void
-  readonly onRemove: (item: PanoramaItem) => void
-  readonly focusRef: ReturnType<typeof useListFocus>['attach']
-  readonly onRefresh: () => void
-}
-
 function Results({
   props,
+  sizes,
   query,
   input,
   onChange,
 }: {
   props: TableProps
+  sizes: ColumnSizes
   query: Query
   input: PanoramaQuery
   onChange: (next: Query) => void
@@ -117,8 +103,9 @@ function Results({
       }
     >
       <ResultsGrid
-        key={result.revision}
+        key={result.key}
         view={view}
+        sizes={sizes}
         result={result}
         sort={sort}
         group={query.group ?? saved?.groupColumnId}
@@ -141,6 +128,10 @@ export function PanoramaTable(props: TableProps) {
   const { view } = props
   const fields = available(view.columns ?? [])
   const [query, change] = useState(initial)
+  const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map())
+  function resize(id: string, width: number) {
+    setWidths((previous) => new Map(previous).set(id, width))
+  }
   const input = requestFor(query, fields)
   const saved = usesDefaults(query)
   function reset() {
@@ -187,6 +178,7 @@ export function PanoramaTable(props: TableProps) {
         <Results
           key={JSON.stringify([view.id, view.revision, input])}
           props={props}
+          sizes={{ widths, resize }}
           query={query}
           input={input}
           onChange={change}
