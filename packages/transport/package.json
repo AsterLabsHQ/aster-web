@@ -13,6 +13,7 @@
     "./import": "./src/import.ts",
     "./directory": "./src/directory.ts",
     "./files": "./src/files.ts",
+    "./groups": "./src/groups.ts",
     "./inbox": "./src/inbox.ts",
     "./links": "./src/links.ts",
     "./members": "./src/members.ts",

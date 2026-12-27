@@ -117,6 +117,7 @@ export async function serveDefinition(page: Page) {
     compared: [] as Bag[],
     upgraded: false,
     modules: [stories] as Bag[],
+    permissionGroups: [] as Bag[],
   }
   const draft = () => ({
     projectId: 'apollo',
@@ -143,6 +144,9 @@ export async function serveDefinition(page: Page) {
         configRevision: state.project,
       },
     }),
+  )
+  await page.route(root + 'permission-groups', (route) =>
+    route.fulfill({ json: { items: state.permissionGroups } }),
   )
   await page.route(root + 'configuration', async (route) => {
     const request = route.request()

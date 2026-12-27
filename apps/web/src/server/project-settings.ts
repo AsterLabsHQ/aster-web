@@ -7,6 +7,7 @@ import type {
 import { HttpError } from '@aster/transport'
 import { connectConfiguration } from '@aster/transport/configuration'
 import { connectDefinition } from '@aster/transport/definition'
+import { connectProjectGroups } from '@aster/transport/groups'
 import { connectSettings } from '@aster/transport/settings'
 import { settle, type Server } from './guard'
 
@@ -20,6 +21,8 @@ function refusalOf(error: unknown): Refusal {
   if (error.recovery === 'repreview') return 'repreview'
   switch (error.status) {
     case 400:
+      if (error.code === 'invalid_permission_group_references')
+        return 'invalidGroups'
       return error.code === 'invalid_project_field_default'
         ? 'invalidDefault'
         : 'refused'
@@ -61,11 +64,27 @@ export function openProjectSettings({
   guard,
 }: Server): ProjectSettingsApi {
   const api = connectDefinition(token)
+  const groups = connectProjectGroups(token)
   const settingsApi = connectSettings(token)
   const content = connectConfiguration(token)
   const settled = settle(guard, refusalOf)
   return {
     newId: newKey,
+    listGroups: async (projectId, signal) => {
+      try {
+        return await guard(
+          groups.listProjectPermissionGroups(projectId, signal),
+        )
+      } catch (error) {
+        // Replace a previous list immediately if the project is no longer accessible.
+        if (
+          error instanceof HttpError &&
+          (error.status === 403 || error.status === 404)
+        )
+          return null
+        throw error
+      }
+    },
     readRequests: (projectId, signal) =>
       guard(settingsApi.readProjectSettings(projectId, signal)),
     saveRequests: (projectId, { name, accessRequestsEnabled }) =>

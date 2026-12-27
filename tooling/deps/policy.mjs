@@ -150,6 +150,7 @@ const loaders = new Map([
       './archive',
       './audit',
       './directory',
+      './groups',
       './inbox',
       './list',
       './access',

@@ -19,6 +19,7 @@ export function EditDialog({
   title,
   values,
   invalid = false,
+  blocked,
   problem,
   onTry,
   commit,
@@ -31,6 +32,7 @@ export function EditDialog({
   readonly values: object
   // Something still has to change before it can be saved.
   readonly invalid?: boolean
+  readonly blocked?: boolean
   // The same, for the form as a whole. After a try it stands beside the buttons, so a
   // person sees it however long the form is.
   readonly problem?: string | undefined
@@ -67,6 +69,7 @@ export function EditDialog({
       submitLabel={t('composerSave')}
       cancelLabel={t('stepCancel')}
       pending={pending ? t('memberSaving') : undefined}
+      blocked={blocked}
       error={
         refused?.values === values
           ? refusalText(t, refused.reason)

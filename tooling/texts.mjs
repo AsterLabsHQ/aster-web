@@ -15,7 +15,7 @@ export function textArea(file) {
     return 'inbox-preferences'
   if (/^domains\/work-items\/src\/(import|export)\//.test(file))
     return 'record-files'
-  if (/^domains\/spaces\/src\/(access|members|settings)\//.test(file))
+  if (/^domains\/spaces\/src\/(access|groups|members|settings)\//.test(file))
     return 'space-settings'
   return file.split('/')[1]
 }

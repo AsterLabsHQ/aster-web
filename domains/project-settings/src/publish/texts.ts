@@ -53,6 +53,7 @@ const reasons = new Map<string, Message>([
   ['invalid_project_transition_role', 'issueMoveRole'],
   ['invalid_project_transition_form', 'issueMoveForm'],
   ['invalid_field_access_roles', 'issueFieldRole'],
+  ['invalid_permission_group_references', 'issueGroups'],
   ['invalid_project_form_condition', 'issueCondition'],
   ['invalid_project_node_role', 'issueNodeRole'],
   ['invalid_project_node_form', 'issueNodeForm'],

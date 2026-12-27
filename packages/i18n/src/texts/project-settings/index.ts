@@ -58,10 +58,18 @@ export type Variables = {
   accessLimits: { who: string; count: number }
   accessRead: { name: string }
   accessWrite: { name: string }
+  accessRuleGroups: { name: string }
+  accessReadGroups: { name: string }
+  accessWriteGroups: { name: string }
+  ruleGroupInactive: { name: string }
+  ruleGroupSpace: { name: string }
+  ruleGroupOrganization: { name: string }
+  ruleGroupsLimit: { most: number }
   actionsEdit: { type: string }
   actionRules: { count: number }
   actionWho: { name: string }
   actionRoles: { name: string }
+  actionGroups: { name: string }
   stepFormUses: { count: number }
   stepFormDetail: { fields: string; steps: string }
   stepNode: { workflow: string; name: string }

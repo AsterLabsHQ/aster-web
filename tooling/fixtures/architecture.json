@@ -301,6 +301,8 @@
     "ARCH-EDGE import \"../model/x\"": "^import \"../routes/view\""
   },
   "apps/web/src/pages.tsx": {
+    "ARCH-LOADER import(\"./groups\")": "^import(\"./server/groups\")",
+    "ARCH-HEAVY import type {A} from \"./groups\"": "^import {A} from \"./groups\"",
     "ARCH-LOADER import(\"./access\")": "^import(\"./server/access-requests\")",
     "ARCH-LOADER import(\"./my-work\")": "^import(\"./rail\")",
     "ARCH-HEAVY import type {A} from \"./my-work\"": [
@@ -747,6 +749,9 @@
     "ARCH-DEEP import \"@aster/i18n/space-settings\"": "^import \"@aster/i18n/spaces\""
   },
   "domains/spaces/src/settings/page.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/space-settings\"": "^import \"@aster/i18n/spaces\""
+  },
+  "domains/spaces/src/groups/page.tsx": {
     "ARCH-DEEP import \"@aster/i18n/space-settings\"": "^import \"@aster/i18n/spaces\""
   },
   "domains/work-items/src/records/page.tsx": {

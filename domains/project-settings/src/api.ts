@@ -69,8 +69,27 @@ export type ActionName =
   | 'delete'
   | 'recover'
   | 'export'
+  | 'teamWorkTime'
+  | 'teamWorkload'
 
 export type ActionPolicy = Partial<Record<ActionName, ActionRule>>
+
+export type PermissionGroup = {
+  readonly id: string
+  readonly name: string
+  readonly active: boolean
+  readonly spaceId?: string
+}
+
+// The conditions and other requirements of a rule go back unchanged.
+export type VisibilityRule = {
+  readonly id: string
+  readonly name: string
+  readonly groupIds?: readonly string[]
+  readonly participants?: boolean
+  readonly relatedParticipants?: readonly object[]
+  readonly managersOf?: readonly object[]
+}
 
 export type TerminationReason = {
   readonly id: string
@@ -91,6 +110,8 @@ export type ItemType = {
   readonly disabled?: boolean
   // Who sees its items: everybody in the project, or whoever takes part in one.
   readonly visibility?: 'project' | 'participants'
+  readonly readGroupIds?: readonly string[]
+  readonly visibilityRules?: readonly VisibilityRule[]
   // Who may do what with its items.
   readonly actionPolicy?: ActionPolicy
   readonly terminationReasons?: readonly TerminationReason[]
@@ -388,6 +409,7 @@ export type Refusal =
   | 'forbidden'
   | 'gone'
   | 'invalidDefault'
+  | 'invalidGroups'
   // It breaks a rule of the server, or something else needs what would go.
   | 'refused'
   | 'failed'
@@ -422,6 +444,10 @@ type RequestSettings = {
 }
 
 export type ProjectSettingsApi = {
+  readonly listGroups: (
+    projectId: string,
+    signal: CancellationSignal,
+  ) => Promise<readonly PermissionGroup[] | null>
   readonly readRequests: (
     projectId: string,
     signal: CancellationSignal,
@@ -474,6 +500,18 @@ export type ProjectSettingsApi = {
     navigation: Navigation,
   ) => Promise<Navigation | Refusal>
   readonly newId: () => string
+}
+
+export function groupsReading(
+  api: ProjectSettingsApi,
+  projectId: string,
+): Reading<readonly PermissionGroup[] | null> {
+  return {
+    kind: 'preview',
+    staleTime: 0,
+    name: ['project-permission-groups', projectId],
+    read: (signal) => api.listGroups(projectId, signal),
+  }
 }
 
 export function requestsReading(

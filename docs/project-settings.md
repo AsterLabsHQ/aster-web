@@ -143,21 +143,23 @@ In **Access requests**, administrators can let eligible members of the home spac
 Whoever can open a project sees its items, and whoever can change an item changes all of its fields. An administrator can make both narrower for each type.
 
 - **The items** are for everybody in the project, or only for whoever takes part: the administrators, whoever made the item, its assignees, and everybody with a role in it.
-- **A field** can name the roles that see it and those that change it. The other fields stay open. The server computes formulas, so they only have the first of the two.
+- **Groups for a type** add a membership requirement to the choice above. A project member must belong to at least one of the selected active groups. Administrators keep access. For each existing visibility rule, you can also choose groups that its matching items require. The conditions and other requirements stay in place.
+- **A field** can name roles and groups for reading and for editing. Either a matching role or membership in a matching active group satisfies that part. Editing also requires read access. Formula fields only have a read rule.
 - **A role that is gone** stays in the limit as "Removed role". Without it the field would open to everybody. The server refuses to publish until somebody chooses again.
-- **User groups** in a limit stay as they are. The app shows that there are some, and cannot choose them yet.
+- **Choosing groups** works the same way in Access, Actions and Navigation. Each dialog reads the project’s available groups, including organization groups and groups of the home space. When two names match, their scope distinguishes them. Choose up to 80 per list. Inactive groups keep their names and a label. A missing one appears as “Removed group”. Both stay selected until explicitly removed and grant no access. On a draft conflict the editor applies only the group additions and removals you made to the latest list.
 - **Fields that decide something**, such as when another one is required, have to be open to everybody. The dialogs offer no others.
 
 `type-list.tsx` lists the types for this section, actions, termination reasons, new items, default values and the item page. Each says only which part of a type it is about.
 
 ## Actions
 
-An administrator can say for each type who may make, change, batch-edit, move, archive, restore, delete, recover or export its items. A rule narrows or grants an action within the other rights of the project and of the item; project administrators are always allowed.
+An administrator can say for each type who may make, change, batch-edit, move, archive, restore, delete, recover or export its items. A rule narrows or grants an action within the other rights of the project and of the item. Project administrators are always allowed.
 
 - **Without a rule**, an action follows the usual rights of the project. Moving items to the recycle bin and recovering them from there are for project administrators only unless a rule grants them.
-- **Certain people** names project editors, whoever made the item, its assignees, or roles of the type. Making a new item offers only project editors, because the item does not exist yet.
+- **Certain people** names project editors, whoever made the item, its assignees, roles of the type or groups. For new items you can choose project editors and groups.
+- **Team work time and team workload** are off until explicitly enabled for administrators or certain people.
 - **A role that is gone** stays in the rule as "Removed role" until somebody chooses again, so it never drops out unseen.
-- **User groups and applications** in a rule stay as they are, as do the rules for team work time and team workload. The dialog notes when groups or applications are present.
+- **Applications** in a rule stay in it while you edit its groups, people and roles.
 
 ## Versions
 
@@ -174,7 +176,7 @@ People find the items of a type through its entry. The entries are not part of t
 - **A new type** gets no entry by itself. Once it is published, the section lists it under the types without one. Types that only exist in the draft are named, because the server takes entries only for published ones.
 - **The version of the project** moves with every change. The app then reads the settings again, so the draft builds on the new version.
 - **The order** shows at once. If the server refuses it, the old one comes back with the reason. An entry that somebody else added meanwhile stays, at the end.
-- **Entries for some groups** keep their groups. Nothing here changes them yet.
+- **Groups** can limit a visible entry to project administrators and members of any selected active group. This changes who sees the entry. Item permissions are separate.
 - **The default view** belongs to the type. Choosing another type clears that view.
 
 ## Adding a section
@@ -187,6 +189,6 @@ Use `useOpening` for a dialog that can open again. Give `start` the value to edi
 
 ## Verification
 
-- **Unit tests:** what counts as a change, and what happens to types and forms when a field or a type is added, changed or removed.
+- **Unit tests:** what counts as a change, what happens to types and forms when a field or a type changes, and how group permissions survive unavailable groups and concurrent edits.
 - **Browser tests** of the app over a simulated server: a new field from the form to the publication, a type that is made, retired and removed, the section in the address, the navigation with its order, an effect that changed meanwhile, a draft that somebody else changed, a project that went on, reasons against publishing, removing a field, giving the draft up, and a person without the rights.
 - **Stories `UI/NoticeBar`, `UI/FormGroup` and `UI/OrderedList`:** the parts that the page is made of.

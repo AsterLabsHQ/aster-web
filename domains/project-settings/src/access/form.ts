@@ -1,4 +1,5 @@
-import type { Definition, FieldBinding, ItemType } from '../api'
+import type { Definition, FieldBinding, ItemType, VisibilityRule } from '../api'
+import { groupSelection, savedGroups, type GroupSelection } from '../groups'
 
 // Who sees one field, and who changes it. Nobody named: whoever may do so with the item.
 export type Limit = {
@@ -6,14 +7,20 @@ export type Limit = {
   readonly id: string
   readonly read: readonly string[]
   readonly write: readonly string[]
-  // The server also knows groups of the organization. They stay as they are.
-  readonly readGroups: boolean
-  readonly writeGroups: boolean
+  readonly readGroups: GroupSelection
+  readonly writeGroups: GroupSelection
+}
+
+type RuleGroups = {
+  readonly id: string
+  readonly groups: GroupSelection
 }
 
 export type AccessValues = {
   // Only whoever takes part in an item sees it.
   readonly participants: boolean
+  readonly groups: GroupSelection
+  readonly rules: readonly RuleGroups[]
   readonly limits: readonly Limit[]
   // Fields that the person took off the list. Those that somebody else put there stay.
   readonly removed: readonly string[]
@@ -30,19 +37,30 @@ function limitOf({
     id: fieldId,
     read: readRoleIds,
     write: writeRoleIds,
-    readGroups: readGroupIds.length > 0,
-    writeGroups: writeGroupIds.length > 0,
+    readGroups: groupSelection(readGroupIds),
+    writeGroups: groupSelection(writeGroupIds),
   }
 }
 
 const isOpen = ({ read, write, readGroups, writeGroups }: Limit) =>
-  read.length + write.length === 0 && !readGroups && !writeGroups
+  read.length +
+    write.length +
+    readGroups.ids.length +
+    writeGroups.ids.length ===
+  0
 
 export const valuesOf = ({
   visibility,
+  readGroupIds,
+  visibilityRules = [],
   fieldBindings,
 }: ItemType): AccessValues => ({
   participants: visibility === 'participants',
+  groups: groupSelection(readGroupIds),
+  rules: visibilityRules.map(({ id, groupIds }) => ({
+    id,
+    groups: groupSelection(groupIds),
+  })),
   limits: fieldBindings.map(limitOf).filter((limit) => !isOpen(limit)),
   removed: [],
 })
@@ -75,6 +93,31 @@ export const withLimit = (
 // Fields that stand in the list, though anybody could see and change them.
 export const openLimits = ({ limits }: AccessValues) => limits.filter(isOpen)
 
+export function ruleChoices({ rules }: AccessValues, type: ItemType) {
+  return (type.visibilityRules ?? []).flatMap((rule) => {
+    const selected = rules.find(({ id }) => id === rule.id)
+    if (!selected) return []
+    // A rule with no other requirements needs at least one group.
+    const missing =
+      rule.participants !== true &&
+      !rule.relatedParticipants?.length &&
+      !rule.managersOf?.length &&
+      selected.groups.ids.length === 0
+    return [{ ...selected, name: rule.name, missing }]
+  })
+}
+
+function withRuleGroups(
+  rule: VisibilityRule,
+  rules: readonly RuleGroups[],
+): VisibilityRule {
+  const selected = rules.find(({ id }) => id === rule.id)
+  if (!selected) return rule
+  const { groupIds: current, ...rest } = rule
+  const groupIds = savedGroups(selected.groups, current)
+  return { ...rest, ...(groupIds.length > 0 && { groupIds }) }
+}
+
 function bindingWith(
   binding: FieldBinding,
   limit: Limit | undefined,
@@ -82,30 +125,44 @@ function bindingWith(
   const {
     readRoleIds: _readRoles,
     writeRoleIds: _writeRoles,
-    readGroupIds,
-    writeGroupIds,
+    readGroupIds: previousReadGroups,
+    writeGroupIds: previousWriteGroups,
     ...rest
   } = binding
   if (!limit) return rest
+  const readGroupIds = savedGroups(limit.readGroups, previousReadGroups)
+  const writeGroupIds = savedGroups(limit.writeGroups, previousWriteGroups)
   return {
     ...rest,
     ...(limit.read.length > 0 && { readRoleIds: limit.read }),
     ...(limit.write.length > 0 && { writeRoleIds: limit.write }),
-    ...(readGroupIds && { readGroupIds }),
-    ...(writeGroupIds && { writeGroupIds }),
+    ...(readGroupIds.length > 0 && { readGroupIds }),
+    ...(writeGroupIds.length > 0 && { writeGroupIds }),
   }
 }
 
 function withAccess(
-  { visibility, ...type }: ItemType,
-  { participants, limits, removed }: AccessValues,
+  {
+    visibility,
+    readGroupIds: previousGroups,
+    visibilityRules,
+    ...type
+  }: ItemType,
+  { participants, limits, removed, groups, rules }: AccessValues,
 ): ItemType {
   // The server may name what holds without a word. Then so does this, and nothing looks
   // changed.
   const next = participants ? 'participants' : visibility && 'project'
+  const readGroupIds = savedGroups(groups, previousGroups)
   return {
     ...type,
     ...(next && { visibility: next }),
+    ...(readGroupIds.length > 0 && { readGroupIds }),
+    ...(visibilityRules && {
+      visibilityRules: visibilityRules.map((rule) =>
+        withRuleGroups(rule, rules),
+      ),
+    }),
     fieldBindings: type.fieldBindings.map((binding) => {
       const limit = limits.find(({ id }) => id === binding.fieldId)
       return limit || removed.includes(binding.fieldId)

@@ -349,6 +349,16 @@
         ]
       }
     },
+    "src/groups.tsx": {
+      "jsKiB": 60,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/alert-dialog"
+        ]
+      }
+    },
     "src/settings.tsx": {
       "jsKiB": 55,
       "owners": ["domains/spaces"],

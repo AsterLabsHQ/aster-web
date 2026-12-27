@@ -64,6 +64,12 @@ import { callFiles, fileAnswers, uploadId } from './file-requests'
 import { callImports, importAnswers, importId } from './import-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
 import { accessAnswers, accessQueries, callAccess } from './access-requests'
+import {
+  callGroups,
+  groupAnswers,
+  groupId,
+  groupQueries,
+} from './group-requests'
 
 type Schema = {
   $ref?: string
@@ -517,6 +523,7 @@ const answers = new Map<string, unknown>([
   ...fileAnswers,
   ...sprintAnswers,
   ...accessAnswers,
+  ...groupAnswers,
   ['getMemberSession', session],
   ['renewMemberSession', session],
   [
@@ -775,6 +782,7 @@ function serve() {
       ([, item]) =>
         item.path
           .replace('{spaceId}', 'design')
+          .replace('{groupId}', groupId)
           .replace('{projectId}', 'apollo')
           .replace('{requestId}', 'ask1')
           .replace('{viewId}', savedView.id)
@@ -911,6 +919,7 @@ function serve() {
                                       ['handlingStates', 'frozen'],
                                     ]
                                   : (accessQueries.get(id) ??
+                                    groupQueries.get(id) ??
                                     sprintQueries.get(id) ??
                                     lifecycleRequest(id, init, body)),
     )
@@ -1136,6 +1145,7 @@ it('sends every listed operation as the contract describes it', async () => {
   })
   await callSprints(api.token, signal)
   await callAccess(api.token, signal)
+  await callGroups(api.token, signal)
   const time = await api.listMyWorkTime(
     { startDate: '2026-12-21', endDate: '2026-12-22' },
     signal,

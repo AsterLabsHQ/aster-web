@@ -1831,6 +1831,14 @@ export interface components {
       /** @description Shown after the number. */
       unit?: string
     }
+    /** Format: uuid */
+    OrganizationDepartmentId: string
+    OrganizationDepartmentOption: {
+      id: components['schemas']['OrganizationDepartmentId']
+      key: components['schemas']['Id']
+      name: string
+      parentKey?: components['schemas']['Id']
+    }
     /**
      * @description Inclusive range of 1 to 3660 recorded work dates. End date must be on or after start date. Valid for node and subtask queries that reference actualMinutes in a dimension, measure, or filter. Contributor queries may use the range with any supported measure.
      *     Omission considers all recorded work dates. This range is independent of the planned allocation dateRange, and recorded minutes are summed on their recorded dates without interpolation.
@@ -2153,7 +2161,57 @@ export interface components {
     }
     /** @description Opaque one-time password setup token. Treat it as a secret. */
     PasswordSetupToken: string
+    PermissionGroupDepartment: {
+      id: components['schemas']['OrganizationDepartmentId']
+      name: string
+    }
+    /** @description Configured department IDs in the current tenant. Newly selected departments must be active. */
+    PermissionGroupDepartmentIds: components['schemas']['OrganizationDepartmentId'][]
     PermissionGroupIds: components['schemas']['Id'][]
+    PermissionGroupMemberIds: components['schemas']['Id'][]
+    PermissionGroupUsagePage: {
+      active: boolean
+      groupId: components['schemas']['Id']
+      items: components['schemas']['PermissionGroupUsageSource'][]
+      nextCursor?: string
+    }
+    PermissionGroupUsageReference: {
+      /** @enum {string} */
+      permission:
+        | 'type_read'
+        | 'conditional_row_visibility'
+        | 'field_read'
+        | 'field_write'
+        | 'module_visibility'
+        | 'create'
+        | 'update'
+        | 'batch_update'
+        | 'export'
+        | 'team_work_time'
+        | 'team_workload'
+        | 'transition'
+        | 'archive'
+        | 'restore'
+        | 'delete'
+        | 'recover'
+      targetId: components['schemas']['Id']
+      /** @enum {string} */
+      targetKind: 'work_item_type' | 'visibility_rule' | 'field' | 'module'
+      targetName: string
+      typeId?: components['schemas']['Id']
+      typeName?: string
+    }
+    PermissionGroupUsageSource: {
+      id: components['schemas']['Id']
+      kind: components['schemas']['PermissionGroupUsageSourceKind']
+      name: string
+      references: components['schemas']['PermissionGroupUsageReference'][]
+      revision: components['schemas']['Revision']
+      /** @enum {string} */
+      state: 'draft' | 'published' | 'current'
+    }
+    /** @enum {string} */
+    PermissionGroupUsageSourceKind: 'project' | 'template'
     /** @description A plan row key of the form record:<workItemId> for a task or node:<workItemId>:<nodeId> for a pinned workflow node. */
     PlanActivityId: string
     /** Format: uuid */
@@ -5294,6 +5352,12 @@ export interface components {
     SpaceAuditTimestamp: string
     /** @description UTC or an IANA time zone such as Asia/Shanghai. Determines the local date used when evaluating completed node lateness. */
     SpaceBaseTimeZone: string
+    SpaceDepartmentGrants: {
+      adminDepartmentIds: components['schemas']['PermissionGroupDepartmentIds']
+      memberDepartmentIds: components['schemas']['PermissionGroupDepartmentIds']
+      /** Format: int64 */
+      revision: number
+    }
     /**
      * @description An empty value selects the default space icon. The space summary can omit this field when the default is selected.
      * @enum {string}
@@ -5342,6 +5406,24 @@ export interface components {
       revision: components['schemas']['Revision']
       showLateNodes: boolean
       spaceId: components['schemas']['Id']
+    }
+    SpaceUserGroupDirectory: {
+      customGroups: components['schemas']['TenantPermissionGroupSummary'][]
+      /**
+       * Format: int64
+       * @description Current system user group department grant revision. Omission denotes revision zero.
+       */
+      departmentGrantRevision?: number
+      systemGroups: {
+        /** @description Configured department grants for this system group. */
+        departmentIds?: components['schemas']['PermissionGroupDepartmentIds']
+        /** @description The departments of departmentIds with their names. */
+        departments?: components['schemas']['PermissionGroupDepartment'][]
+        /** @enum {string} */
+        id: 'admin' | 'member'
+        memberIds: components['schemas']['Id'][]
+        name: string
+      }[]
     }
     SpaceWorkloadTimelineInput: components['schemas']['WorkloadTimelineInput'] & {
       /**
@@ -5665,6 +5747,22 @@ export interface components {
       /** Format: email */
       workEmail?: string | null
       workPhone?: string | null
+    }
+    TenantPermissionGroup: components['schemas']['TenantPermissionGroupSummary'] & {
+      departmentIds?: components['schemas']['PermissionGroupDepartmentIds']
+      /** @description The departments of departmentIds with their names, also inactive ones. Only for user groups of a space. */
+      departments?: components['schemas']['PermissionGroupDepartment'][]
+      memberIds: components['schemas']['PermissionGroupMemberIds']
+    }
+    TenantPermissionGroupSummary: {
+      active: boolean
+      id: components['schemas']['Id']
+      /** @description People who are in the group directly or through a department. Only in the user group directory of a space. */
+      memberCount?: number
+      name: string
+      revision: components['schemas']['Revision']
+      /** @description Owning space for a space user group. Omission denotes a tenant-wide group. */
+      spaceId?: components['schemas']['Id']
     }
     TerminationReason: {
       /**
@@ -6154,6 +6252,13 @@ export interface components {
       }
       content: {
         'application/json': components['schemas']['Error']
+      }
+    }
+    /** @description Permission group metadata and roster for the authorized scope. */
+    PermissionGroupResult: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': components['schemas']['TenantPermissionGroup']
       }
     }
     /** @description Ordered field projection for the current caller and project configuration. */
@@ -8099,6 +8204,32 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listProjectPermissionGroups: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Available permission group summaries. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['TenantPermissionGroupSummary'][]
+          }
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -10949,6 +11080,39 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listSpacePermissionGroupUsage: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor for the same caller, space, group and sourceKind filter. */
+        cursor?: string
+        /** @description Maximum authorized source versions scanned on this page. */
+        limit?: number
+        /** @description Omit to scan both source kinds. */
+        sourceKind?: components['schemas']['PermissionGroupUsageSourceKind']
+      }
+      header?: never
+      path: {
+        groupId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Page of configuration sources and their references to the group. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PermissionGroupUsagePage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   getSpaceSettings: {
     parameters: {
       query?: never
@@ -10996,6 +11160,210 @@ export interface operations {
           'application/json': components['schemas']['SpaceSettings']
         }
       }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceDepartmentGrants: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current revision and configured department IDs for each system group. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceDepartmentGrants']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  replaceSpaceDepartmentGrants: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceDepartmentGrants']
+      }
+    }
+    responses: {
+      /** @description Current revision and saved department grants. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceDepartmentGrants']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The grant revision changed or the replacement would leave the space without an active administrator. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  searchSpacePermissionGroupDepartments: {
+    parameters: {
+      query?: {
+        /** @description The exact name. */
+        name?: string
+        /** @description A part of the name, in any case. */
+        search?: string
+      }
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Department options for use in custom group bindings. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            items: components['schemas']['OrganizationDepartmentOption'][]
+          }
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listSpaceUserGroups: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current system rosters and space-owned custom group summaries. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceUserGroupDirectory']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createSpaceUserGroup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          departmentIds?: components['schemas']['PermissionGroupDepartmentIds']
+          memberIds?: components['schemas']['PermissionGroupMemberIds']
+          name: string
+        }
+      }
+    }
+    responses: {
+      201: components['responses']['PermissionGroupResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceUserGroup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        groupId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['PermissionGroupResult']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateSpaceUserGroup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        groupId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          active: boolean
+          departmentIds?: components['schemas']['PermissionGroupDepartmentIds']
+          memberIds: components['schemas']['PermissionGroupMemberIds']
+          name: string
+          revision: components['schemas']['Revision']
+        }
+      }
+    }
+    responses: {
+      200: components['responses']['PermissionGroupResult']
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']

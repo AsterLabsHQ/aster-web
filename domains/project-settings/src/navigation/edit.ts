@@ -1,5 +1,6 @@
 import type { EntryIconKey } from '@aster/ui'
 import type { Definition, Entry, ItemType } from '../api'
+import { savedGroups, type GroupSelection } from '../groups'
 
 export type Entries = readonly Entry[]
 
@@ -9,11 +10,17 @@ export function entryOf(
     readonly typeId: string
     readonly icon: EntryIconKey
     readonly hidden: boolean
+    readonly groups: GroupSelection
   },
   before: Entry | undefined,
   newId: () => string,
 ): Entry {
-  const { defaultViewId, ...rest }: Partial<Entry> = before ?? {}
+  const {
+    defaultViewId,
+    visibleGroupIds: previous,
+    ...rest
+  }: Partial<Entry> = before ?? {}
+  const visibleGroupIds = savedGroups(values.groups, previous)
   return {
     ...rest,
     id: before?.id ?? newId(),
@@ -21,6 +28,7 @@ export function entryOf(
     typeId: values.typeId,
     icon: values.icon,
     hidden: values.hidden,
+    ...(visibleGroupIds.length > 0 && { visibleGroupIds }),
     // The view belongs to the type.
     ...(before?.typeId === values.typeId &&
       defaultViewId !== undefined && {

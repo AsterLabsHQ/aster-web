@@ -6,6 +6,15 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
+  groupsOf: { name: string }
+  groupPeopleCount: { count: number }
+  groupEditOne: { name: string }
+  groupDepartmentNames: { names: string }
+  groupDeactivateTitle: { name: string }
+  usageProject: { state: string }
+  usageTemplate: { state: string }
+  usageTarget: { type: string; name: string }
+  usageRule: { target: string; permission: string }
   accessWaiting: { date: string }
   accessRequested: { role: string; date: string }
   accessApproveTitle: { name: string }

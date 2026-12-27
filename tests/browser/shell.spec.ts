@@ -9,6 +9,7 @@ import { listFlows } from './list-flows'
 import { viewFlows } from './view-flows'
 import { directoryFlows } from './directory-flows'
 import { developmentFlows } from './development-flows'
+import { groupFlows } from './group-flows'
 import { linkFlows } from './link-flows'
 import { liveFlows } from './live-flows'
 import { nodeFlows } from './node-flows'
@@ -245,8 +246,12 @@ test('spaces and projects lead to each other', async ({ page }) => {
   await expect(page).toHaveTitle('Design')
   expect(new URL(page.url()).pathname).toBe('/s/design')
   await expect(main.getByRole('link')).toHaveText(['Apollo', 'Voyager'])
-  // The schedule, members, settings and two projects.
-  await expect(sidebar.getByRole('link')).toHaveCount(5)
+  // The schedule, members, groups, settings and two projects.
+  await expect(sidebar.getByRole('link')).toHaveCount(6)
+  await expect(sidebar.getByRole('link', { name: 'Groups' })).toHaveAttribute(
+    'href',
+    '/s/design/groups',
+  )
 
   await sidebar.getByRole('link', { name: 'Apollo' }).click()
   await expect(heading(page)).toHaveAccessibleName('Apollo')
@@ -318,6 +323,7 @@ for (const [name, role, run] of [
   ...memberFlows,
   ...accessFlows,
   ...settingsFlows,
+  ...groupFlows,
   ...projectSettingsFlows,
   ...auditFlows,
   ...directoryFlows,
@@ -407,8 +413,12 @@ test('a sidebar without projects can ask again', async ({ page }) => {
   await expect(sidebar).toContainText('Couldn’t load projects')
   broken = false
   await sidebar.getByRole('button', { name: 'Try again' }).click()
-  // The schedule, members, settings and two projects.
-  await expect(sidebar.getByRole('link')).toHaveCount(5)
+  // The schedule, members, groups, settings and two projects.
+  await expect(sidebar.getByRole('link')).toHaveCount(6)
+  await expect(sidebar.getByRole('link', { name: 'Groups' })).toHaveAttribute(
+    'href',
+    '/s/design/groups',
+  )
   await expect(sidebar.getByRole('button', { name: /Design/ })).toBeVisible()
 })
 

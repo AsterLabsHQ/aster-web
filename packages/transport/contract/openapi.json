@@ -2652,6 +2652,40 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/permission-groups": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listProjectPermissionGroups",
+        "tags": ["Configuration"],
+        "summary": "List permission groups available to a project administrator",
+        "description": "Returns tenant-wide groups and groups owned by the project's space for policy editing. Rosters require the corresponding tenant or space administrator role.",
+        "responses": {
+          "200": {
+            "description": "Available permission group summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TenantPermissionGroupSummary"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/members": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "get": {
@@ -3044,6 +3078,122 @@
         }
       }
     },
+    "/open/v1/spaces/{spaceId}/user-group-departments": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "searchSpacePermissionGroupDepartments",
+        "tags": ["Spaces"],
+        "summary": "Find active departments by name as a space administrator",
+        "description": "Supply either name or search. name matches one trimmed, case-sensitive department name and returns up to 1000 active matches. search matches a part of the name in any case and returns up to 50. Both order by department key. Each result contains only the department ID, key, name and optional parent key.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "description": "The exact name."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "description": "A part of the name, in any case."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Department options for use in custom group bindings.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrganizationDepartmentOption"
+                      },
+                      "maxItems": 1000
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/permission-groups/{groupId}/usage": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        {
+          "name": "groupId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "listSpacePermissionGroupUsage",
+        "tags": ["Spaces"],
+        "summary": "Find where a permission group is referenced in the space's projects and templates",
+        "description": "Requires a current effective space administrator. Project definitions\nrequire project administrator access to the exact project. The scan\nincludes saved drafts and published or currently effective definitions of\nthe space's projects and templates. Inactive groups can be inspected. A page can be empty\nwhile nextCursor shows there are more source versions to scan.\n",
+        "parameters": [
+          {
+            "name": "sourceKind",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PermissionGroupUsageSourceKind"
+            },
+            "description": "Omit to scan both source kinds."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "description": "Maximum authorized source versions scanned on this page."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "description": "Opaque nextCursor for the same caller, space, group and sourceKind filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of configuration sources and their references to the group.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionGroupUsagePage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/spaces/{spaceId}/access-policy": {
       "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
       "get": {
@@ -3287,6 +3437,207 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/system-user-group-departments": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "getSpaceDepartmentGrants",
+        "tags": ["Spaces"],
+        "summary": "Read department grants for a space's system user groups",
+        "description": "Requires a member identity and current space administrator access. Revision zero has no configured department grants.",
+        "responses": {
+          "200": {
+            "description": "Current revision and configured department IDs for each system group.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceDepartmentGrants"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "replaceSpaceDepartmentGrants",
+        "tags": ["Spaces"],
+        "summary": "Replace both system user groups' department grants",
+        "description": "Requires a member identity and current space administrator access. Submit the current revision and both full department lists. An empty list clears that group's grants. Added departments must be active in the current tenant.\nEach grant applies to active members of its department and active descendants. Both groups may include the same department. Administrator access takes precedence. These grants provide space access and preserve separate project membership checks.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SpaceDepartmentGrants" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current revision and saved department grants.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceDepartmentGrants"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The grant revision changed or the replacement would leave the space without an active administrator.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/user-groups": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "listSpaceUserGroups",
+        "tags": ["Spaces"],
+        "summary": "List system and custom user groups as a space administrator",
+        "description": "System rows include current space access from direct memberships and department grants. The member group includes administrators. Direct memberships and department grants have separate management routes.",
+        "responses": {
+          "200": {
+            "description": "Current system rosters and space-owned custom group summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceUserGroupDirectory"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createSpaceUserGroup",
+        "tags": ["Spaces"],
+        "summary": "Create a custom user group as a space administrator",
+        "description": "Direct members must be active members of the space. Optionally grant membership to active departments in the current tenant. Department membership and active descendants confer access only for eligible current space members. The group starts at revision one and is active.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "memberIds": {
+                    "$ref": "#/components/schemas/PermissionGroupMemberIds"
+                  },
+                  "departmentIds": {
+                    "$ref": "#/components/schemas/PermissionGroupDepartmentIds"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "$ref": "#/components/responses/PermissionGroupResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/user-groups/{groupId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        {
+          "name": "groupId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getSpaceUserGroup",
+        "tags": ["Spaces"],
+        "summary": "Read a custom group's configured member and department IDs as a space administrator",
+        "responses": {
+          "200": { "$ref": "#/components/responses/PermissionGroupResult" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updateSpaceUserGroup",
+        "tags": ["Spaces"],
+        "summary": "Replace a custom group at its current revision",
+        "description": "Space administrators submit the name, active flag and full list of direct member IDs. Send departmentIds to replace department bindings. An empty array clears them and omission preserves them. The group stops granting access while inactive and retains its ID for referenced policies.\nRoster and directory changes take effect for existing references on commit. Removing a space member revokes their custom group access in that space.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["revision", "name", "active", "memberIds"],
+                "properties": {
+                  "revision": { "$ref": "#/components/schemas/Revision" },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "active": { "type": "boolean" },
+                  "memberIds": {
+                    "$ref": "#/components/schemas/PermissionGroupMemberIds"
+                  },
+                  "departmentIds": {
+                    "$ref": "#/components/schemas/PermissionGroupDepartmentIds"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/PermissionGroupResult" },
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
@@ -16186,6 +16537,25 @@
           "message": { "type": "string" }
         }
       },
+      "TenantPermissionGroupSummary": {
+        "type": "object",
+        "required": ["id", "name", "revision", "active"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "active": { "type": "boolean" },
+          "spaceId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Owning space for a space user group. Omission denotes a tenant-wide group."
+          },
+          "memberCount": {
+            "type": "integer",
+            "description": "People who are in the group directly or through a department. Only in the user group directory of a space.",
+            "minimum": 0
+          }
+        }
+      },
       "ProjectMember": {
         "type": "object",
         "required": ["id", "name", "role", "kind", "disabled"],
@@ -16322,6 +16692,103 @@
         },
         "additionalProperties": false
       },
+      "OrganizationDepartmentOption": {
+        "type": "object",
+        "required": ["id", "key", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/OrganizationDepartmentId" },
+          "key": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "parentKey": { "$ref": "#/components/schemas/Id" }
+        },
+        "additionalProperties": false
+      },
+      "OrganizationDepartmentId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "PermissionGroupUsageSourceKind": {
+        "type": "string",
+        "enum": ["project", "template"]
+      },
+      "PermissionGroupUsagePage": {
+        "type": "object",
+        "required": ["groupId", "active", "items"],
+        "properties": {
+          "groupId": { "$ref": "#/components/schemas/Id" },
+          "active": { "type": "boolean" },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionGroupUsageSource"
+            },
+            "maxItems": 50
+          },
+          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "PermissionGroupUsageSource": {
+        "type": "object",
+        "required": ["kind", "id", "name", "state", "revision", "references"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PermissionGroupUsageSourceKind"
+          },
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "state": {
+            "type": "string",
+            "enum": ["draft", "published", "current"]
+          },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionGroupUsageReference"
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "PermissionGroupUsageReference": {
+        "type": "object",
+        "required": ["targetKind", "targetId", "targetName", "permission"],
+        "properties": {
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "typeName": { "type": "string" },
+          "targetKind": {
+            "type": "string",
+            "enum": ["work_item_type", "visibility_rule", "field", "module"]
+          },
+          "targetId": { "$ref": "#/components/schemas/Id" },
+          "targetName": { "type": "string" },
+          "permission": {
+            "type": "string",
+            "enum": [
+              "type_read",
+              "conditional_row_visibility",
+              "field_read",
+              "field_write",
+              "module_visibility",
+              "create",
+              "update",
+              "batch_update",
+              "export",
+              "team_work_time",
+              "team_workload",
+              "transition",
+              "archive",
+              "restore",
+              "delete",
+              "recover"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "SpaceAccessPolicy": {
         "type": "object",
         "required": ["revision", "approverMemberIds"],
@@ -16436,6 +16903,112 @@
           "decision": { "type": "string", "enum": ["approve", "reject"] }
         },
         "additionalProperties": false
+      },
+      "SpaceDepartmentGrants": {
+        "type": "object",
+        "required": ["revision", "adminDepartmentIds", "memberDepartmentIds"],
+        "properties": {
+          "revision": { "type": "integer", "format": "int64", "minimum": 0 },
+          "adminDepartmentIds": {
+            "$ref": "#/components/schemas/PermissionGroupDepartmentIds"
+          },
+          "memberDepartmentIds": {
+            "$ref": "#/components/schemas/PermissionGroupDepartmentIds"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PermissionGroupDepartmentIds": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/OrganizationDepartmentId" },
+        "maxItems": 1000,
+        "uniqueItems": true,
+        "description": "Configured department IDs in the current tenant. Newly selected departments must be active."
+      },
+      "SpaceUserGroupDirectory": {
+        "type": "object",
+        "required": ["systemGroups", "customGroups"],
+        "properties": {
+          "systemGroups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "memberIds"],
+              "properties": {
+                "id": { "type": "string", "enum": ["admin", "member"] },
+                "name": { "type": "string" },
+                "memberIds": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" },
+                  "uniqueItems": true
+                },
+                "departmentIds": {
+                  "$ref": "#/components/schemas/PermissionGroupDepartmentIds",
+                  "description": "Configured department grants for this system group."
+                },
+                "departments": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionGroupDepartment"
+                  },
+                  "description": "The departments of departmentIds with their names."
+                }
+              }
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "customGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantPermissionGroupSummary"
+            }
+          },
+          "departmentGrantRevision": {
+            "type": "integer",
+            "description": "Current system user group department grant revision. Omission denotes revision zero.",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "PermissionGroupDepartment": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/OrganizationDepartmentId" },
+          "name": { "type": "string" }
+        }
+      },
+      "PermissionGroupMemberIds": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/Id" },
+        "maxItems": 1000,
+        "uniqueItems": true
+      },
+      "TenantPermissionGroup": {
+        "allOf": [
+          { "$ref": "#/components/schemas/TenantPermissionGroupSummary" },
+          {
+            "type": "object",
+            "required": ["memberIds"],
+            "properties": {
+              "memberIds": {
+                "$ref": "#/components/schemas/PermissionGroupMemberIds"
+              },
+              "departmentIds": {
+                "$ref": "#/components/schemas/PermissionGroupDepartmentIds"
+              },
+              "departments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PermissionGroupDepartment"
+                },
+                "description": "The departments of departmentIds with their names, also inactive ones. Only for user groups of a space."
+              }
+            }
+          }
+        ]
       },
       "SpaceMember": {
         "type": "object",
@@ -21112,6 +21685,14 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "PermissionGroupResult": {
+        "description": "Permission group metadata and roster for the authorized scope.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/TenantPermissionGroup" }
           }
         }
       },
