@@ -798,5 +798,6 @@
   "metricExampleUnknown": "Items by stage",
   "metricExampleAccurate": "Exact figures",
   "tagFeedback": "Feedback",
-  "tagPending": "On hold"
+  "tagPending": "On hold",
+  "metricExampleExact": "{{value}}"
 }

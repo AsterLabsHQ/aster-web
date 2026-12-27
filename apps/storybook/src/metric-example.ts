@@ -19,6 +19,7 @@ export function useSamples(extremes: boolean): Sample[] {
     name: t('mcCount'),
     values,
   })
+  const exact = (value: string) => t('metricExampleExact', { value })
   const states = [
     t('gridPlanned'),
     t('gridInProgress'),
@@ -82,7 +83,10 @@ export function useSamples(extremes: boolean): Sample[] {
         kind: 'bar',
         names: sprints(1),
         columns: [
-          { ...count([null]), exact: ['98765432109876543210.123456789'] },
+          {
+            ...count([null]),
+            exact: [exact('98765432109876543210.123456789')],
+          },
         ],
       },
     ]
@@ -92,7 +96,10 @@ export function useSamples(extremes: boolean): Sample[] {
       kind: 'bar',
       names: sprints(4),
       columns: [
-        { ...count([14, 6.75, 0, 11]), exact: ['14', '6.7500', '0', '11'] },
+        {
+          ...count([14, 6.75, 0, 11]),
+          exact: ['14', '6.7500', '0', '11'].map(exact),
+        },
       ],
       values: true,
     },

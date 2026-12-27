@@ -798,5 +798,6 @@
   "metricExampleUnknown": "各阶段的工作项",
   "metricExampleAccurate": "精确数值",
   "tagFeedback": "待反馈",
-  "tagPending": "已搁置"
+  "tagPending": "已搁置",
+  "metricExampleExact": "{{value}}"
 }

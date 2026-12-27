@@ -18,7 +18,7 @@ function NumberCell({
   const { labels, onSelect } = chart
   const value = column.values.at(category)
   const text =
-    column.exact?.at(category) ?? (value == null ? null : String(value))
+    column.exact?.at(category) ?? (value == null ? null : chart.format(value))
   if (text == null) return labels.missing
   const request =
     focus?.category === category && focus.series === series ? focus : undefined
