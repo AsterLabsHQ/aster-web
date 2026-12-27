@@ -3,7 +3,8 @@ import { useMessages } from '@aster/i18n/space-settings'
 import {
   Button,
   ErrorMessage,
-  FormDialog,
+  FormDialogStep,
+  FormDialogSteps,
   FormSkeleton,
   SearchSelect,
   type Choice,
@@ -33,7 +34,7 @@ type Props = Task & {
 
 // The directory has no project context. Check rights and membership for the chosen project only.
 function ChooseProject({
-  dialog: { places, member, open, returnFocus, onClose, onClosed },
+  dialog: { places, member, open, onClose },
   onChoose,
 }: {
   readonly dialog: Props
@@ -61,11 +62,9 @@ function ChooseProject({
   }
   const items = projectChoices()
   return (
-    <FormDialog
+    <FormDialogStep
       open={open}
-      returnFocus={returnFocus}
       onOpenChange={onClose}
-      onClosed={onClosed}
       title={t('memberHandover')}
       description={t('handoverProject', { name: member.name })}
       cancelLabel={t('stepCancel')}
@@ -101,7 +100,7 @@ function ChooseProject({
           error={!items.length ? t('handoverAdmin') : undefined}
         />
       )}
-    </FormDialog>
+    </FormDialogStep>
   )
 }
 
@@ -112,7 +111,7 @@ type ProjectProps = {
 
 function ProjectForm(props: ProjectProps & { readonly workspace: Workspace }) {
   const { dialog, workspace, chooseAgain } = props
-  const { open, onClose, onClosed, returnFocus, places, member, api } = dialog
+  const { open, onClose, places, member, api } = dialog
   const t = useMessages()
   const locale = useLocale()
   const state = useHandover(dialog, workspace)
@@ -139,14 +138,12 @@ function ProjectForm(props: ProjectProps & { readonly workspace: Workspace }) {
   const common = {
     open,
     onOpenChange: onClose,
-    onClosed,
-    returnFocus,
     title: t('memberHandover'),
     description,
   }
   if (job)
     return (
-      <FormDialog {...common} submitLabel={t('close')} onSubmit={onClose}>
+      <FormDialogStep {...common} submitLabel={t('close')} onSubmit={onClose}>
         <Progress
           api={api}
           job={job}
@@ -165,7 +162,7 @@ function ProjectForm(props: ProjectProps & { readonly workspace: Workspace }) {
             )
           }
         />
-      </FormDialog>
+      </FormDialogStep>
     )
 
   const back = input ? state.back : chooseAgain
@@ -180,7 +177,7 @@ function ProjectForm(props: ProjectProps & { readonly workspace: Workspace }) {
     return
   }
   return (
-    <FormDialog
+    <FormDialogStep
       {...common}
       submitLabel={t(
         !input ? 'handoverPreview' : retry ? 'drawerRetry' : 'handoverStart',
@@ -234,13 +231,13 @@ function ProjectForm(props: ProjectProps & { readonly workspace: Workspace }) {
           onEdit={state.edit}
         />
       )}
-    </FormDialog>
+    </FormDialogStep>
   )
 }
 
 function ProjectDialog(props: ProjectProps & { readonly projectId: string }) {
   const { dialog, projectId, chooseAgain } = props
-  const { places, open, onClose, onClosed, returnFocus } = dialog
+  const { places, open, onClose } = dialog
   const t = useMessages()
   const answer = useWorkspace(places.api, projectId)
   if (answer.state === 'ready' && answer.value?.role === 'admin')
@@ -252,11 +249,9 @@ function ProjectDialog(props: ProjectProps & { readonly projectId: string }) {
       />
     )
   return (
-    <FormDialog
+    <FormDialogStep
       open={open}
       onOpenChange={onClose}
-      onClosed={onClosed}
-      returnFocus={returnFocus}
       title={t('memberHandover')}
       description={t(
         answer.state === 'loading'
@@ -274,7 +269,7 @@ function ProjectDialog(props: ProjectProps & { readonly projectId: string }) {
       {chooseAgain && (
         <Button onClick={chooseAgain}>{t('handoverBack')}</Button>
       )}
-    </FormDialog>
+    </FormDialogStep>
   )
 }
 
@@ -286,15 +281,24 @@ export function HandoverDialog(
   function clearProject() {
     choose(undefined)
   }
-  return projectId !== undefined && projectId !== '' ? (
-    <ProjectDialog
-      dialog={props}
-      projectId={projectId}
-      chooseAgain={
-        selected !== undefined && selected !== '' ? clearProject : undefined
-      }
-    />
-  ) : (
-    <ChooseProject dialog={props} onChoose={choose} />
+  return (
+    <FormDialogSteps
+      open={props.open}
+      onOpenChange={props.onClose}
+      onClosed={props.onClosed}
+      returnFocus={props.returnFocus}
+    >
+      {projectId !== undefined && projectId !== '' ? (
+        <ProjectDialog
+          dialog={props}
+          projectId={projectId}
+          chooseAgain={
+            selected !== undefined && selected !== '' ? clearProject : undefined
+          }
+        />
+      ) : (
+        <ChooseProject dialog={props} onChoose={choose} />
+      )}
+    </FormDialogSteps>
   )
 }
