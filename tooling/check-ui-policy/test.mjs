@@ -80,7 +80,13 @@ assert.deepEqual(
   scan('packages/transport/src/definition.ts', purposes).diagnostics,
   [],
 )
+const many = 'domains/work-items/src/bulk/model.ts'
+const move = "const job = { action: 'transition' }"
+assert.deepEqual(scan(many, move).diagnostics, [])
 for (const [path, input] of [
+  [file, move],
+  [many, move.replace('action', 'className')],
+  [many, move.replace("'transition'", "'transition-all'")],
   ['packages/ui/src/example.tsx', purpose],
   [file, purpose.replace('context', 'className')],
   [file, purpose.replace("'transition'", "'transition-all'")],

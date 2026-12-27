@@ -42,15 +42,10 @@ it('preserves fixed membership, quick filters and extra criteria without the win
     positionOf: 'row',
   }
   expect(exportQuery(shown)).toEqual(criteria)
-  expect(exportSelection({ mode: 'all', except: new Set() })).toEqual({
-    recordIds: undefined,
-  })
-  expect(
-    exportSelection({ mode: 'all', except: new Set(['a']) }),
-  ).toBeUndefined()
-  expect(exportSelection({ mode: 'some', ids: new Set(['a', 'b']) })).toEqual({
-    recordIds: ['a', 'b'],
-  })
+  const ids = new Set(['a', 'b'])
+  const selection = exportSelection(ids)
+  ids.add('later')
+  expect(selection).toEqual({ recordIds: ['a', 'b'] })
 })
 
 it('starts in table order and offers hidden fields and built-ins once', () => {

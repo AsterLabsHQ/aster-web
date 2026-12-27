@@ -39,6 +39,10 @@ export function writable(row: RecordRow, field: string) {
   )
 }
 
+export function soleOwner(row: RecordRow, member: string) {
+  return row.assigneeIds.length === 1 && row.assigneeIds[0] === member
+}
+
 // Already completed rows need no transition, even with an older pinned status ID.
 export function unfinished(rows: readonly RecordRow[]) {
   return rows.filter((row) => row.statusCategory !== 'done')

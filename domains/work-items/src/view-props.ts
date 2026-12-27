@@ -1,5 +1,5 @@
-import type { BulkAction, useListFocus } from '@aster/ui'
-import type { GridSelection } from '@aster/grid'
+import type { useListFocus } from '@aster/ui'
+import type { SelectionRules } from './bulk/selection'
 import type {
   WorkItem,
   WorkItemBoard,
@@ -11,13 +11,9 @@ import type { Saves } from './use-saves'
 import type { ViewLooks } from './view-preferences'
 
 export type ListRules = {
-  readonly actions?: (selection: GridSelection) => readonly BulkAction[]
+  readonly selection?: SelectionRules
   readonly current: (item: WorkItem) => WorkItemStatus
   readonly canEdit: (item: WorkItem, field: string) => boolean
-  readonly selection: (
-    picked: GridSelection,
-    current: () => boolean,
-  ) => Promise<{ toFinish: number; mine: boolean }>
 }
 
 export type ViewContext = Omit<

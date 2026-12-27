@@ -134,8 +134,9 @@ async function selection(page: Page) {
   }
   await button(
     page.getByRole('toolbar', { name: 'Bulk actions' }),
-    'Export',
+    'More',
   ).click()
+  await page.getByRole('menuitem', { name: 'Export', exact: true }).click()
   await button(dialog(page), 'Export').click()
   await expect
     .poll(() => requests[0]?.recordIds)

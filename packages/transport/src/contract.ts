@@ -4428,6 +4428,82 @@ export interface components {
       /** @enum {string} */
       property?: 'title' | 'assignees' | 'schedule'
     }
+    RecordBatchInput: {
+      /**
+       * @description update needs values, assigneeIds or schedule. transition needs status and accepts transitionValues. archive and delete accept no other member.
+       * @enum {string}
+       */
+      action: 'update' | 'transition' | 'archive' | 'delete'
+      /** @description Replace the assignees of every item. An empty array clears them. */
+      assigneeIds?: components['schemas']['Id'][]
+      expectedConfigRevision: components['schemas']['Revision']
+      /** @description The work items with the revisions that the member saw, for example from the selection of a query. Each ID may occur once. */
+      items: components['schemas']['WorkItemBatchItem'][]
+      /** @description Replace the schedule of every item. An empty object clears it. */
+      schedule?: components['schemas']['Schedule']
+      /** @description The status to move every item to. */
+      status?: components['schemas']['RecordStatus']
+      /** @description Field values for the transition form of every item. */
+      transitionValues?: Record<
+        string,
+        components['schemas']['NullableFieldValue']
+      >
+      /** @description Field values for every item. A null value clears an optional field. Attachments can only be cleared. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+    }
+    RecordBatchLifecycleInput: {
+      /** @enum {string} */
+      action: 'archive' | 'restore' | 'delete' | 'recover'
+      expectedConfigRevision: components['schemas']['Revision']
+      /** @description Each work item ID may occur once. */
+      items: components['schemas']['WorkItemBatchItem'][]
+      previewHash?: string
+    }
+    RecordBatchLifecyclePreview: {
+      /** @enum {string} */
+      action: 'archive' | 'restore' | 'delete' | 'recover'
+      canApply: boolean
+      configRevision: components['schemas']['Revision']
+      /** @description IDs of items whose lifecycle state will change, in execution order. */
+      executionOrder?: components['schemas']['WorkItemId'][]
+      items: {
+        allowed: boolean
+        code?: string
+        id: components['schemas']['WorkItemId']
+        message?: string
+        /** @description True when confirmation will directly change the item's lifecycle state. */
+        willChange?: boolean
+      }[]
+      previewHash?: string
+    }
+    RecordBatchLifecycleResult: {
+      /** @enum {string} */
+      action: 'archive' | 'restore' | 'delete' | 'recover'
+      configRevision: components['schemas']['Revision']
+      items: components['schemas']['WorkItemBatchLifecycleItem'][]
+    }
+    RecordBatchList: {
+      items: components['schemas']['RecordBatch'][]
+    }
+    RecordBatchNodeActionInput: {
+      expectedConfigRevision: components['schemas']['Revision']
+      /** @description Each work item ID may occur once. */
+      items: components['schemas']['RecordBatchNodeActionItem'][]
+      previewHash?: string
+    }
+    RecordBatchNodeActionItem: {
+      /** @enum {string} */
+      action: 'confirm' | 'return'
+      attempt: number
+      id: components['schemas']['WorkItemId']
+      nodeId: components['schemas']['Id']
+      /** @description Return reason, between 1 and 1000 characters after trimming surrounding whitespace. */
+      reason?: string
+      revision: components['schemas']['RecordNodeRevision']
+      targetNodeId?: components['schemas']['Id']
+      /** @description Completion form values for this item's pinned node, accepted when the confirmation completes the node. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+    }
     RecordBatchRejection: {
       /** @description The code that the direct batch operation gives for this item. record_not_found also stands for an item that the member cannot see. */
       code: string
@@ -5822,6 +5898,24 @@ export interface components {
       name?: string
       statuses: components['schemas']['WorkflowStatus'][]
     }
+    RecordSelection: {
+      configRevision: components['schemas']['Revision']
+      /** @description The selected items in query order. */
+      items: components['schemas']['WorkItemBatchItem'][]
+      /** @description The number of items that match the query, which can be more than were selected. */
+      total: number
+      viewRevision?: components['schemas']['ProjectViewReadRevision']
+    }
+    RecordSelectionInput: {
+      /** @default 5000 */
+      limit: number
+      /**
+       * @description The first position to select, counted from 0.
+       * @default 0
+       */
+      offset: number
+      query?: components['schemas']['RecordSetQuery']
+    }
     /** @description The conditions and the order of a record query, without its paging members. */
     RecordSetQuery: components['schemas']['RecordQueryInput']
     /** @description A stable status ID in the record's workflow. */
@@ -7076,6 +7170,11 @@ export interface components {
     WorkItemBatchItem: {
       id: components['schemas']['WorkItemId']
       revision: components['schemas']['WorkItemRevision']
+    }
+    WorkItemBatchLifecycleItem: {
+      id: components['schemas']['WorkItemId']
+      /** @description Current scoped revision after the operation. Omitted when the caller loses current visibility of the selected work item. */
+      revision?: components['schemas']['WorkItemRevision']
     }
     WorkItemBatchResult: {
       configRevision: components['schemas']['Revision']
@@ -10657,6 +10756,52 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listRecordBatches: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The member's batches. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatchList']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  createRecordBatch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchInput']
+      }
+    }
+    responses: {
+      /** @description The queued batch. */
+      202: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatch']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
   getRecordBatch: {
     parameters: {
       query?: never
@@ -10670,6 +10815,28 @@ export interface operations {
     requestBody?: never
     responses: {
       /** @description The current state of the batch. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatch']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  cancelRecordBatch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        batchId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The batch after the call. */
       200: {
         headers: Record<string, unknown>
         content: {
@@ -11373,6 +11540,31 @@ export interface operations {
       204: {
         headers: Record<string, unknown>
         content?: never
+      }
+      default: components['responses']['Error']
+    }
+  }
+  selectRecords: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordSelectionInput']
+      }
+    }
+    responses: {
+      /** @description The selected items, read in one snapshot. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordSelection']
+        }
       }
       default: components['responses']['Error']
     }
@@ -12533,6 +12725,181 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  applyRecordBatchLifecycle: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry the same confirmed batch and receive its original result if current project, item visibility and action policies still authorize all items. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchLifecycleInput']
+      }
+    }
+    responses: {
+      /** @description Resulting revisions for all selected items. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordBatchLifecycleResult']
+        }
+      }
+      /** @description Invalid request, action, selection, revisions or idempotency key. */
+      400: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      401: components['responses']['Error']
+      403: components['responses']['Error']
+      /** @description The project or a selected work item is unavailable. This includes a work item outside the source state for delete or recover. */
+      404: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      /** @description Confirmation failed with invalid_record_batch_lifecycle_preview, stale_config_revision, stale_revision, idempotency_conflict, or a lifecycle conflict. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordBatchLifecycle: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchLifecycleInput']
+      }
+    }
+    responses: {
+      /** @description Per-item decisions, execution order when applicable, and a confirmation hash when every item passes. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordBatchLifecyclePreview']
+        }
+      }
+      /** @description Invalid request, action, selection or revisions. */
+      400: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      401: components['responses']['Error']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The expected project configuration revision is stale. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  applyRecordBatchNodeAction: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description Retry identical input to receive the original receipt after current visibility checks. */
+        'Idempotency-Key': components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchNodeActionInput']
+      }
+    }
+    responses: {
+      202: components['responses']['RecordNodeIntentAccepted']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description A missing, invalid, or stale confirmation hash (invalid_record_batch_preview), a stale configuration or scoped submission revision, an idempotency conflict, or an invalid visible attempt. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordBatchNodeAction: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchNodeActionInput']
+      }
+    }
+    responses: {
+      /** @description Per-item decisions and a confirmation hash when every item passes. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordBatchUpdatePreview']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The expected project configuration revision is stale. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

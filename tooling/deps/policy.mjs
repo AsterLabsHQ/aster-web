@@ -235,6 +235,8 @@ const loaders = new Map([
   ['domains/panoramas/src/page.tsx', ['./views/table']],
   ['domains/panoramas/src/dialogs.tsx', ['./edit/dialog', './access/dialog']],
   ['apps/web/src/list.tsx', ['./work']],
+  ['apps/web/src/archive.tsx', ['./list']],
+  ['domains/work-items/src/bulk/jobs/watch.tsx', ['./dialog']],
   ['apps/web/src/my-time.tsx', ['./work']],
   ['apps/web/src/my-work.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
@@ -293,7 +295,13 @@ const loaders = new Map([
   ['domains/work-items/src/record/actions.tsx', ['./dialogs']],
   [
     'domains/work-items/src/records/registry.ts',
-    ['../export/dialog', '../import/dialog'],
+    [
+      '../export/dialog',
+      '../import/dialog',
+      '../bulk/edit',
+      '../bulk/workflow-dialog',
+      '../bulk/lifecycle',
+    ],
   ],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
   ['domains/work-items/src/records/view-tools.tsx', ['./view-editor']],

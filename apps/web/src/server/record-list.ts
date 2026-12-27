@@ -1,16 +1,10 @@
 import { newKey } from '@aster/platform/browser'
 import { HttpError } from '@aster/transport'
-import {
-  connectRecordList,
-  connectSavedViews,
-  type RecordSet,
-} from '@aster/transport/record-list'
+import { connectRecordList, type RecordSet } from '@aster/transport/record-list'
 import type {
   RecordListApi,
   RecordQuestion,
   RecordRefusal,
-  SavedViewsApi,
-  ViewRefusal,
 } from '@aster/work-items'
 import { settle, type Server } from './guard'
 import { itemRefusal, recordRefusal } from './records'
@@ -92,7 +86,7 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
     },
     query: async (question, { offset, limit, forBoard }, signal) => {
       const { projectId, typeId } = question
-      const { items, total, configRevision } = await read(
+      const { items, total, configRevision, viewRevision } = await read(
         question,
         api.queryRecords(
           projectId,
@@ -106,7 +100,12 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
         ),
       )
       if (total === undefined) throw new Error('RECORDS_TOTAL')
-      if (items.length === 0) return { items: [], total, configRevision }
+      const page = {
+        total,
+        configRevision,
+        ...(viewRevision !== undefined && { viewRevision }),
+      }
+      if (items.length === 0) return { items: [], ...page }
       const rights = await guard(
         api.listRecordCapabilities(
           projectId,
@@ -130,13 +129,17 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
           actions: {
             update: allowed.update === true,
             batchUpdate: allowed.batchUpdate === true,
+            ...(allowed.archive && { archive: true }),
+            ...(allowed.delete && { delete: true }),
             transition: allowed.transition === true,
           },
           writableFieldIds: grant.writableFieldIds,
         }
       })
       const moving = rows.flatMap(({ id, actions }) =>
-        forBoard === true || actions.transition ? [id] : [],
+        forBoard === true || actions.transition || actions.batchUpdate
+          ? [id]
+          : [],
       )
       const groups = await Promise.all(
         Array.from({ length: Math.ceil(moving.length / 50) }, (_, index) =>
@@ -157,19 +160,22 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
         ),
       )
       return {
-        total,
-        configRevision,
+        ...page,
         items: rows.map((row) => {
           const step = steps.get(row.id)
           if (!step && !row.actions.transition && forBoard !== true)
             return { ...row, batchAllowed: false, targets: [] }
           if (!step || step.status !== row.status)
             throw new Error('RECORDS_TARGETS')
-          if (step.code === 'record_uses_node_flow')
+          if (
+            step.code === 'record_uses_node_flow' ||
+            step.nodeTargets !== undefined
+          )
             return {
               ...row,
               hasNodeFlow: true,
-              batchAllowed: false,
+              batchAllowed: step.batchAllowed,
+              ...(step.nodeTargets && { nodeTargets: step.nodeTargets }),
               targets: [],
             }
           if (!row.actions.transition)
@@ -263,50 +269,5 @@ export function openRecordList({ token, guard }: Server): RecordListApi {
         ) ?? first
       )
     },
-  }
-}
-
-function viewRefusal(error: unknown): ViewRefusal {
-  if (error instanceof HttpError) {
-    if (error.recovery === 'diff') return 'stale'
-    if (error.status === 400) return 'invalid'
-    if (error.status === 403) return 'forbidden'
-    if (error.status === 404) return 'gone'
-  } else if (
-    error instanceof Error &&
-    (error.message === 'TRANSPORT_BODY' ||
-      error.message === 'TRANSPORT_PRECONDITION')
-  )
-    return 'invalid'
-  return 'failed'
-}
-
-export function openSavedViews({ token, guard }: Server): SavedViewsApi {
-  const api = connectSavedViews(token)
-  const settled = settle(guard, viewRefusal)
-  return {
-    listSavedViews: async (projectId, signal) => {
-      const views = await guard(api.listSavedViews(projectId, signal))
-      return views.filter((view) => view.businessLineFilter === undefined)
-    },
-    getSavedView: async (projectId, viewId, signal) => {
-      try {
-        const view = await guard(api.getSavedView(projectId, viewId, signal))
-        return view.businessLineFilter === undefined ? view : null
-      } catch (error) {
-        if (
-          error instanceof HttpError &&
-          (error.status === 403 || error.status === 404)
-        )
-          return null
-        throw error
-      }
-    },
-    createSavedView: (projectId, body) =>
-      settled(api.createSavedView(projectId, body)),
-    updateSavedView: (projectId, viewId, body) =>
-      settled(api.updateSavedView(projectId, viewId, body)),
-    deleteSavedView: (projectId, viewId, lifecycleRevision) =>
-      settled(api.deleteSavedView(projectId, viewId, lifecycleRevision)),
   }
 }

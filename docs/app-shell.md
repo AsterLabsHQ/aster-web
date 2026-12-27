@@ -295,6 +295,8 @@ Under **Access requests**, a space administrator chooses up to 50 members who ca
 
 Open **More → Archive and recycle bin** in a project header. This page loads on demand. Each tab lists the newest entries first and has its own cursor. Rows show the title, code when assigned, type and time.
 
+Editors and administrators can select several entries, or all loaded entries. In the archive they can restore them or move them to the recycle bin. In the bin they can recover them. [Review the selection](work-items.md#changing-a-selection) to see which items can change and the order of the changes. A refused action keeps the selection. **Bulk changes** opens the progress and results of project jobs.
+
 - **Archived** lists both manually and automatically archived items. Each page comes from one archive request and shows when each item was archived. Project editors and administrators see **Restore**. The server checks the type’s restore rule when they select it. If the rule denies access, the item stays in the list with an explanation beside it.
 - **Recycle bin** lists all deleted items for project administrators. The server shows editors only items they may see and recover. Viewers see the access requirement. The project member list supplies the name of the person who deleted each item when available.
 - **Restore** sends the revision shown in that list. A changed item brings a fresh reading and requires a new decision. Recovering a deleted item keeps its former archive state. The result points to the archive or offers **Open** for an active item.

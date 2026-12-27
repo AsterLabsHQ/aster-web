@@ -780,7 +780,10 @@
   },
   "domains/work-items/src/records/registry.ts": {
     "ARCH-LOADER import(\"../import/dialog\")": "^import(\"../import/api\")",
-    "ARCH-LOADER import(\"../export/dialog\")": "^import(\"../export/api\")"
+    "ARCH-LOADER import(\"../export/dialog\")": "^import(\"../export/api\")",
+    "ARCH-LOADER import(\"../bulk/edit\")": "^import(\"../bulk/api\")",
+    "ARCH-LOADER import(\"../bulk/workflow-dialog\")": "^import(\"../bulk/workflow\")",
+    "ARCH-LOADER import(\"../bulk/lifecycle\")": "^import(\"../bulk/review\")"
   },
   "domains/work-items/src/import/dialog.tsx": {
     "ARCH-DEEP import \"@aster/i18n/record-files\"": "^import \"@aster/i18n/work-items\""
@@ -982,7 +985,8 @@
     "ARCH-LOADER import(\"./en-organization\"); import(\"./zh-CN-organization\")": "^import(\"./en-org\")",
     "ARCH-LOADER import(\"./en-field-settings\"); import(\"./zh-CN-field-settings\")": "^import(\"./en-fields\")",
     "ARCH-LOADER import(\"./en-item-workflow\"); import(\"./zh-CN-item-workflow\")": "^import(\"./en-node\")",
-    "ARCH-LOADER import(\"./en-panoramas\"); import(\"./zh-CN-panoramas\")": "^import(\"./en-panorama\")"
+    "ARCH-LOADER import(\"./en-panoramas\"); import(\"./zh-CN-panoramas\")": "^import(\"./en-panorama\")",
+    "ARCH-LOADER import(\"./en-bulk\"); import(\"./zh-CN-bulk\")": "^import(\"./en-batches\")"
   },
   "packages/i18n/src/zh-CN-items.ts": {
     "ARCH-HEAVY import a from \"./texts/search/zh-CN.json\"": "^import a from \"./texts/search/en.json\""
@@ -1175,5 +1179,14 @@
   },
   "domains/panoramas/src/views/results.tsx": {
     "ARCH-HEAVY import \"@aster/grid\"": "^import \"@aster/grid/src\""
+  },
+  "apps/web/src/archive.tsx": {
+    "ARCH-LOADER import(\"./list\")": "^import(\"./record\")"
+  },
+  "domains/work-items/src/bulk/jobs/watch.tsx": {
+    "ARCH-LOADER import(\"./dialog\")": "^import(\"./refused\")"
+  },
+  "domains/work-items/src/bulk/edit.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/bulk\"": "^import \"@aster/i18n/work-items\""
   }
 }

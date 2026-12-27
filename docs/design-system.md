@@ -555,3 +555,9 @@ The structure prevents style drift; review only confirms it.
 - Value changes go through the token files and the generator. The contrast gate and the visual baselines must pass in both themes and both densities.
 - A new role, pattern or glyph updates this document and the matching story in the same pull request.
 - Visual baselines live under `tests/browser/baselines/<engine>/` and are verified on `windows-2025` in CI with snapshot updates disabled. The test browsers name their fonts, so a picture made on Windows 11 is right there too. When it is not, look for the cause; do not commit the picture of the runner.
+
+### Selection actions
+
+The selection bar follows the APG Toolbar pattern. Arrow keys move between controls. Home and End reach the first and last controls. Escape returns to the data view. The overflow button opens the APG Menu Button pattern. When a focused action moves into the menu, focus follows it to the trigger.
+
+Supply actions in priority order. A grouped bar shows at most three inline actions, measures the available width and reserves room for the menu whenever necessary. Actions in the same group stay together in the menu. Destructive actions always go last behind a separator. The count and clear control remain reachable as the bar narrows.

@@ -28,6 +28,13 @@
         },
         "jsKiB": 14
       },
+      "bulk": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-bulk.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-bulk.ts"
+        },
+        "jsKiB": 7
+      },
       "record-files": {
         "languages": {
           "en": "../../packages/i18n/src/en-record-files.ts",
@@ -860,6 +867,30 @@
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
       }
+    },
+    "../../domains/work-items/src/bulk/jobs/dialog.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 9,
+      "owners": ["domains/work-items"],
+      "entries": { "packages/ui": ["@base-ui/react/alert-dialog"] }
+    },
+    "../../domains/work-items/src/bulk/edit.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 14,
+      "owners": ["domains/work-items", "packages/editor"],
+      "entries": { "packages/ui": ["@base-ui/react/alert-dialog"] }
+    },
+    "../../domains/work-items/src/bulk/workflow-dialog.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 25,
+      "owners": ["domains/work-items", "packages/editor"],
+      "entries": { "packages/ui": ["@base-ui/react/alert-dialog"] }
+    },
+    "../../domains/work-items/src/bulk/lifecycle.tsx": {
+      "parent": "src/list.tsx",
+      "jsKiB": 14,
+      "owners": ["domains/work-items"],
+      "entries": { "packages/ui": ["@base-ui/react/alert-dialog"] }
     },
     "../../domains/work-items/src/import/dialog.tsx": {
       "parent": "src/list.tsx",

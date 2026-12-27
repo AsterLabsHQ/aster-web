@@ -17,6 +17,7 @@
     "./automation": "./src/texts/automation/index.ts",
     "./automation-events": "./src/texts/automation-events/index.ts",
     "./record-files": "./src/texts/record-files/index.ts",
+    "./bulk": "./src/texts/bulk/index.ts",
     "./space-settings": "./src/texts/space-settings/index.ts",
     "./search": "./src/texts/search/index.ts",
     "./spaces": "./src/texts/spaces/index.ts",

@@ -9,40 +9,25 @@ import {
   useListFocus,
   type FormDialogProps,
 } from '@aster/ui'
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
+import type { RecordListPageProps } from './page-props'
+export type { RecordListPageProps } from './page-props'
 import { ItemViews } from '../item-views'
-import type { RecordListApi, RecordsApi, RecordType } from '../record/api'
 import { describeType } from '../record/definition'
 import { peopleOf } from '../record/members'
-import type { OpenedWork } from '../record/opened'
-import type {
-  WorkItemDays,
-  WorkItemPreset,
-  WorkItemSchema,
-  WorkItemStart,
-} from '../types'
+import type { WorkItemPreset, WorkItemSchema, WorkItemStart } from '../types'
 import { useSaves } from '../use-saves'
 import { dividersOf, isSorted } from './view'
 import { createPart } from '../part'
 import { PartLoader } from '../part-loader'
-import type { ChangesApi } from '../live/api'
-import { choicesReading, type SprintChoicesApi } from '../sprints/choices'
+import { choicesReading } from '../sprints/choices'
 import { listChanged } from '../live/feed'
 import { useLive } from '../live/use-live'
 import type { MoveContext } from './move-dialog'
 import { canFilter, groupBy, sortKey } from './question'
 import { useRecordList } from './use-list'
 import { useListCommands } from './commands'
-import type { ListCommandContext } from './command-context'
-import { useViewTools, type ViewSelection } from './view-tools'
-import type { FilesApi } from '../files/api'
-import type { SavedViewsApi } from './view-types'
+import { useViewTools } from './view-tools'
 import { isCalendar } from '../view-looks'
 
 // What a move asks for, such as the form of a step. Most moves ask nothing.
@@ -50,46 +35,6 @@ function loadMoves() {
   return import('./move-dialog')
 }
 const moves = createPart<MoveContext>(loadMoves)
-
-export type RecordListPageProps = {
-  readonly api: Pick<RecordsApi, 'members' | 'change' | 'newKey' | 'readStep'> &
-    RecordListApi &
-    SavedViewsApi &
-    ChangesApi &
-    SprintChoicesApi &
-    ListCommandContext['api'] & { readonly files: FilesApi }
-  readonly views: ViewSelection
-  readonly projectId: string
-  readonly type: RecordType
-  // The version of the project's types that `type` belongs to.
-  readonly configRevision: number | undefined
-  // The list already knows a newer one.
-  readonly onOutdated: () => void
-  // This person may not change anything in the project.
-  readonly readOnly: boolean
-  readonly canCreate: boolean
-  // The member who is signed in.
-  readonly me: string
-  readonly title: string
-  readonly mark: ReactNode
-  readonly sidebarButton?: ReactNode
-  readonly onTitle: (title: string) => void
-  // The item in the address.
-  readonly opened: string | undefined
-  readonly onOpen: (id: string | undefined) => void
-  // The dialog for a new item of this type.
-  readonly renderNewItem: (state: {
-    open: boolean
-    day: WorkItemStart['day']
-    preset: WorkItemPreset | undefined
-    calendarFields: WorkItemDays['calendar']
-    onClose: () => void
-    onCreated: () => void
-    returnFocus: FormDialogProps['returnFocus']
-  }) => ReactNode
-  // The drawer of an item, with what it needs of its project.
-  readonly renderItem: (opened: OpenedWork) => ReactNode
-}
 
 // The items of one type in a project.
 export function RecordListPage({
@@ -192,9 +137,13 @@ export function RecordListPage({
     readOnly,
     canCreate,
     tools.question,
-    list.shown,
-    list.total,
-    focus.ref,
+    list.windows,
+    focus,
+    {
+      page: { locale, today, calendar: { isNonWorking: isWeekend } },
+      members: directory,
+      type,
+    },
   )
   const outdated = (list.configRevision ?? 0) > configRevision
   const tellOutdated = useEffectEvent(onOutdated)
@@ -266,8 +215,7 @@ export function RecordListPage({
           rows: list.rows,
           board: list.board,
           days: list.days,
-          rules: { ...list.rules, actions: commands.actions },
-          onBulkChange: readOnly ? undefined : list.changeAll,
+          rules: { ...list.rules, selection: commands.selection },
           onCreate: canCreate ? create : undefined,
         }}
         saves={saves}

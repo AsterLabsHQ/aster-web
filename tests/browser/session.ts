@@ -156,6 +156,11 @@ export async function serveSpaces(
     '**/open/v1/projects/*/views',
     answer(() => ({ items: [] })),
   )
+  await page.route('**/open/v1/projects/*/record-batches', (route) =>
+    route.request().method() === 'GET'
+      ? answer(() => ({ items: [] }))(route)
+      : route.fallback(),
+  )
   for (const project of projects)
     await page.route(
       '/open/v1/projects/' + project.id + '/workspace',

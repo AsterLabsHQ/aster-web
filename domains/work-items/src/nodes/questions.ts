@@ -14,10 +14,10 @@ export type Question = {
 }
 
 // The fields of the form that this person can fill in, with what the item has.
-function describeForm(
+export function describeForm(
   { forms }: Flow,
   { definition, state: { submitFieldIds = [] } }: FlowStep,
-  detail: RecordDetail,
+  detail: Pick<RecordDetail, 'record'>,
   type: RecordType,
 ) {
   const raw = (forms.get(definition.formId ?? '')?.fields ?? []).filter(
@@ -96,6 +96,14 @@ function questionsOf(
 }
 
 // What an action asks for.
+// What the project asks people to read before they end the node.
+export function tipOf({ definition }: FlowStep) {
+  const { completion, completionTips } = definition
+  return completion !== 'automatic' && (completionTips?.trim() ?? '') !== ''
+    ? completionTips
+    : undefined
+}
+
 export function needsOf(
   kind: NodeActionKind,
   flow: Flow,
@@ -111,11 +119,7 @@ export function needsOf(
     ? describeForm(flow, step, detail, type)
     : { raw: [], before: new Map(), fields: [], lacking: [] }
   const questions = questionsOf(kind, flow, step, ends)
-  const { completion, completionTips } = step.definition
-  const tip =
-    ends && completion !== 'automatic' && (completionTips?.trim() ?? '') !== ''
-      ? completionTips
-      : undefined
+  const tip = ends ? tipOf(step) : undefined
   const dialog =
     questions.length > 0 || form.fields.length > 0 || form.lacking.length > 0
       ? ({ kind: 'form', tip } as const)

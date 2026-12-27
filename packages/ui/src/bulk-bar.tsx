@@ -1,5 +1,6 @@
 import { Toolbar } from '@base-ui/react/toolbar'
 import {
+  Fragment,
   useLayoutEffect,
   useState,
   type KeyboardEvent,
@@ -15,6 +16,7 @@ import {
   frameSlot,
   fixedSlot,
   menuSlot,
+  menuGroups,
   maxVisible,
   visibleActions,
   type WidthSlot,
@@ -25,6 +27,7 @@ export type BulkAction = {
   readonly id: string
   readonly label: string
   readonly icon: IconName
+  readonly group?: string
   readonly tone?: 'destructive' | undefined
   readonly disabledReason?: string | undefined
   readonly onSelect: () => void
@@ -116,7 +119,11 @@ export function BulkBar(value: Props) {
   const destructive = actions.filter(destructiveAction)
   const { widths, report } = useMeasurements<WidthSlot>()
   const frame = useWidth(frameSlot, report)
-  const count = visibleActions(normal.length, destructive.length, widths)
+  const limit = normal.some((action) => action.group !== undefined)
+    ? 3
+    : maxVisible
+  const count = visibleActions(normal.length, destructive.length, widths, limit)
+  const groups = menuGroups(normal.slice(count))
   const visible = normal.slice(0, count)
   const more = actions.length > count
   const [first, setFirst] = useState<HTMLButtonElement | null>(null)
@@ -258,7 +265,12 @@ export function BulkBar(value: Props) {
                 />
               }
             >
-              {normal.slice(count).map(item)}
+              {groups.map(({ id, actions: rest }, index) => (
+                <Fragment key={id}>
+                  {index > 0 && <MenuSeparator />}
+                  {rest.map(item)}
+                </Fragment>
+              ))}
               {normal.length > count && destructive.length > 0 && (
                 <MenuSeparator />
               )}
