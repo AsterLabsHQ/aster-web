@@ -30,7 +30,7 @@ function Values({
               choose={numberPicker(plot, column, category)}
             >
               {columns.length > 1 && <ChartSwatch color={column.color} />}
-              <span className="truncate text-foreground">{text}</span>
+              <span className="truncate text-foreground tabular-nums">{text}</span>
             </NumberAction>
           )}
         </span>
@@ -50,8 +50,8 @@ export function CategoryLabels({
     <div
       className={
         horizontal
-          ? 'flex w-28 shrink-0 flex-col text-caption text-muted-foreground tabular-nums'
-          : 'flex text-caption text-muted-foreground tabular-nums'
+          ? 'flex w-28 shrink-0 flex-col text-caption text-muted-foreground'
+          : 'flex text-caption text-muted-foreground'
       }
     >
       {plot.chart.categories.map((name, category) => (
