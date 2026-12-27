@@ -16,7 +16,7 @@ function SliceName({ part, chart }: { part: Part; chart: Plot['chart'] }) {
   return (
     <>
       <ChartSwatch color={part.color} />
-      <span className="max-w-36 truncate">{part.name}</span>
+      <span className="max-w-36 truncate">{part.name}</span>{' '}
       {chart.showValues === true && (
         <span className="truncate text-foreground tabular-nums">
           {chart.format(part.value)}
@@ -31,10 +31,12 @@ function SliceDetail({
   part,
   chart,
   label,
+  hint,
 }: {
   part: Part
   chart: Plot['chart']
   label: string
+  hint: string
 }) {
   const [expanded, setExpanded] = useState(false)
   const handle = useChartHints()
@@ -45,8 +47,8 @@ function SliceDetail({
     <Tooltip.Trigger
       type="button"
       handle={handle}
-      payload={label}
-      aria-label={label}
+      payload={hint}
+      aria-label={expanded ? hint : label}
       aria-expanded={expanded}
       onClick={toggle}
       className="inline-flex min-h-6 max-w-full min-w-6 cursor-pointer items-center gap-1 rounded-sm px-1 text-left hover:bg-accent"
@@ -55,7 +57,7 @@ function SliceDetail({
         <>
           <ChartSwatch color={part.color} />
           <span className="wrap-anywhere text-foreground tabular-nums">
-            {label}
+            {hint}
           </span>
         </>
       ) : (
@@ -77,6 +79,9 @@ export function Donut({ plot }: { plot: Plot }) {
   const active = parts.find((part) => part.row === row)
   function hint(part: Part) {
     return [part.name, chart.format(part.value)].join(' · ')
+  }
+  function name(part: Part) {
+    return [part.name, chart.format(part.value)].join(' ')
   }
   function target(event: MouseEvent<HTMLElement>) {
     const { x, y } = position(event.currentTarget, event.clientX, event.clientY)
@@ -137,7 +142,8 @@ export function Donut({ plot }: { plot: Plot }) {
           chart.onSelect ? (
             <NumberAction
               key={part.row}
-              label={hint(part)}
+              label={name(part)}
+              hint={hint(part)}
               choose={(focus) => {
                 open(part, focus)
               }}
@@ -149,7 +155,8 @@ export function Donut({ plot }: { plot: Plot }) {
               key={part.row}
               part={part}
               chart={chart}
-              label={hint(part)}
+              label={name(part)}
+              hint={hint(part)}
             />
           ),
         )}
