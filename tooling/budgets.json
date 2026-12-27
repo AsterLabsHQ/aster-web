@@ -26,7 +26,7 @@
           "en": "../../packages/i18n/src/en-settings.ts",
           "zh-CN": "../../packages/i18n/src/zh-CN-settings.ts"
         },
-        "jsKiB": 9
+        "jsKiB": 10
       },
       "account": {
         "languages": {
@@ -43,7 +43,7 @@
         "jsKiB": 5
       }
     },
-    "jsKiB": 278,
+    "jsKiB": 280,
     "font": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
     "cssKiB": 75,
     "entries": {
@@ -230,7 +230,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 98,
+      "jsKiB": 99,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -245,7 +245,7 @@
     },
     "../../domains/project-settings/src/navigation/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 7,
+      "jsKiB": 8,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/switch"]
@@ -285,7 +285,7 @@
     },
     "../../domains/project-settings/src/access/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 5,
+      "jsKiB": 7,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -293,7 +293,7 @@
     },
     "../../domains/project-settings/src/actions/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 8,
+      "jsKiB": 10,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
@@ -350,7 +350,7 @@
       }
     },
     "src/groups.tsx": {
-      "jsKiB": 60,
+      "jsKiB": 62,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
