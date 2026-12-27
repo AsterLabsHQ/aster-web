@@ -1,7 +1,7 @@
 import { useMessages } from '@aster/i18n/web'
 import { defer, useDeferred } from '@aster/platform'
 import { EmptyState } from '@aster/ui'
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 
 type LaterProps<Part> = {
   waiting: ReactNode
@@ -17,7 +17,8 @@ export function later<Part>(bring: () => Promise<Part>) {
     const answer = useDeferred(deferred)
     switch (answer.state) {
       case 'ready':
-        return children(answer.value)
+        // Its texts can still be on their way. Only this place waits for them.
+        return <Suspense fallback={waiting}>{children(answer.value)}</Suspense>
       case 'loading':
         return waiting
       case 'failed':

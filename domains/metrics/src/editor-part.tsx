@@ -1,5 +1,5 @@
 import { defer, useDeferred } from '@aster/platform'
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { Waiting } from './failure'
 
 // Most people only read a board. The form of a chart brings the filters, the dates and the pickers.
@@ -15,7 +15,7 @@ export function EditorPart({
 }) {
   const answer = useDeferred(editor)
   return answer.state === 'ready' ? (
-    children(answer.value)
+    <Suspense fallback={<Waiting />}>{children(answer.value)}</Suspense>
   ) : (
     <Waiting retry={answer.state === 'failed' ? answer.onRetry : undefined} />
   )

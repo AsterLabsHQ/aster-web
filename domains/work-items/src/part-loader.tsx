@@ -1,7 +1,7 @@
 import { useMessages } from '@aster/i18n/work-items'
 import { useDeferred } from '@aster/platform'
 import { EmptyState, Spinner, Stack } from '@aster/ui'
-import { useEffect, useEffectEvent } from 'react'
+import { Suspense, useEffect, useEffectEvent } from 'react'
 import type { Part } from './part'
 
 // Another part needs another key. A failed import can be tried again.
@@ -21,18 +21,24 @@ export function PartLoader<Context>({
   useEffect(() => {
     if (answer.state === 'failed') report()
   }, [answer.state])
+  const waiting = onLoadFailed ? null : (
+    <Stack className="items-center">
+      <Spinner label={t('itemsLoading')} />
+    </Stack>
+  )
   switch (answer.state) {
     case 'ready': {
       const { value: View } = answer
-      return <View context={context} />
+      // Its texts can still be on their way. Without a place of its own to wait in, the
+      // whole page or drawer would go away until they are there.
+      return (
+        <Suspense fallback={waiting}>
+          <View context={context} />
+        </Suspense>
+      )
     }
     case 'loading':
-      if (onLoadFailed) return null
-      return (
-        <Stack className="items-center">
-          <Spinner label={t('itemsLoading')} />
-        </Stack>
-      )
+      return waiting
     case 'failed':
       if (onLoadFailed) return null
       return (
