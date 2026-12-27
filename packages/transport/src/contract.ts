@@ -3486,6 +3486,24 @@ export interface components {
       /** @description Custom fields that the caller may change on this item, in the order of its type. Empty when update is not listed. */
       writableFieldIds: components['schemas']['Id'][]
     }
+    RecordChangeInput: {
+      /** @description The cursor of the previous answer. Omit it to get a cursor for the current state. */
+      cursor?: string
+      /** @description The items that the client shows. The answer names those that are no longer available to the caller. */
+      recordIds?: components['schemas']['WorkItemId'][]
+    }
+    RecordChangePage: {
+      /** @description The current definition of the project. Read the definition again when it differs from the one in use. */
+      configRevision: components['schemas']['Revision']
+      /** @description Where the next call continues. */
+      cursor: string
+      /** @description There are more changes already. Call again without waiting. */
+      hasMore: boolean
+      /** @description The active items that the caller can read and that changed, each once, in the order of the last change. An unchanged revision means that something other than the fields, status or people changed, such as a comment, a link or the plan. */
+      items: components['schemas']['WorkItemBatchItem'][]
+      /** @description Those of the submitted recordIds that are archived, deleted or not readable. The answer does not tell which. */
+      unavailableIds: components['schemas']['WorkItemId'][]
+    }
     RecordColumnLimit: {
       /** @description Distinct visible items in the column, counting each item once across all lanes. */
       count: number
@@ -8658,6 +8676,31 @@ export interface operations {
         headers: Record<string, unknown>
         content: {
           'application/json': components['schemas']['RecordCapabilities']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  listRecordChanges: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordChangeInput']
+      }
+    }
+    responses: {
+      /** @description The changed items and the next cursor. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordChangePage']
         }
       }
       default: components['responses']['Error']

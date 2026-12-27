@@ -5048,6 +5048,35 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records:changes": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "listRecordChanges",
+        "tags": ["Records"],
+        "summary": "List the work items of a project that changed since a cursor",
+        "description": "Keeps an open page current without loading it again. First get a cursor by a call without one, then load the page, then call with the last cursor every few seconds while the page is visible. The answer names the changed items in commit order and does not contain their content: read the rows or the detail that the page shows again. Changes cover fields, status, people, links, comments, work time, workflow nodes and the plan. A manual order, a view and a formula value over other items have no change of their own. One answer covers up to 1000 events. A cursor that is more than 20000 events old, or that a restored database does not know, returns 410 record_change_cursor_expired: load the page again and start without a cursor. Loss of access to the project or the end of the session shows as the usual 401, 403 or 404. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordChangeInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed items and the next cursor.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordChangePage" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/record-exports": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "get": {
@@ -19091,6 +19120,59 @@
           "overLimit": {
             "type": "boolean",
             "description": "True only when count exceeds limit. Transitions remain available."
+          }
+        }
+      },
+      "RecordChangeInput": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "The cursor of the previous answer. Omit it to get a cursor for the current state.",
+            "minLength": 1
+          },
+          "recordIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "The items that the client shows. The answer names those that are no longer available to the caller.",
+            "maxItems": 500,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordChangePage": {
+        "type": "object",
+        "required": [
+          "cursor",
+          "hasMore",
+          "configRevision",
+          "items",
+          "unavailableIds"
+        ],
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Where the next call continues."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "There are more changes already. Call again without waiting."
+          },
+          "configRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "The current definition of the project. Read the definition again when it differs from the one in use."
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemBatchItem" },
+            "description": "The active items that the caller can read and that changed, each once, in the order of the last change. An unchanged revision means that something other than the fields, status or people changed, such as a comment, a link or the plan."
+          },
+          "unavailableIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "Those of the submitted recordIds that are archived, deleted or not readable. The answer does not tell which.",
+            "maxItems": 500
           }
         }
       },

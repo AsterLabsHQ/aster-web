@@ -278,6 +278,8 @@ export function useWindows<
       return item && current.get(item.id)?.item
     },
     visible: (id: string) => current.get(id)?.item,
+    // The items at hand, first those that a person can see.
+    ids: () => [...current.keys()],
     locate: (id: string, section?: string) =>
       find(id, section) ??
       (!sections && id === opened ? (far.data ?? undefined) : undefined),

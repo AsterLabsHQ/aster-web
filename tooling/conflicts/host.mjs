@@ -158,7 +158,8 @@ const grants = {
   'packages/platform/src/resource-owner.ts':
     'AbortController.signal AbortController.abort',
   'packages/transport/src/index.ts':
-    'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has URLSearchParams.toString FormData.append Body.blob',
+    'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has URLSearchParams.toString Body.blob',
+  'packages/transport/src/form.ts': 'FormData.append',
   'packages/transport/src/session.ts': 'AbortSignal.aborted',
   'packages/transport/src/send-file.ts': 'AbortSignal.aborted',
   'packages/transport/src/bytes.ts':

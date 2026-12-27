@@ -137,6 +137,17 @@ export async function serveSpaces(
       await route.fulfill({ status: 204 })
     else await route.fulfill({ json: { items: [] } })
   })
+  // Nobody else changes anything, unless a flow says so.
+  await page.route(
+    '**/open/v1/projects/*/records:changes',
+    answer(() => ({
+      cursor: 'here',
+      hasMore: false,
+      configRevision: 1,
+      items: [],
+      unavailableIds: [],
+    })),
+  )
   await page.route(
     '**/open/v1/projects/*/views',
     answer(() => ({ items: [] })),

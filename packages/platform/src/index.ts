@@ -15,6 +15,7 @@ export {
   type Answer,
   type Reading,
 } from './query-scope'
+export { useRefreshAbout } from './refresh-about'
 export { useSendKey } from './send-key'
 export {
   createUploads,
@@ -25,4 +26,5 @@ export {
   type Uploading,
   type Uploads,
 } from './uploads'
+export { useWatches, type Next } from './watch'
 export { useWindows } from './windows'

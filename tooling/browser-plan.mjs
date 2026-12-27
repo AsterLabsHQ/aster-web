@@ -49,6 +49,8 @@ const shell = [
   'an update import requires an identifier column',
   'a second import in one project is refused',
   'an import refreshes the list and reports completion after closing',
+  'a list follows the changes of others and stays in its place',
+  'an open item follows others, but not under an open editor',
   'a type change keeps a mapping and a required value across a stale preview',
   'a viewer can share an item without copying it or changing its type',
   'a move keeps both mappings across a stale preview and opens the new item',

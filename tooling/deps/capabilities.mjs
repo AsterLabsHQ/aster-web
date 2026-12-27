@@ -15,17 +15,10 @@ const builtins = new Set(
 const adapters = new Map([
   [
     'packages/transport/src/index.ts',
-    [
-      'fetch',
-      'Headers',
-      'TextDecoder',
-      'AbortSignal',
-      'URLSearchParams',
-      // A form with a file goes out, and a file that the server writes comes back.
-      'Blob',
-      'FormData',
-    ],
+    ['fetch', 'Headers', 'TextDecoder', 'AbortSignal', 'URLSearchParams'],
   ],
+  // A form with a file goes out.
+  ['packages/transport/src/form.ts', ['Blob', 'FormData']],
   [
     'packages/platform/src/browser.ts',
     'document location history window console crypto navigator URLSearchParams'.split(
