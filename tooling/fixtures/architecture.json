@@ -371,6 +371,9 @@
   "packages/platform/src/browser.ts": {
     "ARCH-NETWORK window.addEventListener(\"load\",()=>{})": "^fetch(\"/\")"
   },
+  "packages/platform/src/kept.ts": {
+    "ARCH-NETWORK const kept=()=>localStorage.getItem(\"a\")": "const kept=()=>^sessionStorage.getItem(\"a\")"
+  },
   "packages/platform/src/save-file.ts": {
     "ARCH-NETWORK const url=(file)=>URL.createObjectURL(file)": "const file=new ^Blob([])"
   },

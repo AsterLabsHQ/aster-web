@@ -30,6 +30,11 @@ pair(
   'function f(link:HTMLAnchorElement){^link.remove()}',
 )
 pair(
+  'packages/platform/src/kept.ts',
+  'function f(kept:Storage){return kept.getItem("a")}',
+  'function f(kept:Storage){^kept.clear()}',
+)
+pair(
   'packages/transport/src/form.ts',
   'function f(form:FormData){form.append("a","b")}',
   'function f(form:FormData){^form.delete("a")}',

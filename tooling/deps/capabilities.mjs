@@ -33,6 +33,8 @@ const adapters = new Map([
   ],
   // A file that the server wrote goes to the downloads.
   ['packages/platform/src/save-file.ts', ['document', 'URL']],
+  // The theme and the density of this browser.
+  ['packages/platform/src/kept.ts', ['localStorage']],
   ['packages/ui/src/choice-search.ts', ['AbortController']],
   ['packages/editor/src/dom.ts', ['DOMRect']],
   ['packages/platform/src/resource-owner.ts', ['AbortController']],
