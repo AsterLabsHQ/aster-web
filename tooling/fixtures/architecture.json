@@ -1,4 +1,7 @@
 {
+  "apps/web/src/handover.tsx": {
+    "ARCH-LOADER import(\"./handover-dialog\")": "^import(\"./other\")"
+  },
   "apps/web/src/project-settings.tsx": {
     "ARCH-LOADER import(\"./server/automation\")": "^import(\"./other\")"
   },

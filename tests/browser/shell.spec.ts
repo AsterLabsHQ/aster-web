@@ -15,6 +15,7 @@ import { liveFlows } from './live-flows'
 import { nodeFlows } from './node-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
+import { handoverFlows } from './handover-flows'
 import { myTimeFlows } from './my-time-flows'
 import { myWorkFlows } from './my-work-flows'
 import { sprintFlows } from './sprint-flows'
@@ -323,6 +324,7 @@ for (const [name, role, run] of [
   ...boardFlows,
   ...placeFlows,
   ...memberFlows,
+  ...handoverFlows,
   ...accessFlows,
   ...settingsFlows,
   ...groupFlows,

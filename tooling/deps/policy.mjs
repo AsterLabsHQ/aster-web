@@ -144,6 +144,7 @@ const matrix = {
   'view-model': model,
 }
 const loaders = new Map([
+  ['apps/web/src/handover.tsx', ['./handover-dialog']],
   ['apps/web/src/project-settings.tsx', ['./server/automation']],
   [
     'domains/project-settings/src/automation/triggers.ts',

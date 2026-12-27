@@ -6,6 +6,8 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
+  memberActionsOf: { name: string }
+  memberHandoverTitle: { name: string }
   groupsOf: { name: string }
   groupPeopleCount: { count: number }
   groupEditOne: { name: string }
@@ -30,6 +32,22 @@ export type Variables = {
   memberStepDown: { name: string }
   settingsSaved: { name: string }
   settingsNotSaved: { name: string }
+  handoverPlace: { name: string; space: string }
+  handoverChosenTypes: { names: string }
+  handoverSource: { name: string; project: string }
+  handoverTarget: { name: string; successor: string; project: string }
+  handoverProject: { name: string }
+  handoverOpen: { number: number }
+  handoverItems: { count: number }
+  handoverEligible: { count: number }
+  handoverHidden: { count: number }
+  handoverBlocked: { count: number }
+  handoverOmitted: { count: number }
+  handoverChanged: { count: number }
+  handoverRejected: { count: number }
+  handoverUntried: { count: number }
+  handoverOutside: { count: number }
+  handoverProgress: { done: number; count: number }
 }
 
 // The texts of the pages of a space are there already.

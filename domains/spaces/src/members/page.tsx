@@ -1,16 +1,6 @@
 import { useMessages } from '@aster/i18n/space-settings'
-import {
-  Button,
-  ConfirmDialog,
-  EmptyState,
-  MemberList,
-  PageBody,
-  SearchField,
-  ViewFilters,
-  type FormDialogProps,
-} from '@aster/ui'
+import { Button, ConfirmDialog, type FormDialogProps } from '@aster/ui'
 import { useState, type ReactNode } from 'react'
-import { Requests } from '../access/requests'
 import type { AccessApi } from '../data/access'
 import {
   projectGroup,
@@ -18,13 +8,16 @@ import {
   type Group,
   type Member,
   type MembersApi,
+  type Person,
 } from '../data/members'
+import type { Workspace } from '../data/places'
 import { ProjectGate, SpaceGate } from '../pages'
 import { PlacePage } from '../place-page'
 import type { Places } from '../places'
 import { AddMembersDialog } from './add-dialog'
-import { roleText, type Role } from './texts'
-import { useMembers, type Note } from './use-members'
+import { Members } from './list'
+import type { Role } from './texts'
+import { useMembers } from './use-members'
 
 type Frame = {
   readonly places: Places
@@ -35,100 +28,14 @@ type Frame = {
   readonly spaceId: string
 }
 
-// What needs a second thought. Without a role, the person goes.
-type Question<Some> = { readonly member: Member<Some>; readonly role?: Some }
-
-function Members<Some extends Role>({
-  me,
-  requests,
-  group,
-  members,
-  noteOf,
-  onRoleChange,
-  onRemove,
-}: {
-  readonly me: string
-  readonly requests: AccessApi
-  readonly group: Group<Some>
-  readonly members: readonly Member<Some>[]
-  readonly noteOf: (id: string) => Note<Some>
-  readonly onRoleChange: (member: Member<Some>, role: Some) => void
-  readonly onRemove: (member: Member<Some>) => void
-}) {
-  const t = useMessages()
-  const [query, setQuery] = useState('')
-  const part = query.trim().toLocaleLowerCase()
-  const found = members.filter(({ name }) =>
-    name.toLocaleLowerCase().includes(part),
-  )
-  const you = t('memberYou')
-  const rows = found.map(({ id, name, role, kind, disabled }) => ({
-    id,
-    name,
-    role,
-    agent: kind === 'agent',
-    detail: disabled ? t('memberDisabled') : undefined,
-    note: id === me ? you : undefined,
-    // What happens to the member goes first.
-    ...noteOf(id),
-  }))
-  function of(id: string, act: (member: Member<Some>) => void) {
-    const member = members.find((one) => one.id === id)
-    if (member) act(member)
-  }
-  return (
-    <PageBody>
-      <Requests
-        access={{ kind: group.kind, id: group.id, api: requests }}
-        managed={group.managed}
-      />
-      <ViewFilters>
-        <SearchField
-          label={t('gridFilterPeople')}
-          placeholder={t('gridFilterPeople')}
-          clearLabel={t('viewClearSearch')}
-          value={query}
-          onValueChange={setQuery}
-        />
-      </ViewFilters>
-      <MemberList
-        label={t('members')}
-        members={rows}
-        roles={group.roles.all.map((value) => ({
-          value,
-          ...roleText(t, group.kind, value),
-        }))}
-        edit={
-          group.managed
-            ? {
-                role: {
-                  label: (name) => t('memberRoleOf', { name }),
-                  onChange: (id, role) => {
-                    of(id, (member) => {
-                      onRoleChange(member, role)
-                    })
-                  },
-                },
-                remove: {
-                  label: (name) => t('memberRemoveOne', { name }),
-                  onRemove: (id) => {
-                    of(id, onRemove)
-                  },
-                },
-              }
-            : undefined
-        }
-        empty={
-          <EmptyState
-            level={2}
-            icon="User"
-            title={t(members.length === 0 ? 'membersNone' : 'gridNoMatches')}
-          />
-        }
-      />
-    </PageBody>
-  )
-}
+type Question<Some> = {
+  readonly member: Member<Some>
+  // The question stays while the dialog fades out.
+  readonly answer?: boolean
+} & (
+  | { readonly kind: 'role'; readonly role: Some }
+  | { readonly kind: 'remove' | 'handover' }
+)
 
 function MembersPage<Some extends Role>({
   places,
@@ -137,32 +44,44 @@ function MembersPage<Some extends Role>({
   group,
   mark,
   onLeft,
+  onHandover,
 }: Pick<Frame, 'places' | 'me' | 'requests'> & {
   readonly group: Group<Some>
   readonly mark?: ReactNode
   readonly onLeft: () => void
+  readonly onHandover?: (member: Person) => void
 }) {
   const t = useMessages()
   const { answer, noteOf, change, remove } = useMembers(group)
   const [adding, setAdding] =
     useState<Pick<FormDialogProps, 'open' | 'returnFocus'>>()
   const [question, setQuestion] = useState<Question<Some>>()
-  // The text stays while the dialog fades out.
-  const [answered, setAnswered] = useState<'no' | 'yes'>()
-  function act({ member: { id }, role }: Question<Some>) {
-    if (role !== undefined) change(id, role)
+  function act(action: Question<Some>) {
+    const { member } = action
+    if (action.kind === 'role') change(member.id, action.role)
+    else if (action.kind === 'handover') onHandover?.(member)
     // Without its member, this page would only say that it is gone.
-    else remove(id, id === me ? onLeft : undefined)
+    else
+      remove(member.id, member.id === me ? onLeft : undefined, () => {
+        if (member.kind !== 'human' || !onHandover) return
+        // A late refusal must not replace a newer confirmation.
+        setQuestion((current) => current ?? { kind: 'handover', member })
+      })
   }
   function ask(next: Question<Some>) {
     // The last one still fades out.
-    if (question && answered === 'yes') act(question)
+    if (question?.answer === true) act(question)
     setQuestion(next)
-    setAnswered(undefined)
   }
-  function questionText({ member: { id, name }, role }: Question<Some>) {
+  function questionText({ member: { id, name }, kind }: Question<Some>) {
     const place = { name: group.name }
-    if (role !== undefined)
+    if (kind === 'handover')
+      return {
+        title: t('memberHandoverTitle', { name }),
+        description: t('memberHandoverDetail'),
+        confirmLabel: t('memberHandover'),
+      }
+    if (kind === 'role')
       return {
         title: t('memberStepDown', place),
         description: t('memberStepDownDetail'),
@@ -184,7 +103,28 @@ function MembersPage<Some extends Role>({
       confirmLabel: t('panelRemoveItem'),
     }
   }
-  const text = question && questionText(question)
+  function confirmation(current: Question<Some>) {
+    const text = questionText(current)
+    const props = {
+      title: text.title,
+      description: text.description,
+      confirmLabel: text.confirmLabel,
+      open: current.answer === undefined,
+      cancelLabel: t('stepCancel'),
+      onOpenChange: () => setQuestion({ ...current, answer: false }),
+      onConfirm: () => setQuestion({ ...current, answer: true }),
+      // Put focus in the row before removal can take it away.
+      onClosed: () => {
+        setQuestion(undefined)
+        if (current.answer === true) act(current)
+      },
+    }
+    return current.kind === 'handover' ? (
+      <ConfirmDialog {...props} />
+    ) : (
+      <ConfirmDialog {...props} tone="destructive" />
+    )
+  }
   return (
     <>
       <PlacePage
@@ -217,14 +157,15 @@ function MembersPage<Some extends Role>({
             group={group}
             members={members}
             noteOf={noteOf}
+            onHandover={onHandover}
             onRoleChange={(member, role) => {
               // Nobody gives up the rights by accident.
               if (member.id === me && member.role === 'admin')
-                ask({ member, role })
+                ask({ kind: 'role', member, role })
               else change(member.id, role)
             }}
             onRemove={(member) => {
-              ask({ member })
+              ask({ kind: 'remove', member })
             }}
           />
         )}
@@ -243,27 +184,7 @@ function MembersPage<Some extends Role>({
           }}
         />
       )}
-      {question && text && (
-        <ConfirmDialog
-          tone="destructive"
-          open={answered === undefined}
-          onOpenChange={() => {
-            setAnswered('no')
-          }}
-          title={text.title}
-          description={text.description}
-          confirmLabel={text.confirmLabel}
-          cancelLabel={t('stepCancel')}
-          onConfirm={() => {
-            setAnswered('yes')
-          }}
-          // Not earlier, so that the focus is in the row when the row goes.
-          onClosed={() => {
-            setQuestion(undefined)
-            if (answered === 'yes') act(question)
-          }}
-        />
-      )}
+      {group.managed && question && confirmation(question)}
     </>
   )
 }
@@ -299,9 +220,11 @@ export function ProjectMembersPage({
   me,
   spaceId,
   projectId,
+  onHandover,
 }: Omit<Frame, 'spaceId'> & {
   readonly spaceId: string | undefined
   readonly projectId: string
+  readonly onHandover: (workspace: Workspace, member: Person) => void
 }) {
   return (
     <ProjectGate places={places} spaceId={spaceId} projectId={projectId} review>
@@ -313,6 +236,9 @@ export function ProjectMembersPage({
           me={me}
           mark={mark}
           group={projectGroup(api, workspace)}
+          onHandover={({ id, name }) => {
+            onHandover(workspace, { id, name })
+          }}
           onLeft={places.links.space(workspace.project.spaceId).onFollow}
         />
       )}

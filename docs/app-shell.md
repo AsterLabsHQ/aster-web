@@ -216,12 +216,23 @@ Rejection always asks for confirmation because a reviewer cannot reopen a reques
 - **Departments:** removing takes away only the direct membership. When a department still holds one, the row stays and says so.
 - After each change the app reads everything on the screen again, because rights decide what every other answer holds.
 
+### Hand over work
+
+Project administrators can choose **Hand over work** in a person’s menu, including their own. If removal or leaving fails with `member_has_assignments`, the confirmation offers the same action. An item assignment or an active node without another eligible owner can block removal. The refusal does not distinguish them. The administrator must request removal separately after handover.
+
+1. Choose another active person, assignment kinds and optionally up to 100 work item types. An empty type selection covers all types. Viewers can take ordinary assignments. The server checks eligibility for each role and unfinished node. Membership, permissions, history, comments, logged time and finished nodes stay unchanged.
+2. Review the eligible total, overlapping counts of open items by kind, sole active ownership and blockers. Hidden items contribute only a count. Rejections have no titles, so numbered links open the items the server disclosed. **Start** sends the reviewed selection and hash. A changed or empty selection triggers a new preview and waits for confirmation.
+
+The dialog and its server calls load on demand. The frame polls the batch every few seconds, including after navigation. When it ends, open project lists and My work refresh. If the dialog was closed, **View results** in the notice reopens the outcome. A batch covers at most 5,000 eligible items. After failures or a partial batch, **Preview remaining work** checks the same selection again. The server determines what still belongs to the original member.
+
 ## Members of the organization
 
 - **Access:** "Organization members" appears in the rail only when `tenantAdmin` is true on the session. Opening `/members` without permission shows the unavailable state.
 - **List:** `domains/identity/src/directory` loads on demand through `apps/web/src/directory.tsx`. It reuses `MemberList` with agent avatars, status tags ("Not activated", "Deactivated", "Left") and row action menus. Active members come first, then deactivated, then departed; each group sorts by name with `Intl.Collator`. The search filters by name or login.
 - **Roles and actions:** only an organization owner (determined from the caller's own `tenantRole` in the list) can change roles; administrators see roles as read-only text. Changing one's own role, deactivating a member, or making a new link asks with `ConfirmDialog` first, because a new link ends the one before. Only active members can get another login. Agents have no login or password-link actions; departed members have no actions. Mutations run through `useQueue`, revert on refusal, and show the reason inline. A refusal for missing rights reads the session again, so the entry in the rail goes too.
 - **Adding members and setup links:** `AddMemberDialog` validates name and login (`3–254` characters, starting with an ASCII letter, containing only ASCII letters, digits and `. _ + -`, trimmed and lowercased). On creation, the same dialog switches to the read-only one-time setup link with copy and expiry time, or offers a retry while noting the member was already added. Invite and password-reset actions reuse the same link view. Every opening is a new dialog, so a link never shows up for the next member, and nobody can close it while the link is on its way. The link stays in dialog component state only, never enters the query cache, URL, logs or toasts, and clears when the dialog unmounts.
+
+Deactivating a person keeps assignments in place. The notice and the deactivated person’s menu offer [Hand over work](#hand-over-work). Choose one project at a time. The app checks project administration and membership before offering successors.
 
 ## Groups of a space
 

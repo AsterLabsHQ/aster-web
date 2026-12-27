@@ -1344,6 +1344,38 @@ export interface components {
       recordId?: components['schemas']['WorkItemId']
       triggerActor?: components['schemas']['MemberNotificationActor']
     }
+    MemberHandoverInput: {
+      /** @description Omit to include all three kinds of assignment. */
+      kinds?: ('assignee' | 'roles' | 'nodeOwners')[]
+      /** @description The project member handing over work. The member may already be disabled. */
+      memberId: components['schemas']['Id']
+      /** @description Omit for preview. To queue a handover, supply the hash from the preview of the same selection and successor. */
+      previewHash?: string
+      /** @description A different, active project member. Neither member may be an agent. */
+      successorId: components['schemas']['Id']
+      /** @description Omit to include all work item types. */
+      typeIds?: components['schemas']['Id'][]
+    }
+    /** @description Each count measures distinct work items. One visible item can match several kinds. Hidden items contribute only to hiddenItems. */
+    MemberHandoverPreview: {
+      /** @description Open items assigned to the member. */
+      assigneeItems: number
+      /** @description All matching visible items that cannot be handed over automatically. */
+      blockedItems: number
+      /** @description Matching visible items eligible for handover before the batch limit. */
+      eligibleItems: number
+      /** @description Matching items the caller cannot see. */
+      hiddenItems: number
+      /** @description Open items with the member selected for an unfinished node. */
+      nodeOwnerItems: number
+      previewHash: string
+      /** @description Reasons for the first 5000 blocked visible items. */
+      rejections: components['schemas']['RecordBatchRejection'][]
+      /** @description Open items where the member holds a role. */
+      roleItems: number
+      /** @description Open items where an active node has no other eligible owner. */
+      soleActiveNodeItems: number
+    }
     /** @description Managed login. The server trims and lowercases the value. It starts with an ASCII letter and contains ASCII letters, digits, periods, underscores, plus signs or hyphens. */
     MemberLoginName: string
     MemberMetricDigestNotification: {
@@ -3656,12 +3688,50 @@ export interface components {
     RecordAttachmentsInput: {
       recordIds: components['schemas']['WorkItemId'][]
     }
+    /** @description A change of many work items that runs in the background. It belongs to the member who created it; nobody else can see it. */
+    RecordBatch: {
+      /** @enum {string} */
+      action: 'update' | 'transition' | 'archive' | 'delete'
+      changedItems: number
+      /** Format: date-time */
+      createdAt: string
+      /** @description Why the batch failed as a whole, for example because the member lost access to the project. record_batch_failed stands for an unexpected failure. */
+      errorCode?: string
+      errorMessage?: string
+      /**
+       * Format: date-time
+       * @description The batch and its rejections are forgotten after this time, 24 hours after it was created. The changes stay.
+       */
+      expiresAt: string
+      /** Format: date-time */
+      finishedAt?: string
+      /** @description True for a member handover. Its action is update. */
+      handover?: boolean
+      id: components['schemas']['WorkItemId']
+      rejectedItems: number
+      /**
+       * @description completed means that every item was tried; some can be rejected. After failed or canceled, the items that were changed before stay changed.
+       * @enum {string}
+       */
+      status: 'queued' | 'running' | 'completed' | 'failed' | 'canceled'
+      totalItems: number
+    }
     RecordBatchFieldError: {
       code: string
       fieldId?: components['schemas']['Id']
       message: string
       /** @enum {string} */
       property?: 'title' | 'assignees' | 'schedule'
+    }
+    RecordBatchRejection: {
+      /** @description The code that the direct batch operation gives for this item. record_not_found also stands for an item that the member cannot see. */
+      code: string
+      id: components['schemas']['WorkItemId']
+      message: string
+    }
+    RecordBatchRejectionList: {
+      /** @description In the order in which the groups of items were tried. */
+      items: components['schemas']['RecordBatchRejection'][]
     }
     RecordBatchTransitionInput: {
       expectedConfigRevision: components['schemas']['Revision']
@@ -8638,6 +8708,56 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  createMemberHandover: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MemberHandoverInput']
+      }
+    }
+    responses: {
+      /** @description The handover batch owned by the caller. */
+      202: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatch']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  previewMemberHandover: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MemberHandoverInput']
+      }
+    }
+    responses: {
+      /** @description Counts, visible blockers and a hash for the handover request. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MemberHandoverPreview']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
   listProjectMembers: {
     parameters: {
       query?: never
@@ -8743,6 +8863,50 @@ export interface operations {
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getRecordBatch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        batchId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The current state of the batch. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatch']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  listRecordBatchRejections: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        batchId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The rejected items. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatchRejectionList']
+        }
+      }
       default: components['responses']['Error']
     }
   }

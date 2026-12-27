@@ -338,6 +338,18 @@ try {
   // DateField shows today's ISO date by default in the log work time dialog.
   messages.unshift(today)
   const moment = '2020-03-05T12:00:00Z'
+  const handovers = '/open/v1/projects/test/member-handovers'
+  const handover = {
+    id: recordId.replace(/.$/, '7'),
+    action: 'update',
+    handover: true,
+    status: 'queued',
+    totalItems: 2,
+    changedItems: 0,
+    rejectedItems: 0,
+    createdAt: moment,
+    expiresAt: '2020-03-06T12:00:00Z',
+  }
   const imports = '/open/v1/projects/test/record-imports'
   const upload = {
     id: recordId.replace(/.$/, '8'),
@@ -1115,6 +1127,25 @@ try {
         },
       ],
     },
+    [handovers + ':preview']: {
+      assigneeItems: 2,
+      roleItems: 1,
+      nodeOwnerItems: 1,
+      soleActiveNodeItems: 1,
+      hiddenItems: 2,
+      blockedItems: 1,
+      eligibleItems: 2,
+      rejections: [
+        { id: recordId, code: 'record_frozen', message: 'SERVER_ONLY' },
+      ],
+      previewHash: 'a'.repeat(64),
+    },
+    ['/open/v1/projects/test/record-batches/' + handover.id]: {
+      ...handover,
+      status: 'completed',
+      changedItems: handover.totalItems,
+      finishedAt: moment,
+    },
     '/open/v1/projects/test/definition-releases': {
       items: [
         { revision: 2, isCurrent: true, publishedAt: '2026-12-02T00:00:00Z' },
@@ -1656,6 +1687,8 @@ try {
           ],
         },
       })
+    if (url.pathname === handovers)
+      return route.fulfill({ status: 202, json: handover })
     if (url.pathname === imports)
       return route.fulfill({ status: 201, json: upload })
     if (url.pathname === importPath + ':apply')
@@ -1815,6 +1848,70 @@ try {
     // The gate of the member routes has no address of its own.
     [...Object.keys(routes), '/member'].sort(),
   )
+  async function handoverStates() {
+    const people = places['/open/v1/projects/test/members'].items
+    people.push({
+      id: 'liam',
+      name: mark('title'),
+      role: 'editor',
+      kind: 'human',
+      disabled: false,
+    })
+    await visit('/s/demo/p/test/members')
+    await page
+      .getByRole('list', { name: mark('members'), exact: true })
+      .getByRole('listitem')
+      .filter({ hasText: mark('brand') })
+      .getByRole('button', { name: mark('memberActionsOf'), exact: true })
+      .click()
+    const action = page.getByRole('menuitem', { name: mark('memberHandover') })
+    await action.waitFor()
+    await check('project member actions')
+    await action.click()
+    const dialog = page.getByRole('dialog')
+    const successor = dialog.getByRole('combobox', {
+      name: mark('handoverSuccessor'),
+    })
+    await successor.waitFor()
+    await check('choose work and successor')
+    await successor.click()
+    await page.getByRole('option', { name: mark('title'), exact: true }).click()
+    await dialog.getByRole('button', { name: mark('handoverPreview') }).click()
+    await dialog.getByText(mark('handoverFrozen')).waitFor()
+    await check('handover counts and visible blockers')
+    await dialog.getByRole('button', { name: mark('handoverStart') }).click()
+    await dialog
+      .getByText(mark('handoverChanged_other'), { exact: true })
+      .waitFor()
+    await check('handover results')
+    people.pop()
+    const directory = places['/open/v1/tenant/members'].items
+    directory.push({
+      id: 'liam',
+      name: mark('title'),
+      kind: 'human',
+      active: false,
+      status: 'suspended',
+      tenantRole: 'member',
+      login: mark('directoryLogin'),
+      loginActivated: true,
+      lastLoginAt: null,
+    })
+    await visit('/members')
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: mark('directorySuspended') })
+      .getByRole('button', { name: mark('directoryActionsOf') })
+      .click()
+    await page
+      .getByRole('menuitem', { name: mark('directoryHandover') })
+      .click()
+    await dialog
+      .getByRole('button', { name: mark('handoverContinue') })
+      .waitFor()
+    await check('choose a project for a deactivated member')
+    directory.pop()
+  }
   async function myWorkStates() {
     const main = page.getByRole('main')
     const button = (key) => main.getByRole('button', { name: mark(key) })
@@ -2272,6 +2369,7 @@ try {
       .getByRole('button', { name: mark('accessAsk'), exact: true })
       .waitFor()
     await check('request space access')
+    await handoverStates()
     await visit('/s/demo/members')
     await page
       .getByRole('button', { name: mark('accessReject'), exact: true })

@@ -236,6 +236,13 @@
         ]
       }
     },
+    "src/handover-dialog.tsx": {
+      "jsKiB": 60,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox"]
+      }
+    },
     "src/project-settings.tsx": {
       "jsKiB": 101,
       "owners": ["domains/project-settings"],
