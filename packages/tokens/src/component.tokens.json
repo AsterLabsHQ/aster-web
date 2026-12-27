@@ -51,6 +51,10 @@
       "$type": "dimension",
       "$value": { "value": 8, "unit": "px" }
     },
+    "timeline-load": {
+      "$type": "dimension",
+      "$value": { "value": 20, "unit": "px" }
+    },
     "timeline-bar": {
       "comfortable": {
         "$type": "dimension",

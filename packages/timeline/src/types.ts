@@ -271,11 +271,20 @@ export type TimelineItemRow =
       readonly label: string
     }
 
+// The planned work of each day from `start` on, and how much of it fits into the day.
+export type TimelineLoad = {
+  readonly start: CalendarDate
+  readonly planned: readonly number[]
+  readonly available: readonly number[]
+}
+
 export type TimelineLaneRow = {
   readonly kind: 'lane'
   readonly id: string
   readonly header: TimelineLaneHeader
   readonly bars: readonly TimelineBar[]
+  // Needs `formatLoad` of the chart.
+  readonly load?: TimelineLoad | undefined
 }
 
 export type TimelineRow = TimelineItemRow | TimelineLaneRow
@@ -367,6 +376,9 @@ export type TimelineLaneProps = TimelineBaseProps & {
   readonly laneStatSeparator: string
   readonly laneDetailsLabel: string
   readonly laneDetailsCloseLabel: string
+  // Keeps room at the bottom of every lane for the sum of each step of the scale.
+  // `statsSummary` has to say it as well, because the drawing is not read out.
+  readonly formatLoad?: ((planned: number) => string) | undefined
   readonly getRow: (index: number) => TimelineLaneRow | undefined
   readonly grid?: never
 }

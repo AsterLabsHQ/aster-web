@@ -24,6 +24,10 @@ export type WorkloadSummary = {
   readonly unscheduledCount: number
   // A decimal number. Without it nothing has an estimate.
   readonly allocatedMinutes?: string
+  // Whole minutes for each of the asked days. Without them nothing has an estimate.
+  readonly dailyMinutes?: readonly number[]
+  // What fits into each day, for a person who differs from the others.
+  readonly availableMinutes?: readonly number[]
 }
 
 // A part of a person's work: an item, a task below one, or a node of its workflow.
@@ -47,7 +51,11 @@ export type WorkloadItem = {
 }
 
 export type WorkloadPage = {
-  readonly days: readonly { readonly date: string; readonly working: boolean }[]
+  readonly days: readonly {
+    readonly date: string
+    readonly working: boolean
+    readonly availableMinutes: number
+  }[]
   readonly members: readonly WorkloadSummary[]
   readonly items: readonly WorkloadItem[]
   readonly nextCursor?: string

@@ -1,5 +1,6 @@
 export { Timeline } from './timeline'
 export { needsReview } from './linking'
+export { overloads } from './load'
 export { timelineScales, type TimelineScale, type TimelineTick } from './scale'
 export type {
   TimelineBar,
@@ -17,6 +18,7 @@ export type {
   TimelineLaneHeader,
   TimelineLaneProps,
   TimelineLaneRow,
+  TimelineLoad,
   TimelineLinkCandidate,
   TimelineLinkChange,
   TimelineLinking,

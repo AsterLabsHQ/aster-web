@@ -36,6 +36,7 @@ const {
   timelineGroup,
   timelinePaneMin,
   timelineStripMin,
+  timelineLoad,
   timelineBar,
   timelineBarGap,
   timelineLanePad,
@@ -159,6 +160,7 @@ ${root.join('\n')}
   --timeline-group-h: ${rem(timelineGroup)};
   --timeline-pane-min: ${rem(timelinePaneMin)};
   --timeline-strip-min: ${rem(timelineStripMin)};
+  --timeline-load-h: ${rem(timelineLoad)};
 ${Object.entries(shell)
   .map(([name, v]) => `  --shell-${name}: ${cssLength(v)};`)
   .join('\n')}
@@ -314,6 +316,7 @@ function reference() {
     ['Timeline group row', timelineGroup],
     ['Timeline pane minimum', timelinePaneMin],
     ['Timeline strip minimum', timelineStripMin],
+    ['Timeline load strip', timelineLoad],
     ...Object.entries(timelineBar).map(([name, v]) => [
       'Timeline bar height (' + name + ')',
       v,

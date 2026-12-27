@@ -20,6 +20,8 @@ export type MeasuredLaneMetrics = {
   readonly gap: number
   readonly padY: number
   readonly minHeight: number
+  // What stands below the bars of every lane.
+  readonly footer: number
 }
 
 // Greedy earliest-start interval partitioning achieves the exact minimum sub-lane count
@@ -89,7 +91,7 @@ export function laneRowHeight(
   const count = Math.max(1, laneCount)
   const packed =
     metrics.padY * 2 + count * metrics.barHeight + (count - 1) * metrics.gap
-  return Math.max(metrics.minHeight, packed)
+  return Math.max(metrics.minHeight, packed) + metrics.footer
 }
 
 export function barSubLaneY(

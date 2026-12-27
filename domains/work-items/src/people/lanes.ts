@@ -1,4 +1,4 @@
-import type { TimelineBar } from '@aster/timeline'
+import type { TimelineBar, TimelineLoad } from '@aster/timeline'
 import {
   compareDates,
   formatCalendarDate,
@@ -28,6 +28,8 @@ export type Lane = {
   readonly agent: boolean
   readonly summary: WorkloadSummary | undefined
   readonly bars: readonly LaneBar[]
+  // The planned and the free minutes of each day.
+  readonly load: TimelineLoad | undefined
   // Work without any date.
   readonly waiting: readonly WorkloadItem[]
 }
@@ -66,6 +68,20 @@ export function barsOf(item: WorkloadItem): readonly LaneBar[] {
   )
 }
 
+function loadOf(
+  { dailyMinutes, availableMinutes }: WorkloadSummary,
+  days: WorkloadPage['days'],
+): TimelineLoad | undefined {
+  const start = day(days[0]?.date)
+  return start && dailyMinutes
+    ? {
+        start,
+        planned: dailyMinutes,
+        available: availableMinutes ?? days.map((one) => one.availableMinutes),
+      }
+    : undefined
+}
+
 // The people in the order of the server. Then the ones without work, once every page is
 // here and nothing else hides somebody.
 export function lanesOf(
@@ -76,6 +92,7 @@ export function lanesOf(
   const kinds = new Map(roster.map(({ id, kind }) => [id, kind]))
   const work = new Map<string, WorkloadItem[]>()
   const people = new Map<string, WorkloadSummary>()
+  const days = pages[0]?.days ?? []
   for (const { members, items } of pages) {
     for (const member of members) people.set(member.memberId, member)
     for (const item of items) {
@@ -93,6 +110,7 @@ export function lanesOf(
         name: summary.name,
         agent: kinds.get(summary.memberId) === 'agent',
         summary,
+        load: loadOf(summary, days),
         bars: bars.flatMap((one) => one.bars),
         waiting: bars
           .filter((one) => one.bars.length === 0)
@@ -106,6 +124,7 @@ export function lanesOf(
         name,
         agent: kind === 'agent',
         summary: undefined,
+        load: undefined,
         bars: [],
         waiting: [],
       })),

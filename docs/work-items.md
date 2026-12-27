@@ -260,6 +260,7 @@ The pages of [the sprints](sprints.md) of a project come from `@aster/work-items
 
 - **One lane for each person.** The lane names the person and counts the scheduled items, the hours and what has no dates yet. Bars of the same days stand below each other. An item with several stretches of work has a bar for each.
 - **The color of a bar is its project.** The first six projects of an answer get different colors, and the card of the bar names the project.
+- **The strip below the bars holds the planned hours** of each step of the scale: days, weeks, months and so on. It turns red when a step has more work than time. A line marks the exact days with too much, also when their week has room left. The server says how much fits into each day, for everybody or for one person. The header of the lane counts the days over, and its details name the dates. A search counts only what it finds.
 - **A press on a bar opens the item** in the drawer, with everything that the page of one item can do. "Open the full page" leads there. After a change the schedule asks again. Until the answer is there, the old one stays.
 - **Work without dates** has no bar. The menu "To schedule" lists it by person, and an entry opens its item.
 - **Questions.** The toolbar chooses people, searches titles, hides people without scheduled work and orders the lanes by hours or by items. The dates and the zoom are those of the Gantt chart. Without chosen dates the chart begins a little before today and ends some weeks or months later, because the server answers at most a year in one question.
@@ -279,7 +280,7 @@ The pages of [the sprints](sprints.md) of a project come from `@aster/work-items
 - Tags have no filter, and the table does not change them. The editor suggests no tags of other items, because the server has no list of them.
 - The Gantt chart shows no dependencies, and a person cannot draw one there.
 - The calendar of the page of one item knows no holidays.
-- Bars in the schedule of the people cannot be dragged, and there is no sum of hours for a day or a week.
+- Bars in the schedule of the people cannot be dragged.
 - The table's undo history does not cover the drawer, moved bars, moved cards or bulk changes. Undo for archive and deletion belongs to the result toast.
 
 ## Stories and tests

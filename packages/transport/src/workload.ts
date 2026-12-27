@@ -12,8 +12,16 @@ import {
 // Minutes as a decimal number.
 const minutes = z.string().check(z.regex(/^\d+(?:\.\d+)?$/))
 const count = z.int().check(z.nonnegative())
-const workloadPage = z.object({
-  days: z.array(z.object({ date: z.iso.date(), working: z.boolean() })),
+// One number for each of the asked days.
+const daily = z.exactOptional(z.array(count))
+const workloadAnswer = z.object({
+  days: z.array(
+    z.object({
+      date: z.iso.date(),
+      working: z.boolean(),
+      availableMinutes: count,
+    }),
+  ),
   members: z.array(
     z.object({
       memberId: id,
@@ -22,6 +30,8 @@ const workloadPage = z.object({
       incompleteCount: count,
       unscheduledCount: count,
       allocatedMinutes: z.exactOptional(minutes),
+      dailyMinutes: daily,
+      availableMinutes: daily,
     }),
   ),
   items: z.array(
@@ -50,6 +60,15 @@ const workloadPage = z.object({
   ),
   nextCursor: z.exactOptional(z.string().check(z.minLength(1))),
 })
+const workloadPage = workloadAnswer.check(
+  z.refine(({ days, members }) =>
+    members.every(({ dailyMinutes, availableMinutes }) =>
+      [dailyMinutes, availableMinutes].every(
+        (values) => values === undefined || values.length === days.length,
+      ),
+    ),
+  ),
+)
 const workloadQuery: z.ZodMiniType<
   Pick<
     Body<'querySpaceWorkloadTimeline'>,

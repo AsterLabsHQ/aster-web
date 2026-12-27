@@ -73,6 +73,7 @@ export const workloadPages = [
         incompleteCount: 0,
         unscheduledCount: 1,
         allocatedMinutes: '1230',
+        dailyMinutes: [240],
       }),
     ],
     items: [
@@ -173,6 +174,13 @@ function dates({ startDate, endDate }: Question['dateRange']) {
   return days
 }
 
+// Maya has too much to do on the second day.
+const daily = new Map([
+  ['2026-12-21', 240],
+  ['2026-12-22', 600],
+  ['2026-12-23', 390],
+])
+
 // A server with the work of three people. It remembers what the page asks.
 export async function serveWorkload(page: Page, crowded = false) {
   const state = {
@@ -229,18 +237,26 @@ export async function serveWorkload(page: Page, crowded = false) {
           (memberIds === undefined || memberIds.includes(memberId)) &&
           recordTitle.includes(search),
       )
+      const days = dates(dateRange)
       await route.fulfill({
         json: {
           ...rest,
           calendarRevision: 1,
           dateRange,
-          days: dates(dateRange),
+          days,
           members: (members ?? [])
             .filter(({ memberId }) =>
               found.some((one) => one.memberId === memberId),
             )
             .map((one) =>
-              crowded ? { ...one, allocatedMinutes: state.minutes } : one,
+              crowded
+                ? { ...one, allocatedMinutes: state.minutes }
+                : {
+                    ...one,
+                    dailyMinutes: days.map(({ date }) =>
+                      one.memberId === 'maya' ? (daily.get(date) ?? 0) : 0,
+                    ),
+                  },
             ),
           items: found,
         },

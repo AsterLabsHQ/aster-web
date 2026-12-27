@@ -9,11 +9,14 @@ export function useMeasures({
   mode,
   rowKind,
   bulkHeight,
+  loaded,
 }: {
   readonly mode: TimelineMode
   readonly rowKind: TimelineProps['rowKind']
   // Room for the bar of the chosen rows, which would cover the last ones. 0: not known yet.
   readonly bulkHeight: number | undefined
+  // The lanes show the load of the days.
+  readonly loaded: boolean
 }) {
   const scroll = useObservedRef<HTMLDivElement>()
   const viewport = useObservedRef<HTMLDivElement>()
@@ -24,6 +27,7 @@ export function useMeasures({
   const bar = useObservedRef<HTMLDivElement>()
   const gap = useObservedRef<HTMLDivElement>()
   const pad = useObservedRef<HTMLDivElement>()
+  const load = useObservedRef<HTMLDivElement>()
   const paneMin = useObservedRef<HTMLDivElement>()
   const divider = useObservedRef<HTMLDivElement>()
   const laneHeader = useObservedRef<HTMLDivElement>()
@@ -38,6 +42,8 @@ export function useMeasures({
   const barHeight = useRect(bar.node).height
   const barGap = useRect(gap.node).height
   const lanePadY = useRect(pad.node).height
+  const loadHeight = useRect(load.node).height
+  const footer = loaded ? loadHeight : 0
   const paneMinWidth = useRect(paneMin.node).width
   const dividerWidth = useRect(divider.node).width
   const laneHeaderHeight = useRect(laneHeader.node).height
@@ -50,8 +56,9 @@ export function useMeasures({
       gap: barGap,
       padY: lanePadY,
       minHeight: Math.max(rowHeight, laneHeaderHeight),
+      footer,
     }),
-    [barHeight, barGap, lanePadY, rowHeight, laneHeaderHeight],
+    [barHeight, barGap, lanePadY, rowHeight, laneHeaderHeight, footer],
   )
   const ready =
     bulkHeight !== 0 &&
@@ -60,6 +67,7 @@ export function useMeasures({
     rowHeight > 0 &&
     groupHeight > 0 &&
     barHeight > 0 &&
+    (!loaded || footer > 0) &&
     (rowKind === 'item' || (barGap > 0 && lanePadY > 0 && laneHeaderHeight > 0))
   return {
     scroll,
@@ -73,6 +81,7 @@ export function useMeasures({
       bar: bar.attach,
       gap: gap.attach,
       pad: pad.attach,
+      load: load.attach,
       paneMin: paneMin.attach,
       divider: divider.attach,
       laneHeader: laneHeader.attach,
@@ -89,6 +98,7 @@ export function useMeasures({
       barGap,
       lanePadY,
       laneHeaderHeight,
+      footer,
     ].join('|'),
     width: area.width,
     visibleHeight: ready && area.height > top ? area.height - top : 0,

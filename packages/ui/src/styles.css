@@ -948,6 +948,10 @@
     min-height: var(--timeline-strip-min);
   }
 
+  [data-timeline-load] {
+    height: var(--timeline-load-h);
+  }
+
   /* These views own their position. The browser must not follow a row that moves. */
   table[data-aster-scroll],
   [data-timeline-scroll],

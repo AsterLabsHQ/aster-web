@@ -279,6 +279,11 @@ export {
   TimelineLaneHeaderRow,
   type TimelineLaneDisclosure,
 } from './timeline-lanes'
+export {
+  TimelineLoadCell,
+  TimelineLoadMark,
+  TimelineLoadStrip,
+} from './timeline-load'
 export { TimelinePane, useTimelineFocus } from './timeline-pane'
 export {
   TimelineUpperTick,

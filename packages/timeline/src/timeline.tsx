@@ -18,6 +18,7 @@ import {
   type SplitPaneMode,
 } from '@aster/ui'
 import {
+  Fragment,
   useEffect,
   useEffectEvent,
   useId,
@@ -54,6 +55,7 @@ import { EmbeddedTable } from './embedded-table'
 import type { PressEmpty } from './empty-row'
 import { setTimelineHeight, setTimelineWidth } from './geometry'
 import { ItemRow, detailFor } from './item-row'
+import { LaneLoad } from './lane-load'
 import { LaneRow } from './lane-row'
 import { LaneSidebar } from './lane-sidebar'
 import { LinkLabel, useLinkSession } from './link-session'
@@ -127,6 +129,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
     calendar,
     onOpen: openItem,
   } = props
+  const formatLoad = rowKind === 'lane' ? props.formatLoad : undefined
   const proposal = scheduling?.proposal
   const prefix = useId()
   const activeDescId = noteDomId(prefix)
@@ -504,15 +507,29 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
         marker:
           chartOnly && current ? positionRow(start, undefined) : undefined,
         surface: (
-          <RowSurface
-            key={index}
-            opened={current}
-            index={index}
-            start={start}
-            active={active}
-            size={size}
-            height={rowKind === 'lane' ? height : undefined}
-          />
+          <Fragment key={index}>
+            <RowSurface
+              opened={current}
+              index={index}
+              start={start}
+              active={active}
+              size={size}
+              height={rowKind === 'lane' ? height : undefined}
+            />
+            {layout?.row.load && formatLoad && (
+              <LaneLoad
+                load={layout.row.load}
+                start={start}
+                height={height}
+                ticks={days.visibleLower}
+                span={days.visibleSpan}
+                dayWidth={days.dayWidth}
+                rangeStart={rangeStart}
+                rangeEnd={rangeEnd}
+                format={formatLoad}
+              />
+            )}
+          </Fragment>
         ),
         cells:
           rowKind === 'lane' ? (
@@ -702,6 +719,7 @@ export function Timeline<Row = never>(props: TimelineProps<Row>) {
       barProbeRef={probes.bar}
       gapProbeRef={probes.gap}
       padProbeRef={probes.pad}
+      loadProbeRef={probes.load}
       paneMinProbeRef={probes.paneMin}
       dividerProbeRef={probes.divider}
       laneHeaderProbeRef={probes.laneHeader}

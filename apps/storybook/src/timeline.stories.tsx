@@ -23,6 +23,7 @@ import {
   type TimelineGridConfig,
   type TimelineItemRow,
   type TimelineLaneRow,
+  type TimelineLoad,
   type TimelineMode,
   type TimelineScale,
   type TimelineTick,
@@ -36,6 +37,7 @@ import {
   TabList,
   Tabs,
   addDays,
+  compareDates,
   diffDays,
   dayOfWeek,
   isWeekend,
@@ -59,6 +61,7 @@ type Example =
   | 'reschedule'
   | 'linking'
   | 'people-schedule'
+  | 'load'
   | 'scales'
   | 'scales-year'
   | 'loading'
@@ -876,6 +879,28 @@ function laneRow(
   }
 }
 
+// Six hours of work on each working day of a bar, and room for eight.
+function laneLoad(
+  { bars }: TimelineLaneRow,
+  start: CalendarDate,
+): TimelineLoad {
+  const days = Array.from({ length: 180 }, (_, index) => addDays(start, index))
+  return {
+    start,
+    planned: days.map((day) =>
+      isWeekend(day)
+        ? 0
+        : 360 *
+          bars.filter(
+            (bar) =>
+              compareDates(bar.start, day) <= 0 &&
+              compareDates(day, bar.end) <= 0,
+          ).length,
+    ),
+    available: days.map((day) => (isWeekend(day) ? 0 : 480)),
+  }
+}
+
 type WindowBounds = { readonly start: number; readonly end: number }
 
 type Schedule = Pick<TimelineScheduleChange, 'start' | 'end'>
@@ -1385,6 +1410,9 @@ function Fixture({
     },
   )
 
+  function formatHours(minutes: number) {
+    return t('timelineStatEstimate', { hours: minutes / 60 })
+  }
   const getLaneRow = storyRows(
     'lane',
     (index: number): TimelineLaneRow | undefined => {
@@ -1396,10 +1424,13 @@ function Fixture({
         )
         if (!isDelivered) return undefined
       }
-      return laneRow(t, formatCount, index, rangeStart, example, {
+      const lane = laneRow(t, formatCount, index, rangeStart, example, {
         tallLane: tallLane === true,
         altResult,
       })
+      return example === 'load'
+        ? { ...lane, load: laneLoad(lane, rangeStart) }
+        : lane
     },
   )
 
@@ -1802,7 +1833,7 @@ function Fixture({
           {...shared}
           rowKind="lane"
           label={
-            example === 'people-schedule'
+            example === 'people-schedule' || example === 'load'
               ? t('timelinePeopleTitle')
               : t('timelineTitle')
           }
@@ -1812,6 +1843,7 @@ function Fixture({
           laneDetailsLabel={t('timelineLaneDetails')}
           laneDetailsCloseLabel={t('close')}
           getRow={getLaneRow}
+          formatLoad={example === 'load' ? formatHours : undefined}
         />
       )}
       {notice && <output>{notice}</output>}
@@ -2557,6 +2589,8 @@ export const PeopleSchedule: Story = {
     })
   },
 }
+
+export const Load: Story = { args: { example: 'load' } }
 
 export const Scales: Story = {
   args: { example: 'scales' },

@@ -1,5 +1,6 @@
 import { useMessages } from '@aster/i18n/work-items'
 import {
+  overloads,
   Timeline,
   type TimelineBar,
   type TimelineLaneRow,
@@ -78,7 +79,15 @@ export default function PeopleChart({
   const laneBar = useLaneBar(context)
   const [width, setWidth] = useState(defaultWidth)
   const pane = t('timelinePeopleColumn')
-  function stats({ summary }: Lane) {
+  // Dates in words, for whoever cannot see the marks.
+  function overDates(over: ReturnType<typeof overloads>) {
+    return over
+      .map(({ start, end, days }) =>
+        days === 1 ? texts.date(start) : texts.range(start, end),
+      )
+      .reduce((value, summary) => t('timelineLinkSummary', { value, summary }))
+  }
+  function stats({ summary }: Lane, overDays: number) {
     if (!summary) return [t('timelineStatScheduled', { count: 0 })]
     const { scheduledCount, allocatedMinutes } = summary
     const open = summary.unscheduledCount + summary.incompleteCount
@@ -91,6 +100,7 @@ export default function PeopleChart({
               hours: hoursOf(Number(allocatedMinutes)),
             }),
           ]),
+      ...(overDays > 0 ? [t('peopleOver', { count: overDays })] : []),
       ...(open > 0 ? [t('timelineStatUnscheduled', { count: open })] : []),
     ]
   }
@@ -100,8 +110,13 @@ export default function PeopleChart({
   function row(at: number): TimelineLaneRow | undefined {
     const lane = lanes.at(at)
     if (!lane) return undefined
-    const { id, name, bars } = lane
-    const texts = stats(lane)
+    const { id, name, bars, load } = lane
+    const over = load ? overloads(load) : []
+    const parts = stats(
+      lane,
+      over.reduce((total, { days }) => total + days, 0),
+    )
+    const summary = parts.join(' ')
     return {
       kind: 'lane',
       id,
@@ -109,10 +124,14 @@ export default function PeopleChart({
         memberId: id,
         name,
         agent: lane.agent,
-        stats: texts,
-        statsSummary: texts.join(' '),
+        stats: parts,
+        statsSummary:
+          over.length > 0
+            ? t('peopleOverDates', { summary, dates: overDates(over) })
+            : summary,
       },
       bars: bars.map((bar) => laneBar(lane, bar)),
+      load,
     }
   }
   return (
@@ -165,6 +184,9 @@ export default function PeopleChart({
       laneStatSeparator={t('laneStatSeparator')}
       laneDetailsLabel={t('timelineLaneDetails')}
       laneDetailsCloseLabel={t('close')}
+      formatLoad={(planned) =>
+        t('timelineStatEstimate', { hours: hoursOf(planned) })
+      }
       split={{
         width,
         min: 180,

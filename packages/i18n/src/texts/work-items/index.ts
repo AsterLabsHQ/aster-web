@@ -98,6 +98,8 @@ export type Variables = {
   timelineStatScheduled: { count: number }
   timelineStatEstimate: { hours: number }
   timelineStatUnscheduled: { count: number }
+  peopleOver: { count: number }
+  peopleOverDates: { summary: string; dates: string }
   peopleWaitingCount: { count: number }
   mineCount: { count: number }
   sprintsOf: { project: string }
