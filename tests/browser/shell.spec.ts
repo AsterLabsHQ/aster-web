@@ -9,6 +9,7 @@ import { viewFlows } from './view-flows'
 import { directoryFlows } from './directory-flows'
 import { developmentFlows } from './development-flows'
 import { linkFlows } from './link-flows'
+import { liveFlows } from './live-flows'
 import { nodeFlows } from './node-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
@@ -309,6 +310,7 @@ for (const [name, role, run] of [
   ...auditFlows,
   ...directoryFlows,
   ...linkFlows,
+  ...liveFlows,
   ...developmentFlows,
   ...nodeFlows,
   ...recycleFlows,

@@ -75,7 +75,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 197,
+      "jsKiB": 199,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -409,7 +409,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 194,
+      "jsKiB": 196,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -440,7 +440,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 169,
+      "jsKiB": 171,
       "owners": [
         "domains/work-items",
         "packages/view-query",

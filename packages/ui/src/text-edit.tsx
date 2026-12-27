@@ -92,6 +92,7 @@ export type ItemTitleProps = {
   // This person may only read it.
   readonly readOnly?: boolean | undefined
   readonly onSave: (title: string) => void
+  readonly onEditingChange?: ((open: boolean) => void) | undefined
 }
 
 export function ItemTitle({
@@ -103,9 +104,14 @@ export function ItemTitle({
   savingText,
   readOnly = false,
   onSave,
+  onEditingChange,
 }: ItemTitleProps) {
   const [editing, setEditing] = useState(false)
   const [focusRequest, setFocusRequest] = useState<object>()
+  function open(next: boolean) {
+    setEditing(next)
+    onEditingChange?.(next)
+  }
   if (editing)
     return (
       <TextEdit
@@ -117,7 +123,7 @@ export function ItemTitle({
         }}
         onClose={(by) => {
           setFocusRequest(by === 'key' ? {} : undefined)
-          setEditing(false)
+          open(false)
         }}
       />
     )
@@ -133,7 +139,7 @@ export function ItemTitle({
             disabled={savingText !== undefined}
             keepsFocus
             onClick={() => {
-              setEditing(true)
+              open(true)
             }}
           />
         )}

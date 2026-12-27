@@ -371,7 +371,7 @@
   "packages/platform/src/save-file.ts": {
     "ARCH-NETWORK const url=(file)=>URL.createObjectURL(file)": "const file=new ^Blob([])"
   },
-  "packages/transport/src/index.ts": {
+  "packages/transport/src/form.ts": {
     "ARCH-NETWORK const form=new FormData();const bytes=(file)=>file instanceof Blob": "const url=(file)=>^URL.createObjectURL(file)"
   },
   "packages/ui/src/index.ts": {

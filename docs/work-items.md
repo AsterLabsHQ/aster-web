@@ -173,6 +173,15 @@ The header and the body queue writes together. Each command checks the current g
 
 Frozen and terminated items have read-only fields, formatted text, workflow, links and work time. Each state has a bar above the title with its time, available details and the permitted action to end it. Editors can still comment and members with read access can still follow. In the project list a small sign beside the status says frozen or terminated. The status itself always shows. My work relies on the server to remove finished and terminated items.
 
+### Changes by others
+
+An open list, board, chart, calendar or item follows what others change. `useLive` in `domains/work-items/src/live` joins the one watch of the project, whoever else shows something of it. The watch asks for the changes every five seconds, waits longer after a failure, and asks nothing while nobody sees the page.
+
+- **Each page decides.** It names the items that it shows and gets the news. A list reads again when a row has another revision, went away, or when an item that it does not show has changed. Its own saves have their revision already, so they cause no second reading.
+- **An item reads what is around it too.** Every answer named `[what, projectId, recordId]` belongs to the item: comments, history, links, nodes, files. A new tab follows the changes when its answer has such a name.
+- **Nothing moves under an editor.** While the title or a field is open, the item stays as the person found it. The save then carries that revision, and the server refuses it when somebody else was faster. The table keeps an open cell by itself, and a draft of a comment does not belong to the item.
+- The server can forget where the page was. The watch then starts again and everything counts as old, once.
+
 ### Copy item and Change type
 
 - **Copy item** uses the same creation rights as New, including on archived, frozen and ended items. The title starts with the original title. The detail has no subtask count, so the checkbox is always available. Copy accepts no revision. A retry uses the same key for the same input. The notice names fields the server could not copy fully and opens the new item.

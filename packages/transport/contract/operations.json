@@ -148,5 +148,6 @@
   "listRecordAttachments",
   "listProjectSprints",
   "getSprintReport",
-  "moveSprintItems"
+  "moveSprintItems",
+  "listRecordChanges"
 ]

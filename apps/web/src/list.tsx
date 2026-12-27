@@ -19,6 +19,7 @@ import { creationTypes } from './creation'
 import { NewItemPart } from './new-item'
 import { PlaceLoading } from './page-states'
 import { part } from './part'
+import { openChanges } from './server/changes'
 import { openFiles } from './server/files'
 import { openExport } from './server/export'
 import { openImport } from './server/import'
@@ -126,6 +127,7 @@ export function ListRoute({ place }: { place: ListPlace }) {
     exports: openExport(api.server, runBeside),
     imports: openImport(api.server, runBeside),
     ...openEdits(api.server),
+    ...openChanges(api.server),
     files: openFiles(api.server),
     ...openRecordList(api.server),
     ...openSavedViews(api.server),

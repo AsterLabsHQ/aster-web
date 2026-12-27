@@ -471,6 +471,9 @@ export function useRecordList({
     busy: list.busy,
     onRetry: list.onRetry,
     refresh: list.refresh,
+    // The rows at hand, and the state in which they are.
+    ids: list.ids,
+    revisionOf: (id: string) => visible(id)?.revision,
     save,
     // Goes up when somebody changes the types of the project.
     configRevision: list.configRevision,

@@ -1,6 +1,7 @@
 import { copyLink, pause } from '@aster/platform/browser'
 import { connectLifecycle, connectRecords } from '@aster/transport/records'
 import type { ItemApi } from '@aster/work-items'
+import { openChanges } from './changes'
 import { openFiles } from './files'
 import { orNull, settle, type Server } from './guard'
 import {
@@ -24,6 +25,7 @@ export function openItem(server: Server): ItemApi {
   const run = settle(guard, lifecycleRefusal)
   return {
     ...edits,
+    ...openChanges(server),
     read: (place, signal) =>
       orNull(
         guard(

@@ -4,6 +4,7 @@ import type { MoveApi } from '../move/api'
 import type { ChangeTypeApi } from '../change-type/api'
 import type { CopyApi } from '../copy/api'
 import type { FilesApi } from '../files/api'
+import type { ChangesApi } from '../live/api'
 import type { Relation } from '../links/api'
 import type {
   RecordsApi,
@@ -18,6 +19,7 @@ export type ItemApi = RecordsApi &
   LifecycleApi &
   CopyApi &
   MoveApi &
+  ChangesApi &
   ChangeTypeApi & { readonly files: FilesApi }
 
 export type ItemActions = {

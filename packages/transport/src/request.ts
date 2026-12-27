@@ -1,3 +1,5 @@
+import type { encodeForm } from './form'
+
 type Condition =
   | 'workItemRevision'
   | 'expectedMappingRevision'
@@ -47,7 +49,8 @@ export type Operation = {
   conflicts: Readonly<Record<string, Recovery>>
   validateBody: (body: unknown) => boolean
   statuses: readonly number[]
-  multipart?: boolean
+  // Without it the body is JSON.
+  encode?: typeof encodeForm
   response: 'json' | 'empty' | { readonly media: readonly string[] }
   decode: (body: unknown) => unknown
 }
