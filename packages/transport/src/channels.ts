@@ -1,12 +1,6 @@
 import * as z from 'zod/mini'
-import {
-  channelId,
-  channelKind,
-  channelName,
-  choice,
-  uniqueChannels,
-} from './channel-choice'
-import { conflicts } from './fields'
+import { channelId, channelKind, channelName, choice } from './channel-choice'
+import { conflicts, uniqueIds } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
   id,
@@ -48,7 +42,7 @@ const channel: z.ZodMiniType<Schemas['NotificationChannel']> = z.strictObject({
   updatedAt: moment,
 })
 const list: z.ZodMiniType<Schemas['NotificationChannelList']> = z.strictObject({
-  items: z.array(channel).check(z.refine(uniqueChannels)),
+  items: z.array(channel).check(z.refine(uniqueIds)),
 })
 const result: z.ZodMiniType<Schemas['NotificationChannelResult']> =
   z.strictObject({

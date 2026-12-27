@@ -1,5 +1,5 @@
 import * as z from 'zod/mini'
-import { distinct } from './fields'
+import { uniqueIds } from './fields'
 import { recordId, type Schemas } from './operations'
 
 export const channelId = recordId.check(z.lowercase())
@@ -15,11 +15,7 @@ export const choice = z.strictObject({
   kind: channelKind,
 }) satisfies z.ZodMiniType<Schemas['NotificationChannelChoice']>
 
-export function uniqueChannels(items: readonly { id: string }[]) {
-  return distinct(items.map(({ id }) => id))
-}
-
 export const choices: z.ZodMiniType<Schemas['NotificationChannelChoiceList']> =
   z.strictObject({
-    items: z.array(choice).check(z.refine(uniqueChannels)),
+    items: z.array(choice).check(z.refine(uniqueIds)),
   })
