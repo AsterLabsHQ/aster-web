@@ -36,6 +36,7 @@ assert.deepEqual(
     "'../../../apps/web/src'",
     "'../../../domains/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'",
     "not inline('transition')",
+    "not inline('!{block,filter,grid,hidden,inline,table,visible}')",
   ],
 )
 assert.deepEqual(
@@ -722,6 +723,7 @@ const defaults = {
   'cursor-text': 'cursor:text',
   'cursor-not-allowed': 'cursor:not-allowed',
   'opacity-0': 'opacity:0',
+  'opacity-10': 'opacity:.1',
   'opacity-40': 'opacity:.4',
   'fill-none': 'fill:none',
   'stroke-1': 'stroke-width:1',
@@ -914,6 +916,7 @@ function declaration(name, index, size) {
       css: 'grid-template-columns:repeat(' + columns[1] + ',minmax(0,1fr))',
     }
   if (name === '-mx-2') return { css: 'margin-inline:' + rem(-2 * spacingPx) }
+  if (name === '-mr-1') return { css: 'margin-right:' + rem(-spacingPx) }
   if (name === '-ml-2') return { css: 'margin-left:' + rem(-2 * spacingPx) }
   if (name === '-mb-px') return { css: 'margin-bottom:-1px' }
   const space = /^(gap|[pm][xytrblse]?)-(\d+(?:\.5)?|px)$/.exec(name)

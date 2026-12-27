@@ -7,6 +7,8 @@
 @source '../../../domains/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 /* The API uses this word for the form of a workflow step. */
 @source not inline('transition');
+/* A negated name in code is no utility, and important ones are not allowed. */
+@source not inline('!{block,filter,grid,hidden,inline,table,visible}');
 
 @custom-variant can-hover (@media (hover: hover) and (pointer: fine));
 
