@@ -4,15 +4,17 @@ import { useFieldForm } from '../../use-field-form'
 import { actionNames } from './choice'
 import { planOf, validReason, workflowInput } from './input'
 import type { WorkflowProps } from './props'
-import { useWorkflowGroups } from './read'
+import type { useWorkflowGroups } from './read'
 
 type Answers = ReadonlyMap<string, string>
 type Decision = ReturnType<typeof planOf>['selected'][number]
 
-export function useWorkflow(props: WorkflowProps) {
+export function useWorkflow(
+  props: WorkflowProps,
+  answer: ReturnType<typeof useWorkflowGroups>,
+) {
   const t = useMessages()
   const { type, configRevision, onReview } = props
-  const answer = useWorkflowGroups(props)
   const [choices, choose] = useState<Answers>(new Map())
   const [reasons, write] = useState<Answers>(new Map())
   const [focus, request] = useState<{ key: string }>()

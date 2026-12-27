@@ -22,7 +22,7 @@ import { useRefreshBatch } from './refresh'
 import { ReviewList } from './review-list'
 import { useCommit, type ReviewPlan } from './use-commit'
 
-type ReviewProps = {
+export type ReviewProps = {
   context: CommandContext
   input: BatchInput
   back?: (reload: boolean) => void
@@ -61,10 +61,16 @@ function usePlan({ context, input }: ReviewProps): {
   return { plan: { input, preview: value } }
 }
 
+export function useReview(props: ReviewProps) {
+  const plan = usePlan(props)
+  const commit = useCommit(props.context)
+  return { ...plan, ...commit }
+}
+
 export function Review(props: ReviewProps) {
   const [revision, recheck] = useState(0)
   return (
-    <ReviewStep
+    <ReadReview
       key={revision}
       props={props}
       retry={() => {
@@ -74,17 +80,33 @@ export function Review(props: ReviewProps) {
   )
 }
 
-function ReviewStep({
+function ReadReview({
   props,
   retry,
 }: {
   props: ReviewProps
   retry: () => void
 }) {
+  const state = useReview(props)
+  return <ReviewStep props={props} state={state} retry={retry} />
+}
+
+export function ReviewStep({
+  props,
+  retry,
+  state,
+  refreshed = false,
+  reading = false,
+}: {
+  props: ReviewProps
+  state: ReturnType<typeof useReview>
+  retry?: () => void
+  refreshed?: boolean
+  reading?: boolean
+}) {
   const { context, input, summary, current, back } = props
   const t = useMessages()
-  const { plan, error, loading } = usePlan(props)
-  const { apply, saving, reason } = useCommit(context)
+  const { plan, error, loading, apply, saving, reason } = state
   const [confirm, ask] = useState(false)
   const [reloading, setReloading] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -103,20 +125,23 @@ function ReviewStep({
     denied ||
     change === 0 ||
     !plan ||
+    reading ||
     reloading ||
     (reason !== undefined && (reason !== 'failed' || plan.job !== undefined))
   const pending = saving
     ? t('bulkSaving')
-    : reloading
+    : reloading || reading
       ? t('bulkChecking')
       : undefined
   const again = denied || problem !== undefined
+  const shownPlan =
+    reason !== undefined && reason !== 'failed' ? undefined : plan
   const update = useEffectEvent(() => {
     refresh(input.items.map((item) => item.id))
   })
   useEffect(() => {
-    if (again) update()
-  }, [again])
+    if (again && !refreshed) update()
+  }, [again, refreshed])
   function check() {
     if (back) {
       back(again)
@@ -126,7 +151,7 @@ function ReviewStep({
     void context.reload().then((ok) => {
       setReloading(false)
       setFailed(!ok)
-      if (ok) retry()
+      if (ok) retry?.()
     })
   }
   function send(accepted: ReviewPlan) {
@@ -155,7 +180,7 @@ function ReviewStep({
         beside={
           !uncertain &&
           (back !== undefined || again) && (
-            <Button disabled={saving || reloading} onClick={check}>
+            <Button disabled={saving || reading || reloading} onClick={check}>
               {t(back ? 'bulkBack' : 'bulkRetrySelection')}
             </Button>
           )
@@ -167,28 +192,32 @@ function ReviewStep({
           else send(plan)
         }}
       >
-        {summary}
-        {loading || reloading ? (
-          <FormSkeleton label={t('bulkChecking')} />
-        ) : (
+        {problem !== 'bulkUnavailable' && (
           <>
-            {plan && (
-              <Description>
-                {t(
-                  plan.job
-                    ? 'bulkBackground'
-                    : input.action === 'node'
-                      ? 'bulkAdmission'
-                      : 'bulkAtomic',
+            {summary}
+            {loading || reloading || reading ? (
+              <FormSkeleton label={t('bulkChecking')} />
+            ) : (
+              <>
+                {shownPlan && (
+                  <Description>
+                    {t(
+                      shownPlan.job
+                        ? 'bulkBackground'
+                        : input.action === 'node'
+                          ? 'bulkAdmission'
+                          : 'bulkAtomic',
+                    )}
+                  </Description>
                 )}
-              </Description>
+                <ReviewList
+                  context={context}
+                  plan={shownPlan}
+                  input={input}
+                  current={current}
+                />
+              </>
             )}
-            <ReviewList
-              context={context}
-              plan={plan}
-              input={input}
-              current={current}
-            />
           </>
         )}
       </FormDialogStep>

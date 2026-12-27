@@ -1,6 +1,7 @@
 {
   "bulkReview": "Review changes",
   "bulkCancel": "Cancel",
+  "bulkRunning": "{{action}}…",
   "bulkChecking": "Checking…",
   "bulkBack": "Back",
   "bulkApply": "Apply changes",
@@ -23,7 +24,7 @@
   "bulkTooMany": "Select up to 5,000 items. Narrow the list and select again.",
   "bulkReadFailed": "Couldn’t read the whole selection. Refresh or select again.",
   "bulkChangedElsewhere": "The selection has changed. Review the current items and check your changes again.",
-  "bulkConflict": "These items changed since you reviewed them. Review the current values before confirming again.",
+  "bulkConflict": "These items changed. Review the current values before applying your changes.",
   "bulkBlocked": "Nothing will be saved. Resolve the problems below and check again.",
   "bulkAtomic": "All changes will be saved together. One refusal stops the whole change.",
   "bulkBackground": "The server will check and change each item separately. Some items may be refused. You can follow progress in Bulk changes.",

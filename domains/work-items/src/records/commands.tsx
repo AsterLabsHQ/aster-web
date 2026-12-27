@@ -10,9 +10,10 @@ import {
   Menu,
   MenuItem,
   useOpening,
+  useToast,
   type BulkAction,
   type MenuProps,
-  type FormDialogProps,
+  type useListFocus,
 } from '@aster/ui'
 import { useRef, useState } from 'react'
 import { exportQuery } from '../export/list'
@@ -30,11 +31,13 @@ export function useListCommands(
   canCreate: boolean,
   question: RecordQuestion,
   windows: RecordWindows,
-  focus: FormDialogProps['returnFocus'],
+  listFocus: ReturnType<typeof useListFocus>,
   details: Pick<ActiveList, 'type' | 'page' | 'members'>,
 ) {
   const t = useMessages()
-  const { labelOf, history } = useBulkLabels()
+  const { labelOf, history, busyLabel } = useBulkLabels()
+  const toast = useToast()
+  const focus = listFocus.ref
   const { projectId } = question
   const { total, shown: answered } = windows
   const [reselect, select] = useState<readonly string[]>()
@@ -57,6 +60,7 @@ export function useListCommands(
     Pick<Opening, 'rows' | 'configRevision'> & { opening: number }
   >()
   const { start: open, now: bulk } = useOpening<Opening>()
+  const [dialogNumber, reveal] = useState<number>()
   const more = useRef<NonNullable<MenuProps['triggerRef']>['current']>(null)
   const { start, now } = useOpening<{ command: Command; target: Target }>()
   const available = commands
@@ -64,6 +68,12 @@ export function useListCommands(
     .toSorted((a, b) => a.order - b.order)
   const label = t('listActions')
   const selection: SelectionRules = {
+    busyText:
+      bulk?.open === true &&
+      bulk.value.command.prepare &&
+      bulk.number !== dialogNumber
+        ? busyLabel(bulk.value.command.text)
+        : undefined,
     reselect,
     consumed: () => {
       select(undefined)
@@ -91,6 +101,7 @@ export function useListCommands(
             group: command.group,
             tone: command.destructive ? 'destructive' : undefined,
             onSelect: () => {
+              if (bulk?.open === true) return
               setFresh(undefined)
               open({ command, rows, configRevision, clear }, focus)
             },
@@ -180,10 +191,10 @@ export function useListCommands(
   function bulkDialog() {
     if (!bulk) return
     const { command, clear } = bulk.value
-    const opening = bulk.number
+    const { number: opening, onClosed } = bulk
     const { rows, configRevision } =
       fresh?.opening === opening ? fresh : bulk.value
-    async function reload() {
+    async function read() {
       try {
         await windows.refresh()
         const next = await selectedRows(
@@ -194,18 +205,46 @@ export function useListCommands(
           true,
         )
         const revision = windows.newest()?.configRevision
-        if (!next.length || revision === undefined) return false
-        setFresh({ opening, rows: next, configRevision: revision })
-        return true
+        if (next.length && revision !== undefined)
+          return { opening, rows: next, configRevision: revision }
       } catch {
-        return false
+        return
       }
     }
+    async function reload() {
+      const next = await read()
+      if (next) setFresh(next)
+      return next !== undefined
+    }
+    function finish() {
+      setFresh(undefined)
+      onClosed()
+      listFocus.focus()
+    }
+    function loadFailed(title: string) {
+      toast.show({ tone: 'destructive', title })
+      finish()
+    }
+    const quick = command.prepare
+      ? {
+          automatic: fresh?.opening !== opening,
+          reveal: () => {
+            reveal(opening)
+          },
+          read,
+          finish: () => {
+            clear(rows.map((row) => row.id))
+            finish()
+          },
+        }
+      : undefined
     return (
       <PartLoader
         key={bulk.number}
-        part={command.dialog}
+        part={command.prepare ?? command.dialog}
+        onLoadFailed={quick ? loadFailed : undefined}
         context={{
+          quick,
           api,
           projectId,
           configRevision,
@@ -224,7 +263,7 @@ export function useListCommands(
             setFresh((current) =>
               current?.opening === opening ? undefined : current,
             )
-            bulk.onClosed()
+            onClosed()
           },
           returnFocus: bulk.returnFocus,
         }}

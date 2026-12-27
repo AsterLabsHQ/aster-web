@@ -7,6 +7,7 @@ import type { Session } from './context'
 import { changesIn, inverse } from './model'
 import { reasonMessage } from './reason'
 import { useRefreshBatch } from './refresh'
+import { createSubmission } from './submission'
 
 export type ReviewPlan =
   | {
@@ -95,7 +96,8 @@ export function useCommit(context: Session) {
   const [key] = useState(api.newKey)
   const [saving, setSaving] = useState(false)
   const [reason, setReason] = useState<string>()
-  async function send(plan: ReviewPlan) {
+  const [submit] = useState(createSubmission)
+  async function send(plan: ReviewPlan, finish?: () => void) {
     if (plan.job) {
       const result = await api.bulk.create(projectId, plan.job)
       if (typeof result === 'string') {
@@ -135,14 +137,17 @@ export function useCommit(context: Session) {
         title: t('bulkSaved', { count: ids.length }),
       })
     }
-    context.onClose()
-    context.onSuccess(input.items.map((item) => item.id))
+    if (finish) finish()
+    else {
+      context.onClose()
+      context.onSuccess(input.items.map((item) => item.id))
+    }
   }
-  function apply(plan: ReviewPlan) {
-    if (saving) return
+  function apply(plan: ReviewPlan, finish?: () => void) {
+    const result = submit(enqueue, shown, () => send(plan, finish))
+    if (!result) return
     setSaving(true)
-    void enqueue(async () => {
-      const error = await send(plan)
+    void result.then((error) => {
       if (error !== undefined && shown()) {
         setReason(error)
         setSaving(false)

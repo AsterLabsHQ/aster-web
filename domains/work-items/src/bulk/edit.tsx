@@ -5,11 +5,13 @@ import { kindOf, useDisplayText, useFieldReading } from '../fields'
 import { describeRow, task } from '../record/definition'
 import type { WorkItemField } from '../types'
 import { useFieldForm } from '../use-field-form'
-import { idsValue, type FieldValues } from '../values'
+import type { FieldValues } from '../values'
 import type { ActiveList, CommandContext } from './context'
 import { Steps, useEditor } from './editor'
 import { FieldEdit, FieldPicker, editableFields } from './fields'
 import { editInput } from './model'
+import { assignment } from './quick'
+import { QuickReview } from './quick-review'
 
 function useValues(list: ActiveList) {
   const t = useMessages()
@@ -24,6 +26,58 @@ function useValues(list: ActiveList) {
   }
 }
 
+function useCurrentValues(list: ActiveList, fields: readonly WorkItemField[]) {
+  const t = useMessages()
+  const valueOf = useValues(list)
+  return (rows: ActiveList['rows']) =>
+    new Map(
+      rows.map((row) => {
+        const before = describeRow(row, list.type).values
+        return [
+          row.id,
+          fields
+            .map((field) =>
+              t('bulkValue', {
+                field: field.name,
+                value: valueOf(field, before),
+              }),
+            )
+            .join(' · '),
+        ]
+      }),
+    )
+}
+
+function Assign({
+  context,
+  list,
+}: {
+  context: CommandContext
+  list: ActiveList
+}) {
+  const valuesOf = useCurrentValues(
+    list,
+    list.schema.fields.filter((field) => field.id === task.owner),
+  )
+  const input = assignment(
+    list.rows,
+    list.schema.people.me,
+    context.configRevision,
+  )
+  return (
+    <QuickReview
+      context={context}
+      input={input}
+      valuesOf={valuesOf}
+      current={valuesOf(list.rows)}
+    />
+  )
+}
+
+export function AssignToMe({ context }: { context: CommandContext }) {
+  return 'list' in context && <Assign context={context} list={context.list} />
+}
+
 function Edit({
   context,
   list,
@@ -33,18 +87,10 @@ function Edit({
 }) {
   const t = useMessages()
   const editor = useEditor(context)
-  const mine = context.mode === 'mine'
-  const [chosen, choose] = useState<readonly WorkItemField[]>(() =>
-    mine ? editableFields(list).filter((field) => field.id === task.owner) : [],
-  )
+  const [chosen, choose] = useState<readonly WorkItemField[]>([])
   const ids = chosen.map((field) => field.id)
   const [clear, setClear] = useState<ReadonlySet<string>>(new Set())
   const [invalid, report] = useState(false)
-  const [initial] = useState<FieldValues>(() =>
-    mine
-      ? new Map([[task.owner, idsValue([list.schema.people.me])]])
-      : new Map(),
-  )
   const available = editableFields(list)
   const fields = chosen.flatMap(
     (previous) =>
@@ -56,12 +102,13 @@ function Edit({
   const removed = chosen.filter(
     (previous) => !fields.some((field) => field.id === previous.id),
   )
-  const form = useFieldForm(initial, () =>
+  const form = useFieldForm(undefined, () =>
     fields
       .filter((field) => !clear.has(field.id))
       .map((field) => ({ ...field, required: true })),
   )
   const valueOf = useValues(list)
+  const valuesOf = useCurrentValues(list, fields)
   const missing =
     removed.length > 0 ||
     fields.some((field) => field.required === true && clear.has(field.id))
@@ -93,23 +140,7 @@ function Edit({
     )
     report(!input)
     if (!input) return
-    const current = new Map(
-      list.rows.map((row) => {
-        const before = describeRow(row, list.type).values
-        return [
-          row.id,
-          fields
-            .map((field) =>
-              t('bulkValue', {
-                field: field.name,
-                value: valueOf(field, before),
-              }),
-            )
-            .join(' · '),
-        ]
-      }),
-    )
-    editor.onReview(input, summary(values), current)
+    editor.onReview(input, summary(values), valuesOf(list.rows))
   }
   function clearing(id: string, checked: boolean) {
     const next = new Set(clear)

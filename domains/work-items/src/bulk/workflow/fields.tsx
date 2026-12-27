@@ -15,6 +15,7 @@ import { toMention } from '../../record/members'
 import { directLimit } from '../model'
 import { GroupChoice, Items } from './choice'
 import type { WorkflowProps } from './props'
+import type { useWorkflowGroups } from './read'
 import { useWorkflow } from './use-workflow'
 
 export type { WorkflowProps } from './props'
@@ -105,9 +106,13 @@ function Choices({ source, state }: FieldsProps) {
   })
 }
 
-export function WorkflowFields(props: WorkflowProps) {
+export function WorkflowFields(
+  props: WorkflowProps & {
+    readonly answer: ReturnType<typeof useWorkflowGroups>
+  },
+) {
   const t = useMessages()
-  const state = useWorkflow(props)
+  const state = useWorkflow(props, props.answer)
   const desk = useFileDesk(props.api.files, props.projectId)
   const { answer, first, stale, moved, invalid, plan } = state
   const { title, open, onClose, review, error, disabled, reload } = props

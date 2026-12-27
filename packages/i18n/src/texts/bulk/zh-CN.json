@@ -1,6 +1,7 @@
 {
   "bulkReview": "预览更改",
   "bulkCancel": "取消",
+  "bulkRunning": "{{action}}…",
   "bulkChecking": "正在检查…",
   "bulkBack": "上一步",
   "bulkApply": "应用更改",
@@ -23,7 +24,7 @@
   "bulkTooMany": "最多选择 5,000 项。请缩小列表范围后重新选择。",
   "bulkReadFailed": "未能读取全部所选工作项。请刷新或重新选择。",
   "bulkChangedElsewhere": "所选工作项已有变化。请查看当前内容并重新检查更改。",
-  "bulkConflict": "预览后工作项已有变化。请查看当前值并再次确认。",
+  "bulkConflict": "工作项已有变化。请查看当前值再确认更改。",
   "bulkBlocked": "不会保存任何更改。请先解决以下问题，再重新检查。",
   "bulkAtomic": "所有更改会一起保存。若有一项被拒绝，则全部不保存。",
   "bulkBackground": "服务器将逐项检查并更改，部分工作项可能被拒绝。你可以在“批量更改”中跟踪进度。",

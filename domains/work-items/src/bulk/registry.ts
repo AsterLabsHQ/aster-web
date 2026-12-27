@@ -4,7 +4,7 @@ import type { Part } from '../part'
 import type { RecordRow } from '../record/api'
 import type { WorkItemSchema } from '../types'
 import { task } from '../record/definition'
-import { allowedStep, unfinished, writable } from '../records/rights'
+import { allowedStep, soleOwner, unfinished, writable } from '../records/rights'
 import type { LifecycleAction } from './api'
 import type { CommandContext } from './context'
 
@@ -21,13 +21,17 @@ export type SelectionCommand = {
   readonly destructive?: true
   readonly offered: (scope: Scope) => boolean
   readonly dialog: Part<CommandContext>
+  readonly prepare?: Part<CommandContext>
 } & (
   | { readonly group: 'fields'; readonly id: 'update' | 'mine' }
   | { readonly group: 'workflow'; readonly id: 'done' | 'status' | 'node' }
   | { readonly group: 'lifecycle'; readonly id: LifecycleAction }
 )
 type Editors = Readonly<
-  Record<'fields' | 'workflow' | 'lifecycle', Part<CommandContext>>
+  Record<
+    'fields' | 'assign' | 'workflow' | 'finish' | 'lifecycle',
+    Part<CommandContext>
+  >
 >
 
 export function selectionCommands(
@@ -52,6 +56,7 @@ export function selectionCommands(
       group: 'workflow',
       icon: 'CircleCheck',
       text: 'bulkMark',
+      prepare: dialogs.finish,
       dialog: dialogs.workflow,
       offered: (scope) => {
         if (scope.source !== 'list') return false
@@ -59,13 +64,18 @@ export function selectionCommands(
         return (
           rows.length > 0 &&
           rows.every((row) =>
-            row.hasNewWorkflowVersion === true
-              ? row.batchAllowed && row.targets.some((target) => target.allowed)
-              : scope.schema.statuses.some(
-                  (status) =>
-                    status.done &&
-                    allowedStep(row, status.id, true) !== undefined,
-                ),
+            row.targets.some(({ status }) => {
+              const target = scope.schema.statuses.find(
+                (one) => one.id === status,
+              )
+              // A non-default workflow can have its own finished statuses.
+              return (
+                (row.hasNewWorkflowVersion === true ||
+                  !target ||
+                  target.done) &&
+                allowedStep(row, status, true) !== undefined
+              )
+            }),
           )
         )
       },
@@ -75,12 +85,15 @@ export function selectionCommands(
       group: 'fields',
       icon: 'User',
       text: 'bulkAssignMe',
+      prepare: dialogs.assign,
       dialog: dialogs.fields,
       offered: (scope) =>
         scope.source === 'list' &&
         scope.schema.roles.owner === task.owner &&
         scope.rows.every(
-          (row) => row.actions.batchUpdate && writable(row, task.owner),
+          (row) =>
+            soleOwner(row, scope.schema.people.me) ||
+            (row.actions.batchUpdate && writable(row, task.owner)),
         ),
     },
     {

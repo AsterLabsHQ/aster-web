@@ -166,7 +166,7 @@ async function refused(page: Page) {
   for (const count of [1, 2]) {
     await apply.click()
     await expect(review).toContainText(
-      'These items changed since you reviewed them.',
+      'These items changed. Review the current values',
     )
     await button(review, 'Refresh selection').click()
     await expect(apply).toBeEnabled()

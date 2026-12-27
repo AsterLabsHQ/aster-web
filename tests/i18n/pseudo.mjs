@@ -332,6 +332,14 @@ try {
     statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
     transitions: [],
   }
+  const storyFlow = {
+    ...workflow,
+    statuses: [
+      ...workflow.statuses,
+      { id: 'closed', name: mark('bulkMark'), category: 'done' },
+    ],
+    transitions: [{ from: 'open', to: 'closed' }],
+  }
   const otherId = recordId.replace(/.$/, '1')
   // The day of the app is that of the person, not that of UTC.
   const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
@@ -527,6 +535,7 @@ try {
   let timeState = 'ready'
   let workState = 'ready'
   let waitForWork
+  let waitForPreview
   function myWorkAnswer(params) {
     if (workState === 'failed')
       return { status: 503, json: { code: 'busy', message: '' } }
@@ -1044,7 +1053,7 @@ try {
             { id: 'effort', name: mark('space'), kind: 'number' },
             { id: 'urgent', name: mark('project'), kind: 'boolean' },
           ],
-          workflow,
+          workflow: storyFlow,
         },
         {
           id: 'sprint',
@@ -1116,7 +1125,7 @@ try {
       items: [
         {
           id: recordId,
-          actions: ['update', 'batchUpdate', 'archive'],
+          actions: ['update', 'batchUpdate', 'archive', 'transition'],
           writableFieldIds: ['reviewer', 'urgent', 'effort'],
         },
       ],
@@ -1124,7 +1133,12 @@ try {
     '/open/v1/projects/test/records/batch-transition:targets': {
       configRevision: 1,
       items: [
-        { id: recordId, status: 'open', batchAllowed: true, targets: [] },
+        {
+          id: recordId,
+          status: 'open',
+          batchAllowed: true,
+          targets: [{ status: 'closed', allowed: true }],
+        },
       ],
     },
     '/open/v1/projects/test/records:group': {
@@ -1503,7 +1517,9 @@ try {
           isTask: false,
           visibility: 'project',
           fields: [],
-          workflows: [],
+          workflows: [
+            { initialStatusId: 'open', statuses: storyFlow.statuses },
+          ],
           terminationReasons: [{ id: 'duplicate', name: mark('modules') }],
         },
       ],
@@ -1714,6 +1730,25 @@ try {
           ],
         },
       })
+    if (
+      url.pathname === '/open/v1/projects/test/records/batch-transition:preview'
+    ) {
+      await waitForPreview
+      return route.fulfill({
+        json: {
+          configRevision: 1,
+          canApply: false,
+          items: [
+            {
+              id: recordId,
+              allowed: false,
+              code: 'record_frozen',
+              message: 'SERVER_ONLY',
+            },
+          ],
+        },
+      })
+    }
     if (url.pathname === handovers)
       return route.fulfill({ status: 202, json: handover })
     // An open list asks for changes again and again.
@@ -2066,6 +2101,21 @@ try {
         .getByRole('combobox', { name: mark('bulkAddField') })
         .waitFor()
       await inspect('jobUpdate')
+      const pending = Promise.withResolvers()
+      waitForPreview = pending.promise
+      try {
+        await button('bulkMark').click()
+        await page
+          .getByRole('toolbar', { name: mark('bulkLabel') })
+          .getByRole('status', { name: mark('bulkRunning') })
+          .waitFor()
+        await check('checking a quick action')
+      } finally {
+        pending.resolve()
+        waitForPreview = undefined
+      }
+      await dialog.getByText(mark('bulkFrozen'), { exact: true }).waitFor()
+      await inspect('bulkMark')
       await button('gridClearSelection').click()
       await button('listActions').click()
       await page

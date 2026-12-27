@@ -1,6 +1,6 @@
 import { useMessages } from '@aster/i18n/bulk'
 import { FormDialogSteps } from '@aster/ui'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import type { BatchInput } from './api'
 import type { CommandContext } from './context'
 import { Review } from './review'
@@ -62,6 +62,10 @@ export function Steps({
   children: ReactNode
 }) {
   const { open, onClosed, onClose, returnFocus } = context
+  const reveal = useEffectEvent(() => context.quick?.reveal())
+  useEffect(() => {
+    reveal()
+  }, [])
   return (
     <FormDialogSteps
       open={open}

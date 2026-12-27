@@ -5,6 +5,8 @@ export function useBulkLabels() {
   const t = useMessages()
   return {
     labelOf: (text: SelectionCommand['text']) => t(text),
+    busyLabel: (text: SelectionCommand['text']) =>
+      t('bulkRunning', { action: t(text) }),
     history: t('jobHistory'),
   }
 }

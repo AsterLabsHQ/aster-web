@@ -52,8 +52,15 @@ export type Session = {
   readonly onClosed: () => void
   readonly returnFocus: FormDialogProps['returnFocus']
 }
-export type CommandContext = Session &
-  (
+export type QuickAction = {
+  readonly automatic: boolean
+  readonly reveal: () => void
+  readonly finish: () => void
+  readonly read: () => Promise<Pick<ActiveList, 'rows'> | undefined>
+}
+export type CommandContext = Session & {
+  readonly quick?: QuickAction | undefined
+} & (
     | { readonly mode: LifecycleAction }
     | {
         readonly mode: 'update' | 'mine' | 'done' | 'status' | 'node'

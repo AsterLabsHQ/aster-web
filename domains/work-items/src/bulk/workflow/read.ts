@@ -27,8 +27,10 @@ async function readPinned(source: Request, signal: CancellationSignal) {
   const { projectId, mode, api, rows, schema, type, configRevision } = source
   const statuses = new Set(schema.statuses.map((status) => status.id))
   const mixed = rows.some((row) => row.typeId !== type.id)
+  // The list's default workflow alone cannot prove that an ID means done
+  // in the workflow of the selected item.
   const projected =
-    mixed || rows.length > 1
+    mode === 'done' || mixed || rows.length > 1
       ? await api.bulk.workflows(projectId, signal)
       : undefined
   const changed = { stale: [], groups: [], changed: true }
@@ -81,7 +83,7 @@ async function readPinned(source: Request, signal: CancellationSignal) {
   }
 }
 
-export function useWorkflowGroups(source: WorkflowProps) {
+export function useWorkflowGroups(source: Request) {
   const { rows, mode, projectId, configRevision } = source
   return useAnswer({
     kind: 'preview',

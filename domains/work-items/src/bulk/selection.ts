@@ -9,6 +9,7 @@ import { fixedSelection } from './model'
 import type { BatchSelection } from './api'
 
 export type SelectionRules = {
+  readonly busyText: string | undefined
   readonly reselect: readonly string[] | undefined
   readonly consumed: () => void
   readonly refresh: () => Promise<unknown>
@@ -218,7 +219,7 @@ export function usePicked(
       )
     },
     actions: actions(),
-    busyText: busy ? t('bulkChecking') : undefined,
+    busyText: rules?.busyText ?? (busy ? t('bulkChecking') : undefined),
     countText:
       rules && count > 0 && !busy && (!rows || stale)
         ? t(

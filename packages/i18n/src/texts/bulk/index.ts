@@ -3,6 +3,7 @@ import { createLaterMessages } from '../../later'
 import type * as shared from '../shared'
 import type en from './en.json'
 export type Variables = {
+  bulkRunning: { action: string }
   bulkRemove: { name: string }
   bulkSubmit: { count: number }
   bulkSelect: { name: string }

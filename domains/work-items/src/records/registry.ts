@@ -15,9 +15,13 @@ export type Command = {
   readonly selection?: (ids: ReadonlySet<string>) => { recordIds: string[] }
   readonly dialog: Part<ListCommandContext>
 }
+const fields = () => import('../bulk/edit')
+const workflow = () => import('../bulk/workflow-dialog')
 export const selections = selectionCommands({
-  fields: createPart(() => import('../bulk/edit')),
-  workflow: createPart(() => import('../bulk/workflow-dialog')),
+  fields: createPart(fields),
+  assign: defer(async () => (await fields()).AssignToMe),
+  workflow: createPart(workflow),
+  finish: defer(async () => (await workflow()).MarkDone),
   lifecycle: createPart(() => import('../bulk/lifecycle')),
 })
 

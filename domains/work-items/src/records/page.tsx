@@ -138,7 +138,7 @@ export function RecordListPage({
     canCreate,
     tools.question,
     list.windows,
-    focus.ref,
+    focus,
     {
       page: { locale, today, calendar: { isNonWorking: isWeekend } },
       members: directory,
