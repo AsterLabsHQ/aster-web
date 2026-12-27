@@ -158,7 +158,7 @@ export function ChartLabel({
       payload={text}
       render={<span />}
       tabIndex={-1}
-      className="block max-w-48 min-w-0 truncate"
+      className="inline-block max-w-48 min-w-0 truncate align-bottom"
     >
       {text}
     </Tooltip.Trigger>

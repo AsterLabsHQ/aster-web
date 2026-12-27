@@ -1,3 +1,4 @@
+import { cva } from 'class-variance-authority'
 import { Tooltip } from '@base-ui/react/tooltip'
 import {
   Fragment,
@@ -57,14 +58,26 @@ export function Legend({ columns }: { columns: readonly Column[] }) {
   )
 }
 
+// In a column of numbers the digits end where those of the other rows end.
+const numberAction = cva(
+  'inline-flex min-h-6 max-w-full min-w-6 cursor-pointer items-center gap-1 rounded-sm px-1 whitespace-nowrap hover:bg-accent',
+  {
+    variants: {
+      column: { true: '-mr-1 justify-end', false: 'justify-center' },
+    },
+  },
+)
+
 export function NumberAction({
   label,
   children,
+  column = false,
   focusRequest,
   choose,
 }: {
   label: string
   children: ReactNode
+  column?: boolean
   focusRequest?: object | undefined
   choose: ((focus: ReturnFocus) => void) | undefined
 }) {
@@ -87,7 +100,7 @@ export function NumberAction({
       ref={ref}
       aria-label={label}
       onClick={selectNumber}
-      className="inline-flex min-h-6 max-w-full min-w-6 cursor-pointer items-center justify-center gap-1 rounded-sm px-1 whitespace-nowrap hover:bg-accent"
+      className={numberAction({ column })}
     >
       {children}
     </Tooltip.Trigger>
