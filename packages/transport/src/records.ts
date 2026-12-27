@@ -8,8 +8,11 @@ import {
   fieldValue,
   lifecycleGrants,
   owners,
+  previewHash,
   recordRevision,
   schedule,
+  statusCategory,
+  statusColor,
   type FormField,
 } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
@@ -256,6 +259,83 @@ const newRecord: z.ZodMiniType<
   assigneeIds: z.exactOptional(owners),
   roleAssignments,
 })
+const copyInput: z.ZodMiniType<Body<'copyRecord'>> = z.strictObject({
+  title: z.exactOptional(changedTitle),
+  includeSubtasks: z.exactOptional(z.boolean()),
+})
+const copyResult = z.object({
+  item: record,
+  droppedFieldIds: z.array(id).check(z.refine(distinct)),
+})
+const changeInput = z.strictObject({
+  targetTypeId: id,
+  expectedRevision: recordRevision,
+  targetWorkflowId: z.exactOptional(id),
+  targetStatusId: z.exactOptional(id),
+  fieldMappings: z.exactOptional(
+    z
+      .array(z.strictObject({ sourceFieldId: id, targetFieldId: id }))
+      .check(z.maxLength(200)),
+  ),
+  values: z.exactOptional(
+    z
+      .record(id, fieldValue)
+      .check(z.refine((values) => Object.keys(values).length <= 80)),
+  ),
+}) satisfies z.ZodMiniType<Body<'previewRecordTypeChange'>>
+const changeCommit = z.extend(changeInput, {
+  previewHash,
+}) satisfies z.ZodMiniType<Body<'changeRecordType'>>
+const changeDetails = {
+  targetWorkflowId: z.string(),
+  targetStatusId: z.string(),
+  availableWorkflows: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      automatic: z.exactOptional(z.boolean()),
+    }),
+  ),
+  availableStatuses: z.array(
+    z
+      .strictObject({
+        id,
+        name: z.string().check(z.minLength(1), z.maxLength(120)),
+        category: statusCategory,
+        color: statusColor,
+        archiveOnEnter: z.exactOptional(z.boolean()),
+      })
+      .check(
+        z.refine(
+          (status) => !status.archiveOnEnter || status.category === 'done',
+        ),
+      ),
+  ),
+  fields: z.array(
+    z.object({ sourceFieldId: id, targetFieldId: z.nullable(z.string()) }),
+  ),
+  missingFieldIds: z.array(id),
+  droppedLinks: z.array(
+    z.object({ relationId: id, count: z.int().check(z.positive()) }),
+  ),
+  issues: z.array(z.object({ code: z.string(), message: z.string() })),
+}
+type Preview = Schemas['RecordTypeChangePreview']
+type Status = Schemas['WorkflowStatus']
+const changePreview = z.discriminatedUnion('action', [
+  z.object({ ...changeDetails, action: z.literal('change'), previewHash }),
+  z.object({
+    ...changeDetails,
+    action: z.literal('blocked'),
+    previewHash: z.exactOptional(z.never()),
+  }),
+]) satisfies z.ZodMiniType<
+  Omit<Preview, 'availableStatuses'> & {
+    availableStatuses: (Omit<Status, 'archiveOnEnter'> & {
+      archiveOnEnter?: boolean
+    })[]
+  }
+>
 const commentPath = recordPath + '/comments/{commentId}'
 const reactionPath = commentPath + '/reactions/{key}'
 const commentText = {
@@ -276,6 +356,32 @@ type ReactionParams = CommentParams & {
 }
 
 const registry: Registry = [
+  [
+    'copyRecord',
+    {
+      ...send('POST', recordPath + ':copy', copyInput),
+      statuses: [201],
+      idempotency: true,
+      conflicts: { idempotency_conflict: 'stop' },
+    },
+  ],
+  [
+    'previewRecordTypeChange',
+    {
+      ...send('POST', recordPath + ':preview-type-change', changeInput),
+      conflicts,
+    },
+  ],
+  [
+    'changeRecordType',
+    {
+      ...send('POST', recordPath + ':change-type', changeCommit),
+      conflicts: {
+        ...conflicts,
+        stale_workflow_migration_preview: 'repreview',
+      },
+    },
+  ],
   ['getRecord', read(recordPath)],
   ['getRecordDetailForm', read(recordPath + '/detail-form')],
   [
@@ -341,6 +447,37 @@ const registry: Registry = [
 export function connectRecords(token: Token) {
   const request = createTransport(registry, token)
   return {
+    copyRecord: async (
+      params: RecordParams,
+      idempotencyKey: string,
+      body: Body<'copyRecord'>,
+    ) => {
+      const { value } = await request('copyRecord', {
+        params,
+        idempotencyKey,
+        body,
+      })
+      return copyResult.parse(value)
+    },
+    previewRecordTypeChange: async (
+      params: RecordParams,
+      body: Body<'previewRecordTypeChange'>,
+      signal: Cancellation,
+    ) => {
+      const { value } = await request('previewRecordTypeChange', {
+        params,
+        body,
+        signal,
+      })
+      return changePreview.parse(value)
+    },
+    changeRecordType: async (
+      params: RecordParams,
+      body: Body<'changeRecordType'>,
+    ) => {
+      const { value } = await request('changeRecordType', { params, body })
+      return requestedRecord(params, value)
+    },
     readRecord: async (params: RecordParams, signal: Cancellation) => {
       const { value } = await request('getRecord', { params, signal })
       return requestedRecord(params, value)

@@ -5,10 +5,14 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
+  changeTypeKeep: { field: string }
+  changeTypeCount: { relation: string; count: number }
   savedCopyOf: { name: string }
   savedDeleteTitle: { name: string }
   savedShareTitle: { name: string }
   savedQuickRemove: { name: string }
+  duplicateDropped: { fields: string }
+  duplicateUnknown: { count: number }
   itemFollowers: { count: number }
   itemArchivedOn: { date: string }
   itemFrozenBy: { name: string; date: string }

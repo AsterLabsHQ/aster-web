@@ -2,6 +2,7 @@ import { useMessages } from '@aster/i18n/web'
 import { Button, useToast } from '@aster/ui'
 import { useEffect, useState, type ComponentProps } from 'react'
 import type { Api } from './composition'
+import { creationTypes } from './creation'
 import { part } from './part'
 import type { Project, Surroundings } from './surroundings'
 
@@ -71,7 +72,7 @@ export function NewItem({
   places,
   api,
   me,
-  workspace: { project, role, types, modules },
+  workspace,
   label,
   onCreated,
 }: {
@@ -86,11 +87,9 @@ export function NewItem({
   const [open, setOpen] = useState(false)
   // Not every browser gives a button the focus when somebody clicks on it.
   const [opener, setOpener] = useState<NewItemProps['returnFocus']>()
-  // Nobody would find an item of a type that has no module.
-  const [first, ...others] = types.filter(({ id }) =>
-    modules.some(({ typeId, hidden }) => typeId === id && hidden !== true),
-  )
-  if (role === 'viewer' || !first) return null
+  const { project } = workspace
+  const [first, ...others] = creationTypes(workspace)
+  if (!first) return null
   return (
     <>
       <Button

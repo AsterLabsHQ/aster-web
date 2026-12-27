@@ -84,6 +84,7 @@ export const field = z.object({
 
 // What the requests for items have in common.
 export const recordRevision = z.string().check(z.regex(/^[0-9a-f]{64}$/))
+export const previewHash = z.string().check(z.regex(/^[0-9a-f]{64}$/))
 export const conflicts = { stale_revision: 'diff' } as const
 export const schedule = z.strictObject({
   startDate: z.exactOptional(z.iso.date()),

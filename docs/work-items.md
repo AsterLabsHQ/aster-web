@@ -147,7 +147,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 
 The drawer and the page share `RecordActions`. Follow changes the star and count immediately. The server leaves the item revision alone. A refusal restores the last count and explains why. Press the count to page through followers. On a narrow drawer the star keeps its accessible name while its label is hidden.
 
-The registry in `record/lifecycle.ts` orders the More menu, binds each command to its request and names the action that ends each state. Everyone can copy the link to the item page. The other commands come from the latest detail form's `lifecycleActions`. Changing type is outside this menu.
+The registry in `record/lifecycle.ts` orders the More menu, binds each command to its request and names the action that ends each state. Everyone can copy the link to the item page. A registry entry can load its own dialog on demand. The latest detail form grants Change type and the other changes through `lifecycleActions`.
 
 - **Freeze** takes an optional note. **Terminate** also asks for a reason if the published type has any enabled reasons. The reason stays on an old item after it is disabled. Termination leaves the item out of completed work. Resume returns it to its previous step.
 - **Archive** closes the drawer or returns to the project and refreshes the underlying list. A workflow step that archives the item does the same. Undo uses the revision returned by the write. A stale revision asks for a fresh decision.
@@ -156,6 +156,11 @@ The registry in `record/lifecycle.ts` orders the More menu, binds each command t
 The header and the body queue writes together. Each command checks the current grant and uses the revision left by the preceding save. The item and its history are read again after a change. A conflict ends that sequence, shows the new state and leaves the next decision to the person. The activity feed describes archiving, unarchiving, deletion, recovery, termination, resumption, freezing and unfreezing. Its renderer and the action dialogs load when opened.
 
 Frozen and terminated items have read-only fields, formatted text, workflow, links and work time. Each state has a bar above the title with its time, available details and the permitted action to end it. Editors can still comment and members with read access can still follow. In the project list a small sign beside the status says frozen or terminated. The status itself always shows. My work relies on the server to remove finished and terminated items.
+
+### Copy item and Change type
+
+- **Copy item** uses the same creation rights as New, including on archived, frozen and ended items. The title starts with the original title. The detail has no subtask count, so the checkbox is always available. Copy accepts no revision. A retry uses the same key for the same input. The notice names fields the server could not copy fully and opens the new item.
+- **Change type** previews another active project type. The server decides which values and links survive. A person can map lost values to free fields of the same kind and supply missing values in the target form. Only the reviewed input, including its revision, can go with the returned hash. A stale preview or revision requires another review. Success reloads the item and its form, history, links and nodes. Both commands refresh the list that opened the drawer.
 
 ## Saved views
 

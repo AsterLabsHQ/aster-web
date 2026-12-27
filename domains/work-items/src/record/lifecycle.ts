@@ -1,15 +1,26 @@
 import type { Message } from '@aster/i18n/work-items'
+import type { Part } from '../part'
+import { defer } from '@aster/platform'
+import type { CommandDialogProps } from './commands'
 import type { IconName } from '@aster/ui/icons'
 import type {
   LifecycleApi,
   LifecycleRefusal,
   RecordDetail,
   RecordPlace,
-  RecordSnapshot,
   TerminationReason,
 } from './api'
 
-type Right = Exclude<RecordDetail['lifecycleActions'][number], 'changeType'>
+type Right = RecordDetail['lifecycleActions'][number]
+type OwnDialog<Kind extends string> = Look & {
+  readonly kind: Kind
+  readonly ask: 'dialog'
+  readonly dialog: Part<CommandDialogProps>
+  readonly allowed: (
+    rights: RecordDetail['lifecycleActions'],
+    canCreate: boolean,
+  ) => boolean
+}
 export type ActionInput = { readonly note?: string; readonly reasonId?: string }
 
 type Look = {
@@ -22,7 +33,7 @@ type Look = {
 type Target = { api: LifecycleApi; place: RecordPlace }
 type Write = Target & ActionInput & { revision: string }
 
-type Command<Kind extends Right> = Look & {
+type Command<Kind extends Right & keyof LifecycleApi> = Look & {
   readonly kind: Kind
   readonly ask: Kind extends 'delete'
     ? 'confirmation'
@@ -40,9 +51,18 @@ type Copy = Look & {
   }) => Promise<boolean>
 }
 
-export type MenuAction = Registry[Right | 'copy']
+type Entries = Registry & Omit<typeof lifecycle, keyof Registry>
+export type MenuAction = Entries[Exclude<
+  keyof Entries,
+  'follow' | 'unfollow' | 'recover'
+>]
+export type StateCommand = Registry[Right & keyof LifecycleApi]
 
-type Registry = { readonly [Kind in Right]: Command<Kind> } & {
+type Registry = {
+  readonly [Kind in Right]: Kind extends keyof LifecycleApi
+    ? Command<Kind>
+    : OwnDialog<Kind>
+} & {
   readonly copy: Copy
 } & {
   readonly [Kind in 'follow' | 'unfollow']: Look & {
@@ -60,7 +80,7 @@ type Registry = { readonly [Kind in Right]: Command<Kind> } & {
 
 // A detail form grants the commands. Following belongs to the reader, and
 // recovery needs a separate grant and revision from the project recycle bin.
-export const lifecycle: Registry = {
+export const lifecycle = {
   follow: {
     kind: 'follow',
     icon: 'Star',
@@ -88,12 +108,34 @@ export const lifecycle: Registry = {
     ask: 'nothing',
     call: ({ api, href }) => api.copyLink(href),
   },
+  duplicate: {
+    kind: 'duplicate',
+    icon: 'Copy',
+    tone: 'default',
+    text: 'duplicateTitle',
+    order: 2,
+    ask: 'dialog',
+    allowed: (_rights, canCreate) => canCreate,
+    dialog: defer(async () => (await import('../copy/dialog')).CopyDialog),
+  },
+  changeType: {
+    kind: 'changeType',
+    icon: 'Shapes',
+    tone: 'default',
+    text: 'changeTypeTitle',
+    order: 3,
+    ask: 'dialog',
+    allowed: (rights) => rights.includes('changeType'),
+    dialog: defer(
+      async () => (await import('../change-type/dialog')).ChangeTypeDialog,
+    ),
+  },
   freeze: {
     kind: 'freeze',
     icon: 'Pause',
     tone: 'default',
     text: 'itemFreeze',
-    order: 2,
+    order: 4,
     ask: 'note',
     call: ({ api, place, revision, note }) =>
       api.freeze(place, { revision, ...(note !== undefined && { note }) }),
@@ -103,7 +145,7 @@ export const lifecycle: Registry = {
     icon: 'RefreshCw',
     tone: 'default',
     text: 'itemUnfreeze',
-    order: 2,
+    order: 4,
     ask: 'nothing',
     ends: 'freeze',
     call: ({ api, place, revision }) => api.unfreeze(place, { revision }),
@@ -113,7 +155,7 @@ export const lifecycle: Registry = {
     icon: 'Ban',
     tone: 'default',
     text: 'itemTerminate',
-    order: 3,
+    order: 5,
     ask: 'reason',
     call: ({ api, place, revision, note, reasonId }) =>
       api.terminate(place, {
@@ -127,7 +169,7 @@ export const lifecycle: Registry = {
     icon: 'RefreshCw',
     tone: 'default',
     text: 'itemResume',
-    order: 3,
+    order: 5,
     ask: 'nothing',
     ends: 'termination',
     call: ({ api, place, revision }) => api.resume(place, { revision }),
@@ -137,7 +179,7 @@ export const lifecycle: Registry = {
     icon: 'Archive',
     tone: 'default',
     text: 'itemArchive',
-    order: 4,
+    order: 6,
     ask: 'nothing',
     call: ({ api, place, revision }) => api.archive(place, { revision }),
   },
@@ -146,7 +188,7 @@ export const lifecycle: Registry = {
     icon: 'RefreshCw',
     tone: 'default',
     text: 'itemUnarchive',
-    order: 4,
+    order: 6,
     ask: 'nothing',
     call: ({ api, place, revision }) => api.unarchive(place, { revision }),
   },
@@ -155,7 +197,7 @@ export const lifecycle: Registry = {
     icon: 'Trash',
     tone: 'destructive',
     text: 'recycleMove',
-    order: 5,
+    order: 7,
     ask: 'confirmation',
     call: ({ api, place, revision }) => api.delete(place, revision),
   },
@@ -164,13 +206,14 @@ export const lifecycle: Registry = {
     icon: 'RefreshCw',
     tone: 'default',
     text: 'recycleUndo',
-    order: 6,
+    order: 8,
     ask: 'nothing',
     call: ({ api, place, revision }) => api.recover(place, revision),
   },
-}
+} as const satisfies Registry &
+  Record<string, Registry[keyof Registry] | OwnDialog<string>>
 
-const menu = Object.values(lifecycle)
+const menu = Object.values<Entries[keyof Entries]>(lifecycle)
   .filter(
     (action): action is MenuAction =>
       action.kind !== 'follow' &&
@@ -181,26 +224,17 @@ const menu = Object.values(lifecycle)
 
 export function actionsFor(
   rights: RecordDetail['lifecycleActions'],
+  canCreate: boolean,
 ): MenuAction[] {
-  return menu.filter(({ kind }) => kind === 'copy' || rights.includes(kind))
+  return menu.filter((action) =>
+    action.ask === 'dialog'
+      ? action.allowed(rights, canCreate)
+      : action.kind === 'copy' || rights.includes(action.kind),
+  )
 }
 
 export function availableReasons(reasons: readonly TerminationReason[]) {
   return reasons.filter(({ disabled }) => disabled !== true)
-}
-
-export function itemAccess(
-  record: Pick<RecordSnapshot, 'freeze' | 'termination' | 'archivedAt'>,
-  viewer: boolean,
-) {
-  const comments = !viewer && record.archivedAt === undefined
-  return {
-    comments,
-    edit:
-      comments &&
-      record.freeze === undefined &&
-      record.termination === undefined,
-  }
 }
 
 export function lifecycleMessage(reason: LifecycleRefusal): Message {

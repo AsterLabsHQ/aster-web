@@ -10,8 +10,9 @@ import {
   type DetailDrawerProps,
 } from '@aster/ui'
 import { useState } from 'react'
+import type { CommandProject, ItemApi } from './commands'
 import { RecordActions } from './actions'
-import type { ItemApi, RecordRead, RecordPlace, RecordType } from './api'
+import type { RecordRead, RecordPlace, RecordType } from './api'
 import {
   RecordContent,
   RecordFailed,
@@ -26,6 +27,7 @@ export type RecordProject = {
   // What this person may do there.
   readonly role: RecordContext['role']
   readonly types: readonly RecordType[]
+  readonly commands: CommandProject
   readonly flowOf?: RecordContext['flowOf']
   readonly tabsOf?: RecordContext['tabsOf']
 }
@@ -128,6 +130,7 @@ export function RecordDrawer({
         <>
           {found && detail && type && (
             <RecordActions
+              project={found.commands}
               key={place.recordId}
               item={{ api, place, queue, onChanged }}
               detail={detail}

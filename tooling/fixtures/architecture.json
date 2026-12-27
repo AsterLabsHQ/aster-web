@@ -718,6 +718,10 @@
     "ARCH-LOADER import(\"./view-editor\")": "^import(\"./page\")",
     "ARCH-HEAVY import type {A} from \"./view-editor\"": "^import {A} from \"./view-editor\""
   },
+  "domains/work-items/src/record/lifecycle.ts": {
+    "ARCH-LOADER import(\"../copy/dialog\")": "^import(\"../copy/api\")",
+    "ARCH-LOADER import(\"../change-type/dialog\")": "^import(\"../change-type/api\")"
+  },
   "domains/work-items/src/records/page.tsx": {
     "ARCH-LOADER import(\"./move-dialog\")": "^import(\"./page\")",
     "ARCH-HEAVY import type {A} from \"./move-dialog\"": "^import {A} from \"./move-dialog\""

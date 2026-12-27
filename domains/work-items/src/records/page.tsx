@@ -58,6 +58,7 @@ export type RecordListPageProps = {
   readonly onOutdated: () => void
   // This person may not change anything in the project.
   readonly readOnly: boolean
+  readonly canCreate: boolean
   // The member who is signed in.
   readonly me: string
   readonly title: string
@@ -90,6 +91,7 @@ export function RecordListPage({
   configRevision = Infinity,
   onOutdated,
   readOnly,
+  canCreate,
   me,
   title,
   mark,
@@ -234,7 +236,7 @@ export function RecordListPage({
           days: list.days,
           rules: list.rules,
           onBulkChange: readOnly ? undefined : list.changeAll,
-          onCreate: readOnly ? undefined : create,
+          onCreate: canCreate ? create : undefined,
         }}
         saves={saves}
         opened={opened}
@@ -276,7 +278,7 @@ export function RecordListPage({
           }}
         />
       )}
-      {!readOnly &&
+      {canCreate &&
         renderNewItem({
           open: creating,
           day,

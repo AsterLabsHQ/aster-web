@@ -17,7 +17,7 @@ import type { LifecycleRefusal, TerminationReason } from './api'
 import {
   availableReasons,
   lifecycleMessage,
-  type MenuAction,
+  type StateCommand,
 } from './lifecycle'
 import { useReasons, type ActionDialogProps } from './use-lifecycle'
 
@@ -84,7 +84,7 @@ function Followers({
 
 type Question = {
   readonly context: ActionDialogProps
-  readonly action: Exclude<MenuAction, { kind: 'copy' }>
+  readonly action: StateCommand
 }
 function Ask({
   context: { dialog, detail, submit },
@@ -195,7 +195,7 @@ function Termination({ context, action }: Question) {
   return <Ask context={context} action={action} reasons={reasons} />
 }
 
-export function ActionDialog(context: ActionDialogProps) {
+export function ActionDialog({ context }: { context: ActionDialogProps }) {
   const action = context.dialog.value
   if (action === 'followers')
     return (

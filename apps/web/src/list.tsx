@@ -15,6 +15,7 @@ import {
 } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { moduleAddress, viewAddress, type PlaceAt } from './addresses'
+import { creationTypes } from './creation'
 import { NewItemPart } from './new-item'
 import { PlaceLoading } from './page-states'
 import { part } from './part'
@@ -188,7 +189,7 @@ function ListNotice({
 
 function ModuleItems({
   place,
-  workspace: { configRevision, role, types, modules, project },
+  workspace,
   records,
   answer,
 }: {
@@ -197,6 +198,7 @@ function ModuleItems({
   records: RecordListPageProps['api']
   answer: ReturnType<typeof useSavedViews>
 }) {
+  const { configRevision, role, types, modules, project } = workspace
   const { spaceId, projectId } = place
   const { places, api, me } = useFrame()
   const address = useListAddress(place)
@@ -276,6 +278,7 @@ function ModuleItems({
         void refresh()
       }}
       readOnly={role === 'viewer'}
+      canCreate={creationTypes(workspace).some((entry) => entry.id === type.id)}
       views={{
         items: ofType,
         current,

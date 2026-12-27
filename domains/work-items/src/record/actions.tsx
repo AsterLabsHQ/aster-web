@@ -1,6 +1,6 @@
 import { useMomentTexts } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/work-items'
-import { defer, useDeferred } from '@aster/platform'
+import { defer } from '@aster/platform'
 import {
   Button,
   CountedToggle,
@@ -16,45 +16,37 @@ import {
   type CalendarDate,
   type MenuProps,
 } from '@aster/ui'
+import { PartLoader } from '../part-loader'
 import { Fragment, useRef, type ReactNode } from 'react'
+import type { CommandProject, ItemActions } from './commands'
 import type { RecordDetail } from './api'
-import { actionsFor, lifecycle, type MenuAction } from './lifecycle'
 import {
-  useFollowing,
-  useLifecycle,
-  useReasons,
-  type ItemActions,
-  type ActionDialogProps,
-} from './use-lifecycle'
+  actionsFor,
+  lifecycle,
+  type MenuAction,
+  type StateCommand,
+} from './lifecycle'
+import { useFollowing, useLifecycle, useReasons } from './use-lifecycle'
 
-type Command = Exclude<MenuAction, { kind: 'copy' }>
-type Question = Command | 'followers'
-const dialogs = defer(async () => (await import('./dialogs')).ActionDialog)
-
-function DialogPart({ dialog, item, detail, submit }: ActionDialogProps) {
-  const answer = useDeferred(dialogs)
-  const t = useMessages()
-  if (answer.state === 'loading') return <Spinner label={t('placesLoading')} />
-  if (answer.state === 'failed')
-    return (
-      <Button size="sm" onClick={answer.onRetry}>
-        {t('drawerRetry')}
-      </Button>
-    )
-  const Dialog = answer.value
-  return <Dialog dialog={dialog} item={item} detail={detail} submit={submit} />
+type Command = StateCommand
+type Question = Exclude<MenuAction, { kind: 'copy' }> | 'followers'
+async function loadDialogs() {
+  return (await import('./dialogs')).ActionDialog
 }
+const dialogs = defer(loadDialogs)
 
 // One set of controls in the drawer header and on the dedicated page.
 export function RecordActions({
   item,
   detail,
   href,
+  project,
   onLeave,
 }: {
   item: ItemActions
   detail: RecordDetail
   href: string
+  project: CommandProject
   onLeave: () => void
 }) {
   const t = useMessages()
@@ -65,6 +57,25 @@ export function RecordActions({
   const more = useRef<NonNullable<MenuProps['triggerRef']>['current']>(null)
   const number = useRef<NonNullable<ButtonProps['triggerRef']>['current']>(null)
   const menu = t('itemMore')
+  function question() {
+    if (!now) return null
+    const { value } = now
+    if (value !== 'followers' && value.ask === 'dialog')
+      return (
+        <PartLoader
+          key={now.number}
+          part={value.dialog}
+          context={{ dialog: now, project, item, detail }}
+        />
+      )
+    return (
+      <PartLoader
+        key={now.number}
+        part={dialogs}
+        context={{ dialog: { ...now, value }, item, detail, submit }}
+      />
+    )
+  }
   function choose(action: MenuAction) {
     if (action.kind === 'copy') copy(href)
     else if (action.ask === 'nothing') act(action)
@@ -91,7 +102,10 @@ export function RecordActions({
         triggerRef={more}
         trigger={{ iconOnly: true, icon: 'Ellipsis', label: menu }}
       >
-        {actionsFor(detail.lifecycleActions).map((action) => (
+        {actionsFor(
+          detail.lifecycleActions,
+          project.canCreate(detail.record.typeId),
+        ).map((action) => (
           <Fragment key={action.kind}>
             {action.tone === 'destructive' && <MenuSeparator />}
             <MenuItem
@@ -106,15 +120,7 @@ export function RecordActions({
           </Fragment>
         ))}
       </Menu>
-      {now && (
-        <DialogPart
-          key={now.number}
-          dialog={now}
-          item={item}
-          detail={detail}
-          submit={submit}
-        />
-      )}
+      {question()}
     </>
   )
 }

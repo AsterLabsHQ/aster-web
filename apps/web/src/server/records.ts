@@ -59,6 +59,21 @@ export function recordRefusal(error: unknown): RecordRefusal {
   }
 }
 
+export function copyRefusal(error: unknown) {
+  if (error instanceof HttpError) {
+    if (error.code === 'copy_subtask_limit_exceeded') return 'limit'
+    if (error.code === 'idempotency_conflict') return 'conflict'
+  }
+  return recordRefusal(error)
+}
+export function typeRefusal(error: unknown) {
+  if (error instanceof HttpError && error.status === 409) {
+    if (error.code === 'stale_workflow_migration_preview') return 'stalePreview'
+    if (error.code === 'stale_revision') return 'stale'
+    return { issue: error.code }
+  }
+  return recordRefusal(error)
+}
 export function restoreRefusal(error: unknown) {
   if (!(error instanceof HttpError)) return 'failed'
   switch (error.code) {

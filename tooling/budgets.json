@@ -12,7 +12,7 @@
           "en": "../../packages/i18n/src/en-items.ts",
           "zh-CN": "../../packages/i18n/src/zh-CN-items.ts"
         },
-        "jsKiB": 13
+        "jsKiB": 14
       },
       "settings": {
         "languages": {
@@ -68,7 +68,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 193,
+      "jsKiB": 196,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -93,6 +93,20 @@
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/alert-dialog", "@base-ui/react/select"]
+      }
+    },
+    "../../domains/work-items/src/copy/dialog.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 9,
+      "owners": ["domains/work-items"],
+      "entries": {}
+    },
+    "../../domains/work-items/src/change-type/dialog.tsx": {
+      "parent": "src/record.tsx",
+      "jsKiB": 17,
+      "owners": ["domains/work-items"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
       }
     },
     "../../domains/work-items/src/feed-view.tsx": {
@@ -128,7 +142,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 105,
+      "jsKiB": 106,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -376,7 +390,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 190,
+      "jsKiB": 193,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -443,7 +457,7 @@
     },
     "../../domains/work-items/src/views/table-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 93,
+      "jsKiB": 95,
       "owners": ["domains/work-items", "packages/grid"],
       "heavy": ["packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -454,7 +468,7 @@
     },
     "../../domains/work-items/src/views/gantt-view.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 162,
+      "jsKiB": 164,
       "owners": ["domains/work-items", "packages/timeline", "packages/grid"],
       "heavy": ["packages/timeline", "packages/grid"],
       "workers": ["packages/grid/src/worker/entry.ts"],
@@ -566,7 +580,7 @@
       }
     },
     "src/sprints.tsx": {
-      "jsKiB": 43,
+      "jsKiB": 44,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]

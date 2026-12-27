@@ -1,36 +1,20 @@
 import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer, useKept, useOnScreen, useRefreshOf } from '@aster/platform'
-import { useToast, type ReturnFocus } from '@aster/ui'
+import { useToast } from '@aster/ui'
 import { useState } from 'react'
-import type {
-  ItemApi,
-  LifecycleRefusal,
-  RecordDetail,
-  RecordPlace,
-  RecordSnapshot,
-} from './api'
+import type { ItemActions, ItemApi, CommandDialogProps } from './commands'
+import type { LifecycleRefusal, RecordDetail, RecordSnapshot } from './api'
 import {
   lifecycle,
   lifecycleMessage,
   type ActionInput,
-  type MenuAction,
+  type StateCommand,
 } from './lifecycle'
-import { historyName, type RecordQueue } from './use-record'
-
-export type ItemActions = {
-  readonly api: ItemApi
-  readonly place: RecordPlace
-  readonly queue: RecordQueue
-  readonly onChanged?: (() => void) | undefined
-}
+import { historyName } from './use-record'
 
 export type ActionDialogProps = {
-  readonly dialog: {
-    readonly open: boolean
-    readonly returnFocus: ReturnFocus
+  readonly dialog: CommandDialogProps['dialog'] & {
     readonly value: Command | 'followers'
-    readonly onClose: () => void
-    readonly onClosed: () => void
   }
   readonly item: ItemActions
   readonly detail: RecordDetail
@@ -91,7 +75,7 @@ export function useFollowing(
   return { followed, count, pending: pending !== undefined, toggle }
 }
 
-type Command = Exclude<MenuAction, { kind: 'copy' }>
+type Command = StateCommand
 export function useLifecycle(
   { api, place, queue, onChanged }: ItemActions,
   onLeave: () => void,

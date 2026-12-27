@@ -436,6 +436,17 @@ export interface components {
        */
       url: string
     }
+    CopyRecordInput: {
+      /** @description Also copy the readable subtasks at every level, at most 100. */
+      includeSubtasks?: boolean
+      /** @description The title of the source when omitted. */
+      title?: string
+    }
+    CopyRecordResult: {
+      /** @description Readable fields of the source or its subtasks with a value that was not copied completely, because the field, an option or a member is gone, or because the value is a file. */
+      droppedFieldIds: components['schemas']['Id'][]
+      item: components['schemas']['WorkItemSnapshot']
+    }
     CreateProject: {
       /** @description Optional defaults for the selected workflows' cross-project date rule presets. Supply every preset key for each configured workflow and confirm a successful preview when the list is nonempty. */
       crossProjectDateRuleBindings?: components['schemas']['ProjectCrossProjectDateRuleBindingList']
@@ -4525,9 +4536,72 @@ export interface components {
       /** @description On direct project publication, omission preserves the existing policy. Changes to managed types are published from their definitions. */
       workTimeTracking?: components['schemas']['WorkTimeTrackingMode']
     }
+    RecordTypeChangeCommit: {
+      expectedRevision: components['schemas']['WorkItemRevision']
+      /** @description Fields without a mapping go to the target field with the same key and kind. */
+      fieldMappings?: components['schemas']['RecordTypeChangeFieldMapping'][]
+      /** @description From the preview of the same input. */
+      previewHash: string
+      /** @description When omitted, the status with the present ID if the target workflow has it, otherwise its initial status. A node workflow always starts at its initial status. */
+      targetStatusId?: components['schemas']['Id']
+      targetTypeId: components['schemas']['Id']
+      /** @description The default workflow of the target type when omitted. */
+      targetWorkflowId?: components['schemas']['Id']
+      /** @description Values of target fields. They win over mapped values. */
+      values?: Record<string, components['schemas']['FieldValue']>
+    }
+    RecordTypeChangeDroppedLink: {
+      count: number
+      relationId: components['schemas']['Id']
+    }
+    RecordTypeChangeFieldMapping: {
+      sourceFieldId: components['schemas']['Id']
+      targetFieldId: components['schemas']['Id']
+    }
+    RecordTypeChangeFieldResult: {
+      sourceFieldId: components['schemas']['Id']
+      /** @description null when the value is lost. */
+      targetFieldId: string | null
+    }
+    RecordTypeChangeInput: {
+      expectedRevision: components['schemas']['WorkItemRevision']
+      /** @description Fields without a mapping go to the target field with the same key and kind. */
+      fieldMappings?: components['schemas']['RecordTypeChangeFieldMapping'][]
+      /** @description When omitted, the status with the present ID if the target workflow has it, otherwise its initial status. A node workflow always starts at its initial status. */
+      targetStatusId?: components['schemas']['Id']
+      targetTypeId: components['schemas']['Id']
+      /** @description The default workflow of the target type when omitted. */
+      targetWorkflowId?: components['schemas']['Id']
+      /** @description Values of target fields. They win over mapped values. */
+      values?: Record<string, components['schemas']['FieldValue']>
+    }
+    RecordTypeChangePreview: {
+      /** @enum {string} */
+      action: 'change' | 'blocked'
+      availableStatuses: components['schemas']['WorkflowStatus'][]
+      availableWorkflows: components['schemas']['RecordWorkflowMigrationOption'][]
+      /** @description Links that the target type has no equivalent relation for. */
+      droppedLinks: components['schemas']['RecordTypeChangeDroppedLink'][]
+      /** @description The custom fields of the item that have a value. */
+      fields: components['schemas']['RecordTypeChangeFieldResult'][]
+      /** @description Why the change is blocked. */
+      issues: components['schemas']['ConfigurationIssue'][]
+      /** @description Required fields of the target type without a value. */
+      missingFieldIds: components['schemas']['Id'][]
+      /** @description Required to commit the change. Absent when the change is blocked. */
+      previewHash?: string
+      targetStatusId: string
+      targetWorkflowId: string
+    }
     /** @enum {string} */
     RecordWorkflowMigrationNodeDisposition:
       'carried' | 'restarted' | 'confirmed_by_migration'
+    RecordWorkflowMigrationOption: {
+      /** @description This node uses automatic linkage completion. */
+      automatic?: boolean
+      id: components['schemas']['Id']
+      name: string
+    }
     RecycleSpaceInput: {
       /** @description Exact current space name, entered to confirm recycling. */
       confirmName: string
@@ -7856,6 +7930,72 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  changeRecordType: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordTypeChangeCommit']
+      }
+    }
+    responses: {
+      200: components['responses']['WorkItemResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  copyRecord: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry identifier scoped to the acting member and the project. Reuse the same payload for retries. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CopyRecordInput']
+      }
+    }
+    responses: {
+      /** @description The copy, or the original result projected through current permissions for a repeated idempotent request. */
+      201: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CopyRecordResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   freezeRecord: {
     parameters: {
       query?: never
@@ -7907,6 +8047,42 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['MoveSprintItemsResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordTypeChange: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordTypeChangeInput']
+      }
+    }
+    responses: {
+      /** @description What would happen. A change that is not possible is blocked and has issues. */
+      200: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordTypeChangePreview']
         }
       }
       400: components['responses']['Error']

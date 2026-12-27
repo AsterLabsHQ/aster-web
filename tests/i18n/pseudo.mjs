@@ -1089,6 +1089,43 @@ try {
       workflow,
       revision: '1'.repeat(64),
     },
+    '/open/v1/projects/test/record-types/sprint/create-form': {
+      typeId: 'sprint',
+      context: 'create',
+      configRevision: 1,
+      requiredRoleIds: [],
+      canAssignRoles: true,
+      fields: [
+        {
+          id: 'goal',
+          key: 'goal',
+          name: mark('space'),
+          kind: 'text',
+          required: true,
+          readOnly: false,
+        },
+      ],
+    },
+    [recordPath + ':preview-type-change']: {
+      action: 'blocked',
+      targetWorkflowId: 'flow',
+      targetStatusId: 'open',
+      availableWorkflows: [
+        { id: 'flow', name: mark('modules') },
+        { id: 'other', name: mark('space') },
+      ],
+      availableStatuses: [
+        { id: 'open', name: mark('modules'), category: 'todo' },
+        { id: 'done', name: mark('space'), category: 'done' },
+      ],
+      fields: [
+        { sourceFieldId: 'reviewer', targetFieldId: 'goal' },
+        { sourceFieldId: 'deputy', targetFieldId: null },
+      ],
+      missingFieldIds: ['goal'],
+      droppedLinks: [{ relationId: 'modules', count: 2 }],
+      issues: [{ code: 'record_type_change_has_plan', message: 'raw' }],
+    },
     [recordPath + '/detail-form']: {
       typeId: 'story',
       recordRevision: '1'.repeat(64),
@@ -1097,7 +1134,13 @@ try {
       requiredRoleIds: [],
       followed: true,
       followerCount: 1,
-      lifecycleActions: ['freeze', 'terminate', 'archive', 'delete'],
+      lifecycleActions: [
+        'changeType',
+        'freeze',
+        'terminate',
+        'archive',
+        'delete',
+      ],
       canAssignRoles: true,
       fields: ['reviewer', 'deputy', 'contracts'].map((id) => ({
         id,
@@ -1790,7 +1833,13 @@ try {
     await check('a file that opens in the page')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
-    for (const key of ['itemFreeze', 'itemTerminate', 'recycleMove']) {
+    for (const key of [
+      'duplicateTitle',
+      'changeTypeTitle',
+      'itemFreeze',
+      'itemTerminate',
+      'recycleMove',
+    ]) {
       await page
         .getByRole('button', { name: mark('itemMore'), exact: true })
         .click()
@@ -1800,6 +1849,11 @@ try {
       )
       await dialog.waitFor()
       if (key === 'itemTerminate') await dialog.getByRole('combobox').waitFor()
+      if (key === 'changeTypeTitle') {
+        await dialog.getByRole('combobox').click()
+        await page.getByRole('option').click()
+        await dialog.getByText(mark('changeTypePlan')).waitFor()
+      }
       await check(key)
       await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })

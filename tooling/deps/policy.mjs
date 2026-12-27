@@ -222,6 +222,10 @@ const loaders = new Map([
     ],
   ],
   ['domains/work-items/src/feed-part.ts', ['./feed-view']],
+  [
+    'domains/work-items/src/record/lifecycle.ts',
+    ['../copy/dialog', '../change-type/dialog'],
+  ],
   ['domains/work-items/src/record/actions.tsx', ['./dialogs']],
   ['domains/work-items/src/people/chart-part.ts', ['../views/people-chart']],
   ['domains/work-items/src/records/view-tools.tsx', ['./view-editor']],

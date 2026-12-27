@@ -1,6 +1,6 @@
 import type { RecordRow } from '../record/api'
 import { fieldPrefix, task } from '../record/definition'
-import { itemAccess } from '../record/lifecycle'
+import { itemAccess } from '../record/access'
 import type { WorkItemChange } from '../types'
 
 // A transition can be allowed independently of an ordinary edit.

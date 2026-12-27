@@ -13,8 +13,9 @@ import { FilesScope } from '../files/scope'
 import { WorkItemContent, type ItemTab } from '../content'
 import { useSaves } from '../use-saves'
 import { RecordBars } from './actions'
-import type { ItemApi, RecordDetail, RecordPlace, RecordType } from './api'
-import { itemAccess } from './lifecycle'
+import type { ItemApi } from './commands'
+import type { RecordDetail, RecordPlace, RecordType } from './api'
+import { itemAccess } from './access'
 import { useLifecycle } from './use-lifecycle'
 import { applyPatch, describeRecord } from './definition'
 import { peopleOf, toMention } from './members'
@@ -131,6 +132,7 @@ export function RecordContent({
         }}
       >
         <WorkItemContent
+          key={type.id}
           notices={
             <RecordBars
               item={actions}

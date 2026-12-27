@@ -1,7 +1,8 @@
 import { useMessages } from '@aster/i18n/web'
 import { FlowSkeleton, PlaceSkeleton } from '@aster/ui'
-import type { RecordDetail, RecordType } from '@aster/work-items'
+import type { RecordDetail, RecordType, RecordProject } from '@aster/work-items'
 import type { ComponentType, ReactNode } from 'react'
+import { creationTypes } from './creation'
 import { later } from './later'
 import { useFrame, type OpenedRecord, type Project } from './surroundings'
 
@@ -63,8 +64,28 @@ const tabs: readonly Tab[] = [
 // The parts of an item that load only when it has them, or when somebody opens them.
 export function useRecordParts(recordId: string) {
   const t = useMessages()
-  const { api, me } = useFrame()
-  return (workspace: Project) => ({
+  const { api, me, places } = useFrame()
+  return (
+    workspace: Project,
+  ): Pick<RecordProject, 'commands' | 'tabsOf' | 'flowOf'> => ({
+    commands: {
+      me,
+      types: workspace.types
+        .filter((type) => type.disabled !== true)
+        .map((type) => ({
+          ...type,
+          icon: workspace.modules.find((entry) => entry.typeId === type.id)
+            ?.icon,
+        })),
+      relations: workspace.relations,
+      canCreate: (typeId: string) =>
+        creationTypes(workspace).some((type) => type.id === typeId),
+      onOpenItem: (id: string) => {
+        places.links
+          .record(workspace.project.spaceId, workspace.project.id, id)
+          .onFollow()
+      },
+    },
     flowOf: (detail: RecordDetail, type: RecordType, readOnly: boolean) => (
       <LaterNodes waiting={<FlowSkeleton label={t('placesLoading')} />}>
         {(NodesPart) => (

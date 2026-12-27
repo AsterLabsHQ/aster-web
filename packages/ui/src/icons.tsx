@@ -9,6 +9,7 @@ import {
   Settings as LucideSettings,
   House as LucideHouse,
   CircleCheck as LucideCircleCheck,
+  Copy as LucideCopy,
   Bug as LucideBug,
   RefreshCw as LucideRefreshCw,
   Bookmark as LucideBookmark,
@@ -121,6 +122,7 @@ export const CircleHelp = icon(LucideCircleHelp)
 export const Settings = icon(LucideSettings)
 export const House = icon(LucideHouse)
 export const CircleCheck = icon(LucideCircleCheck)
+export const Copy = icon(LucideCopy)
 export const Bug = icon(LucideBug)
 export const RefreshCw = icon(LucideRefreshCw)
 export const Bookmark = icon(LucideBookmark)
@@ -208,6 +210,7 @@ export type IconName =
   | 'Settings'
   | 'House'
   | 'CircleCheck'
+  | 'Copy'
   | 'Bug'
   | 'RefreshCw'
   | 'Bookmark'

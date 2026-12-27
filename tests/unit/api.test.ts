@@ -440,6 +440,19 @@ const definitionPreview = {
   workflowUpgrade: { eligible: 2, needsConfirmation: 1 },
   previewHash: 'hash',
 }
+const copiedId = '01981f3e-7b52-7d3a-9c41-3f2b6a1d5e92'
+const typePreview = {
+  action: 'change',
+  previewHash: 'b'.repeat(64),
+  targetWorkflowId: 'flow',
+  targetStatusId: 'open',
+  availableWorkflows: [{ id: 'flow', name: 'Task flow' }],
+  availableStatuses: [{ id: 'open', name: 'Open', category: 'todo' }],
+  fields: [{ sourceFieldId: 'effort', targetFieldId: 'hours' }],
+  missingFieldIds: [],
+  droppedLinks: [{ relationId: 'blocks', count: 2 }],
+  issues: [],
+}
 const answers = new Map<string, unknown>([
   ...lifecycleAnswers,
   ...fileAnswers,
@@ -630,6 +643,12 @@ const answers = new Map<string, unknown>([
   ['getRecord', record],
   ['getRecordDetailForm', recordForm],
   ['updateRecord', record],
+  [
+    'copyRecord',
+    { item: { ...record, id: copiedId }, droppedFieldIds: ['effort'] },
+  ],
+  ['previewRecordTypeChange', typePreview],
+  ['changeRecordType', { ...record, typeId: 'task' }],
   ['listRecordHistory', { items: history, nextCursor: 'next' }],
   ['listRecordComments', { items: answered, nextCursor: 'next' }],
   ['createRecordComment', comments[0]],
@@ -1171,6 +1190,30 @@ it('sends every listed operation as the contract describes it', async () => {
   ])
   const { revision } = record
   await api.changeRecord(place, { revision, values: { effort: null } })
+  expect(
+    await api.copyRecord(place, 'copy-key', {
+      title: 'Plan',
+      includeSubtasks: true,
+    }),
+  ).toMatchObject({
+    item: { id: copiedId },
+    droppedFieldIds: ['effort'],
+  })
+  const change = {
+    expectedRevision: revision,
+    targetTypeId: 'task',
+    fieldMappings: [{ sourceFieldId: 'effort', targetFieldId: 'hours' }],
+    values: { area: 'web' },
+  }
+  expect(await api.previewRecordTypeChange(place, change, signal)).toEqual(
+    typePreview,
+  )
+  expect(
+    await api.changeRecordType(place, {
+      ...change,
+      previewHash: typePreview.previewHash,
+    }),
+  ).toMatchObject({ id: recordId, typeId: 'task' })
   const batch = { expectedConfigRevision: 1 }
   expect(
     await api.changeRecords('apollo', 'key', {
@@ -1732,6 +1775,40 @@ it('keeps the token of the newest reading', async () => {
   serve()
   await api.signOut()
   await expect(api.signOut()).rejects.toThrow('TRANSPORT_CSRF')
+})
+
+it('requires a hash only for an actionable type preview and closes the commit input', async () => {
+  const api = connectRecords(() => 'csrf')
+  const place = { projectId: 'apollo', recordId }
+  const input = { targetTypeId: 'task', expectedRevision: record.revision }
+  for (const answer of [
+    { ...typePreview, action: 'blocked' },
+    { ...typePreview, previewHash: undefined },
+    { ...typePreview, previewHash: 'bad' },
+    { ...typePreview, droppedLinks: [{ relationId: 'blocks', count: 0 }] },
+    {
+      ...typePreview,
+      availableStatuses: [{ ...typePreview.availableStatuses[0], extra: true }],
+    },
+  ]) {
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(answer)))
+    await expect(
+      api.previewRecordTypeChange(place, input, signal),
+    ).rejects.toThrow()
+  }
+  const send = vi.fn()
+  vi.stubGlobal('fetch', send)
+  const commit = {
+    ...input,
+    previewHash: typePreview.previewHash,
+    fieldMappings: [
+      { sourceFieldId: 'effort', targetFieldId: 'hours', unexpected: true },
+    ],
+  }
+  await expect(api.changeRecordType(place, commit)).rejects.toThrow(
+    'TRANSPORT_BODY',
+  )
+  expect(send).not.toHaveBeenCalled()
 })
 
 it('refuses an answer that is not a session', async () => {

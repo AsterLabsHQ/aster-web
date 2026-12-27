@@ -23,6 +23,7 @@ import { recordFlows } from './record-flows'
 import { commentFlows } from './comment-flows'
 import { fileFlows } from './file-flows'
 import { lifecycleFlows } from './lifecycle-flows'
+import { itemCommandFlows } from './item-command-flows'
 import { recycleFlows } from './recycle-flows'
 import { searchFlows } from './search-flows'
 import { settingsFlows } from './settings-flows'
@@ -285,6 +286,7 @@ for (const [name, role, run] of [
   ...commentFlows,
   ...fileFlows,
   ...lifecycleFlows,
+  ...itemCommandFlows,
   ...timeFlows,
   ...peopleFlows,
   ...createFlows,

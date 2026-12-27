@@ -375,6 +375,8 @@ async function terminates(page: Page) {
   const actions = page.getByRole('menuitem')
   await expect(actions).toHaveText([
     'Copy link',
+    'Copy item',
+    'Change type',
     'Freeze',
     'Terminate',
     'Archive',
@@ -465,6 +467,7 @@ async function archivedItem(page: Page) {
   await button(main(page), 'More').click()
   await expect(page.getByRole('menuitem')).toHaveText([
     'Copy link',
+    'Copy item',
     'Restore',
     'Move to recycle bin',
   ])

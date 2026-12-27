@@ -16,8 +16,8 @@ export { PeopleSchedulePage, type PeopleSchedulePageProps } from './people/page'
 export type { OpenedWork } from './record/opened'
 export { NewItemDialog, type NewItemProps } from './create/dialog'
 export type { WorkloadApi } from './people/api'
+export type { ItemApi } from './record/commands'
 export type {
-  ItemApi,
   LifecycleRefusal,
   RecordComment,
   RecordDetail,
