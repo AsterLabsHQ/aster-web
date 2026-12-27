@@ -1,5 +1,4 @@
 import type { CancellationSignal, Reading } from '@aster/platform'
-import type { WorkItemStatus } from '../types'
 import type { SprintState } from './api'
 
 // In a query the sprint stands beside the fields of the type, whose names have a prefix.
@@ -22,14 +21,14 @@ export type SprintChoicesApi = {
   ) => Promise<readonly SprintChoice[]>
 }
 
-function hueOf(state: SprintState): WorkItemStatus['hue'] {
+function hueOf(state: SprintState) {
   switch (state) {
     case 'active':
-      return 'blue'
+      return 'blue' as const
     case 'planned':
-      return 'gray'
+      return 'gray' as const
     case 'completed':
-      return 'green'
+      return 'green' as const
   }
 }
 
