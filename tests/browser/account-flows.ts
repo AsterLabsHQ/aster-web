@@ -104,6 +104,14 @@ async function preferences(page: Page) {
   await page.getByRole('menuitemcheckbox', { name: 'Compact' }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('switch', { name: 'Compact' })).toBeChecked()
+  // This browser shows the same the next time.
+  await page.reload()
+  await expect(page.getByRole('switch', { name: 'Compact' })).toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Dark mode' })).toBeChecked()
+  await expect(page.locator('[data-theme]').first()).toHaveAttribute(
+    'data-theme',
+    'dark',
+  )
 }
 
 export async function serveSecurity(page: Page) {

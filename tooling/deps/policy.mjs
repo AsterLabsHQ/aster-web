@@ -59,6 +59,7 @@ const matrix = {
     '@aster/work-items/sprints',
     '@aster/work-items/work-time',
     '@aster/platform/browser',
+    '@aster/platform/kept',
     '@aster/platform/save-file',
     'react-dom/client',
     '@tanstack/react-router',

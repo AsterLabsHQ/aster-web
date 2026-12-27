@@ -184,7 +184,7 @@ Open "Personal settings" from the account menu. The rail stays in place. The pag
 
 - **Notifications** (`?section=notifications`) opens by default. [Each change saves immediately](inbox.md#notification-preferences). A refused change returns to its previous value with an explanation.
 - **Sign-in and security** (`?section=security`) shows the [sessions and sign-in methods](entry.md#sessions-and-sign-in-methods) of this member. "Change password" is there when the session says that this account can change its password here. Personal accounts use the account center.
-- **Appearance** (`?section=appearance`) and the account menu both use `useLookChoices`. Changing the theme or density updates the same page scope immediately. The deployment selects the language.
+- **Appearance** (`?section=appearance`) and the account menu both use `useLookChoices`. Changing the theme or density updates the same page scope immediately, and `apps/web/src/look.ts` keeps both in this browser for the next visit. The first visit is light and comfortable. The deployment selects the language.
 
 ## Creating spaces and projects
 

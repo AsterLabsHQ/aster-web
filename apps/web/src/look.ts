@@ -1,7 +1,24 @@
+import { keep, readKept } from '@aster/platform/kept'
 import type { Scope } from '@aster/ui'
 import { createContext, useContext, type ComponentProps } from 'react'
 
 export type Look = Pick<ComponentProps<typeof Scope>, 'theme' | 'density'>
+
+const themeName = 'aster.theme'
+const densityName = 'aster.density'
+
+// What this browser showed the last time.
+export function keptLook(): Look {
+  return {
+    theme: readKept(themeName) === 'dark' ? 'dark' : 'light',
+    density: readKept(densityName) === 'compact' ? 'compact' : 'comfortable',
+  }
+}
+
+export function keepLook({ theme, density }: Look) {
+  keep(themeName, theme)
+  keep(densityName, density)
+}
 
 // The menu and the settings page change the same scope.
 export const LookContext = createContext<{

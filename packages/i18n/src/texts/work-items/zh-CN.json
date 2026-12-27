@@ -709,7 +709,7 @@
   "myTimeTooLong_other": "最多选择 {{count, number}} 天",
   "myTimeEmpty": "这段时间没有工时记录",
   "myTimeEmptyDetail": "在事项的工时页签里登记，或选择其他时间段。",
-  "sprintsOf": "{{project}}的迭代",
+  "sprintsOf": "{{project}} 的迭代",
   "sprintsFailed": "迭代加载失败",
   "sprintsNone": "还没有迭代",
   "sprintsNoneDetail": "创建一个迭代，规划团队接下来几周要做的事。",
