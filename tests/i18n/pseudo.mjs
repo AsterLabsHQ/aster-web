@@ -28,6 +28,8 @@ for (const locale of languages) {
     )
   }
 }
+// The dot between facts is the same in every language.
+messages.unshift('·')
 // Assistive technology reads the names of keys in one spelling for every language.
 messages.unshift('Control+K Meta+K')
 const stories = Object.values(

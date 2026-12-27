@@ -81,6 +81,7 @@ type StoryVariables = {
   bulkExcept: { action: string; ids: string }
   bulkHidden: { count: number; hidden: number }
   gridRecord: { id: string }
+  metricExampleExact: { value: string }
   gridUnique: { title: string; record: string }
   gridOpened: { title: string }
   gridHours: { count: number }

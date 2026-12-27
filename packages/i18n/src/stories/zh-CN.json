@@ -10,6 +10,7 @@
   "metricExampleOwners": "按负责人统计工时",
   "metricExampleGroups": "按团队统计工时",
   "metricExampleUnknown": "各阶段的工作项",
+  "metricExampleExact": "{{value}}",
   "metricExampleAccurate": "精确数值",
   "formHandOver": "移交工作项",
   "formHandOverDetail": "接手的人会收到带有备注的消息。",

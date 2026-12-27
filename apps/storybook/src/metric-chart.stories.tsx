@@ -11,6 +11,7 @@ function Gallery({ extremes = false }: { extremes?: boolean }) {
   const t = useMessages()
   const samples = useSamples(extremes)
   const [picked, setPicked] = useState('')
+  const format = (value: number) => t('metricNumber', { value })
   const labels = {
     category: t('metricExampleCategory'),
     other: t('metricExampleOther'),
@@ -31,15 +32,16 @@ function Gallery({ extremes = false }: { extremes?: boolean }) {
                 labels={labels}
                 categories={names}
                 series={columns}
-                format={String}
+                format={format}
                 showValues={values}
                 onSelect={(category, index) => {
                   const column = columns.at(index)
+                  const value = column?.values.at(category)
                   setPicked(
                     [
                       names.at(category),
                       column?.name,
-                      column?.values.at(category),
+                      value == null ? labels.missing : format(value),
                     ].join(' · '),
                   )
                 }}

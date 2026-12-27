@@ -10,6 +10,7 @@
   "metricExampleOwners": "Time by assignee",
   "metricExampleGroups": "Hours by team",
   "metricExampleUnknown": "Items by stage",
+  "metricExampleExact": "{{value}}",
   "metricExampleAccurate": "Exact figures",
   "formHandOver": "Hand the item over",
   "formHandOverDetail": "The next person gets a message with your note.",
