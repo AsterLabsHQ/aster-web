@@ -377,6 +377,7 @@ async function terminates(page: Page) {
     'Copy link',
     'Copy item',
     'Change type',
+    'Move to another project',
     'Freeze',
     'Terminate',
     'Archive',
