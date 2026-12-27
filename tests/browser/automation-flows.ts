@@ -100,15 +100,18 @@ async function scheduled(page: Page) {
   const state = await serveAutomation(page, { ...base, trigger })
   await open(page)
   const list = page.getByRole('list', { name: 'Rules' })
-  await expect(list).toContainText(
-    'After a set time in a status or node, set Size',
-    first,
-  )
+  await expect(list).toContainText('480', first)
+  await expect(list).toContainText('Open')
   await button(list, 'Open ' + base.name).click()
-  const dialog = page.getByRole('dialog', { name: base.name })
-  await expect(dialog).toContainText('You can’t edit this rule here.')
-  await expect(dialog.getByRole('textbox')).toHaveCount(0)
-  await button(dialog, 'Close').click()
+  const dialog = page.getByRole('dialog', { name: 'Edit ' + base.name })
+  await expect(
+    dialog.getByRole('textbox', { name: 'Duration in minutes' }),
+  ).toHaveValue('480')
+  await expect(
+    dialog.getByRole('combobox', { name: 'Status', exact: true }),
+  ).toContainText('Open')
+  await button(dialog, 'Cancel').click()
+  await expect(dialog).toHaveCount(0)
   const enabled = list.getByRole('switch', { name: 'Enable ' + base.name })
   await enabled.click()
   await expect(enabled).not.toBeChecked()

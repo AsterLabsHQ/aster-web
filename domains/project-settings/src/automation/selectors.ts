@@ -49,12 +49,16 @@ export function fieldsOf(definition: Definition, typeId: TypeId) {
 
 export function rolesOf(definition: Definition, typeId: TypeId) {
   const type = typeOf(definition, typeId)
-  return definition.roles.filter(({ id }) => type?.roleIds.includes(id))
+  return definition.roles.filter(
+    ({ id }) => type?.roleIds.includes(id) === true,
+  )
 }
 
 export function workflowsOf(definition: Definition, typeId: TypeId) {
   const type = typeOf(definition, typeId)
-  return definition.workflows.filter(({ id }) => type?.workflowIds.includes(id))
+  return definition.workflows.filter(
+    ({ id }) => type?.workflowIds.includes(id) === true,
+  )
 }
 
 function defaultOf(definition: AutomationDefinition, typeId: TypeId) {
@@ -102,11 +106,7 @@ export function movesOf(
     ({ id }) => id === workflowId,
   )
   if (!workflow || workflow.nodeFlow) return []
-  // A preceding step can supply required values. The server checks them in order.
   return workflow.transitions.filter(
-    ({ roleIds, formId }) =>
-      (roleIds?.length ?? 0) === 0 &&
-      (definition.forms.find(({ id }) => id === formId)?.requiredRoleIds
-        ?.length ?? 0) === 0,
+    ({ roleIds }) => (roleIds?.length ?? 0) === 0,
   )
 }

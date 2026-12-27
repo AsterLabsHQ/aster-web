@@ -72,7 +72,7 @@ export function openItem(server: Server): ItemApi {
           .getProjectRecordSchema(projectId, signal)
           .then(({ types }) =>
             types
-              .filter(({ disabled }) => !disabled)
+              .filter(({ disabled }) => disabled !== true)
               .map(({ id, name }) => ({ id, name })),
           ),
       ),

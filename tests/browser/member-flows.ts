@@ -102,6 +102,11 @@ async function chooseRole(page: Page, name: string, role: string) {
 }
 
 async function manage(page: Page) {
+  const actions = (name: string) => button(page, 'Actions for ' + name)
+  async function remove(name: string) {
+    await actions(name).click()
+    await page.getByRole('menuitem', { name: 'Remove', exact: true }).click()
+  }
   const place = '/open/v1/projects/apollo'
   const { sent, refusals, staying, wait } = await serveMembers(page, place, [
     maya,
@@ -131,7 +136,7 @@ async function manage(page: Page) {
   ] as const) {
     await expect(row(page, name)).toContainText(role)
     await expect(row(page, name)).toContainText('Saving')
-    await expect(button(page, 'Remove ' + name)).toBeDisabled()
+    await expect(actions(name)).toBeDisabled()
   }
   expect(sent).toEqual(['set liam viewer'])
   for (const answer of waiting) answer()
@@ -148,20 +153,27 @@ async function manage(page: Page) {
   // Somebody with open work stays, and the row says why.
   refusals.set('remove liam', { status: 409, code: 'member_has_assignments' })
   const question = page.getByRole('alertdialog', { name: 'Remove Liam Chen?' })
-  await button(page, 'Remove Liam Chen').click()
+  await remove(liam.name)
   await button(question, 'Cancel').click()
   await expect(question).toHaveCount(0)
-  await expect(button(page, 'Remove Liam Chen')).toBeFocused()
+  await expect(actions(liam.name)).toBeFocused()
   expect(sent).toHaveLength(0)
-  await button(page, 'Remove Liam Chen').click()
+  await remove(liam.name)
   await button(question, 'Remove').click()
+  const offer = page.getByRole('alertdialog', {
+    name: 'Hand over Liam Chen’s work?',
+  })
+  await expect(offer).toContainText('only eligible owner of an active node')
+  await button(offer, 'Cancel').click()
+  await expect(actions(liam.name)).toBeFocused()
+  expect(sent).toEqual(['remove liam'])
   await expect(row(page, liam.name).getByRole('alert')).toHaveText(
-    'Work items are still assigned here. Reassign them first.',
+    'An item assignment or an active node with no other eligible owner blocked removal.',
   )
-  await button(page, 'Remove Liam Chen').click()
+  await remove(liam.name)
   await button(question, 'Remove').click()
   await expect(row(page, liam.name)).toHaveCount(0)
-  await expect(button(page, 'Remove Noor Haddad')).toBeFocused()
+  await expect(actions(noor.name)).toBeFocused()
 
   // The last one who matches the search.
   const main = page.getByRole('main')
@@ -169,14 +181,14 @@ async function manage(page: Page) {
   await expect(main.getByRole('listitem')).toHaveCount(1)
   staying.add('noor')
   const noors = page.getByRole('alertdialog', { name: 'Remove Noor Haddad?' })
-  await button(page, 'Remove Noor Haddad').click()
+  await remove(noor.name)
   await button(noors, 'Remove').click()
   await expect(row(page, noor.name).getByRole('alert')).toHaveText(
     'Still a member through a department.',
   )
-  await expect(button(page, 'Remove Noor Haddad')).toBeFocused()
+  await expect(actions(noor.name)).toBeFocused()
   staying.clear()
-  await button(page, 'Remove Noor Haddad').click()
+  await remove(noor.name)
   await button(noors, 'Remove').click()
   await expect(main).toContainText('No matches')
   await expect(main.getByRole('region', { name: 'Members' })).toBeFocused()

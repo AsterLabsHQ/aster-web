@@ -61,7 +61,14 @@ import {
   lifecycleRequest,
 } from './lifecycle-requests'
 import { callFiles, fileAnswers, uploadId } from './file-requests'
+import {
+  callChannels,
+  channelRequest,
+  channelAnswers,
+  channelId,
+} from './channel-requests'
 import { callImports, importAnswers, importId } from './import-requests'
+import { batchId, callHandover, handoverAnswers } from './handover-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
 import {
   callPanoramas,
@@ -69,6 +76,13 @@ import {
   panoramaRequest,
 } from './panorama-requests'
 import { accessAnswers, accessQueries, callAccess } from './access-requests'
+import {
+  callOrganization,
+  installationId,
+  organizationAnswers,
+  organizationRequest,
+  teamId,
+} from './organization-requests'
 import {
   automationAnswers,
   automationRequest,
@@ -537,7 +551,10 @@ const answers = new Map<string, unknown>([
   ...panoramaAnswers,
   ...accessAnswers,
   ...groupAnswers,
+  ...handoverAnswers,
+  ...organizationAnswers,
   ...automationAnswers,
+  ...channelAnswers,
   ['getMemberSession', session],
   ['renewMemberSession', session],
   [
@@ -796,7 +813,10 @@ function serve() {
       ([, item]) =>
         item.path
           .replace('{spaceId}', 'design')
+          .replace('{installationId}', installationId)
+          .replace('{teamId}', teamId)
           .replace('{groupId}', groupId)
+          .replace('{channelId}', channelId)
           .replace('{ruleId}', ruleId)
           .replace('{presetId}', presetId)
           .replace('{revision}', '4')
@@ -806,6 +826,7 @@ function serve() {
           .replace('{recordId}', recordId)
           .replace('{exportId}', exportJob.id)
           .replace('{importId}', importId)
+          .replace('{batchId}', batchId)
           .replace('{notificationId}', 'n1')
           .replace('{typeId}', 'story')
           .replace(
@@ -939,6 +960,8 @@ function serve() {
                                     groupQueries.get(id) ??
                                     automationRequest(id, body) ??
                                     panoramaRequest(id, body) ??
+                                    organizationRequest(id, body) ??
+                                    channelRequest(id, body) ??
                                     sprintQueries.get(id) ??
                                     lifecycleRequest(id, init, body)),
     )
@@ -1165,8 +1188,11 @@ it('sends every listed operation as the contract describes it', async () => {
   await callSprints(api.token, signal)
   await callAccess(api.token, signal)
   await callGroups(api.token, signal)
+  await callHandover(api.token, signal)
   await callAutomation(api.token, signal)
   await callPanoramas(api.token, signal)
+  await callOrganization(api.token, signal)
+  await callChannels(api.token, signal)
   const time = await api.listMyWorkTime(
     { startDate: '2026-12-21', endDate: '2026-12-22' },
     signal,

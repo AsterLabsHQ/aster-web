@@ -83,7 +83,9 @@ function Job({ job, state }: { job: ExportJob; state: State }) {
           <Button
             size="sm"
             disabled={state.pending !== undefined}
-            onClick={() => state.download(id)}
+            onClick={() => {
+              state.download(id)
+            }}
           >
             {t('exportDownload')}
           </Button>
@@ -131,7 +133,9 @@ function Columns({
       <ReorderList
         items={items.map((item) => ({ ...item, disabled }))}
         labels={reorder}
-        onReorder={(next) => change(next.map((item) => item.id))}
+        onReorder={(next) => {
+          change(next.map((item) => item.id))
+        }}
         renderRow={({ id, name }) => (
           <>
             <Box className="w-full min-w-0">{name}</Box>

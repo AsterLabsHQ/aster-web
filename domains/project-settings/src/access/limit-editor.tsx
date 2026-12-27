@@ -38,12 +38,16 @@ export function LimitEditor({
           ),
           available: roles,
           value: read,
-          onChange: (next) => onChange({ ...limit, read: next }),
+          onChange: (next) => {
+            onChange({ ...limit, read: next })
+          },
         }}
         groups={readGroups}
         disabled={disabled}
         error={error}
-        onChange={(next) => onChange({ ...limit, readGroups: next })}
+        onChange={(next) => {
+          onChange({ ...limit, readGroups: next })
+        }}
       />
       {/* Nobody changes what the server computes. */}
       {!isComputed(field) && (
@@ -57,11 +61,15 @@ export function LimitEditor({
             ),
             available: roles,
             value: write,
-            onChange: (next) => onChange({ ...limit, write: next }),
+            onChange: (next) => {
+              onChange({ ...limit, write: next })
+            },
           }}
           groups={writeGroups}
           disabled={disabled}
-          onChange={(next) => onChange({ ...limit, writeGroups: next })}
+          onChange={(next) => {
+            onChange({ ...limit, writeGroups: next })
+          }}
         />
       )}
     </>

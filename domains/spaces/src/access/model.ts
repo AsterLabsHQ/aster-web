@@ -31,7 +31,7 @@ export const roles: readonly RequestedRole[] = ['viewer', 'editor']
 export function checkReason(kind: AccessPlace['kind'], text: string) {
   const reason = text.trim()
   if (options(kind).required && reason === '') return 'required'
-  if ([...reason].length > 500) return 'long'
+  if (Array.from(reason).length > 500) return 'long'
   if (reason.includes(String.fromCharCode(0))) return 'invalid'
   return undefined
 }

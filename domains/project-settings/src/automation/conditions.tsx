@@ -8,11 +8,13 @@ import { kindOf } from '../fields/kinds'
 import { Members } from './members'
 import type { Condition, Context } from './port'
 import {
+  comparisonValue,
   comparisonsOf,
   limitOf,
   operand,
   operandField,
   operatorOf,
+  stopTargets,
   targetOf,
   targets,
   type Comparison,
@@ -175,7 +177,8 @@ function Row({
               operator: op,
               ...(field &&
                 field.kind === input?.kind &&
-                raw !== undefined && { value: raw }),
+                raw !== undefined &&
+                comparisonValue(op, raw)),
             })
           }}
         />
@@ -191,7 +194,7 @@ function Row({
             onChange({
               ...target.subject,
               operator,
-              ...(next !== undefined && { value: next }),
+              ...(next !== undefined && comparisonValue(operator, next)),
             })
           }}
         />
@@ -205,10 +208,14 @@ export function Conditions({
   conditions,
   disabled,
   showErrors = true,
+  scalarOnly = false,
+  limit = 20,
   onChange,
 }: Omit<Common, 'showErrors'> & {
   readonly conditions: readonly Condition[]
   readonly showErrors?: boolean
+  readonly scalarOnly?: boolean
+  readonly limit?: number
   readonly onChange: (conditions: readonly Condition[]) => void
 }) {
   const t = useMessages()
@@ -238,7 +245,7 @@ export function Conditions({
         >
           <Row
             context={context}
-            choices={choices}
+            choices={scalarOnly ? stopTargets(choices, condition) : choices}
             value={condition}
             disabled={disabled}
             showErrors={showErrors}
@@ -253,7 +260,7 @@ export function Conditions({
         <Button
           icon="Plus"
           size="sm"
-          disabled={disabled || conditions.length >= 20}
+          disabled={disabled || conditions.length >= limit}
           focusRequest={focus?.row === -1 ? focus : undefined}
           onClick={() => {
             onChange([...conditions, {}])

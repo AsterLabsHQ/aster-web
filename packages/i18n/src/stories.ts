@@ -2,6 +2,10 @@
 import { addTexts, createMessages, type Locale, type Plain } from './catalog'
 import { loadTexts } from './index'
 import type * as panoramas from './texts/panoramas'
+import type * as organization from './texts/organization'
+import type * as applications from './texts/applications'
+import type * as planningTeams from './texts/planning-teams'
+import type * as events from './texts/automation-events'
 import type * as automation from './texts/automation'
 import type * as identity from './texts/identity'
 import type * as inbox from './texts/inbox'
@@ -109,7 +113,10 @@ type StoryVariables = {
   actionListRestoreOne: { name: string }
   actionListActionsOf: { name: string }
 }
-type Product = panoramas.Variables &
+type Product = applications.Variables &
+  panoramas.Variables &
+  planningTeams.Variables &
+  events.Variables &
   automation.Variables &
   identity.Variables &
   inbox.Variables &
@@ -125,6 +132,9 @@ type Product = panoramas.Variables &
   workItems.Variables
 export type Message =
   | panoramas.Message
+  | organization.Message
+  | applications.Message
+  | planningTeams.Message
   | automation.Message
   | identity.Message
   | inbox.Message

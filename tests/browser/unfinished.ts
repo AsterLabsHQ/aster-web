@@ -16,7 +16,7 @@ export function reportUnfinished() {
     })
     page.on('requestfailed', (request) => {
       waiting.delete(request)
-      problems.push(request.url() + ' ' + request.failure()?.errorText)
+      problems.push(request.url() + ' ' + (request.failure()?.errorText ?? ''))
     })
     page.on('pageerror', ({ message }) => {
       problems.push(message)

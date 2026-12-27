@@ -53,7 +53,7 @@ export function dropType(definition: Definition, typeId: string): Definition {
     const itemRelationIds = sprint?.itemRelationIds.filter((id) =>
       relations.some((one) => one.id === id),
     )
-    return itemRelationIds?.length
+    return itemRelationIds !== undefined && itemRelationIds.length > 0
       ? { ...type, sprint: { ...sprint, itemRelationIds } }
       : type
   }

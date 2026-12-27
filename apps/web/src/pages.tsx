@@ -77,6 +77,10 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
     Page: later(async () => (await import('./personal')).PersonalRoute),
     rail: { entry: 'account' },
   },
+  '/organization': {
+    Page: later(async () => (await import('./organization')).OrganizationRoute),
+    rail: { entry: 'account' },
+  },
   '/inbox': {
     // The rail shows only how many messages wait.
     Page: later(async () => (await import('./inbox')).InboxRoute),
@@ -115,6 +119,9 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
   },
   '/s/$spaceId/groups': {
     Page: later(async () => (await import('./groups')).GroupsRoute),
+  },
+  '/s/$spaceId/channels': {
+    Page: later(async () => (await import('./channels')).ChannelsRoute),
   },
   '/s/$spaceId/settings': {
     Page: later(async () => (await import('./settings')).SettingsRoute),

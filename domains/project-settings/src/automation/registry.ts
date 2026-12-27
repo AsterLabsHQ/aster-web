@@ -13,7 +13,7 @@ export function ruleLine(
 ) {
   const when = triggerLine(t, definition, trigger)
   const [first, ...more] = actions.map((step) => stepLine(t, definition, step))
-  if (!first) return when
+  if (first === undefined || first === '') return when
   const steps = more.reduce(
     (before, next) => t('lineThen', { before, next }),
     first,

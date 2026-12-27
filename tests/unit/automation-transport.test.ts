@@ -43,7 +43,7 @@ const dated = {
   nodeIds: ['finish'],
   deadline,
 }
-const uneditable = [
+const scheduled = [
   {
     ...settings,
     trigger: dated,
@@ -108,7 +108,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it.each(uneditable)(
+it.each(scheduled)(
   'resumes $trigger.eventType without rewriting its nested payload',
   async (saved) => {
     const extra = {

@@ -11,11 +11,10 @@ import {
   type Registry,
   type Schemas,
 } from './operations'
-import { groupName, groupSummary } from './project-groups'
+import { departmentId, groupName, groupSummary } from './project-groups'
 
 export { connectProjectGroups } from './project-groups'
 
-const departmentId = z.guid().check(z.lowercase())
 const departmentIds = z
   .array(departmentId)
   .check(z.maxLength(1000), z.refine(distinct))

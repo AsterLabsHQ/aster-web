@@ -2,7 +2,7 @@ import type { Message } from '@aster/i18n/automation'
 import { fieldsOf as boundFields } from '../bindings'
 import { dateProblem } from '../defaults/values'
 import type { Context, Recipient, Step, Trigger } from './port'
-import { movesOf, rolesOf, validMembers } from './selectors'
+import { nodesOf, rolesOf, validMembers } from './selectors'
 
 export function dateIssue(value: string | undefined): Message | undefined {
   if (value === undefined || value === '') return undefined
@@ -41,23 +41,6 @@ export function titleIssue(title: string | undefined): Message | undefined {
     : 'makeTitleRequired'
 }
 
-export function transitionIssue(
-  { workflowId, fromStatusId, toStatusId }: Step,
-  { definition, trigger }: Context,
-): Message | undefined {
-  if (
-    trigger.eventType === 'work_item.node_activated' ||
-    trigger.eventType === 'work_item.node_completed'
-  )
-    return 'moveNoNode'
-  const moves = movesOf(definition, trigger.typeId, workflowId)
-  return moves.some(
-    ({ from, to }) => from === fromStatusId && to === toStatusId && from !== to,
-  )
-    ? undefined
-    : 'autoChooseMove'
-}
-
 function validRoles(
   { definition, trigger }: Context,
   ids: readonly string[] = [],
@@ -93,16 +76,47 @@ export function assignmentIssue(
 export const canNotifyAdded = (trigger: Trigger) =>
   trigger.eventType === 'work_item.assignees_changed'
 
-export function canNotify(kind: Recipient['kind'], trigger: Trigger) {
-  if (kind === 'trigger_actor') return trigger.eventType !== 'work_item.created'
-  if (kind === 'trigger_node_assignees')
+export function canNotify(
+  kind: Recipient['kind'],
+  { trigger, definition }: Context,
+) {
+  if (kind === 'trigger_actor')
     return (
-      trigger.workflowId !== undefined &&
-      (trigger.eventType === 'work_item.node_activated' ||
-        (trigger.eventType === 'work_item.node_completed' &&
-          trigger.nodeId !== undefined))
+      trigger.eventType !== 'work_item.created' &&
+      !trigger.deadline &&
+      !trigger.dwell &&
+      !trigger.collection &&
+      !trigger.schedule
     )
-  return true
+  if (kind !== 'trigger_node_assignees') return true
+  if (trigger.workflowId === undefined || trigger.workflowId === '')
+    return false
+  const { nodeId, nodeIds } = trigger
+  const selected = nodeId !== undefined && nodeId !== '' ? [nodeId] : nodeIds
+  const available = nodesOf(definition, trigger).filter(
+    (node) => node.completion !== 'automatic' && node.restricted !== true,
+  )
+  if (selected === undefined || selected.length === 0)
+    return (
+      trigger.eventType === 'work_item.node_activated' && available.length > 0
+    )
+  return (
+    (trigger.eventType === 'work_item.node_activated' ||
+      trigger.eventType === 'work_item.node_completed' ||
+      trigger.dwell?.source === 'node' ||
+      trigger.deadline?.source.startsWith('node_') === true) &&
+    selected.every((id) => available.some((node) => node.id === id))
+  )
+}
+
+export function channelIssue(
+  { channelId, notificationTemplate }: Step,
+  context: Context,
+): Message | undefined {
+  if (channelId === undefined || channelId === '') return 'thenChooseChannel'
+  if (!context.definition.channels.some(({ id }) => id === channelId))
+    return 'autoChannelGone'
+  return messageIssue(notificationTemplate, context)
 }
 
 export function noticeFields({ definition, trigger }: Context) {
@@ -154,7 +168,7 @@ export function notificationIssue(
     return 'notifyChoose'
   for (const recipient of recipients) {
     if (
-      !canNotify(recipient.kind, context.trigger) ||
+      !canNotify(recipient.kind, context) ||
       (recipient.addedOnly === true && !canNotifyAdded(context.trigger))
     )
       return 'notifyTrigger'

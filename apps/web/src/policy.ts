@@ -51,7 +51,7 @@ const empty = z.strictObject({})
 // The addresses that say more than which page they show.
 const searches = [
   [/^\/views\/[^/]+\/?$/, panorama],
-  [/^\/settings\/?$/, section],
+  [/^\/(?:settings|organization)\/?$/, section],
   [/^\/s\/[^/]+\/p\/[^/]+\/m\/[^/]+\/?$/, drawer],
   [/^\/s\/[^/]+\/p\/[^/]+\/v\/[^/]+\/?$/, saved],
   [/^\/s\/[^/]+\/p\/[^/]+\/settings\/?$/, section],

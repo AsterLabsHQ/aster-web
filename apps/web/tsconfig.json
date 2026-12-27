@@ -39,6 +39,9 @@
     },
     {
       "path": "../../domains/work-items"
+    },
+    {
+      "path": "../../domains/organization"
     }
   ]
 }

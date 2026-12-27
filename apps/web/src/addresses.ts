@@ -46,6 +46,7 @@ export type AppLinks = Places['links'] & {
   readonly projectAccess: (projectId: string, review: boolean) => NavTarget
   readonly spaceMembers: (spaceId: string) => NavTarget
   readonly personal: (section?: string) => NavTarget
+  readonly organization: (section?: string) => NavTarget
   readonly myWork: NavTarget
   readonly myTime: NavTarget
   readonly directory: NavTarget
@@ -80,6 +81,13 @@ export function useLinks(onFollowed: () => void): AppLinks {
   }
   const inSpace: AppLinks['inSpace'] = (to, spaceId) =>
     link(router.buildLocation({ to, params: { spaceId } }))
+  const settings = (to: '/settings' | '/organization', section?: string) =>
+    link(
+      router.buildLocation({
+        to,
+        search: { ...(section !== undefined && { section }) },
+      }),
+    )
   return {
     inSpace,
     panoramas: link(router.buildLocation({ to: '/views' })),
@@ -99,13 +107,8 @@ export function useLinks(onFollowed: () => void): AppLinks {
           params: { projectId },
         }),
       ),
-    personal: (section) =>
-      link(
-        router.buildLocation({
-          to: '/settings',
-          search: { ...(section !== undefined && { section }) },
-        }),
-      ),
+    personal: (section) => settings('/settings', section),
+    organization: (section) => settings('/organization', section),
     myWork: link(router.buildLocation({ to: '/my-work' })),
     myTime: link(router.buildLocation({ to: '/my-work/time' })),
     directory: link(router.buildLocation({ to: '/members' })),

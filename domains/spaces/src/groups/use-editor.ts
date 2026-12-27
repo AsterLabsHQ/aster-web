@@ -13,7 +13,7 @@ import { grantRequest, groupRequest, mergeGrants, mergeGroup } from './form'
 type Problem = GroupRefusal | 'required' | 'reload'
 type Edit<Value> = { readonly base: Value; readonly draft: Value }
 
-function useEditor<Value>(
+function useEditor<Value extends object>(
   reading: Reading<Value>,
   merge: (base: Value, draft: Value, latest: Value) => Value,
   write: (draft: Value) => Saved,

@@ -42,8 +42,33 @@ function State({ actions, rule }: { actions: Actions; rule: Rule }) {
         }}
       />
       <Description>{status}</Description>
-      {problem && <ErrorMessage>{problem}</ErrorMessage>}
+      {problem !== undefined && <ErrorMessage>{problem}</ErrorMessage>}
     </div>
+  )
+}
+
+function NoApplications({
+  applications,
+}: Pick<SectionProps['automation'], 'applications'>) {
+  const t = useMessages()
+  const title = t('autoNoApps')
+  if (!applications)
+    return (
+      <EmptyState
+        level={2}
+        icon="Settings"
+        title={title}
+        description={t('autoGrants')}
+      />
+    )
+  return (
+    <EmptyState
+      level={2}
+      icon="Settings"
+      title={title}
+      description={t('autoGrantHere')}
+      link={{ to: applications, label: t('autoManageApplications') }}
+    />
   )
 }
 
@@ -72,7 +97,7 @@ function Rules({
       tag: (
         <>
           <State actions={actions} rule={rule} />
-          <LastRun project={project} id={id} />
+          <LastRun project={project} rule={rule} />
         </>
       ),
       actionLabel: t('autoOpen'),
@@ -105,12 +130,7 @@ function Rules({
     <>
       <Description>{t('autoImmediate')}</Description>
       {executors.length === 0 ? (
-        <EmptyState
-          level={2}
-          icon="Settings"
-          title={t('autoNoApps')}
-          description={t('autoGrants')}
-        />
+        <NoApplications applications={project.links.applications} />
       ) : (
         <div className="flex flex-wrap gap-2">
           <Button
@@ -186,7 +206,7 @@ function Rules({
           submitLabel={t('close')}
           onSubmit={runs.onClose}
         >
-          <Runs project={project} id={runs.value.id} />
+          <Runs project={project} rule={runs.value} />
         </FormDialog>
       )}
     </>
@@ -200,7 +220,14 @@ function CatalogSection({ project }: { project: Project }) {
     <Reading answer={answer}>
       {(catalog) =>
         catalog ? (
-          <Rules project={project} catalog={catalog} actions={actions} />
+          <Rules
+            project={{
+              ...project,
+              definition: { ...project.definition, channels: catalog.channels },
+            }}
+            catalog={catalog}
+            actions={actions}
+          />
         ) : (
           <ErrorMessage>{t('autoForbidden')}</ErrorMessage>
         )
@@ -227,6 +254,7 @@ export function AutomationSection({
             definition: {
               ...settings.published.definition,
               defaults: automation.defaults,
+              channels: [],
             },
           }}
         />

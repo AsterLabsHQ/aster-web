@@ -50,9 +50,6 @@ export function ruleProblemText(t: Translate, problem: RuleProblem) {
   }
 }
 
-export const listIn = (locale: string) =>
-  new Intl.ListFormat(locale, { type: 'unit' })
-
 // Who finishes a node.
 function finishText(t: Translate, node: FlowNode) {
   if (node.resourceId !== undefined) return t('flowFinishShared')
@@ -89,12 +86,12 @@ export function wayText(
   name: string,
   fields: readonly Field[],
   review: FlowNode['conclusion'],
-  list: Intl.ListFormat,
+  list: (names: readonly string[]) => string,
 ) {
   if (conclusionIds) {
     const names = conclusionNames(conclusionIds, review?.options)
     return names
-      ? t('flowWayReview', { name, names: list.format(names) })
+      ? t('flowWayReview', { name, names: list(names) })
       : t('flowWayLost', { name })
   }
   if (otherwise === true) return t('flowWayElse', { name })

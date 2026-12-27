@@ -97,6 +97,47 @@ const previewStep: z.ZodMiniType<Schemas['AutomationPreviewStep']> = z.object({
     }),
   ),
 })
+const sample: z.ZodMiniType<Schemas['AutomationCollectionSample']> = z
+  .object({
+    recordId: uuid,
+    title: z.string(),
+    actionStatus: z.exactOptional(z.enum(['would_apply', 'skipped'])),
+    recipientResolution: z.exactOptional(z.array(resolution)),
+    reasonCode: z.exactOptional(
+      z.literal('automation_notification_no_recipients'),
+    ),
+    steps: z.exactOptional(
+      z.array(previewStep).check(z.minLength(1), z.maxLength(10)),
+    ),
+  })
+  .check(
+    z.refine(
+      ({ reasonCode, actionStatus }) =>
+        reasonCode === undefined || actionStatus === 'skipped',
+    ),
+  )
+
+export const collectionPreview: z.ZodMiniType<
+  Schemas['AutomationCollectionPreview']
+> = z.object({
+  nextScheduledFor: z.exactOptional(moment),
+  filterDate: z.exactOptional(z.iso.date()),
+  truncated: z.boolean(),
+  samples: z.array(sample).check(
+    z.maxLength(25),
+    z.refine((samples) => distinct(samples.map(({ recordId }) => recordId))),
+  ),
+  actionIssue: z.exactOptional(
+    z.strictObject({
+      code: z.enum([
+        'work_item_type_disabled',
+        'automation_notification_channel_unavailable',
+      ]),
+      message: z.string(),
+    }),
+  ),
+})
+
 const runStep: z.ZodMiniType<Schemas['AutomationRunStep']> = z.object({
   kind,
   ...result,
