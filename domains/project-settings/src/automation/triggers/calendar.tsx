@@ -63,7 +63,9 @@ export function PlanCalendar({
         value={value.every}
         disabled={disabled}
         showErrors={showErrors}
-        onChange={(every) => onChange({ ...value, every })}
+        onChange={(every) => {
+          onChange({ ...value, every })
+        }}
       />
       {frequency === 'week' && (
         <Select
@@ -74,7 +76,9 @@ export function PlanCalendar({
             label: t(day),
           }))}
           disabled={disabled}
-          onValueChange={(day) => onChange({ ...value, weekday: Number(day) })}
+          onValueChange={(day) => {
+            onChange({ ...value, weekday: Number(day) })
+          }}
         />
       )}
       {frequency === 'month' && (
@@ -90,9 +94,9 @@ export function PlanCalendar({
               })),
             ]}
             disabled={disabled}
-            onValueChange={(day) =>
+            onValueChange={(day) => {
               onChange({ ...value, monthDay: Number(day) })
-            }
+            }}
           />
           <Description>{t('planSkipMonth')}</Description>
         </>
@@ -103,9 +107,9 @@ export function PlanCalendar({
         showErrors={showErrors}
         disabled={disabled}
         required
-        onChange={(day) =>
+        onChange={(day) => {
           onChange({ ...value, startDate: typeof day === 'string' ? day : '' })
-        }
+        }}
       />
       <ValueInput
         field={calendarField(t('planEnd'))}
@@ -128,7 +132,9 @@ export function PlanCalendar({
         value={value}
         disabled={disabled}
         showErrors={showErrors}
-        onChange={(clock) => onChange({ ...value, ...clock })}
+        onChange={(clock) => {
+          onChange({ ...value, ...clock })
+        }}
       />
       <Description>{t('planAnchor')}</Description>
     </>

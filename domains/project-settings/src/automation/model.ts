@@ -18,7 +18,7 @@ import {
 } from './registry'
 
 export function ruleNameProblem(name: string) {
-  const length = [...name.trim()].length
+  const length = Array.from(name.trim()).length
   return length === 0 ? 'missing' : length > longestName ? 'long' : undefined
 }
 

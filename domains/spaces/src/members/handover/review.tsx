@@ -45,7 +45,11 @@ export function Rejections({
           }))}
           footer={
             items.length > limit && (
-              <Button onClick={() => setLimit(limit + 20)}>
+              <Button
+                onClick={() => {
+                  setLimit(limit + 20)
+                }}
+              >
                 {t('inboxMore')}
               </Button>
             )

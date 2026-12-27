@@ -22,6 +22,7 @@ function StatusTarget({ control }: { readonly control: TriggerProps }) {
   const t = useMessages()
   const { context, value, disabled, showErrors, onChange } = control
   const { workflowId, ...base } = value
+  const hasType = value.typeId !== undefined && value.typeId !== ''
   const workflows = statusWorkflows(context)
   return (
     <>
@@ -32,9 +33,11 @@ function StatusTarget({ control }: { readonly control: TriggerProps }) {
           prompt={t('whenEveryWorkflow')}
           value={workflowId}
           parts={workflows}
-          disabled={disabled || !value.typeId}
+          disabled={disabled || !hasType}
           showErrors={showErrors}
-          onChange={(id) => onChange(id ? { ...base, workflowId: id } : base)}
+          onChange={(id) => {
+            onChange(id ? { ...base, workflowId: id } : base)
+          }}
         />
       )}
       <PartChoice
@@ -42,9 +45,11 @@ function StatusTarget({ control }: { readonly control: TriggerProps }) {
         prompt={t('planChooseStatus')}
         value={value.statusId}
         parts={dwellStatuses(context.definition, value)}
-        disabled={disabled || !value.typeId}
+        disabled={disabled || !hasType}
         showErrors={showErrors}
-        onChange={(statusId) => onChange({ ...value, statusId })}
+        onChange={(statusId) => {
+          onChange({ ...value, statusId })
+        }}
       />
       <Description>{t('planNonterminal')}</Description>
     </>
@@ -56,15 +61,14 @@ export function DwellElapsed(control: TriggerProps) {
   const { value, context, onChange, disabled, showErrors } = control
   const { eventType, typeId, dwell } = value
   if (!dwell) return null
+  const hasType = typeId !== undefined && typeId !== ''
+  const base = { eventType, ...(hasType && { typeId }) }
   const nodes = nodeWorkflows(context)
-  const statuses = dwellStatuses(context.definition, {
-    eventType,
-    ...(typeId && { typeId }),
-  })
+  const statuses = dwellStatuses(context.definition, base)
   const options = sourceOptions(
     t,
-    !typeId || !!nodes.length,
-    !typeId || !!statuses.length,
+    !hasType || nodes.length > 0,
+    !hasType || statuses.length > 0,
   )
   return (
     <>
@@ -78,8 +82,7 @@ export function DwellElapsed(control: TriggerProps) {
           const next = options.find((item) => item.value === choice)
           if (next && next.value !== dwell.source)
             onChange({
-              eventType,
-              ...(typeId && { typeId }),
+              ...base,
               dwell: { ...dwell, source: next.value },
             })
         }}
@@ -95,9 +98,9 @@ export function DwellElapsed(control: TriggerProps) {
         value={dwell.durationMinutes}
         disabled={disabled}
         showErrors={showErrors}
-        onChange={(durationMinutes) =>
+        onChange={(durationMinutes) => {
           onChange({ ...value, dwell: { ...dwell, durationMinutes } })
-        }
+        }}
       />
     </>
   )

@@ -26,7 +26,9 @@ function Results({
       members={context.members}
       inspect={context.inspect}
       open={open}
-      onClose={() => setOpen(false)}
+      onClose={() => {
+        setOpen(false)
+      }}
       onClosed={finish}
       returnFocus={undefined}
       initial={job}

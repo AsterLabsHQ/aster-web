@@ -143,7 +143,9 @@ export function useHandover(
     pending,
     start,
     back,
-    review: () => review(),
+    review: () => {
+      review()
+    },
     loading: answer.state === 'loading',
     refusal: refused ?? (answer.state === 'failed' ? 'connection' : error),
     canReview: !!next,

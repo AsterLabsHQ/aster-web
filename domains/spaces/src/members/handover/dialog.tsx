@@ -52,7 +52,10 @@ function ChooseProject({
       const space = names.get(spaceId)
       return option({
         id,
-        name: space ? t('handoverPlace', { name, space }) : name,
+        name:
+          space !== undefined && space !== ''
+            ? t('handoverPlace', { name, space })
+            : name,
       })
     })
   }
@@ -166,7 +169,7 @@ function ProjectForm(props: ProjectProps & { readonly workspace: Workspace }) {
     )
 
   const back = input ? state.back : chooseAgain
-  const retry = input && !preview && !state.loading
+  const retry = input !== undefined && preview === undefined && !state.loading
   function error() {
     if (input && directory.state === 'ready' && !state.present)
       return t('handoverMembers')
@@ -280,11 +283,16 @@ export function HandoverDialog(
 ) {
   const [selected, choose] = useState<string>()
   const projectId = props.projectId ?? selected
-  return projectId ? (
+  function clearProject() {
+    choose(undefined)
+  }
+  return projectId !== undefined && projectId !== '' ? (
     <ProjectDialog
       dialog={props}
       projectId={projectId}
-      chooseAgain={selected ? () => choose(undefined) : undefined}
+      chooseAgain={
+        selected !== undefined && selected !== '' ? clearProject : undefined
+      }
     />
   ) : (
     <ChooseProject dialog={props} onChoose={choose} />

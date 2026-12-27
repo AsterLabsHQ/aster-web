@@ -42,7 +42,7 @@ export function CollectionScheduled(control: TriggerProps) {
         value={collection}
         disabled={disabled}
         showErrors={showErrors}
-        onChange={(schedule) =>
+        onChange={(schedule) => {
           onChange({
             ...value,
             collection: {
@@ -50,7 +50,7 @@ export function CollectionScheduled(control: TriggerProps) {
               ...(collection.filters && { filters: collection.filters }),
             },
           })
-        }
+        }}
       />
       <Description>{t('planFilters')}</Description>
       {filters.map((filter, index) => (
@@ -74,7 +74,9 @@ export function CollectionScheduled(control: TriggerProps) {
             disabled={disabled}
             showErrors={showErrors}
             focusRequest={focus?.row === index ? focus : undefined}
-            onChange={(next) => change(filters.with(index, next))}
+            onChange={(next) => {
+              change(filters.with(index, next))
+            }}
           />
         </FormGroup>
       ))}

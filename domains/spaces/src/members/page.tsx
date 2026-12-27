@@ -111,8 +111,12 @@ function MembersPage<Some extends Role>({
       confirmLabel: text.confirmLabel,
       open: current.answer === undefined,
       cancelLabel: t('stepCancel'),
-      onOpenChange: () => setQuestion({ ...current, answer: false }),
-      onConfirm: () => setQuestion({ ...current, answer: true }),
+      onOpenChange: () => {
+        setQuestion({ ...current, answer: false })
+      },
+      onConfirm: () => {
+        setQuestion({ ...current, answer: true })
+      },
       // Put focus in the row before removal can take it away.
       onClosed: () => {
         setQuestion(undefined)

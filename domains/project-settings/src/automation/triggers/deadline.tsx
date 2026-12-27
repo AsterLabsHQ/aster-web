@@ -30,12 +30,13 @@ function changeSource(
   source: Deadline['source'],
 ): Trigger {
   const { eventType, typeId } = value
+  const hasType = typeId !== undefined && typeId !== ''
   const nodes =
     (source === 'node_planned_start' || source === 'node_planned_due') &&
     (deadline.source === 'node_planned_start' ||
       deadline.source === 'node_planned_due')
   return {
-    ...(nodes ? value : { eventType, ...(typeId && { typeId }) }),
+    ...(nodes ? value : { eventType, ...(hasType && { typeId }) }),
     deadline: { ...deadline, source },
   }
 }
@@ -73,12 +74,12 @@ function Recurrence({
             value={recurrence.everyDays}
             disabled={disabled}
             showErrors={showErrors}
-            onChange={(everyDays) =>
+            onChange={(everyDays) => {
               onChange({
                 ...value,
                 deadline: { ...once, recurrence: { ...recurrence, everyDays } },
               })
-            }
+            }}
           />
           <FormGroup label={t('planStop')}>
             <Description>{t('planStopHint')}</Description>
@@ -106,13 +107,14 @@ function Recurrence({
 export function DateReached(control: TriggerProps) {
   const t = useMessages()
   const { value, context, onChange, disabled, showErrors } = control
-  const { deadline } = value
+  const { deadline, typeId } = value
   if (!deadline) return null
+  const hasType = typeId !== undefined && typeId !== ''
   const fields = dateFields(context)
   const options = sourceOptions(
     t,
-    !value.typeId || !!nodeWorkflows(context).length,
-    !value.typeId || !!fields.length,
+    !hasType || nodeWorkflows(context).length > 0,
+    !hasType || fields.length > 0,
   )
   return (
     <>
@@ -134,9 +136,11 @@ export function DateReached(control: TriggerProps) {
           parts={fields}
           value={value.fieldId}
           prompt={t('notifyFieldChoose')}
-          disabled={disabled || !value.typeId}
+          disabled={disabled || !hasType}
           showErrors={showErrors}
-          onChange={(fieldId) => onChange({ ...value, fieldId })}
+          onChange={(fieldId) => {
+            onChange({ ...value, fieldId })
+          }}
         />
       )}
       {(deadline.source === 'node_planned_start' ||
@@ -149,18 +153,18 @@ export function DateReached(control: TriggerProps) {
         value={deadline.offsetDays ?? 0}
         disabled={disabled}
         showErrors={showErrors}
-        onChange={(offsetDays) =>
+        onChange={(offsetDays) => {
           onChange({ ...value, deadline: { ...deadline, offsetDays } })
-        }
+        }}
       />
       <Description>{t('planOffsetHint')}</Description>
       <PlanClock
         value={deadline}
         disabled={disabled}
         showErrors={showErrors}
-        onChange={(clock) =>
+        onChange={(clock) => {
           onChange({ ...value, deadline: { ...deadline, ...clock } })
-        }
+        }}
       />
       <Recurrence control={control} deadline={deadline} />
     </>

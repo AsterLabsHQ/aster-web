@@ -82,6 +82,8 @@ function Choices({ context, value, disabled, showErrors, onChange }: Props) {
       ? workflowsOf(context.definition, typeId)
       : nodeWorkflows(context)
   const requiresWorkflow = value.kind !== 'status' || flows.length > 0
+  const hasType = typeId !== undefined && typeId !== ''
+  const hasWorkflow = value.workflowId !== undefined && value.workflowId !== ''
   return (
     <>
       {(requiresWorkflow || value.workflowId !== undefined) && (
@@ -91,7 +93,7 @@ function Choices({ context, value, disabled, showErrors, onChange }: Props) {
           parts={flows}
           prompt={t('moveWorkflow')}
           optional={!requiresWorkflow}
-          disabled={disabled || !typeId}
+          disabled={disabled || !hasType}
           showErrors={showErrors}
           onChange={(workflowId) => {
             if (value.kind === 'status' && !workflowId) {
@@ -106,20 +108,22 @@ function Choices({ context, value, disabled, showErrors, onChange }: Props) {
           label={t('compareStatus')}
           parts={filterStatuses(context, value.workflowId)}
           ids={value.statusIds}
-          disabled={
-            disabled || !typeId || (requiresWorkflow && !value.workflowId)
-          }
+          disabled={disabled || !hasType || (requiresWorkflow && !hasWorkflow)}
           showErrors={showErrors}
-          onChange={(statusIds) => onChange({ ...value, statusIds })}
+          onChange={(statusIds) => {
+            onChange({ ...value, statusIds })
+          }}
         />
       ) : (
         <Selection
           label={t('planNodes')}
           parts={nodesIn(context, value.workflowId)}
           ids={value.nodeIds}
-          disabled={disabled || !value.workflowId}
+          disabled={disabled || !hasWorkflow}
           showErrors={showErrors}
-          onChange={(nodeIds) => onChange({ ...value, nodeIds })}
+          onChange={(nodeIds) => {
+            onChange({ ...value, nodeIds })
+          }}
         />
       )}
     </>
@@ -135,9 +139,10 @@ export function Filter({
   focusRequest,
 }: Props & { readonly focusRequest: object | undefined }) {
   const t = useMessages()
+  const { typeId } = context.trigger
   const options = kinds(
     t,
-    !context.trigger.typeId || !!nodeWorkflows(context).length,
+    typeId === undefined || typeId === '' || nodeWorkflows(context).length > 0,
   )
   const comparisons = operators(t)
   return (

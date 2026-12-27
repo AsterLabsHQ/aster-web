@@ -68,7 +68,9 @@ export function Fields({
             ? t(issue)
             : undefined
         }
-        onValueChange={(successor) => onEdit({ ...draft, successor })}
+        onValueChange={(successor) => {
+          onEdit({ ...draft, successor })
+        }}
       />
       <FormGroup
         label={t('handoverAssignments')}
@@ -79,7 +81,9 @@ export function Fields({
             key={kind}
             label={t(byKind(kind))}
             checked={draft.kinds.includes(kind)}
-            onCheckedChange={(checked) => toggle(kind, checked)}
+            onCheckedChange={(checked) => {
+              toggle(kind, checked)
+            }}
           />
         ))}
       </FormGroup>
@@ -99,7 +103,9 @@ export function Fields({
             ? t(issue)
             : undefined
         }
-        onValueChange={(chosen) => onEdit({ ...draft, types: chosen })}
+        onValueChange={(chosen) => {
+          onEdit({ ...draft, types: chosen })
+        }}
       />
       <Description>{t('handoverUnchanged')}</Description>
     </>

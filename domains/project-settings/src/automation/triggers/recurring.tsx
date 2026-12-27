@@ -13,7 +13,9 @@ export function RecurringScheduled({
       value={value.schedule}
       disabled={disabled}
       showErrors={showErrors}
-      onChange={(schedule) => onChange({ ...value, schedule })}
+      onChange={(schedule) => {
+        onChange({ ...value, schedule })
+      }}
     />
   )
 }

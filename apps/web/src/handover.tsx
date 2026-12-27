@@ -15,7 +15,9 @@ export function useHandoverDialog() {
   const { start, now } = useOpening<Target>()
   const waiting = <FormSkeleton label={t('placesLoading')} />
   return {
-    show: (target: Target) => start(target, undefined),
+    show: (target: Target) => {
+      start(target, undefined)
+    },
     dialog: now && (
       <Suspense fallback={waiting}>
         <Later waiting={waiting}>

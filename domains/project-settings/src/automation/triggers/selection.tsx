@@ -45,7 +45,9 @@ export function Selection({
               ? t('valueMissing')
               : undefined
       }
-      onValueChange={(choices) => onChange(choices.map(({ id }) => id))}
+      onValueChange={(choices) => {
+        onChange(choices.map(({ id }) => id))
+      }}
     />
   )
 }
@@ -62,16 +64,20 @@ export function PlanNodes({ control }: { readonly control: TriggerProps }) {
         prompt={t('moveWorkflow')}
         value={value.workflowId}
         parts={nodeWorkflows(context)}
-        disabled={disabled || !value.typeId}
+        disabled={disabled || value.typeId === undefined || value.typeId === ''}
         showErrors={showErrors}
-        onChange={(workflowId) => onChange({ ...value, workflowId })}
+        onChange={(workflowId) => {
+          onChange({ ...value, workflowId })
+        }}
       />
       <Selection
         optional
         label={t('planNodes')}
         ids={ids}
         parts={nodesIn(context, value.workflowId)}
-        disabled={disabled || !value.workflowId}
+        disabled={
+          disabled || value.workflowId === undefined || value.workflowId === ''
+        }
         showErrors={showErrors}
         onChange={(next) => {
           const [first] = next

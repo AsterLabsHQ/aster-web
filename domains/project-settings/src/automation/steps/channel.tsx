@@ -16,12 +16,13 @@ export function ChannelMessage({
   const labels = useSelectLabels()
   const { channels } = context.definition
   const { channelId } = value
+  const hasChannel = channelId !== undefined && channelId !== ''
   const { items, selected } = partChoices(
     channels.map(({ id, name, kind }) => ({
       id,
       name: t(kind === 'webhook' ? 'thenWebhook' : 'thenFeishu', { name }),
     })),
-    channelId ? [channelId] : [],
+    hasChannel ? [channelId] : [],
     t('thenChannelMissing'),
   )
   return (
@@ -34,9 +35,9 @@ export function ChannelMessage({
         placeholder={t('thenChooseChannel')}
         disabled={disabled}
         error={
-          channelId && !channels.some((one) => one.id === channelId)
+          hasChannel && !channels.some((one) => one.id === channelId)
             ? t('autoChannelGone')
-            : showErrors && !channelId
+            : showErrors && !hasChannel
               ? t('thenChooseChannel')
               : undefined
         }

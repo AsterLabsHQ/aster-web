@@ -11,7 +11,9 @@ const labels = z
   .array(
     z
       .string()
-      .check(z.refine((text) => text.length > 0 && [...text].length <= 128)),
+      .check(
+        z.refine((text) => text.length > 0 && Array.from(text).length <= 128),
+      ),
   )
   .check(z.minLength(1), z.maxLength(50))
 const condition: z.ZodMiniType<Condition> = z
@@ -38,7 +40,7 @@ const condition: z.ZodMiniType<Condition> = z
       z.union([
         z.boolean(),
         z.number(),
-        z.string().check(z.refine((text) => [...text].length <= 1000)),
+        z.string().check(z.refine((text) => Array.from(text).length <= 1000)),
         labels,
       ]),
     ),

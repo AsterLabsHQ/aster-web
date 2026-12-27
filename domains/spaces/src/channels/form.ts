@@ -51,7 +51,8 @@ function validEndpoint(value: string) {
 }
 
 export function channelProblem({ source, name, endpoint, secret }: Draft) {
-  if (!name.trim() || [...name.trim()].length > 120 || name.includes('\0'))
+  const trimmed = name.trim()
+  if (trimmed === '' || Array.from(trimmed).length > 120 || name.includes('\0'))
     return 'name'
   if ((!source || endpoint !== '') && !validEndpoint(endpoint.trim()))
     return 'endpoint'

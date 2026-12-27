@@ -144,7 +144,9 @@ function Steps({
                 {(Part) => (
                   <Part
                     value={value}
-                    onChange={(next) => change({ id, value: next })}
+                    onChange={(next) => {
+                      change({ id, value: next })
+                    }}
                     context={current}
                     disabled={disabled}
                     showErrors={showErrors}
@@ -169,7 +171,7 @@ export function Parts(props: Props) {
   const labels = useSelectLabels()
   const { trigger, conditionMatch, conditions } = form
   const entry = triggerEntry(trigger.eventType)
-  const problem = showErrors && entry?.problem(trigger, context)
+  const problem = showErrors ? entry?.problem(trigger, context) : undefined
   const [drafts, setDrafts] = useState<
     ReadonlyMap<Trigger['eventType'], Trigger>
   >(() => new Map())
@@ -210,7 +212,9 @@ export function Parts(props: Props) {
               <Part
                 context={context}
                 value={trigger}
-                onChange={(next) => onChange({ ...form, trigger: next })}
+                onChange={(next) => {
+                  onChange({ ...form, trigger: next })
+                }}
                 disabled={disabled}
                 showErrors={showErrors}
               />
@@ -221,7 +225,7 @@ export function Parts(props: Props) {
       {recurring ? (
         <FormGroup label={t('autoThen')}>
           <Description>{t('thenDigest')}</Description>
-          {digestChannel && (
+          {digestChannel !== undefined && digestChannel !== '' && (
             <Description>
               {destination
                 ? t(
@@ -251,9 +255,9 @@ export function Parts(props: Props) {
                 disabled={disabled}
                 value={conditionMatch}
                 options={matchOptions(t)}
-                onValueChange={(value) =>
+                onValueChange={(value) => {
                   onChange({ ...form, conditionMatch: value })
-                }
+                }}
               />
             )}
             <Conditions
@@ -262,7 +266,9 @@ export function Parts(props: Props) {
               limit={20 - (trigger.collection?.filters?.length ?? 0)}
               showErrors={showErrors}
               disabled={disabled}
-              onChange={(next) => onChange({ ...form, conditions: next })}
+              onChange={(next) => {
+                onChange({ ...form, conditions: next })
+              }}
             />
           </FormGroup>
           <Steps

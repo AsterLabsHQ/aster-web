@@ -67,10 +67,11 @@ export function WindowFilter({
   const workflows = nodeWorkflows(context)
   const fields = dateFields(context)
   const { typeId } = context.trigger
+  const hasType = typeId !== undefined && typeId !== ''
   const options = dateOptions(
     t,
-    !typeId || !!workflows.length,
-    !typeId || !!fields.length,
+    !hasType || workflows.length > 0,
+    !hasType || fields.length > 0,
   )
   return (
     <>
@@ -91,9 +92,11 @@ export function WindowFilter({
           parts={fields}
           value={value.fieldId}
           prompt={t('notifyFieldChoose')}
-          disabled={disabled || !typeId}
+          disabled={disabled || !hasType}
           showErrors={showErrors}
-          onChange={(fieldId) => onChange({ ...value, fieldId })}
+          onChange={(fieldId) => {
+            onChange({ ...value, fieldId })
+          }}
         />
       )}
       {nodeDate(value.source) && (
@@ -103,18 +106,26 @@ export function WindowFilter({
             value={value.workflowId}
             parts={workflows}
             prompt={t('moveWorkflow')}
-            disabled={disabled || !typeId}
+            disabled={disabled || !hasType}
             showErrors={showErrors}
-            onChange={(workflowId) => onChange({ ...value, workflowId })}
+            onChange={(workflowId) => {
+              onChange({ ...value, workflowId })
+            }}
           />
           <PartChoice
             label={t('whenNodeName')}
             value={value.nodeId}
             parts={nodesIn(context, value.workflowId)}
             prompt={t('planChooseNode')}
-            disabled={disabled || !value.workflowId}
+            disabled={
+              disabled ||
+              value.workflowId === undefined ||
+              value.workflowId === ''
+            }
             showErrors={showErrors}
-            onChange={(nodeId) => onChange({ ...value, nodeId })}
+            onChange={(nodeId) => {
+              onChange({ ...value, nodeId })
+            }}
           />
         </>
       )}
@@ -125,7 +136,9 @@ export function WindowFilter({
         value={value.fromDays}
         disabled={disabled}
         showErrors={showErrors}
-        onChange={(fromDays) => onChange({ ...value, fromDays })}
+        onChange={(fromDays) => {
+          onChange({ ...value, fromDays })
+        }}
       />
       <PlanNumber
         label={t('planWindowTo')}
@@ -134,7 +147,9 @@ export function WindowFilter({
         disabled={disabled}
         showErrors={showErrors}
         reversed={value.toDays < value.fromDays}
-        onChange={(toDays) => onChange({ ...value, toDays })}
+        onChange={(toDays) => {
+          onChange({ ...value, toDays })
+        }}
       />
     </>
   )

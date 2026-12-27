@@ -89,12 +89,14 @@ export function canNotify(
       !trigger.schedule
     )
   if (kind !== 'trigger_node_assignees') return true
-  if (!trigger.workflowId) return false
-  const selected = trigger.nodeId ? [trigger.nodeId] : trigger.nodeIds
+  if (trigger.workflowId === undefined || trigger.workflowId === '')
+    return false
+  const { nodeId, nodeIds } = trigger
+  const selected = nodeId !== undefined && nodeId !== '' ? [nodeId] : nodeIds
   const available = nodesOf(definition, trigger).filter(
-    (node) => node.completion !== 'automatic' && !node.restricted,
+    (node) => node.completion !== 'automatic' && node.restricted !== true,
   )
-  if (!selected?.length)
+  if (selected === undefined || selected.length === 0)
     return (
       trigger.eventType === 'work_item.node_activated' && available.length > 0
     )
@@ -111,7 +113,7 @@ export function channelIssue(
   { channelId, notificationTemplate }: Step,
   context: Context,
 ): Message | undefined {
-  if (!channelId) return 'thenChooseChannel'
+  if (channelId === undefined || channelId === '') return 'thenChooseChannel'
   if (!context.definition.channels.some(({ id }) => id === channelId))
     return 'autoChannelGone'
   return messageIssue(notificationTemplate, context)

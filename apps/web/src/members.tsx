@@ -34,9 +34,9 @@ export function MembersRoute({
   ) : (
     <>
       <ProjectMembersPage
-        onHandover={({ project }, member) =>
+        onHandover={({ project }, member) => {
           handover.show({ projectId: project.id, member })
-        }
+        }}
         places={places}
         api={members}
         requests={requests}

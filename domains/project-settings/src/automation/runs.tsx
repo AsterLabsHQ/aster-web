@@ -79,7 +79,7 @@ function Extra({ project, step }: { project: Project; step: StepResult }) {
       {channelDelivery && (
         <Description>{t(deliveryText(channelDelivery.status))}</Description>
       )}
-      {resultRecordId && (
+      {resultRecordId !== undefined && resultRecordId !== '' && (
         <PlaceLink to={project.links.item(resultRecordId)}>
           {t('autoResultItem')}
         </PlaceLink>
@@ -99,7 +99,8 @@ export function StepResults({
 }) {
   const t = useMessages()
   const steps = result.steps
-  if (!steps?.length) return <Description>{t('autoNoSteps')}</Description>
+  if (steps === undefined || steps.length === 0)
+    return <Description>{t('autoNoSteps')}</Description>
   function row(step: StepResult, index: number): ActionRow {
     const reason = stepReason(step, result)
     const original = rule?.actions.at(index)
@@ -108,10 +109,10 @@ export function StepResults({
         ? stepLine(t, project.definition, original)
         : stepLabel(t, step.kind)
     const extra =
-      step.assigneeResult ||
-      step.channelDelivery ||
-      step.resultRecordId ||
-      step.recipientResolution
+      step.assigneeResult !== undefined ||
+      step.channelDelivery !== undefined ||
+      (step.resultRecordId !== undefined && step.resultRecordId !== '') ||
+      step.recipientResolution !== undefined
     return {
       id: String(index),
       name: t('autoStep', { position: index + 1, action }),
@@ -128,12 +129,13 @@ export function Timing({ rule, result }: { rule: Rule; result: Result }) {
   const time = useTime(rule.trigger)
   return (
     <>
-      {result.sourceEnteredAt && (
-        <Description>
-          {t('autoEnteredAt', { time: time(result.sourceEnteredAt) })}
-        </Description>
-      )}
-      {result.scheduledFor && (
+      {result.sourceEnteredAt !== undefined &&
+        result.sourceEnteredAt !== '' && (
+          <Description>
+            {t('autoEnteredAt', { time: time(result.sourceEnteredAt) })}
+          </Description>
+        )}
+      {result.scheduledFor !== undefined && result.scheduledFor !== '' && (
         <Description>
           {t('autoScheduledFor', { time: time(result.scheduledFor) })}
         </Description>
@@ -178,7 +180,10 @@ export function Runs({ project, rule }: { project: Project; rule: Rule }) {
           {t(statusText(run))}
         </Tag>
       ),
-      detail: run.reasonCode && t(reasonText(run.reasonCode)),
+      detail:
+        run.reasonCode !== undefined && run.reasonCode !== ''
+          ? t(reasonText(run.reasonCode))
+          : run.reasonCode,
       actionLabel: t(open ? 'autoHideVersion' : 'autoShowVersion'),
       actionExpanded: open,
       onAction: () => {
@@ -186,7 +191,7 @@ export function Runs({ project, rule }: { project: Project; rule: Rule }) {
       },
       panel: (
         <div className="flex flex-col gap-2">
-          {run.sourceRecordId && (
+          {run.sourceRecordId !== undefined && run.sourceRecordId !== '' && (
             <PlaceLink to={project.links.item(run.sourceRecordId)}>
               {t('autoItem')}
             </PlaceLink>
@@ -195,11 +200,13 @@ export function Runs({ project, rule }: { project: Project; rule: Rule }) {
             <Description>{t('autoAtomic')}</Description>
           )}
           {open && <Revision project={project} run={run} />}
-          {!run.steps && run.resultRecordId && (
-            <PlaceLink to={project.links.item(run.resultRecordId)}>
-              {t('autoResultItem')}
-            </PlaceLink>
-          )}
+          {!run.steps &&
+            run.resultRecordId !== undefined &&
+            run.resultRecordId !== '' && (
+              <PlaceLink to={project.links.item(run.resultRecordId)}>
+                {t('autoResultItem')}
+              </PlaceLink>
+            )}
           {!run.steps && run.channelDelivery && (
             <Description>
               {t(deliveryText(run.channelDelivery.status))}

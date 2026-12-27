@@ -23,11 +23,11 @@ function Matches({
   return (
     <>
       <Description>
-        {nextScheduledFor
+        {nextScheduledFor !== undefined && nextScheduledFor !== ''
           ? t('autoScheduledFor', { time: time(nextScheduledFor) })
           : t('autoNoOccurrence')}
       </Description>
-      {filterDate && (
+      {filterDate !== undefined && filterDate !== '' && (
         <Description>{t('autoFilterDate', { date: filterDate })}</Description>
       )}
       {actionIssue && (
@@ -96,7 +96,7 @@ function ResultDetails({
       {node && (
         <Description>{t('autoTrialSource', { name: node.name })}</Description>
       )}
-      {result.reasonCode && (
+      {result.reasonCode !== undefined && result.reasonCode !== '' && (
         <Description>{t(reasonText(result.reasonCode))}</Description>
       )}
       {result.status === 'failed' && (

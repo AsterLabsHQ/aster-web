@@ -109,7 +109,10 @@ function ItemTrial({ project, rule, id }: Props & { id: string }) {
   if (!trigger.deadline && !trigger.dwell)
     return <Events project={project} rule={rule} id={id} />
   const nodes =
-    trigger.workflowId && !trigger.statusId && !trigger.nodeId
+    trigger.workflowId !== undefined &&
+    trigger.workflowId !== '' &&
+    (trigger.statusId === undefined || trigger.statusId === '') &&
+    (trigger.nodeId === undefined || trigger.nodeId === '')
       ? nodesOf(project.definition, trigger).filter(
           (node) => !trigger.nodeIds || trigger.nodeIds.includes(node.id),
         )
@@ -153,7 +156,7 @@ function PickItem({
       ? found.value.map(({ id, title, displayCode }) =>
           choiceOf(
             id,
-            displayCode
+            displayCode !== undefined && displayCode !== ''
               ? t('autoItemName', { code: displayCode, title })
               : title,
           ),
@@ -200,7 +203,9 @@ export function TryRule({ project, rule }: Props) {
       <Description>
         {t(dwell || deadline ? 'autoTryDate' : 'autoTrialHint')}
       </Description>
-      {typeId && <PickItem project={project} rule={rule} typeId={typeId} />}
+      {typeId !== undefined && typeId !== '' && (
+        <PickItem project={project} rule={rule} typeId={typeId} />
+      )}
     </FormGroup>
   )
 }

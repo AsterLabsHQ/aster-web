@@ -12,7 +12,7 @@ import {
 const match = z.enum(['all', 'any'])
 const name = z
   .string()
-  .check(z.refine((text) => text.length > 0 && [...text].length <= 120))
+  .check(z.refine((text) => text.length > 0 && Array.from(text).length <= 120))
 
 type Trigger = z.output<typeof trigger>
 type Step = z.output<typeof action>

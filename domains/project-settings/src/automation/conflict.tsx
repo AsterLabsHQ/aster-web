@@ -24,7 +24,12 @@ function Saved({
   if (!form) return null
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(!open)}>
+      <Button
+        size="sm"
+        onClick={() => {
+          setOpen(!open)
+        }}
+      >
         {t(open ? 'autoHideVersion' : 'autoShowVersion')}
       </Button>
       {open && (

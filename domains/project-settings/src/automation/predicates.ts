@@ -206,10 +206,9 @@ export function canEditConditions(
   const result = writeConditions(context, conditions)
   // A saved operand that only fits after a conversion must not enter the editor.
   return (
-    result !== undefined &&
-    result.every(({ equals, value }, index) => {
+    result?.every(({ equals, value }, index) => {
       const before = conditions.at(index)
       return same(equals ?? value, before?.equals ?? before?.value)
-    })
+    }) ?? false
   )
 }

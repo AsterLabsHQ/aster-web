@@ -129,7 +129,7 @@ export const action: z.ZodMiniType<Action> = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('create_record'),
     typeId: id,
-    title: nonempty.check(z.refine((text) => [...text].length <= 200)),
+    title: nonempty.check(z.refine((text) => Array.from(text).length <= 200)),
     values: z.exactOptional(values),
   }),
   z

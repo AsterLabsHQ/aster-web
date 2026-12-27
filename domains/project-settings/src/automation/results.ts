@@ -58,10 +58,13 @@ export function stepReason(
   step: StepResult,
   result: Partial<Pick<Result, 'status' | 'reasonCode'>>,
 ): Message | undefined {
-  if (step.reasonCode) return reasonText(step.reasonCode)
+  if (step.reasonCode !== undefined && step.reasonCode !== '')
+    return reasonText(step.reasonCode)
   if (step.status !== 'skipped') return undefined
   if (result.status === 'failed') return 'autoAtomic'
-  return result.reasonCode ? reasonText(result.reasonCode) : undefined
+  return result.reasonCode !== undefined && result.reasonCode !== ''
+    ? reasonText(result.reasonCode)
+    : undefined
 }
 
 type Delivery = NonNullable<StepResult['channelDelivery']>['status']

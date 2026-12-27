@@ -101,7 +101,7 @@ const update: z.ZodMiniType<Body<'updateSpaceNotificationChannel'>> = z
   .check(
     z.refine(
       ({ signingSecret, rotateWebhookSecret }) =>
-        signingSecret === undefined || !rotateWebhookSecret,
+        signingSecret === undefined || rotateWebhookSecret !== true,
     ),
   )
 

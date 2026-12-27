@@ -21,6 +21,8 @@ export function timeOf(t: Text, locale: Locale, trigger?: Trigger) {
   }
   return (iso: string) => {
     const time = clock.format(new Date(iso))
-    return zone ? t('autoZonedTime', { time, zone }) : time
+    return zone !== undefined && zone !== ''
+      ? t('autoZonedTime', { time, zone })
+      : time
   }
 }

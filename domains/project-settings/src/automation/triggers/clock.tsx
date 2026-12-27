@@ -29,7 +29,9 @@ export function PlanClock({
             ? t('planTimeFormat')
             : undefined
         }
-        onChange={(localTime) => onChange({ localTime, timeZone: zone })}
+        onChange={(localTime) => {
+          onChange({ localTime, timeZone: zone })
+        }}
       />
       <SearchSelect
         label={t('settingsTimeZone')}

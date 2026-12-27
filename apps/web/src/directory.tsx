@@ -12,7 +12,9 @@ export function DirectoryRoute() {
   return (
     <>
       <DirectoryPage
-        onHandover={(member) => handover.show({ member })}
+        onHandover={(member) => {
+          handover.show({ member })
+        }}
         api={directory}
         me={me}
         tenantAdmin={tenantAdmin}

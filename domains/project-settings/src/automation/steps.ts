@@ -38,7 +38,7 @@ function action(
         ]) ||
           step.notificationTemplate.fields?.some(
             (field) => !onlyKeys(field, ['label', 'fieldId']),
-          ))
+          ) === true)
       )
         return undefined
       return step
@@ -123,7 +123,9 @@ const steps: readonly (StepEntry | Summary)[] = [
         assignees: { kind: 'members', mode: 'replace' },
       }),
       unavailable: ({ executor }) =>
-        executor && !executor.automationAssign ? 'assignGrant' : undefined,
+        executor !== undefined && executor.automationAssign !== true
+          ? 'assignGrant'
+          : undefined,
       problem: assignmentIssue,
       line: (t, definition, { assignees }) => {
         if (assignees?.kind === 'creator') return t('lineCreator')

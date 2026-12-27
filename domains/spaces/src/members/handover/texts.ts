@@ -70,6 +70,7 @@ export function reason(code: string | undefined) {
       return 'memberGone'
     case 'record_batch_failed':
       return 'handoverInterrupted'
+    case undefined:
     default:
       return 'handoverUnknown'
   }

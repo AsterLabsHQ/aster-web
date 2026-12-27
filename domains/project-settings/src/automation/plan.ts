@@ -56,7 +56,8 @@ export function validPlan({
     step?.kind === 'send_metric_digest' &&
     onlyKeys(step, ['kind', 'channelId', 'memberIds', 'charts']) &&
     (step.channelId !== undefined) !== (step.memberIds !== undefined) &&
-    !!step.charts?.length &&
+    step.charts !== undefined &&
+    step.charts.length > 0 &&
     step.charts.length <= 10 &&
     step.charts.every(chartKnown)
   )

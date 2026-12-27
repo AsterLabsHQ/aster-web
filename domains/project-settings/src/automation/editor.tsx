@@ -140,12 +140,16 @@ function Editor({
             : undefined
         }
         disabled={pending}
-        onChange={(name) => change({ ...form, name })}
+        onChange={(name) => {
+          change({ ...form, name })
+        }}
       />
       <Application
         executors={options.executors}
         value={form.installationId}
-        onChange={(installationId) => change({ ...form, installationId })}
+        onChange={(installationId) => {
+          change({ ...form, installationId })
+        }}
         disabled={pending}
         showErrors={tried}
       />

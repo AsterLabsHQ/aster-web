@@ -108,11 +108,15 @@ export function Values({
           disabled={disabled}
           showErrors={showErrors}
           focusRequest={focus?.id === id ? focus : undefined}
-          onChange={(input) => change(id, input)}
-          onRemove={() => remove(id)}
+          onChange={(input) => {
+            change(id, input)
+          }}
+          onRemove={() => {
+            remove(id)
+          }}
         />
       ))}
-      {choices.length === 0 && typeId && (
+      {choices.length === 0 && typeId !== undefined && typeId !== '' && (
         <Description>{t('valueNone')}</Description>
       )}
       {fields.length > 0 && entries.length < 80 && (

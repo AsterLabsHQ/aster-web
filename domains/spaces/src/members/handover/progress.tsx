@@ -38,7 +38,9 @@ function title(batch: Batch) {
       return 'handoverFinished'
     case 'canceled':
       return 'handoverCanceled'
-    default:
+    case 'failed':
+    case 'queued':
+    case 'running':
       return 'handoverInterrupted'
   }
 }
@@ -83,7 +85,12 @@ export function Watch({ api, job, visible, inspect, finish }: WatchProps) {
             : 'warning',
       title: t(title(batch)),
       detail: t('handoverChanged', { count: batch.changedItems }),
-      action: { label: t('handoverResults'), onSelect: () => inspect(job) },
+      action: {
+        label: t('handoverResults'),
+        onSelect: () => {
+          inspect(job)
+        },
+      },
     })
   })
   useEffect(
@@ -94,7 +101,7 @@ export function Watch({ api, job, visible, inspect, finish }: WatchProps) {
         () => async (listeners, signal) => {
           const batch = await read()
           if (signal.aborted) return 'stop'
-          if (!batch || batch === 'connection') return 'failed'
+          if (batch === undefined || batch === 'connection') return 'failed'
           if (typeof batch !== 'string' && running(batch)) return 'later'
           const current = [...listeners]
           report(
@@ -142,12 +149,12 @@ function Failures({
   const answer = useAnswer({ ...reading, select: (value) => value })
   if (answer.state === 'loading') return <output>{t('placesLoading')}</output>
   const items = answer.state === 'ready' ? answer.value : undefined
-  if (!items || typeof items === 'string')
+  if (items === undefined || typeof items === 'string')
     return (
       <>
         <Box>{t('handoverRejected', { count: total })}</Box>
         <ErrorMessage>
-          {t(items ? refusal(items) : 'handoverConnection')}
+          {t(items !== undefined ? refusal(items) : 'handoverConnection')}
         </ErrorMessage>
         <Button onClick={() => void kept.refresh()}>{t('drawerRetry')}</Button>
       </>
@@ -170,7 +177,7 @@ export function Progress({
   const batch = answer.state === 'ready' ? answer.value : undefined
   if (typeof batch === 'string' && batch !== 'connection')
     return <ErrorMessage>{t(refusal(batch))}</ErrorMessage>
-  if (!batch || batch === 'connection' || running(batch))
+  if (batch === undefined || batch === 'connection' || running(batch))
     return (
       <>
         {batch === 'connection' && (
@@ -182,7 +189,7 @@ export function Progress({
           </>
         )}
         <output>
-          {batch && batch !== 'connection'
+          {batch !== undefined && batch !== 'connection'
             ? t('handoverProgress', {
                 done: batch.changedItems + batch.rejectedItems,
                 count: batch.totalItems,
@@ -197,7 +204,7 @@ export function Progress({
     <>
       <output>{t(title(batch))}</output>
       <Box>{t('handoverChanged', { count: batch.changedItems })}</Box>
-      {batch.errorCode && (
+      {batch.errorCode !== undefined && batch.errorCode !== '' && (
         <ErrorMessage>{t(reason(batch.errorCode))}</ErrorMessage>
       )}
       {untried > 0 && <Box>{t('handoverUntried', { count: untried })}</Box>}

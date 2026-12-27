@@ -15,7 +15,7 @@ function needsNode({ eventType, deadline, dwell, collection }: Trigger) {
         filter.kind === 'active_node' ||
         filter.kind === 'workflow_node' ||
         (filter.kind === 'date_window' && filter.source.startsWith('node_')),
-    )
+    ) === true
   )
 }
 
@@ -24,11 +24,15 @@ function satisfiesForm(
   id: string,
 ) {
   const form = stepFormsOf(definition).find((one) => one.id === id)
-  if (!form || form.typeId !== trigger.typeId || form.requiredRoleIds?.length)
+  if (
+    form === undefined ||
+    form.typeId !== trigger.typeId ||
+    (form.requiredRoleIds?.length ?? 0) > 0
+  )
     return false
   // Even a conditional requirement has to be supplied before the transition.
   return form.fields.every(({ fieldId, required, requiredWhen }) => {
-    if (!required && !requiredWhen) return true
+    if (required !== true && requiredWhen === undefined) return true
     const field = definition.fields.find((one) => one.id === fieldId)
     const value = earlierValues?.get(fieldId)
     return (
@@ -78,7 +82,8 @@ export function moveWorkflows(context: Context) {
 export function moveUnavailable(context: Context): Message | undefined {
   if (needsNode(context.trigger)) return 'moveNoNode'
   if (
-    !context.trigger.typeId ||
+    context.trigger.typeId === undefined ||
+    context.trigger.typeId === '' ||
     possibleMoves(context, undefined).length ||
     moveWorkflows(context).length
   )

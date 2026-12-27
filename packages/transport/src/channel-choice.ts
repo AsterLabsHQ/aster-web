@@ -7,7 +7,9 @@ export const channelKind = z.enum(['webhook', 'feishu_bot'])
 export const channelName = z
   .string()
   .check(
-    z.refine((value) => value.trim().length > 0 && [...value].length <= 120),
+    z.refine(
+      (value) => value.trim().length > 0 && Array.from(value).length <= 120,
+    ),
   )
 export const choice = z.strictObject({
   id: channelId,
