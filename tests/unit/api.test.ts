@@ -69,6 +69,7 @@ import {
 } from './channel-requests'
 import { callImports, importAnswers, importId } from './import-requests'
 import { batchId, callHandover, handoverAnswers } from './handover-requests'
+import { bulkAnswers, callBulk } from './bulk-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
 import { accessAnswers, accessQueries, callAccess } from './access-requests'
 import {
@@ -546,6 +547,7 @@ const answers = new Map<string, unknown>([
   ...accessAnswers,
   ...groupAnswers,
   ...handoverAnswers,
+  ...bulkAnswers,
   ...organizationAnswers,
   ...automationAnswers,
   ...channelAnswers,
@@ -1182,6 +1184,7 @@ it('sends every listed operation as the contract describes it', async () => {
   await callAccess(api.token, signal)
   await callGroups(api.token, signal)
   await callHandover(api.token, signal)
+  await callBulk(api.token, signal)
   await callAutomation(api.token, signal)
   await callOrganization(api.token, signal)
   await callChannels(api.token, signal)

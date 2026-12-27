@@ -104,7 +104,7 @@ export async function exerciseLifecycle(
 ) {
   expect(await api.getProjectRecordSchema(projectId, signal)).toEqual({
     configRevision: 4,
-    types: [{ id: typeId, name: 'Story', terminationReasons }],
+    types: [{ id: typeId, name: 'Story', workflows: [], terminationReasons }],
   })
   await api.followWorkItem(place)
   expect(await api.listRecordFollowers(place, cursor, signal)).toEqual(

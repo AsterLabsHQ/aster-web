@@ -1104,12 +1104,18 @@ try {
       total: 1,
       configRevision: 1,
     },
+    '/open/v1/projects/test/record-batches': { items: [] },
+    '/open/v1/projects/test/records:select': {
+      items: [{ id: recordId, revision: '1'.repeat(64) }],
+      configRevision: 1,
+      total: 1,
+    },
     '/open/v1/projects/test/records:capabilities': {
       configRevision: 1,
       items: [
         {
           id: recordId,
-          actions: ['update'],
+          actions: ['update', 'batchUpdate', 'archive'],
           writableFieldIds: ['reviewer', 'urgent', 'effort'],
         },
       ],
@@ -2031,6 +2037,19 @@ try {
         .getByRole('menuitem', { name: mark('exportTitle'), exact: true })
         .click()
       await inspect('exportTitle')
+      await button('listActions').click()
+      await page
+        .getByRole('menuitem', { name: mark('jobHistory'), exact: true })
+        .click()
+      await inspect('jobHistory')
+      const grid = page.getByRole('grid', { name: mark('gridItemsTitle') })
+      await grid.getByRole('checkbox', { name: mark('gridSelectAll') }).click()
+      await button('jobUpdate').click()
+      await dialog
+        .getByRole('combobox', { name: mark('bulkAddField') })
+        .waitFor()
+      await inspect('jobUpdate')
+      await button('gridClearSelection').click()
       await button('listActions').click()
       await page
         .getByRole('menuitem', { name: mark('importTitle'), exact: true })

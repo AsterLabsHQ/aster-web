@@ -1,7 +1,7 @@
 import type { BoardList } from '@aster/board'
 import { useMessages } from '@aster/i18n/work-items'
 import { useAnswer, useWindows, type CancellationSignal } from '@aster/platform'
-import { useState } from 'react'
+import { listKey, useRanges } from './use-ranges'
 import type {
   RecordGroups,
   RecordListApi,
@@ -22,20 +22,6 @@ type Question = RecordQuestion & {
   readonly revision: string | undefined
   readonly field?: string | undefined
   readonly lane?: string | undefined
-}
-
-type Ranges = {
-  readonly key: string
-  readonly board: ReadonlyMap<string, GroupRange>
-  readonly table: GroupRange
-  readonly closed: readonly string[]
-}
-function empty(key: string): Ranges {
-  return { key, board: new Map(), table: { start: 0, end: 0 }, closed: [] }
-}
-
-function listKey({ columnId, laneId }: BoardList) {
-  return JSON.stringify([columnId, laneId])
 }
 
 type Source = {
@@ -115,8 +101,7 @@ export function useRecordWindows({
       ? lanesOf(type, schema, lane, members, grouped, t)
       : undefined
   const key = JSON.stringify([base, board])
-  const [ranges, setRanges] = useState(() => empty(key))
-  if (ranges.key !== key) setRanges(empty(key))
+  const { ranges, setRanges, onCards } = useRanges(key)
   const layout = groupLayout(columns, ranges.closed)
   const table = new Map(
     layout
@@ -183,19 +168,6 @@ export function useRecordWindows({
   const total = grouped
     ? grouped.total - grouped.unreadable
     : (list.latest?.total ?? 0)
-  function onCards(at: BoardList, start: number, end: number) {
-    const place = listKey(at)
-    setRanges((current) => {
-      if (current.key !== key) return current
-      const last = current.board.get(place)
-      if (last?.start === start && last.end === end) return current
-      if (!last && start === end) return current
-      const next = new Map(current.board)
-      if (start === end) next.delete(place)
-      else next.set(place, { start, end })
-      return { ...current, board: next }
-    })
-  }
   function cardAt(id: string, preferred?: BoardList) {
     if (preferred) {
       const index = list.locate(id, listKey(preferred))
@@ -304,6 +276,7 @@ export function useRecordWindows({
   }
   return {
     ...list,
+    sections,
     total,
     grouped,
     columns,

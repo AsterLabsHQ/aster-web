@@ -259,6 +259,8 @@ async function together(page: Page) {
   await check(story(4)).click()
   const bar = page.getByRole('toolbar', { name: 'Bulk actions' })
   await button(bar, 'Mark done').click()
+  await button(page.getByRole('dialog'), 'Review changes').click()
+  await button(page.getByRole('dialog'), 'Apply changes').click()
   await expect(row(page, story(1))).toContainText('Closed')
   await expect(row(page, story(4))).toContainText('Closed')
   await expect(check(story(1))).not.toBeChecked()
@@ -295,7 +297,10 @@ async function together(page: Page) {
     tenth.revision = 'b'.repeat(64)
   }
   await button(bar, 'Mark done').click()
-  await expect(page.getByText(/don’t have permission/).first()).toBeVisible()
+  await button(page.getByRole('dialog'), 'Review changes').click()
+  await expect(page.getByRole('dialog')).toContainText('don’t have permission')
+  await expect(button(page.getByRole('dialog'), 'Apply changes')).toBeDisabled()
+  await page.keyboard.press('Escape')
   await expect(check(tenth.title)).toBeChecked()
   await expect(check(story(7))).toBeChecked()
   await expect(row(page, story(7))).toContainText('In progress')
@@ -307,7 +312,13 @@ async function together(page: Page) {
   await check(tenth.title).click()
   await check(story(1)).click()
   await button(bar, 'Mark done').click()
+  await button(page.getByRole('dialog'), 'Review changes').click()
+  await expect(page.getByRole('dialog')).toContainText(
+    '1 item will stay unchanged',
+  )
+  await button(page.getByRole('dialog'), 'Apply changes').click()
   await expect(row(page, story(7))).toContainText('Closed')
+  await expect(check(story(1))).toBeChecked()
   await expect(page.getByText('1 item changed', { exact: true })).toBeVisible()
   expect(state.batches.at(-1)?.map(({ id }) => id)).toEqual([state.rows[6]?.id])
 }
@@ -353,6 +364,8 @@ async function tasks(page: Page) {
     page.getByRole('toolbar', { name: 'Bulk actions' }),
     'Assign to me',
   ).click()
+  await button(page.getByRole('dialog'), 'Review changes').click()
+  await button(page.getByRole('dialog'), 'Apply changes').click()
   await expect.poll(() => state.batches).toEqual([assignments])
   expect(state.previews).toEqual(state.batches)
   for (const task of picked)

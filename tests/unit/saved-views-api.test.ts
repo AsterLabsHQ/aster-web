@@ -1,6 +1,6 @@
 import { connectPlaces } from '@aster/transport/places'
 import { afterEach, expect, it, vi } from 'vitest'
-import { openSavedViews } from '../../apps/web/src/server/record-list'
+import { openSavedViews } from '../../apps/web/src/server/saved-views'
 import type { NewView } from '../../domains/work-items/src/records/view-types'
 import { member, modules, projects, relations, types } from '../browser/session'
 

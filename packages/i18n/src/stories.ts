@@ -12,6 +12,7 @@ import type * as identitySettings from './texts/identity-settings'
 import type * as inboxPreferences from './texts/inbox-preferences'
 import type * as projectSettings from './texts/project-settings'
 import type * as recordFiles from './texts/record-files'
+import type * as bulk from './texts/bulk'
 import type * as search from './texts/search'
 import type * as shared from './texts/shared'
 import type * as spaces from './texts/spaces'
@@ -122,6 +123,7 @@ type Product = applications.Variables &
   inboxPreferences.Variables &
   projectSettings.Variables &
   recordFiles.Variables &
+  bulk.Variables &
   search.Variables &
   shared.Variables &
   spaces.Variables &
@@ -139,6 +141,7 @@ export type Message =
   | inboxPreferences.Message
   | projectSettings.Message
   | recordFiles.Message
+  | bulk.Message
   | search.Message
   | shared.Message
   | spaces.Message

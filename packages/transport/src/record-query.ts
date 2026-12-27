@@ -42,6 +42,7 @@ const recordRow: z.ZodMiniType<
   statusColor,
 })
 export const recordPage = z.object({
+  viewRevision: z.exactOptional(recordRevision),
   configRevision: positiveRevision,
   items: z.array(recordRow).check(z.maxLength(100)),
   total: z.exactOptional(count),

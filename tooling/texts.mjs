@@ -24,6 +24,7 @@ export function textArea(file) {
     )
   )
     return 'identity-settings'
+  if (file.startsWith('domains/work-items/src/bulk/')) return 'bulk'
   if (file.startsWith('domains/inbox/src/preferences/'))
     return 'inbox-preferences'
   if (/^domains\/work-items\/src\/(import|export)\//.test(file))
@@ -43,7 +44,7 @@ function domainOf(part) {
     return 'project-settings'
   if (part === 'identity-settings') return 'identity'
   if (part === 'inbox-preferences') return 'inbox'
-  if (part === 'record-files') return 'work-items'
+  if (part === 'record-files' || part === 'bulk') return 'work-items'
   if (part === 'space-settings') return 'spaces'
   return part
 }

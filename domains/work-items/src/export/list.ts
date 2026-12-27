@@ -1,4 +1,3 @@
-import type { GridSelection } from '@aster/grid'
 import { kindOf } from '../fields'
 import type { RecordQuestion } from '../record/api'
 import { fieldPrefix, task } from '../record/definition'
@@ -28,10 +27,8 @@ export function exportQuery({
   }
 }
 
-export function exportSelection(selection: GridSelection) {
-  if (selection.mode === 'some') return { recordIds: Array.from(selection.ids) }
-  // The query cannot exclude individual items.
-  return selection.except.size === 0 ? { recordIds: undefined } : undefined
+export function exportSelection(ids: ReadonlySet<string>) {
+  return { recordIds: Array.from(ids) }
 }
 
 function columnId(id: string) {

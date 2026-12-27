@@ -5159,6 +5159,246 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records/batch-node-action:preview": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "previewRecordBatchNodeAction",
+        "tags": ["Records"],
+        "summary": "Preview node confirmations and returns for selected work items",
+        "description": "Checks the current project configuration, work item visibility, BatchUpdate and Transition\npermissions, and the ability to submit for the pinned attempt. Checks supplied values and\nstaged upload scope. The per-item result and hash authorize submission of exactly this batch.\nThe preview has no write effects and does not evaluate workflow gates or predict node completion.\nBrowser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchNodeActionInput" },
+                  { "not": { "required": ["previewHash"] } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-item decisions and a confirmation hash when every item passes.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatchUpdatePreview"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The expected project configuration revision is stale.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-node-action:apply": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "applyRecordBatchNodeAction",
+        "tags": ["Records"],
+        "summary": "Submit a batch of node actions as one atomic group",
+        "description": "Send the items and hash from the admission preview. The worker rechecks each authorizing\nscope, attempt and workflow gate. All item writes, attachment claims and events commit\natomically. The response is the original immutable admission receipt for this group.\nRead the relevant node flows for committed state. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchNodeActionInput" },
+                  { "required": ["previewHash"] }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true,
+            "description": "Retry identical input to receive the original receipt after current visibility checks."
+          }
+        ],
+        "responses": {
+          "202": { "$ref": "#/components/responses/RecordNodeIntentAccepted" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "A missing, invalid, or stale confirmation hash (invalid_record_batch_preview), a stale configuration or scoped submission revision, an idempotency conflict, or an invalid visible attempt.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-lifecycle:preview": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "previewRecordBatchLifecycle",
+        "tags": ["Records"],
+        "summary": "Preview batch work item lifecycle changes",
+        "description": "Checks selected work items against current permissions and dependencies without making changes. Each item requires visibility, BatchUpdate permission, and authorization for the requested archive, restore, delete, or recover action. Restore returns archived items to active state. Recover returns deleted work items from the recycle bin to their prior archive state.\nThe preview supplies the order of changes. Archiving puts children before their parents. Restoring from archive puts parents before their children. Deletion puts selected children and successors before their owners and predecessors. Recovery puts selected owners and predecessors before their children and successors. Other lifecycle dependencies still apply. Archive and deletion follow the current rule of the type and, without one, direct administration of this project. A caller who is not an administrator gets record_archive_blocked, record_delete_blocked, record_unarchive_blocked or record_restore_blocked for any dependency.\nA valid selection has a confirmation hash bound to the member and project. For archive and restore, a fully authorized selection already in the desired state has a hash and no execution order. Deletion requires a visible active or archived item. Recovery requires a visible and recoverable deleted item. Unavailable items return the per-item code record_not_found. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchLifecycleInput" },
+                  { "not": { "required": ["previewHash"] } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-item decisions, execution order when applicable, and a confirmation hash when every item passes.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatchLifecyclePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, action, selection or revisions.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The expected project configuration revision is stale.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-lifecycle:apply": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "applyRecordBatchLifecycle",
+        "tags": ["Records"],
+        "summary": "Commit batch work item lifecycle changes",
+        "description": "Resend the preview request's action, expected configuration revision, and item IDs and revisions with the returned preview hash. The project transaction rechecks permissions and revisions before evaluating dependencies, then applies changes in dependency order. Any failure rolls back all item changes and events.\nFor archive and restore, items already in the desired state still require authorization and receive no direct update. Resulting revisions include any workflow changes triggered by restoring archived items. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchLifecycleInput" },
+                  { "required": ["previewHash"] }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Retry the same confirmed batch and receive its original result if current project, item visibility and action policies still authorize all items."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resulting revisions for all selected items.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatchLifecycleResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, action, selection, revisions or idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": {
+            "description": "The project or a selected work item is unavailable. This includes a work item outside the source state for delete or recover.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Confirmation failed with invalid_record_batch_lifecycle_preview, stale_config_revision, stale_revision, idempotency_conflict, or a lifecycle conflict.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records/{recordId}/followers": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -6332,6 +6572,35 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records:select": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "selectRecords",
+        "tags": ["Records"],
+        "summary": "Select the IDs and revisions of the work items of a query",
+        "description": "Fixes the result of a query for a batch command, for \"select all\" and for a range of rows that is not loaded yet. Items that match later are not part of the selection. Remove unwanted items and send the rest to a batch command in parts of at most 500; each part is applied completely or not at all, and an item that changed after the selection is rejected as stale. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordSelectionInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The selected items, read in one snapshot.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordSelection" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records:changes": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "post": {
@@ -6497,6 +6766,53 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/record-batches": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listRecordBatches",
+        "tags": ["Records"],
+        "summary": "List the current member's batches of a project",
+        "description": "The latest 20 batches that have not expired, newest first. Batches of other members are never listed.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The member's batches.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordBatchList" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createRecordBatch",
+        "tags": ["Records"],
+        "summary": "Change many work items in the background",
+        "description": "Answers at once with a queued batch. Up to 5000 items are then changed with the member's permissions at that moment, in groups of 50. Each item is accepted or rejected by itself with the rules of the direct batch operations; a rejected item does not stop the others. An item whose revision changed since it was read is rejected with a conflict, so a repeated request changes nothing twice. A member can have 3 unfinished batches in a project. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordBatchInput" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The queued batch.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordBatch" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/record-batches/{batchId}": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -6550,6 +6866,35 @@
                 "schema": {
                   "$ref": "#/components/schemas/RecordBatchRejectionList"
                 }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-batches/{batchId}:cancel": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "batchId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "cancelRecordBatch",
+        "tags": ["Records"],
+        "summary": "Cancel a batch",
+        "description": "Stops a queued or running batch. A group of items that is being changed at that moment is rolled back; the changes made before stay. A finished batch is returned as it is. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The batch after the call.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordBatch" }
               }
             }
           },
@@ -19787,6 +20132,167 @@
         },
         "additionalProperties": false
       },
+      "RecordBatchNodeActionInput": {
+        "type": "object",
+        "required": ["expectedConfigRevision", "items"],
+        "properties": {
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordBatchNodeActionItem"
+            },
+            "description": "Each work item ID may occur once.",
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "additionalProperties": false
+      },
+      "RecordBatchNodeActionItem": {
+        "type": "object",
+        "required": ["id", "nodeId", "revision", "attempt", "action"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "revision": { "$ref": "#/components/schemas/RecordNodeRevision" },
+          "attempt": { "type": "integer", "minimum": 1 },
+          "action": { "type": "string", "enum": ["confirm", "return"] },
+          "targetNodeId": { "$ref": "#/components/schemas/Id" },
+          "reason": {
+            "type": "string",
+            "description": "Return reason, between 1 and 1000 characters after trimming surrounding whitespace.",
+            "pattern": "\\S"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Completion form values for this item's pinned node, accepted when the confirmation completes the node.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          }
+        },
+        "additionalProperties": false,
+        "if": { "properties": { "action": { "const": "return" } } },
+        "then": {
+          "required": ["targetNodeId", "reason"],
+          "not": { "required": ["values"] }
+        },
+        "else": {
+          "not": {
+            "anyOf": [
+              { "required": ["targetNodeId"] },
+              { "required": ["reason"] }
+            ]
+          }
+        }
+      },
+      "RecordNodeIntentReceipt": {
+        "type": "object",
+        "required": ["id", "acceptedAt"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "acceptedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": {
+            "type": "string",
+            "description": "The processing deadline for an expiring submission. Round-bound countersignatures omit this field.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordBatchLifecycleInput": {
+        "type": "object",
+        "required": ["action", "expectedConfigRevision", "items"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["archive", "restore", "delete", "recover"]
+          },
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemBatchItem" },
+            "description": "Each work item ID may occur once.",
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "additionalProperties": false
+      },
+      "RecordBatchLifecyclePreview": {
+        "type": "object",
+        "required": ["action", "configRevision", "canApply", "items"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["archive", "restore", "delete", "recover"]
+          },
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "canApply": { "type": "boolean" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "allowed"],
+              "properties": {
+                "id": { "$ref": "#/components/schemas/WorkItemId" },
+                "allowed": { "type": "boolean" },
+                "willChange": {
+                  "type": "boolean",
+                  "description": "True when confirmation will directly change the item's lifecycle state."
+                },
+                "code": { "type": "string" },
+                "message": { "type": "string" }
+              }
+            }
+          },
+          "executionOrder": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "IDs of items whose lifecycle state will change, in execution order.",
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "if": { "properties": { "canApply": { "const": true } } },
+        "then": { "required": ["previewHash"] },
+        "else": { "not": { "required": ["previewHash"] } }
+      },
+      "RecordBatchLifecycleResult": {
+        "type": "object",
+        "required": ["action", "configRevision", "items"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["archive", "restore", "delete", "recover"]
+          },
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkItemBatchLifecycleItem"
+            }
+          }
+        }
+      },
+      "WorkItemBatchLifecycleItem": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "revision": {
+            "allOf": [{ "$ref": "#/components/schemas/WorkItemRevision" }],
+            "description": "Current scoped revision after the operation. Omitted when the caller loses current visibility of the selected work item."
+          }
+        },
+        "additionalProperties": false
+      },
       "RecordFollowerPage": {
         "type": "object",
         "required": ["items"],
@@ -21826,6 +22332,47 @@
           }
         }
       },
+      "RecordSelectionInput": {
+        "type": "object",
+        "properties": {
+          "query": { "$ref": "#/components/schemas/RecordSetQuery" },
+          "offset": {
+            "type": "integer",
+            "description": "The first position to select, counted from 0.",
+            "minimum": 0,
+            "maximum": 1000000,
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "default": 5000
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordSelection": {
+        "type": "object",
+        "required": ["configRevision", "total", "items"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "viewRevision": {
+            "$ref": "#/components/schemas/ProjectViewReadRevision"
+          },
+          "total": {
+            "type": "integer",
+            "description": "The number of items that match the query, which can be more than were selected.",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemBatchItem" },
+            "description": "The selected items in query order.",
+            "maxItems": 5000
+          }
+        }
+      },
       "RecordChangeInput": {
         "type": "object",
         "properties": {
@@ -22007,6 +22554,18 @@
         },
         "additionalProperties": false
       },
+      "RecordBatchList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordBatch" },
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false
+      },
       "RecordBatch": {
         "type": "object",
         "required": [
@@ -22051,6 +22610,57 @@
           }
         },
         "description": "A change of many work items that runs in the background. It belongs to the member who created it; nobody else can see it.",
+        "additionalProperties": false
+      },
+      "RecordBatchInput": {
+        "type": "object",
+        "required": ["action", "expectedConfigRevision", "items"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["update", "transition", "archive", "delete"],
+            "description": "update needs values, assigneeIds or schedule. transition needs status and accepts transitionValues. archive and delete accept no other member."
+          },
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemBatchItem" },
+            "description": "The work items with the revisions that the member saw, for example from the selection of a query. Each ID may occur once.",
+            "minItems": 1,
+            "maxItems": 5000
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Field values for every item. A null value clears an optional field. Attachments can only be cleared.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Replace the assignees of every item. An empty array clears them."
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "Replace the schedule of every item. An empty object clears it."
+          },
+          "status": {
+            "$ref": "#/components/schemas/RecordStatus",
+            "description": "The status to move every item to."
+          },
+          "transitionValues": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Field values for the transition form of every item.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          }
+        },
         "additionalProperties": false
       },
       "RecordBatchRejectionList": {
@@ -23947,20 +24557,6 @@
           "then": { "required": ["reason"] },
           "else": { "not": { "required": ["reason"] } }
         }
-      },
-      "RecordNodeIntentReceipt": {
-        "type": "object",
-        "required": ["id", "acceptedAt"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "acceptedAt": { "type": "string", "format": "date-time" },
-          "expiresAt": {
-            "type": "string",
-            "description": "The processing deadline for an expiring submission. Round-bound countersignatures omit this field.",
-            "format": "date-time"
-          }
-        },
-        "additionalProperties": false
       }
     },
     "responses": {
@@ -24029,6 +24625,19 @@
           }
         }
       },
+      "RecordNodeIntentAccepted": {
+        "description": "The member's immutable submission receipt.",
+        "headers": {
+          "Cache-Control": {
+            "schema": { "type": "string", "const": "no-store" }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/RecordNodeIntentReceipt" }
+          }
+        }
+      },
       "RecordFormResult": {
         "description": "Ordered field projection for the current caller and project configuration.",
         "content": {
@@ -24061,19 +24670,6 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/RecordNodeFlow" }
-          }
-        }
-      },
-      "RecordNodeIntentAccepted": {
-        "description": "The member's immutable submission receipt.",
-        "headers": {
-          "Cache-Control": {
-            "schema": { "type": "string", "const": "no-store" }
-          }
-        },
-        "content": {
-          "application/json": {
-            "schema": { "$ref": "#/components/schemas/RecordNodeIntentReceipt" }
           }
         }
       }

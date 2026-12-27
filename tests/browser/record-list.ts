@@ -216,6 +216,7 @@ export async function serveList(page: Page, role = 'editor') {
     detailUnavailable: false,
     fixedMembers: new Map<string, ReadonlySet<string>>(),
     questions: [] as Api['RecordQueryInput'][],
+    selections: [] as Api['RecordSelectionInput'][],
     groupings: [] as Api['RecordGroupInput'][],
     ranks: [] as Api['RecordRankInput'][],
     // Closing one of these takes it out of the project.
@@ -225,6 +226,7 @@ export async function serveList(page: Page, role = 'editor') {
     hidden: new Set<string>(),
     capabilities: [] as string[][],
     targets: [] as string[][],
+    nodeTargets: new Map<string, Api['RecordNodeTarget'][]>(),
     changes: [] as Change[],
     // Rights can go away after a window has been read.
     blocked: new Set([idOf(2)]),
@@ -257,6 +259,7 @@ export async function serveList(page: Page, role = 'editor') {
       row.termination
     )
       return none
+    if (state.nodeTargets.has(id)) return { ...none, actions: ['batchUpdate'] }
     // A transition does not require permission to edit fields.
     if (id === idOf(3))
       return { ...none, actions: ['transition', 'batchUpdate'] }
@@ -266,7 +269,9 @@ export async function serveList(page: Page, role = 'editor') {
       actions:
         id === idOf(12)
           ? ['update', 'transition']
-          : ['update', 'transition', 'batchUpdate'],
+          : role === 'admin'
+            ? ['update', 'transition', 'batchUpdate', 'archive', 'delete']
+            : ['update', 'transition', 'batchUpdate'],
       writableFieldIds: writable
         .filter(
           (field) =>
@@ -280,6 +285,15 @@ export async function serveList(page: Page, role = 'editor') {
     const row = byId.get(id)
     if (!row || archived(id))
       return { id, batchAllowed: false, targets: [], code: 'record_not_found' }
+    const nodeTargets = state.nodeTargets.get(id)
+    if (nodeTargets)
+      return {
+        id,
+        status: row.status,
+        batchAllowed: true,
+        targets: [],
+        nodeTargets,
+      }
     const { actions } = rights(id)
     return {
       id,
@@ -322,6 +336,40 @@ export async function serveList(page: Page, role = 'editor') {
         ),
         relations,
       },
+    }),
+  )
+  await page.route('/open/v1/projects/apollo/record-schema', (route) =>
+    route.fulfill({
+      json: {
+        configRevision,
+        types: listTypes.map(
+          ({
+            id,
+            key,
+            name,
+            isTask,
+            workflow: { initialStatusId, statuses },
+          }): Api['RecordSchemaType'] => ({
+            id,
+            key,
+            name,
+            isTask,
+            visibility: 'project',
+            disabled: false,
+            fields: [],
+            workflows: [
+              {
+                initialStatusId,
+                statuses: statuses.map((status) => ({
+                  ...status,
+                  archiveOnEnter: false,
+                })),
+              },
+            ],
+          }),
+        ),
+        relations: [],
+      } satisfies Api['ProjectRecordSchema'],
     }),
   )
   // The items of a question in their order, or why there is no answer.
@@ -396,6 +444,26 @@ export async function serveList(page: Page, role = 'editor') {
       )
     return rows
   }
+  const bound = (viewId: string | undefined) =>
+    viewId === undefined ? {} : { viewRevision: revision(42) }
+  await page.route(base + ':select', async (route) => {
+    const request = route.request()
+    expect(request.headers()['x-csrf-token']).toBe(member.csrfToken)
+    const body = request.postDataJSON() as Api['RecordSelectionInput']
+    state.selections.push(body)
+    const rows = await find(route, body.query)
+    if (!rows) return
+    await route.fulfill({
+      json: {
+        configRevision,
+        ...bound(body.query?.viewId),
+        total: rows.length,
+        items: rows
+          .slice(0, 5000)
+          .map(({ id, revision }) => ({ id, revision })),
+      } satisfies Api['RecordSelection'],
+    })
+  })
   await page.route(base + ':query', async (route) => {
     const question = route.request().postDataJSON() as Api['RecordQueryInput']
     state.questions.push(question)
@@ -406,6 +474,7 @@ export async function serveList(page: Page, role = 'editor') {
     await route.fulfill({
       json: {
         configRevision,
+        ...bound(question.viewId),
         items: rows.slice(offset, offset + question.limit).map(snapshot),
         ...(question.includeTotal && { total: rows.length }),
         ...(position >= 0 && { position }),
@@ -423,6 +492,7 @@ export async function serveList(page: Page, role = 'editor') {
     await route.fulfill({
       json: {
         configRevision,
+        ...bound(input.query?.viewId),
         total: rows.length,
         unreadable: 0,
         groups: groupsOf(rows, input.groupBy),

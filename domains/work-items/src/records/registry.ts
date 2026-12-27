@@ -1,4 +1,5 @@
-import type { GridSelection } from '@aster/grid'
+import { selectionCommands } from '../bulk/registry'
+import { createPart } from '../part'
 import type { Message } from '@aster/i18n/work-items'
 import { defer } from '@aster/platform'
 import type { IconName } from '@aster/ui/icons'
@@ -11,11 +12,15 @@ export type Command = {
   readonly text: Message
   readonly order: number
   readonly allowed: (readOnly: boolean, canCreate: boolean) => boolean
-  readonly selection?: (
-    selection: GridSelection,
-  ) => { recordIds: string[] | undefined } | undefined
+  readonly selection?: (ids: ReadonlySet<string>) => { recordIds: string[] }
   readonly dialog: Part<ListCommandContext>
 }
+export const selections = selectionCommands({
+  fields: createPart(() => import('../bulk/edit')),
+  workflow: createPart(() => import('../bulk/workflow-dialog')),
+  lifecycle: createPart(() => import('../bulk/lifecycle')),
+})
+
 export const commands: readonly Command[] = [
   {
     icon: 'Download',

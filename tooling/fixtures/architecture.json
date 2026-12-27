@@ -774,7 +774,19 @@
     "ARCH-LOADER import(\"../change-type/dialog\")": "^import(\"../change-type/api\")",
     "ARCH-LOADER import(\"../move/dialog\")": "^import(\"../move/api\")"
   },
+  "apps/web/src/archive.tsx": {
+    "ARCH-LOADER import(\"./list\")": "^import(\"./record\")"
+  },
+  "domains/work-items/src/bulk/jobs/watch.tsx": {
+    "ARCH-LOADER import(\"./dialog\")": "^import(\"./refused\")"
+  },
+  "domains/work-items/src/bulk/edit.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/bulk\"": "^import \"@aster/i18n/work-items\""
+  },
   "domains/work-items/src/records/registry.ts": {
+    "ARCH-LOADER import(\"../bulk/edit\")": "^import(\"../bulk/api\")",
+    "ARCH-LOADER import(\"../bulk/workflow-dialog\")": "^import(\"../bulk/workflow\")",
+    "ARCH-LOADER import(\"../bulk/lifecycle\")": "^import(\"../bulk/review\")",
     "ARCH-LOADER import(\"../import/dialog\")": "^import(\"../import/api\")",
     "ARCH-LOADER import(\"../export/dialog\")": "^import(\"../export/api\")"
   },
@@ -956,6 +968,7 @@
     "ARCH-HEAVY import a from \"./texts/web/en.json\"": "^import a from \"./texts/web/zh-CN.json\""
   },
   "packages/i18n/src/index.ts": {
+    "ARCH-LOADER import(\"./en-bulk\"); import(\"./zh-CN-bulk\")": "^import(\"./en-batches\")",
     "ARCH-LOADER import(\"./en-automation\"); import(\"./zh-CN-automation\")": "^import(\"./en-auto\")",
     "ARCH-LOADER import(\"./en-record-files\"); import(\"./zh-CN-record-files\")": "^import(\"./en-files\")",
     "ARCH-LOADER import(\"./en-space-settings\"); import(\"./zh-CN-space-settings\")": "^import(\"./en-files\")",

@@ -14,10 +14,10 @@ export type Question = {
 }
 
 // The fields of the form that this person can fill in, with what the item has.
-function describeForm(
+export function describeForm(
   { forms }: Flow,
   { definition, state: { submitFieldIds = [] } }: FlowStep,
-  detail: RecordDetail,
+  detail: Pick<RecordDetail, 'record'>,
   type: RecordType,
 ) {
   const raw = (forms.get(definition.formId ?? '')?.fields ?? []).filter(

@@ -14,8 +14,9 @@ import {
   Tabs,
   useToast,
   type ActionRow,
+  type ActionListProps,
 } from '@aster/ui'
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState, type ReactNode } from 'react'
 import {
   useArchive,
   type ArchiveApi,
@@ -32,6 +33,13 @@ type ArchiveProps = {
   readonly places: Places
   readonly workspace: Workspace
   readonly api: ArchiveApi
+  readonly renderSelection: (props: {
+    list: ActionListProps
+    source: ArchiveTab
+    items: readonly ArchiveItem[]
+    configRevision: number
+    refresh: () => Promise<readonly ArchiveItem[]>
+  }) => ReactNode
 }
 
 type Note = Pick<ActionRow, 'pending' | 'error'>
@@ -59,7 +67,8 @@ function refusalText(
 
 function Items({
   places,
-  workspace: { project, types, modules, role },
+  workspace: { project, types, modules, role, configRevision },
+  renderSelection,
   api,
   tab,
 }: ArchiveProps & { readonly tab: ArchiveTab }) {
@@ -121,8 +130,7 @@ function Items({
   }
 
   function row(item: ArchiveItem): ActionRow {
-    const type =
-      types.find((one) => one.id === item.typeId)?.name ?? item.typeId
+    const type = types.find((one) => one.id === item.typeId)?.name
     const icon = modules.find((one) => one.typeId === item.typeId)?.icon
     const date = moment(new Date(item.at)).full
     return {
@@ -133,12 +141,14 @@ function Items({
         : undefined,
       mark: <EntryIcon icon={icon} />,
       meta:
-        item.displayCode === undefined
-          ? type
-          : t('timelineLinkSummary', {
-              value: item.displayCode,
-              summary: type,
-            }),
+        type === undefined
+          ? item.displayCode
+          : item.displayCode === undefined
+            ? type
+            : t('timelineLinkSummary', {
+                value: item.displayCode,
+                summary: type,
+              }),
       detail: archived
         ? item.actor === undefined
           ? t('archiveWhen', { date })
@@ -157,7 +167,20 @@ function Items({
       }),
     }
   }
-  const rows = parts.flatMap((part) => part.items.map(row))
+  const items = parts.flatMap((part) => part.items)
+  const rows = items.map(row)
+  const empty = t(archived ? 'archiveEmpty' : 'archiveBinEmpty')
+  const footer = (
+    <LoadMore
+      empty={rows.length === 0}
+      more={pages.more}
+      labels={{
+        load: t('inboxMore'),
+        failed: t('inboxMoreFailed'),
+        all: t('inboxMoreAll'),
+      }}
+    />
+  )
   function retry() {
     void pages.refresh()
   }
@@ -169,28 +192,31 @@ function Items({
         failure={t('placesFailed')}
         onRetry={answer.state === 'failed' ? answer.onRetry : retry}
       >
-        <ActionList
-          label={label}
-          rows={rows}
-          empty={t(archived ? 'archiveEmpty' : 'archiveBinEmpty')}
-          footer={
-            <LoadMore
-              empty={rows.length === 0}
-              more={pages.more}
-              labels={{
-                load: t('inboxMore'),
-                failed: t('inboxMoreFailed'),
-                all: t('inboxMoreAll'),
-              }}
-            />
-          }
-        />
+        {role === 'viewer' || configRevision === undefined ? (
+          <ActionList label={label} rows={rows} empty={empty} footer={footer} />
+        ) : (
+          renderSelection({
+            source: tab,
+            configRevision,
+            items,
+            list: { label, rows, empty, footer },
+            refresh: async () => {
+              await pages.refresh()
+              return pages.get().flatMap((part) => part.items)
+            },
+          })
+        )}
       </SectionBody>
     </PageBody>
   )
 }
 
-export function ArchivePage({ places, workspace, api }: ArchiveProps) {
+export function ArchivePage({
+  places,
+  workspace,
+  api,
+  renderSelection,
+}: ArchiveProps) {
   const t = useMessages()
   const [tab, setTab] = useState<ArchiveTab>('archived')
   const title = t('projectArchive')
@@ -219,7 +245,13 @@ export function ArchivePage({ places, workspace, api }: ArchiveProps) {
         {tab === 'deleted' && workspace.role === 'viewer' ? (
           <EmptyState level={2} icon="EyeOff" title={t('archiveBinAccess')} />
         ) : (
-          <Items places={places} workspace={workspace} api={api} tab={tab} />
+          <Items
+            places={places}
+            workspace={workspace}
+            api={api}
+            tab={tab}
+            renderSelection={renderSelection}
+          />
         )}
       </TabPanel>
     </Tabs>

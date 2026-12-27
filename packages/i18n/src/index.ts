@@ -68,6 +68,12 @@ export async function loadTexts(locale: Locale, failed: () => Error) {
       ),
     ],
     [
+      'bulk',
+      group('on-demand', () =>
+        locale === 'en' ? import('./en-bulk') : import('./zh-CN-bulk'),
+      ),
+    ],
+    [
       'record-files',
       group('on-demand', () =>
         locale === 'en'
