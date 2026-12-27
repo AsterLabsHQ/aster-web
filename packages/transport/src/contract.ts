@@ -602,6 +602,8 @@ export interface components {
       /** @description Omit for is_empty and is_set. Use exact option names for select comparisons and multi_select contains. For equality or inequality of a multi_select value use an ordered array of option names. */
       value?: components['schemas']['RelatedViewFilterValue']
     }
+    /** @description Configured limit for total minutes per member and work date across all tenant projects. Omitted when uncapped. */
+    DailyWorkTimeLimitMinutes: number
     /** @enum {string} */
     EmailNotificationKind:
       | 'space_access_review'
@@ -1527,6 +1529,49 @@ export interface components {
         waitingForMe: number
         waitingForOthers: number
       }
+    }
+    MyWorkTimeDay: {
+      /** Format: int64 */
+      actualMinutes: number
+      /**
+       * Format: int64
+       * @description Working time of this member on the day, after personal daily time and absences. The standard applies to a member without personal working time.
+       */
+      availableMinutes?: number
+      /** @description Actual minutes against availableMinutes, in the format of saturationPercent. Omitted when no time is available. */
+      availableSaturationPercent?: string
+      /** Format: int64 */
+      entryCount: number
+      saturationPercent?: components['schemas']['WorkTimeSaturationPercent']
+      /** Format: int64 */
+      standardMinutes: number
+      workDate: components['schemas']['WorkTimeDate']
+      working: boolean
+    }
+    MyWorkTimeEntry: components['schemas']['WorkTimeEntryFields']
+    MyWorkTimeOverview: {
+      /** @description Actual minutes against totalAvailableMinutes, in the format of saturationPercent. Omitted when no time is available. */
+      availableSaturationPercent?: string
+      calendarRevision: components['schemas']['WorkCalendarRevision']
+      dailyWorkTimeLimitMinutes?: components['schemas']['DailyWorkTimeLimitMinutes']
+      days: components['schemas']['MyWorkTimeDay'][]
+      endDate: components['schemas']['WorkTimeDate']
+      /** Format: int64 */
+      entryCount: number
+      items: components['schemas']['MyWorkTimeEntry'][]
+      nextCursor?: string
+      saturationPercent?: components['schemas']['WorkTimeSaturationPercent']
+      standardDailyMinutes: components['schemas']['StandardDailyMinutes']
+      startDate: components['schemas']['WorkTimeDate']
+      /** Format: int64 */
+      totalActualMinutes: number
+      /**
+       * Format: int64
+       * @description Sum of availableMinutes of all days.
+       */
+      totalAvailableMinutes?: number
+      /** Format: int64 */
+      totalStandardMinutes: number
     }
     /**
      * Format: password
@@ -4931,6 +4976,8 @@ export interface components {
       title: string
       typeId: components['schemas']['Id']
     }
+    /** @description Standard minutes per working day. The fallback for an unconfigured tenant or older revision is 480 minutes. */
+    StandardDailyMinutes: number
     /**
      * @description Forward computes from an inclusive start and backward computes from an inclusive finish. Dependent tasks use the next eligible workday at the dependency boundary.
      * @enum {string}
@@ -5550,6 +5597,8 @@ export interface components {
       items: components['schemas']['WorkTimeEntry'][]
       nextCursor?: string
     }
+    /** @description Actual minutes multiplied by 100 and divided by standard minutes. Finite decimals remain exact. Nonterminating decimals are rounded to 12 fractional digits. Omitted when standard minutes are zero. */
+    WorkTimeSaturationPercent: string
     WorkTimeSummary: {
       /** Format: int64 */
       entryCount: number
@@ -6398,6 +6447,37 @@ export interface operations {
       }
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  listMyWorkTime: {
+    parameters: {
+      query: {
+        /** @description Opaque nextCursor from the same member and date range. */
+        cursor?: string
+        endDate: components['schemas']['WorkTimeDate']
+        limit?: components['parameters']['RecordPageLimit']
+        startDate: components['schemas']['WorkTimeDate']
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Complete range totals and daily rollups with one page of work-time entries. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MyWorkTimeOverview']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

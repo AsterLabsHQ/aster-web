@@ -16,7 +16,8 @@ export type RangeControlProps = {
   placeholder: string
   previousLabel: string
   nextLabel: string
-  clearLabel: string
+  // Without it the dates cannot be taken away.
+  clearLabel?: string | undefined
   formatRange: (start: string, end: string) => string
   dates: DateFieldDates
   presets?: DateRangePresets | undefined
@@ -86,7 +87,9 @@ export function RangeControl({
       {value && (
         <>
           <IconButton icon="ChevronRight" label={nextLabel} onClick={next} />
-          <IconButton icon="X" label={clearLabel} onClick={clear} />
+          {clearLabel !== undefined && (
+            <IconButton icon="X" label={clearLabel} onClick={clear} />
+          )}
         </>
       )}
       {field.picker}

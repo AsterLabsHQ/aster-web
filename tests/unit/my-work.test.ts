@@ -222,7 +222,7 @@ it('uses the item date, the shared status palette and the record address for eac
     end: { text: '2026-12-31', tone: 'strong', full: 'Due today · 2026-12-31' },
     to: { href: 'studio/web/today' },
   })
-  group?.rows[0]?.to.onFollow()
+  group?.rows[0]?.to?.onFollow()
   expect(opened).toEqual(['web', 'today'])
   expect(group?.rows[1]).toMatchObject({
     finished: true,

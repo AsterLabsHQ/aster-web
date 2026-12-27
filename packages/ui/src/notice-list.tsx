@@ -34,6 +34,15 @@ export function NoticeList({ children }: { children: ReactNode }) {
   )
 }
 
+// What stands above such a list and stays while the list changes.
+export function ListTools({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto flex w-full max-w-240 min-w-0 shrink-0 flex-wrap items-center gap-2 px-4 pt-4">
+      {children}
+    </div>
+  )
+}
+
 // The messages of a day, the newest first.
 export function NoticeGroup({ title, children }: NoticeGroupProps) {
   const id = useId()

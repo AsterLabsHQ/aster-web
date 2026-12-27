@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./links": "./src/links/index.ts",
     "./mine": "./src/mine/index.ts",
+    "./my-time": "./src/my-time/index.ts",
     "./nodes": "./src/nodes/index.ts",
     "./sprints": "./src/sprints/index.ts",
     "./work-time": "./src/work-time/index.ts"

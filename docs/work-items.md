@@ -252,6 +252,17 @@ Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPag
 
 `apps/web/src/my-work.tsx` loads the list separately from the drawer. Unit tests cover week boundaries, counts, reasons and transport. The browser flows cover paging, regrouping, the drawer, a completed item leaving the list, and recovery after a failed reading.
 
+## My work time
+
+The button "My work time" on My work leads to `/my-work/time`. `MyTimePage` from `@aster/work-items/my-time` reads `listMyWorkTime`: what the member logged on all items they can read, for a year at most.
+
+- **The dates** begin with the current week. The arrows go one period further, and "This week" and "This month" stand ready beside the calendar.
+- **The numbers** are those of the server for the whole period: what was logged, the time that was available, and the utilization. The available time follows the member's own daily hours and absences. The hours of the calendar stand below it when they differ. "Days without entries" counts days that are over, had time for work and have nothing logged.
+- **Each day** is a bar in `AmountChart`. The short line marks the available time, and what goes beyond it is red. "Show as table" gives the same numbers.
+- **The entries** follow by day, the newest first. One opens its item in the drawer. The page reads its numbers again when the drawer closes, because time can be logged there. An entry names its project but not the space, so the app looks the project up. Without it the row is no link.
+
+`apps/web/src/my-time.tsx` loads by itself. Unit tests cover the days without entries, the groups and the bars. The browser flows cover the numbers, the table, other weeks, a failed reading and the drawer.
+
 ## Sprints
 
 The pages of [the sprints](sprints.md) of a project come from `@aster/work-items/sprints`.

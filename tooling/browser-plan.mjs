@@ -138,6 +138,8 @@ const shell = [
   'my work shows what waits for the member',
   'my work refreshes after a change in the drawer',
   'my work retries a failed read and shows an empty list',
+  'my work time stands against the available time',
+  'my work time moves through the weeks',
   'sprints lead from their list to how each one goes',
   'a sprint hands on what is not finished',
   'the items of a sprint open beside it',

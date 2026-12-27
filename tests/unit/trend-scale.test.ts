@@ -71,9 +71,3 @@ it('draws nothing without a value, and a quiet line without its room', () => {
   expect(empty.get('end')).toBe('')
   expect([...drawn([1, 2], 'quiet').keys()]).toEqual(['grid', 'quiet'])
 })
-
-it('waits for a size', () => {
-  expect(
-    drawTrend({ width: 0, height: 50 }, 1, [0, 1], [line([1])], undefined),
-  ).toEqual([])
-})

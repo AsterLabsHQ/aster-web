@@ -14,6 +14,7 @@ export function MyWorkRoute() {
       api={mine}
       onTitle={places.onTitle}
       linkTo={places.links.record}
+      time={places.links.myTime}
       renderItem={(opened) => (
         <Work waiting={null}>
           {(WorkDrawer) => <WorkDrawer opened={opened} />}
