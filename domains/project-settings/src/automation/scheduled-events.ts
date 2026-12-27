@@ -1,3 +1,4 @@
+import { currentDay } from '@aster/i18n'
 import type { Message } from '@aster/i18n/automation-events'
 import { onlyKeys, type Entry } from './entry'
 import type { Context, Trigger } from './port'
@@ -16,13 +17,17 @@ import { typesOf } from './selectors'
 
 type Event = Omit<Entry<Trigger['eventType'], Trigger>, 'form'>
 
-const clock = { localTime: '09:00', timeZone: 'UTC' }
-const calendar = {
-  ...clock,
-  frequency: 'day',
+// A new plan starts today, in the time zone of the person who makes it.
+const startClock = () => ({
+  localTime: '09:00',
+  timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+})
+const startCalendar = () => ({
+  ...startClock(),
+  frequency: 'day' as const,
   every: 1,
-  startDate: '',
-} as const
+  startDate: currentDay(),
+})
 const calendarKeys = [
   'localTime',
   'timeZone',
@@ -110,7 +115,7 @@ export const deadlineEvent: Event = {
   start: (context) => ({
     ...item(context),
     eventType: 'work_item.date_reached',
-    deadline: { source: 'planned_due_date', ...clock },
+    deadline: { source: 'planned_due_date', ...startClock() },
   }),
   read: readDeadline,
   write: (value, context) => {
@@ -179,7 +184,7 @@ export const collectionEvent: Event = {
   start: (context) => ({
     ...item(context),
     eventType: 'automation.collection_scheduled',
-    collection: calendar,
+    collection: startCalendar(),
   }),
   read: (value) =>
     value.eventType === 'automation.collection_scheduled' &&
@@ -222,7 +227,7 @@ export const recurringEvent: Event = {
   icon: 'RefreshCw',
   start: () => ({
     eventType: 'automation.recurring_scheduled',
-    schedule: calendar,
+    schedule: startCalendar(),
   }),
   read: (value) =>
     value.eventType === 'automation.recurring_scheduled' &&
