@@ -170,8 +170,6 @@ export function PanoramaPage({
                 onOpen(place)
               }}
               onRemove={mayRemove(view) ? remove : undefined}
-                  : undefined
-              }
               onRefresh={retry}
             />
           )}
