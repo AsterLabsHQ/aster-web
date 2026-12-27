@@ -32,6 +32,9 @@ export const spaceIconKey = z.enum([
   'rocket',
   'shapes',
 ])
+export const project: z.ZodMiniType<
+  Pick<Schemas['Project'], 'id' | 'name' | 'spaceId'>
+> = z.object({ id, name: z.string(), spaceId: id })
 export const projectRole = z.enum(['admin', 'editor', 'viewer'])
 export const spaceRole = z.enum(['admin', 'member'])
 export const moduleIcons = [

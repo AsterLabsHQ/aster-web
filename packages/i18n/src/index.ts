@@ -46,6 +46,22 @@ export async function loadTexts(locale: Locale, failed: () => Error) {
   }
   const later = new Map([
     [
+      'item-workflow',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-item-workflow')
+          : import('./zh-CN-item-workflow'),
+      ),
+    ],
+    [
+      'field-settings',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-field-settings')
+          : import('./zh-CN-field-settings'),
+      ),
+    ],
+    [
       'automation',
       group('on-demand', () =>
         locale === 'en'

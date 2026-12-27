@@ -30,7 +30,7 @@ type Action = {
 }
 
 // A server that takes an action at once and carries it out some readings later.
-async function serveNodes(page: Page) {
+export async function serveNodes(page: Page, tip?: string) {
   const { state } = await serveRecord(page)
   Object.assign(state.record, { hasNodeFlow: true })
   let count = 0
@@ -129,7 +129,11 @@ async function serveNodes(page: Page) {
         state: 'active',
         nodeFlow: {
           startNodeId: plan,
-          nodes: definitions,
+          nodes: definitions.map((node) =>
+            node.id === review && tip !== undefined
+              ? { ...node, completionTips: tip }
+              : node,
+          ),
           edges: [
             { from: plan, to: review },
             { from: review, to: build },

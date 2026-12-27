@@ -158,14 +158,17 @@ it('knows conditions on options and on fields outside the form', () => {
 
 it('says what the project asks for and the form cannot take', () => {
   const lacks = (more: Partial<RecordCreateForm>, values = urgent(false)) => {
-    const { missingFor, lacksBusinessLine } = describeCreateForm(
+    const { missingFor, needsBusinessLine } = describeCreateForm(
       { ...noRoles, configRevision: 1, fields: [], ...more },
       story,
       names,
     )
     return [
       ...missingFor(values),
-      ...(lacksBusinessLine(values) ? ['line'] : []),
+      ...(needsBusinessLine(values) &&
+      more.businessLine?.defaultBusinessLineId === undefined
+        ? ['line']
+        : []),
     ]
   }
   expect(lacks({ fields: [parts({ required: true })] })).toEqual(['Parts'])
@@ -188,14 +191,24 @@ it('says what the project asks for and the form cannot take', () => {
       ],
     }),
   ).toEqual(['Asset'])
-  expect(lacks({ businessLine: { createMode: 'optional' } })).toEqual([])
-  expect(lacks({ businessLine: { createMode: 'required' } })).toEqual(['line'])
+  const directory = { directoryRevision: 1, options: [] }
+  expect(
+    lacks({ businessLine: { ...directory, createMode: 'optional' } }),
+  ).toEqual([])
+  expect(
+    lacks({ businessLine: { ...directory, createMode: 'required' } }),
+  ).toEqual(['line'])
   expect(
     lacks({
-      businessLine: { createMode: 'required', defaultBusinessLineId: 'a' },
+      businessLine: {
+        ...directory,
+        createMode: 'required',
+        defaultBusinessLineId: 'a',
+      },
     }),
   ).toEqual([])
   const line = {
+    ...directory,
     createMode: 'optional',
     requiredWhen: { fieldId: 'urgent', equals: true },
   } as const

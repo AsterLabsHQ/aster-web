@@ -237,6 +237,30 @@
         "$type": "color",
         "$value": "{primitive.yellow.light.11}"
       },
+      "option-pink": {
+        "$type": "color",
+        "$value": "{primitive.pink.light.9}"
+      },
+      "option-pink-subtle": {
+        "$type": "color",
+        "$value": "{primitive.pink.light.3}"
+      },
+      "option-pink-text": {
+        "$type": "color",
+        "$value": "{primitive.pink.light.11}"
+      },
+      "option-brown": {
+        "$type": "color",
+        "$value": "{primitive.brown.light.9}"
+      },
+      "option-brown-subtle": {
+        "$type": "color",
+        "$value": "{primitive.brown.light.3}"
+      },
+      "option-brown-text": {
+        "$type": "color",
+        "$value": "{primitive.brown.light.11}"
+      },
       "avatar-1": {
         "$type": "color",
         "$value": "{semantic.color.option-blue-subtle}"

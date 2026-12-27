@@ -4,16 +4,12 @@ import {
   changedValues,
   conflicts,
   distinct,
-  field,
   fieldValue,
-  lifecycleGrants,
   owners,
   previewHash,
   recordRevision,
   schedule,
-  statusCategory,
-  statusColor,
-  type FormField,
+  workflowStatus,
 } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
@@ -34,104 +30,14 @@ import {
   recordPath,
   requestedRecord,
   roleAssignments,
-  roleDefinitions,
   type RecordParams,
-  type Roles,
 } from './record-snapshot'
+
+import { businessLineReader } from './business-lines'
+import { createForm, newRecord, recordForm } from './record-forms'
 
 export { connectLifecycle } from './record-lifecycle'
 
-// Another field decides about this one.
-const condition = z.exactOptional(
-  z.object({ fieldId: id, equals: z.union([z.boolean(), z.string()]) }),
-)
-const conditionValues = z.exactOptional(
-  z.record(id, z.union([z.boolean(), z.string()])),
-)
-const formParts = {
-  readOnly: z.boolean(),
-  requiredWhen: condition,
-  visibleWhen: condition,
-  readOnlyWhen: condition,
-}
-type ServerField = FormField & { readOnly: boolean } & Pick<
-    Schemas['RecordForm']['fields'][number],
-    'requiredWhen' | 'visibleWhen' | 'readOnlyWhen'
-  >
-const formField: z.ZodMiniType<ServerField> = z.extend(field, formParts)
-const detailTab: z.ZodMiniType<
-  Pick<Schemas['RecordDetailLayout']['tabs'][number], 'id' | 'name' | 'groups'>
-> = z.object({
-  id,
-  name: z.string(),
-  groups: z.array(z.object({ id, name: z.string(), fieldIds: z.array(id) })),
-})
-const lifecycleActions: z.ZodMiniType<
-  NonNullable<Schemas['RecordForm']['lifecycleActions']>
-> = z.array(z.enum(lifecycleGrants)).check(z.refine(distinct))
-const recordForm = z.object({
-  typeId: id,
-  recordRevision,
-  fields: z.array(formField),
-  conditionValues,
-  canAssignRoles: z.boolean(),
-  // Always supplied on detail forms for member sessions.
-  followed: z.boolean(),
-  followerCount: z.int().check(z.nonnegative()),
-  lifecycleActions,
-  detailLayout: z.exactOptional(z.object({ tabs: z.array(detailTab) })),
-})
-
-type RoleMode = Schemas['RoleAppearancePolicies'][string]['mode']
-// The form of an item that does not exist yet.
-const createForm: z.ZodMiniType<
-  Pick<
-    Schemas['RecordForm'],
-    'configRevision' | 'conditionValues' | 'canAssignRoles' | 'requiredRoleIds'
-  > &
-    Roles & {
-      roleDefaultRules?: { roleId: string }[]
-      roleAppearancePolicies?: Record<string, { mode: RoleMode }>
-      fields: (ServerField & { defaultValue?: Schemas['FieldValue'] })[]
-      crossSpaceFields?: Pick<
-        Schemas['RecordCrossSpaceField'],
-        'name' | 'required'
-      >[]
-      businessLine?: Pick<
-        Schemas['RecordBusinessLineCreateForm'],
-        'createMode' | 'defaultBusinessLineId' | 'requiredWhen'
-      >
-    }
-> = z.object({
-  configRevision: z.int().check(z.positive()),
-  conditionValues,
-  fields: z.array(
-    z.extend(field, {
-      ...formParts,
-      defaultValue: z.exactOptional(fieldValue),
-    }),
-  ),
-  crossSpaceFields: z.exactOptional(
-    z.array(z.object({ name: z.string(), required: z.boolean() })),
-  ),
-  businessLine: z.exactOptional(
-    z.object({
-      createMode: z.enum(['optional', 'required', 'hidden']),
-      defaultBusinessLineId: z.exactOptional(id),
-      requiredWhen: condition,
-    }),
-  ),
-  canAssignRoles: z.boolean(),
-  roleDefinitions,
-  requiredRoleIds: z.array(id),
-  roleDefaultRules: z.exactOptional(z.array(z.object({ roleId: id }))),
-  roleAppearancePolicies: z.exactOptional(
-    z.record(
-      id,
-      z.object({ mode: z.enum(['always', 'manual', 'conditional']) }),
-    ),
-  ),
-})
 const count = z.int().check(z.nonnegative())
 const reaction: z.ZodMiniType<Schemas['RecordCommentReaction']> = z.object({
   key: z.enum([
@@ -239,26 +145,6 @@ const recordChange: z.ZodMiniType<
           : change.roleAssignments === undefined),
     ),
   )
-const newRecord: z.ZodMiniType<
-  Pick<
-    Body<'createRecord'>,
-    | 'typeId'
-    | 'expectedConfigRevision'
-    | 'title'
-    | 'values'
-    | 'schedule'
-    | 'assigneeIds'
-    | 'roleAssignments'
-  >
-> = z.strictObject({
-  typeId: id,
-  expectedConfigRevision: z.int().check(z.positive()),
-  title: changedTitle,
-  values: z.exactOptional(changedValues),
-  schedule: z.exactOptional(schedule),
-  assigneeIds: z.exactOptional(owners),
-  roleAssignments,
-})
 const copyInput: z.ZodMiniType<Body<'copyRecord'>> = z.strictObject({
   title: z.exactOptional(changedTitle),
   includeSubtasks: z.exactOptional(z.boolean()),
@@ -297,21 +183,7 @@ const changeDetails = {
       automatic: z.exactOptional(z.boolean()),
     }),
   ),
-  availableStatuses: z.array(
-    z
-      .strictObject({
-        id,
-        name: z.string().check(z.minLength(1), z.maxLength(120)),
-        category: statusCategory,
-        color: statusColor,
-        archiveOnEnter: z.exactOptional(z.boolean()),
-      })
-      .check(
-        z.refine(
-          (status) => !status.archiveOnEnter || status.category === 'done',
-        ),
-      ),
-  ),
+  availableStatuses: z.array(workflowStatus),
   fields: z.array(
     z.object({ sourceFieldId: id, targetFieldId: z.nullable(z.string()) }),
   ),
@@ -465,7 +337,10 @@ const registry: Registry = [
       statuses: [201],
       idempotency: true,
       preconditions: ['expectedConfigRevision'],
-      conflicts: { stale_config_revision: 'diff' },
+      conflicts: {
+        stale_config_revision: 'diff',
+        stale_business_line_directory_revision: 'diff',
+      },
     },
   ],
   [
@@ -517,6 +392,7 @@ const registry: Registry = [
 export function connectRecords(token: Token) {
   const request = createTransport(registry, token)
   return {
+    readBusinessLines: businessLineReader(token),
     copyRecord: async (
       params: RecordParams,
       idempotencyKey: string,

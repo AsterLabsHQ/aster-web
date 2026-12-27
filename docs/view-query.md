@@ -34,7 +34,7 @@ type ViewField = {
 
 type ViewFieldType =
   | { readonly kind: 'text' }
-  | { readonly kind: 'number' }
+  | { readonly kind: 'number'; readonly format?: (value: string) => string }
   | { readonly kind: 'date' }
   | {
       readonly kind: 'options'
@@ -125,7 +125,7 @@ A `ViewQuery` is plain JSON for the editor. The project stores criteria in the v
 | options | is any of, is none of, contains all of (only with `multiple`), is empty, is not empty |
 | people  | the same as options, with "Me" as the first choice                                    |
 
-- A number is a decimal string, as the server sends it. It is never rounded through a floating-point value.
+- The filter edits a plain decimal string. The optional field formatter supplies the label of a completed condition. A number that the JSON request would round stays in the editor with an error.
 - "Today", "this week" and "Me" are stored as such, and the server resolves them for the person who looks. A saved view therefore stays right tomorrow and for a colleague. The week starts as the organization's calendar says.
 - "is not", "≠", "is none of" and "does not contain" also match items whose value is empty. Excluding "Done" must not hide items without a status.
 - Changing the operator keeps the value when it still fits. Changing the field clears it, unless the new field has the same kind and the value is text, a number or a date.

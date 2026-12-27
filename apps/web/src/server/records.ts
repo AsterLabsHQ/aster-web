@@ -20,6 +20,12 @@ const incomplete = new Set([
 export function itemRefusal(code: string): RecordRefusal | undefined {
   if (incomplete.has(code)) return 'incomplete'
   switch (code) {
+    case 'business_line_default_unavailable':
+    case 'business_line_default_ambiguous':
+    case 'business_line_create_field_hidden':
+    case 'invalid_business_line':
+    case 'invalid_business_line_default_choice':
+      return 'stale'
     case 'form_field_hidden':
     case 'form_field_read_only':
       return 'closed'
@@ -156,8 +162,29 @@ export function openEdits({
     readStep: (place, signal) => orNull(guard(api.readRecord(place, signal))),
     members: (projectId, signal) =>
       guard(people.listMembers(projectId, signal)),
-    readCreateForm: (projectId, typeId, signal) =>
-      guard(api.readCreateForm({ projectId, typeId }, signal)),
+    readCreateForm: async (projectId, typeId, signal) => {
+      const form = await guard(
+        api.readCreateForm({ projectId, typeId }, signal),
+      )
+      if (
+        form.businessLine ||
+        form.workflowSelectionRules?.some(
+          (rule) => rule.businessLineKey !== undefined,
+        ) !== true
+      )
+        return form
+      // A type can route by line without configuring its own creation policy.
+      const directory = await guard(api.readBusinessLines(projectId, signal))
+      return {
+        ...form,
+        businessLine: {
+          createMode: 'optional',
+          directoryRevision: directory.revision,
+          assignmentOnly: true,
+          options: directory.items.filter((one) => one.effectiveActive),
+        },
+      }
+    },
     create: (projectId, key, { typeId, configRevision, title, change }) =>
       settled(
         api.createRecord(projectId, key, {

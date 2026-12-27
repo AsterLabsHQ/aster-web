@@ -226,7 +226,7 @@ it('uses the item date, the shared status palette and the record address for eac
   expect(opened).toEqual(['web', 'today'])
   expect(group?.rows[1]).toMatchObject({
     finished: true,
-    tag: { label: 'Closed', hue: 'green' },
+    tag: { label: 'Closed', hue: 'brown' },
   })
   expect(group?.rows[2]?.tag).toBeUndefined()
   expect(group?.rows[2]?.end).toBeUndefined()

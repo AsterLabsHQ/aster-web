@@ -1,4 +1,8 @@
-import { formatCalendarDate, parseCalendarDate as day } from '@aster/ui'
+import {
+  formatCalendarDate,
+  optionHue,
+  parseCalendarDate as day,
+} from '@aster/ui'
 import type {
   WorkItem,
   WorkItemChange,
@@ -30,7 +34,7 @@ import type {
   RecordType,
 } from './api'
 import { rulesOn } from './conditions'
-import { hueOf, statusHue } from './hues'
+import { statusHue } from './hues'
 import { assignmentsAfter, roleField, roleValues } from './roles'
 import { itemAccess } from './access'
 
@@ -111,7 +115,7 @@ function choicesOf({ options }: StepField): Choices {
   const choices: Choices = options.map((option) => ({
     id: option.id,
     label: option.label,
-    hue: hueOf(option.color) ?? 'gray',
+    hue: optionHue(option.color) ?? 'gray',
     ...(!selectable(option) && { disabled: true }),
   }))
   choicesByOptions.set(options, choices)
@@ -146,11 +150,14 @@ const read = {
 } as const satisfies Record<string, Kind['read']>
 
 // Without a result the server hides what the formula depends on.
-function formulaKind({ formula }: StepField): Kind | undefined {
+function formulaKind({ formula, numberFormat }: StepField): Kind | undefined {
   switch (formula?.resultKind) {
     // Its numbers come as exact decimals.
     case 'number':
-      return { type: { kind: 'number' }, read: read.text }
+      return {
+        type: { kind: 'number', ...(numberFormat && { numberFormat }) },
+        read: read.text,
+      }
     case 'text':
       return { type: { kind: 'text', format: 'line' }, read: read.text }
     case 'date':
@@ -180,10 +187,17 @@ function kindOf(
     }
     case 'url':
       return { type: { kind: 'text', format: 'link' }, read: read.text }
-    case 'number':
-      return estimate
-        ? { type: { kind, unit: 'hours' }, read: read.hours }
-        : { type: { kind }, read: read.number }
+    case 'number': {
+      const { numberFormat } = field
+      return {
+        type: {
+          kind,
+          ...(estimate && { unit: 'hours' }),
+          ...(numberFormat && { numberFormat }),
+        },
+        read: estimate ? read.hours : read.number,
+      }
+    }
     case 'percentage':
       return { type: { kind: 'number', unit: 'percent' }, read: read.number }
     case 'select':
@@ -283,14 +297,25 @@ export function statusOptions({
 // The workflow that an item keeps has no colors. They come from what the project
 // published last, so an item looks the same here as in its list.
 export function statusesIn(
-  { workflow, status, statusColor }: RecordSnapshot,
+  {
+    workflow,
+    workflowId,
+    status,
+    statusColor,
+  }: Pick<RecordSnapshot, 'workflow' | 'workflowId' | 'status' | 'statusColor'>,
   type: Pick<RecordType, 'workflow'>,
+  published?: RecordDetail['publishedWorkflow'],
 ): WorkItemStatus[] {
   if (!workflow) return []
-  const colors = new Map(
-    type.workflow?.statuses.map(({ id, color }) => [id, color]),
-  )
-  if (statusColor !== undefined) colors.set(status, statusColor)
+  const latest =
+    workflowId === undefined
+      ? type.workflow
+      : published?.id === workflowId
+        ? published
+        : undefined
+  const colors = new Map(latest?.statuses.map(({ id, color }) => [id, color]))
+  if (statusColor !== undefined)
+    colors.set(status, optionHue(statusColor ?? undefined))
   return statusOptions({
     workflow: {
       ...workflow,
@@ -356,13 +381,14 @@ export function stepForm(
 function statusesOf(
   record: RecordSnapshot,
   type: RecordType,
+  published: RecordDetail['publishedWorkflow'],
 ): WorkItemStatus[] {
   const next = new Set(
     record.workflow?.transitions.flatMap(({ from, to }) =>
       from === record.status ? [to] : [],
     ),
   )
-  return statusesIn(record, type)
+  return statusesIn(record, type, published)
     .filter(({ id }) => id === record.status || next.has(id))
     .map((status) => ({
       ...status,
@@ -394,7 +420,14 @@ function storedValues(
 
 // How the page shows a record: its fields, its values and its statuses.
 export function describeRecord(
-  { record, fields, conditionValues, canAssignRoles, layout }: RecordDetail,
+  {
+    record,
+    fields,
+    conditionValues,
+    canAssignRoles,
+    layout,
+    publishedWorkflow,
+  }: RecordDetail,
   type: RecordType,
   names: TaskFieldNames,
   // This person may not change anything in the project.
@@ -435,7 +468,7 @@ export function describeRecord(
     })
     if (value) values.set(described.shown.id, value)
   }
-  const statuses = statusesOf(record, type)
+  const statuses = statusesOf(record, type, publishedWorkflow)
   const item: RecordItem = {
     id: record.id,
     key: record.displayCode ?? '',

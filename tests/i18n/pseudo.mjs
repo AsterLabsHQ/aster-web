@@ -1159,6 +1159,19 @@ try {
         },
       ],
     },
+    '/open/v1/projects/test/business-lines': {
+      revision: 1,
+      items: [
+        {
+          id: 'team',
+          name: mark('project'),
+          position: 0,
+          active: true,
+          effectiveActive: true,
+          routingKey: 'core',
+        },
+      ],
+    },
     '/open/v1/projects/test/definition-draft': {
       revision: 1,
       baseProjectRevision: 1,
@@ -1171,6 +1184,7 @@ try {
             fieldBindings: [{ fieldId: 'size' }],
             roleIds: [],
             workflowIds: ['flow'],
+            defaultWorkflowId: 'flow',
           },
         ],
         fields: [
@@ -2445,6 +2459,16 @@ try {
     await check('new type')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('button', { name: mark('flowRuleAdd') }).click()
+    await page
+      .getByRole('combobox', { name: mark('workflowRuleLine') })
+      .waitFor()
+    await check('workflow routing and the default for new items')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=workflows')
     await page
       .getByRole('button', { name: mark('fieldEdit'), exact: true })
@@ -2572,7 +2596,8 @@ try {
       .getByRole('button', { name: mark('fieldChange'), exact: true })
       .click()
     await page.getByRole('switch').first().waitFor()
-    await check('edit a node')
+    await page.getByRole('textbox', { name: mark('flowTip') }).waitFor()
+    await check('edit a node and its completion message')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     // The first node decides about its ways.
@@ -2635,6 +2660,21 @@ try {
       await page.getByRole('button', { name: mark(name), exact: true }).click()
       const dialog = page.getByRole(role)
       await dialog.getByText(mark(waitFor), { exact: true }).first().waitFor()
+      if (name === 'fieldEdit') {
+        await dialog.getByRole('combobox', { name: mark('colorOf') }).click()
+        await page.getByRole('option', { name: mark('colorPink') }).waitFor()
+        await check('named option colors')
+        await page.keyboard.press('Escape')
+        await page.getByRole('listbox').waitFor({ state: 'hidden' })
+      }
+      if (name === 'fieldNew') {
+        await dialog.getByRole('combobox', { name: mark('fieldKind') }).click()
+        await page.getByRole('option', { name: mark('kindNumber') }).click()
+        await dialog
+          .getByRole('checkbox', { name: mark('numberGrouping') })
+          .click()
+        await check('number format and example')
+      }
       await check('project settings ' + name)
       await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })

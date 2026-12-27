@@ -1,3 +1,4 @@
+import { formatNumber } from '@aster/platform'
 import { Input } from '@aster/ui'
 import type { WorkItemFieldType } from '../types'
 import { textIn, textValue } from '../values'
@@ -36,7 +37,8 @@ function wrong(unit: NumberType['unit'], t: Translate) {
 }
 
 // Its value is a text, so that no digit is lost.
-export function numberKind({ unit }: NumberType): FieldKind {
+export function numberKind({ unit, numberFormat }: NumberType): FieldKind {
+  const format = (text: string) => formatNumber(text, numberFormat)
   const kind: Pick<FieldKind, 'problem' | 'tidy'> = {
     problem: (value, field, t) => {
       const text = textIn(value).trim()
@@ -54,10 +56,22 @@ export function numberKind({ unit }: NumberType): FieldKind {
       const text = textIn(value)
       return text === ''
         ? undefined
-        : { kind: 'number', text: amount(unit, text, t) }
+        : {
+            kind: 'number',
+            text:
+              (numberFormat?.unit ?? '') !== '' ||
+              numberFormat?.style === 'percent'
+                ? format(text)
+                : amount(unit, format(text), t),
+          }
     },
     queries: ({ id, name }) => [
-      { ...ungrouped, id, label: name, type: { kind: 'number' } },
+      {
+        ...ungrouped,
+        id,
+        label: name,
+        type: { kind: 'number', ...(numberFormat && { format }) },
+      },
     ],
     column: {
       width: 124,

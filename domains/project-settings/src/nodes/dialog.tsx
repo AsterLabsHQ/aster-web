@@ -20,6 +20,7 @@ import {
 } from './form'
 import { isOwned, mostEdges } from './graph'
 import { reviewIn } from './review'
+import { TipEditor } from './tip-editor'
 import { ReviewEditor } from './review-editor'
 import {
   finishes,
@@ -97,6 +98,9 @@ export function NodeDialog({
         return typeof problem.reason === 'object'
           ? ruleProblemText(t, problem.reason)
           : undefined
+      case 'tipClosed':
+        return t('flowTipClosed')
+      case 'tip':
       case 'duration':
       case 'roles':
       case 'before':
@@ -129,6 +133,17 @@ export function NodeDialog({
     >
       {({ tried, pending }) => (
         <>
+          {(isOwned(node) || values.tip !== values.originalTip) && (
+            <TipEditor
+              values={values}
+              current={node?.completionTips ?? ''}
+              disabled={pending}
+              invalid={tried && problem?.kind === 'tip'}
+              onChange={(tip) => {
+                setValues({ ...values, tip })
+              }}
+            />
+          )}
           {isOwned(node) ? (
             <>
               <Select

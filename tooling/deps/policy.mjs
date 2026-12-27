@@ -191,6 +191,7 @@ const loaders = new Map([
     ],
   ],
   ['apps/web/src/use-password.tsx', ['./password']],
+  ['packages/transport/src/places.ts', ['./workspace']],
   ['apps/web/src/composition.ts', ['./server/renewal']],
   [
     'apps/web/src/personal-sections.ts',
@@ -215,6 +216,7 @@ const loaders = new Map([
   ['apps/web/src/sprints.tsx', ['./work']],
   ['apps/web/src/search-layer.tsx', ['./search']],
   ['domains/project-settings/src/nodes/later-panel.ts', ['./panel']],
+  ['domains/project-settings/src/types/section.tsx', ['./dialog']],
   [
     'domains/project-settings/src/sections.ts',
     [

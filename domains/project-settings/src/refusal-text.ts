@@ -10,6 +10,12 @@ const texts = {
   gone: 'definitionGone',
   invalidDefault: 'issueDefault',
   invalidGroups: 'issueGroups',
+  invalidField: 'issueFieldSettings',
+  invalidOption: 'issueOptionSettings',
+  invalidStatus: 'issueStatus',
+  invalidNode: 'issueNodeSettings',
+  invalidWorkflowRule: 'issueRule',
+  invalidWorkflowCondition: 'issueWorkflowCondition',
   refused: 'definitionRefused',
   failed: 'definitionFailed',
 } as const satisfies Record<Refusal | 'missing', string>

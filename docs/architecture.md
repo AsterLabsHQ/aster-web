@@ -33,13 +33,13 @@ Each implementation has a TypeScript project and a public package entry. Tests a
 
 ## Calls to the server
 
-`@aster/transport` has one entry for each part of the app, such as `@aster/transport/members`. It lists the operations of that part and checks their answers. `apps/web/src/server/` has a file next to each: it turns refusals into the reasons that a domain knows, and watches the session. The composition root opens only what the frame needs, which is the session, the places and the number of unread messages. A page that loads on demand opens its own calls, so a new page adds nothing to the first load.
+`@aster/transport` has one entry for each part of the app, such as `@aster/transport/members`. It lists the operations of that part and checks their answers. `apps/web/src/server/` has a file next to each: it turns refusals into the reasons that a domain knows, and watches the session. The composition root opens only what the frame needs, which is the session, the places and the number of unread messages. The project workspace parser loads alongside the workspace request. A page that loads on demand opens its own calls, so a new page adds nothing to the first load.
 
 ## Texts
 
 The first page consists of two files of code, and `apps/web/vite.config.ts` names both groups: what the app needs to start, and the frame with everything in it. Without the groups the bundler guesses what belongs together, and one import in a far page can split the first load into dozens of files.
 
-The app loads one language. The first page waits for the texts of the sign-in, the frame and the spaces. The other texts come in groups, one file per group. The app starts to load `items` (the inbox, search and work items) at the same time as the first file. Project settings load `settings` on demand. The group directory, membership and settings pages of a space share the lazy `space-settings` catalog. The directory, security and notification preferences load `account` on demand. The owner of a shared key still counts once across all its groups.
+The app loads one language. The first page waits for the texts of the sign-in, the frame and the spaces. The other texts come in groups, one file per group. The app starts to load `items` (the inbox, search and work items) at the same time as the first file. Project settings load `settings` on demand. Their field, status and completion controls use `field-settings`. Business line choices and completion notices load `item-workflow` when needed. The group directory, membership and settings pages of a space share the lazy `space-settings` catalog. The directory, security and notification preferences load `account` on demand. The owner of a shared key still counts once across all its groups.
 
 Each part names its group in `createLaterMessages`. It waits for that file like it waits for its code. If the file does not come, the page says so and the frame stays. The other groups can still load. `check:chunks` keeps a budget for each group and keeps its texts out of the first page and the frame.
 

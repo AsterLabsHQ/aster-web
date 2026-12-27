@@ -335,6 +335,7 @@ export {
   type WorkCalendar,
 } from './calendar'
 export { SpaceIcon, TypeIcon } from './type-icon'
+export { optionHue } from './option-hue'
 export { Tag, type TagProps } from './tag'
 export { TextSection, type TextSectionProps } from './text-section'
 export type { Delivery } from './delivery'

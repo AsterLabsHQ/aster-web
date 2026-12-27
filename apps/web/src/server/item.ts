@@ -33,7 +33,7 @@ export function openItem(server: Server): ItemApi {
             api.readRecord(place, signal),
             api.readRecordForm(place, signal),
             edits.members(place.projectId, signal),
-          ]).then(([record, form, members]) => {
+          ]).then(async ([record, form, members]) => {
             const {
               fields,
               conditionValues,
@@ -43,8 +43,28 @@ export function openItem(server: Server): ItemApi {
               followerCount,
               lifecycleActions,
             } = form
+            // Status IDs can repeat in different workflows of the same type.
+            const { workflowId, typeId } = record
+            const publishedWorkflow =
+              workflowId !== undefined && record.workflow
+                ? (
+                    await commands.getProjectRecordSchema(
+                      place.projectId,
+                      signal,
+                    )
+                  ).types
+                    .find(({ id }) => id === typeId)
+                    ?.workflows.find(({ id }) => id === workflowId)
+                : undefined
             return {
-              record,
+              record: { ...record, statusColor: record.statusColor ?? null },
+              ...(workflowId !== undefined &&
+                publishedWorkflow && {
+                  publishedWorkflow: {
+                    id: workflowId,
+                    statuses: publishedWorkflow.statuses,
+                  },
+                }),
               followed,
               followerCount,
               lifecycleActions,
@@ -72,7 +92,7 @@ export function openItem(server: Server): ItemApi {
           .getProjectRecordSchema(projectId, signal)
           .then(({ types }) =>
             types
-              .filter(({ disabled }) => !disabled)
+              .filter(({ disabled }) => disabled !== true)
               .map(({ id, name }) => ({ id, name })),
           ),
       ),

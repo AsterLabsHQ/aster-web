@@ -1,4 +1,4 @@
-import type { Definition, Field, FlowEdge, FlowNode, NodeFlow } from '../api'
+import type { Definition, Field, FlowNode, NodeFlow } from '../api'
 import {
   earlier,
   insertAfter,
@@ -12,47 +12,25 @@ import {
   wayFrom,
   wayTo,
 } from './graph'
-import {
-  reviewIn,
-  reviewProblem,
-  withReview,
-  type EnteredReview,
-  type ReviewProblem,
-} from './review'
+import { reviewIn, reviewProblem, type ReviewProblem } from './review'
 import { decidersOf, lostWay } from './ways'
 
-// Where the owners of a node come from.
-export const allOwners = ['roles', 'scope', 'people'] as const
-export type Owners = (typeof allOwners)[number]
-
-// What a person enters about a node.
-export type NodeValues = {
-  readonly name: string
-  readonly owners: Owners
-  readonly roleIds: readonly string[]
-  // Until someone changes completion or the review, they follow the same server version.
-  readonly all: boolean | 'same'
-  readonly milestone: boolean
-  readonly duration: string
-  readonly review: EnteredReview
-  // The nodes right before it, and those that work can go back to.
-  readonly beforeIds: readonly string[]
-  readonly backIds: readonly string[]
-  // What an item does after it.
-  readonly ways: readonly FlowEdge[]
-}
-
-export const nodeOwners = ({ assigneeMode }: FlowNode): Owners => {
-  switch (assigneeMode ?? '') {
-    case 'direct':
-      return 'people'
-    case 'role_scope':
-      return 'scope'
-    case 'role_linked':
-    case '':
-      return 'roles'
-  }
-}
+import {
+  allIn,
+  canBeMilestone,
+  nodeOf,
+  nodeOwners,
+  type NodeValues,
+} from './node-values'
+export {
+  allIn,
+  canBeMilestone,
+  nodeOf,
+  nodeOwners,
+  allOwners,
+  type NodeValues,
+  type Owners,
+} from './node-values'
 
 type Roles = readonly { readonly id: string }[]
 
@@ -72,76 +50,13 @@ export function valuesOf(
     roleIds: knownIn(roles, node?.roleIds ?? []),
     all: 'same',
     milestone: node?.milestone === true,
+    originalTip: node?.completionTips ?? '',
+    tip: node?.completionTips ?? '',
     duration: node?.baseDurationWorkdays?.toString() ?? '',
     review: 'same',
     beforeIds: node ? wayTo(flow.edges, node.id).map(({ from }) => from) : [],
     backIds: node?.returnToNodeIds ?? [],
     ways: node ? wayFrom(flow.edges, node.id) : [],
-  }
-}
-
-export const allIn = (
-  entered: NodeValues['all'],
-  node: FlowNode | undefined,
-) => (entered === 'same' ? node?.completion === 'all' : entered)
-
-// A milestone is a day. Work that belongs to the node would have no place in it.
-export const canBeMilestone = (node: FlowNode | undefined) =>
-  node?.planDeliverables === undefined
-
-function daysOf({
-  defaultScheduleMode: _mode,
-  requireActualWorkTime: _time,
-  trackUnscheduled: _track,
-  ...node
-}: FlowNode): FlowNode {
-  return node
-}
-
-function ownedBy(
-  { owners, roleIds, all: entered, milestone, duration, review }: NodeValues,
-  before: FlowNode,
-): FlowNode {
-  const {
-    assigneeMode: _assigneeMode,
-    assigneeDefaults,
-    baseDurationWorkdays: _duration,
-    milestone: _milestone,
-    ...rest
-  } = milestone ? daysOf(before) : before
-  const all = allIn(entered, before)
-  const same =
-    owners === nodeOwners(before) &&
-    (before.roleIds ?? []).every((id) => roleIds.includes(id))
-  return {
-    ...withReview(rest, reviewIn(review, before), all),
-    completion: all ? 'all' : 'any',
-    roleIds: owners === 'people' ? [] : roleIds,
-    ...(owners !== 'roles' && {
-      assigneeMode: owners === 'people' ? 'direct' : 'role_scope',
-    }),
-    // They choose among the same people as before.
-    ...(assigneeDefaults && same && { assigneeDefaults }),
-    ...(milestone && { milestone }),
-    ...(!milestone &&
-      duration.trim() !== '' && { baseDurationWorkdays: Number(duration) }),
-  }
-}
-
-// The node as it goes into the configuration. What this form does not know stays, as long
-// as it still fits.
-export function nodeOf(
-  values: NodeValues,
-  before: FlowNode | undefined,
-  newId: () => string,
-): FlowNode {
-  const { returnToNodeIds: _returns, ...node }: FlowNode = {
-    ...(before ?? { id: newId() }),
-    name: values.name.trim(),
-  }
-  return {
-    ...(isOwned(before) ? ownedBy(values, node) : node),
-    ...(values.backIds.length > 0 && { returnToNodeIds: values.backIds }),
   }
 }
 
@@ -205,6 +120,8 @@ export type NodeProblem =
         | 'edges'
         | 'gone'
         | 'duration'
+        | 'tip'
+        | 'tipClosed'
         | 'milestone'
     }
   | { readonly kind: 'review'; readonly reason: ReviewProblem }
@@ -257,6 +174,12 @@ export function problemOf(
     ? undefined
     : lostWay(waysOn(flow, id, values), choices.fields, review)
   if (lost) return { kind: 'lost', nodeId: lost.to }
+  if (values.tip !== values.originalTip) {
+    if (!owned) return { kind: 'tipClosed' }
+    const tip = values.tip.trim()
+    if (Array.from(tip).length > 1000 || tip.includes('\0'))
+      return { kind: 'tip' }
+  }
   if (owned) {
     if (values.milestone && !canBeMilestone(before))
       return { kind: 'milestone' }

@@ -19,6 +19,8 @@ const tag = cva(
         teal: '',
         red: '',
         yellow: '',
+        pink: '',
+        brown: '',
       },
     },
     compoundVariants: [
@@ -62,6 +64,16 @@ const tag = cva(
         hue: 'yellow',
         class: 'bg-option-yellow-subtle text-option-yellow-text',
       },
+      {
+        variant: 'subtle',
+        hue: 'pink',
+        class: 'bg-option-pink-subtle text-option-pink-text',
+      },
+      {
+        variant: 'subtle',
+        hue: 'brown',
+        class: 'bg-option-brown-subtle text-option-brown-text',
+      },
       { variant: 'solid', hue: 'gray', class: 'bg-option-gray' },
       { variant: 'solid', hue: 'blue', class: 'bg-option-blue' },
       { variant: 'solid', hue: 'green', class: 'bg-option-green' },
@@ -70,6 +82,8 @@ const tag = cva(
       { variant: 'solid', hue: 'teal', class: 'bg-option-teal' },
       { variant: 'solid', hue: 'red', class: 'bg-option-red' },
       { variant: 'solid', hue: 'yellow', class: 'bg-option-yellow' },
+      { variant: 'solid', hue: 'pink', class: 'bg-option-pink' },
+      { variant: 'solid', hue: 'brown', class: 'bg-option-brown' },
     ],
   },
 )

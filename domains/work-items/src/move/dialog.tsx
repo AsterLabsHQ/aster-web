@@ -10,6 +10,7 @@ import {
   SearchSelect,
   Select,
   Switch,
+  optionHue,
 } from '@aster/ui'
 import { usePickerLabels } from '../picker-labels'
 import type { CommandDialogProps } from '../record/commands'
@@ -69,10 +70,16 @@ function Preview({
         options={[
           { value: '', label: t('changeTypeDrop') },
           ...(target?.options ?? [])
-            .filter(({ disabled }) => !disabled)
-            .map(({ id, label: name }) => ({ value: id, label: name })),
+            .filter(({ disabled }) => disabled !== true)
+            .map(({ id, label: name, color }) => ({
+              value: id,
+              label: name,
+              hue: optionHue(color),
+            })),
         ]}
-        onValueChange={(id) => setOption(option, id)}
+        onValueChange={(id) => {
+          setOption(option, id)
+        }}
       />
     )
   }

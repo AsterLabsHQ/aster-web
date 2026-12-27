@@ -2,9 +2,18 @@
   "apps/web/src/project-settings.tsx": {
     "ARCH-LOADER import(\"./server/automation\")": "^import(\"./other\")"
   },
+  "domains/project-settings/src/types/section.tsx": {
+    "ARCH-LOADER import(\"./dialog\")": "^import(\"./other\")"
+  },
   "domains/project-settings/src/sections.ts": {
     "ARCH-LOADER import(\"./automation/section\")": "^import(\"./other\")",
     "ARCH-LOADER import(\"./basics/section\")": "^import(\"./basics/form\")"
+  },
+  "domains/project-settings/src/color-picker.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/field-settings\"": "^import \"@aster/i18n/project-settings\""
+  },
+  "domains/work-items/src/create/line-picker.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/item-workflow\"": "^import \"@aster/i18n/work-items\""
   },
   "domains/project-settings/src/automation/section.tsx": {
     "ARCH-DEEP import \"@aster/i18n/automation\"": "^import \"@aster/i18n/project-settings\""
@@ -402,6 +411,10 @@
   },
   "packages/platform/src/save-file.ts": {
     "ARCH-NETWORK const url=(file)=>URL.createObjectURL(file)": "const file=new ^Blob([])"
+  },
+  "packages/transport/src/places.ts": {
+    "ARCH-LOADER import(\"./workspace\")": "^import(\"./fields\")",
+    "ARCH-HEAVY import type {A} from \"./workspace\"": "^import \"./workspace\""
   },
   "packages/transport/src/form.ts": {
     "ARCH-NETWORK const form=new FormData();const bytes=(file)=>file instanceof Blob": "const url=(file)=>^URL.createObjectURL(file)"
@@ -943,6 +956,8 @@
     "ARCH-HEAVY import a from \"./texts/web/en.json\"": "^import a from \"./texts/web/zh-CN.json\""
   },
   "packages/i18n/src/index.ts": {
+    "ARCH-LOADER import(\"./en-field-settings\"); import(\"./zh-CN-field-settings\")": "^import(\"./en-fields\")",
+    "ARCH-LOADER import(\"./en-item-workflow\"); import(\"./zh-CN-item-workflow\")": "^import(\"./en-node\")",
     "ARCH-LOADER import(\"./en-automation\"); import(\"./zh-CN-automation\")": "^import(\"./en-auto\")",
     "ARCH-LOADER import(\"./en-record-files\"); import(\"./zh-CN-record-files\")": "^import(\"./en-files\")",
     "ARCH-LOADER import(\"./en-space-settings\"); import(\"./zh-CN-space-settings\")": "^import(\"./en-files\")",

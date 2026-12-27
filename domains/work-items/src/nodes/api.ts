@@ -8,6 +8,7 @@ export type NodeDefinition = {
   readonly milestone?: boolean
   // Without it, one owner is enough.
   readonly completion?: 'any' | 'all' | 'automatic'
+  readonly completionTips?: string
   readonly formId?: string
   readonly conclusion?: {
     readonly options: readonly {

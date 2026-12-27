@@ -75,6 +75,40 @@ export function isDone(
   }
 }
 
+// Only an accepted action on the same attempt can produce a notice.
+// A vote, a return and a completion observed on opening are not receipts.
+export function completionNotice(
+  { before, action }: Submitted,
+  flow: Flow,
+  me: string,
+) {
+  const { nodeId, attempt } = before
+  const state = flow.nodes.find((one) => one.nodeId === nodeId)
+  if (
+    action === 'return' ||
+    before.state !== 'active' ||
+    state?.attempt !== attempt ||
+    state.state !== 'completed' ||
+    (action === 'confirm' && !hasConfirmed(state, me))
+  )
+    return
+  const node = flow.definitions.find(({ id }) => id === nodeId)
+  if (
+    node?.completionTips === undefined ||
+    node.completionTips.trim() === '' ||
+    node.completion === 'automatic'
+  )
+    return
+  if (
+    action === 'confirm' &&
+    !endsWithNext({ definition: node, state: before }, me)
+  )
+    return
+  return { nodeId, attempt, name: node.name, message: node.completionTips }
+}
+
+export type Completion = NonNullable<ReturnType<typeof completionNotice>>
+
 const timeOf = (moment = '') => Date.parse(moment) || 0
 
 // Why the item came back to a node, for as long as somebody works on it.

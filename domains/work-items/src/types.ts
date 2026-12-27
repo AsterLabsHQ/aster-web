@@ -2,6 +2,7 @@ import type { ComposerMessage, MentionCandidate } from '@aster/editor'
 import type { BoardList, BoardMove, BoardTargets } from '@aster/board'
 import type { DisplayRow, GridOptionChoice, GridSelection } from '@aster/grid'
 import type { FlowEdge, FlowNode } from '@aster/node-flow'
+import type { NumberFormat } from '@aster/platform'
 import type { TimelineScale } from '@aster/timeline'
 import type {
   ActivityComment,
@@ -54,7 +55,11 @@ export type WorkItemFieldType =
       // How many characters fit.
       readonly most?: number | undefined
     }
-  | { readonly kind: 'number'; readonly unit?: 'hours' | 'percent' | undefined }
+  | {
+      readonly kind: 'number'
+      readonly unit?: 'hours' | 'percent' | undefined
+      readonly numberFormat?: NumberFormat
+    }
   | {
       readonly kind: 'options'
       readonly multiple: boolean

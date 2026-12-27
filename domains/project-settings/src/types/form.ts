@@ -1,17 +1,17 @@
-import type { Definition, ItemType } from '../api'
+import type { Definition, ItemType, WorkflowSelectionRule } from '../api'
 import { fieldsOf } from '../bindings'
+import { same } from '../changes'
 import { keyOf } from '../new-key'
 import { kindOfType, type TypeKind } from './kinds'
+import { selectionOf, type WorkflowSelection } from './selection'
 
 // What a person enters about a type.
-export type TypeValues = {
+export type TypeValues = WorkflowSelection & {
   readonly name: string
   readonly kind: TypeKind
   // People can make new items of it.
   readonly offered: boolean
   readonly fieldIds: readonly string[]
-  // The one that new items use. Empty when the type has none of its own.
-  readonly workflowId: string
   // Its items are sprints, filled through these relations.
   readonly sprint: boolean
   readonly sprintRelationIds: readonly string[]
@@ -40,7 +40,7 @@ export function valuesOf(
         kind: kindOfType(type),
         offered: type.disabled !== true,
         fieldIds: fieldsOf(definition, type).map(({ id }) => id),
-        workflowId: type.defaultWorkflowId ?? '',
+        ...selectionOf(type),
         sprint: type.sprint !== undefined,
         sprintRelationIds: type.sprint?.itemRelationIds ?? [],
       }
@@ -55,6 +55,53 @@ export function valuesOf(
       }
 }
 
+// A rule edit can survive a refreshed draft. Other settings still belong to
+// the latest draft unless the person also edited them.
+export function typeValuesIn(
+  opened: TypeValues,
+  entered: TypeValues,
+  current: TypeValues,
+): TypeValues {
+  const unchangedPlan =
+    opened.sprint === entered.sprint &&
+    same(opened.sprintRelationIds, entered.sprintRelationIds)
+  return {
+    ...entered,
+    name: opened.name === entered.name ? current.name : entered.name,
+    kind: opened.kind === entered.kind ? current.kind : entered.kind,
+    offered:
+      opened.offered === entered.offered ? current.offered : entered.offered,
+    ...(unchangedPlan && {
+      sprint: current.sprint,
+      sprintRelationIds: current.sprintRelationIds,
+    }),
+  }
+}
+
+// Reordering or keeping local rules does not replace server metadata.
+function savedRule(
+  rule: WorkflowSelectionRule,
+  latest: WorkflowSelectionRule | undefined,
+): WorkflowSelectionRule {
+  if (!latest) return rule
+  const { conditions, businessLineKey: _key, ...saved } = latest
+  return {
+    ...saved,
+    id: rule.id,
+    workflowId: rule.workflowId,
+    ...(rule.businessLineKey !== undefined && {
+      businessLineKey: rule.businessLineKey,
+    }),
+    ...(rule.conditions && {
+      conditions: rule.conditions.map(({ fieldId, equals }) => ({
+        ...conditions?.find((one) => one.fieldId === fieldId),
+        fieldId,
+        equals,
+      })),
+    }),
+  }
+}
+
 // The type as it goes into the configuration. What this form does not know stays.
 export function typeOf(
   {
@@ -62,6 +109,7 @@ export function typeOf(
     kind,
     offered,
     workflowId,
+    workflowSelectionRules,
     sprint: isSprint,
     sprintRelationIds,
   }: TypeValues,
@@ -75,6 +123,7 @@ export function typeOf(
     disabled: _disabled,
     sprint,
     defaultWorkflowId: _workflow,
+    workflowSelectionRules: original,
     ...rest
   } = before ?? {
     id,
@@ -83,6 +132,7 @@ export function typeOf(
     roleIds: [],
     workflowIds: [],
   }
+  const rules = workflowSelectionRules ?? original
   // The server leaves out what does not hold. So does this, and nothing looks changed.
   return {
     ...rest,
@@ -95,5 +145,14 @@ export function typeOf(
         sprint: { ...sprint, itemRelationIds: sprintRelationIds },
       }),
     ...(workflowId !== '' && { defaultWorkflowId: workflowId }),
+    ...(rules &&
+      (rules.length > 0 || original?.length === 0) && {
+        workflowSelectionRules: rules.map((rule) =>
+          savedRule(
+            rule,
+            original?.find((one) => one.id === rule.id),
+          ),
+        ),
+      }),
   }
 }

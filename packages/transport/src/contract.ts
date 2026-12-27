@@ -568,6 +568,11 @@ export interface components {
       /** @description Portable routing key for this exact line. The value is independent of its parents and its local line ID. */
       routingKey?: components['schemas']['Id']
     }
+    BusinessLineDirectory: {
+      /** @description Parent-first tree order. Siblings sort by position, then ID. */
+      items: components['schemas']['BusinessLine'][]
+      revision: components['schemas']['BusinessLineDirectoryRevision']
+    }
     /** Format: int64 */
     BusinessLineDirectoryRevision: number
     /** @description A list of local line IDs or portable routing keys. Including descendants follows the current space hierarchy. Retired lines remain queryable. An unmapped selector matches no assigned records. When enabled, includeUnassigned also matches records with no business line. */
@@ -6479,6 +6484,16 @@ export interface components {
         'application/json': components['schemas']['AutomationRule']
       }
     }
+    /** @description The current space directory, including retired lines for resolving historical assignments. */
+    BusinessLineDirectoryResult: {
+      headers: {
+        'X-Request-ID': components['headers']['RequestId']
+        [name: string]: unknown
+      }
+      content: {
+        'application/json': components['schemas']['BusinessLineDirectory']
+      }
+    }
     /** @description Request failed. The response body contains a machine-readable code. */
     Error: {
       headers: {
@@ -7882,6 +7897,25 @@ export interface operations {
     responses: {
       200: components['responses']['AutomationRuleResult']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getProjectBusinessLines: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['BusinessLineDirectoryResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

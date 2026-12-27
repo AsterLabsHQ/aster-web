@@ -89,6 +89,18 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | purple.dark.3      | #2a2148   |
 | purple.dark.9      | #6a46c8   |
 | purple.dark.11     | #c0aaff   |
+| pink.light.3       | #fbe6f2   |
+| pink.light.9       | #be4089   |
+| pink.light.11      | #9a2668   |
+| pink.dark.3        | #3e1c32   |
+| pink.dark.9        | #be4089   |
+| pink.dark.11       | #fba7d3   |
+| brown.light.3      | #f6ece2   |
+| brown.light.9      | #986544   |
+| brown.light.11     | #774426   |
+| brown.dark.3       | #33251d   |
+| brown.dark.9       | #986544   |
+| brown.dark.11      | #e9b898   |
 | category.violet    | #6e5ce6   |
 | category.crimson   | #e5484d   |
 | category.amber     | #c27c00   |
@@ -186,6 +198,12 @@ Design dimensions use px at a 16 px root. CSS uses rem for scalable lengths. Bor
 | option-yellow        | #8a6500 | {primitive.yellow.light.9}  | #8a6500 | {primitive.yellow.dark.9}  |
 | option-yellow-subtle | #fbf3d0 | {primitive.yellow.light.3}  | #33290f | {primitive.yellow.dark.3}  |
 | option-yellow-text   | #715300 | {primitive.yellow.light.11} | #e9c964 | {primitive.yellow.dark.11} |
+| option-pink          | #be4089 | {primitive.pink.light.9}    | #be4089 | {primitive.pink.dark.9}    |
+| option-pink-subtle   | #fbe6f2 | {primitive.pink.light.3}    | #3e1c32 | {primitive.pink.dark.3}    |
+| option-pink-text     | #9a2668 | {primitive.pink.light.11}   | #fba7d3 | {primitive.pink.dark.11}   |
+| option-brown         | #986544 | {primitive.brown.light.9}   | #986544 | {primitive.brown.dark.9}   |
+| option-brown-subtle  | #f6ece2 | {primitive.brown.light.3}   | #33251d | {primitive.brown.dark.3}   |
+| option-brown-text    | #774426 | {primitive.brown.light.11}  | #e9b898 | {primitive.brown.dark.11}  |
 
 ## Avatar tints
 
@@ -385,6 +403,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | foreground on option-teal-subtle             | light | 14.1474 | 4.5       | Pass   |
 | foreground on option-red-subtle              | light | 13.8327 | 4.5       | Pass   |
 | foreground on option-yellow-subtle           | light | 14.6677 | 4.5       | Pass   |
+| foreground on option-pink-subtle             | light | 13.7875 | 4.5       | Pass   |
+| foreground on option-brown-subtle            | light | 14.0307 | 4.5       | Pass   |
 | foreground on selected                       | light | 14.0171 | 4.5       | Pass   |
 | muted-foreground on background               | light | 5.7035  | 4.5       | Pass   |
 | muted-foreground on card                     | light | 6.0607  | 4.5       | Pass   |
@@ -433,6 +453,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | option-foreground on option-teal             | light | 5.2103  | 4.5       | Pass   |
 | option-foreground on option-red              | light | 5.6933  | 4.5       | Pass   |
 | option-foreground on option-yellow           | light | 5.3271  | 4.5       | Pass   |
+| option-foreground on option-pink             | light | 4.9019  | 4.5       | Pass   |
+| option-foreground on option-brown            | light | 4.9065  | 4.5       | Pass   |
 | input on background                          | light | 3.1483  | 3         | Pass   |
 | input on card                                | light | 3.3455  | 3         | Pass   |
 | input on popover                             | light | 3.3455  | 3         | Pass   |
@@ -440,6 +462,16 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | input on table-row-hover                     | light | 3.0668  | 3         | Pass   |
 | input on table-row-selected                  | light | 3.1002  | 3         | Pass   |
 | option-yellow-text on card                   | light | 7.1442  | 3         | Pass   |
+| option-pink on background                    | light | 4.6130  | 3         | Pass   |
+| option-pink on card                          | light | 4.9019  | 3         | Pass   |
+| option-pink on popover                       | light | 4.9019  | 3         | Pass   |
+| option-pink on sunken                        | light | 4.7314  | 3         | Pass   |
+| option-pink on accent                        | light | 4.3402  | 3         | Pass   |
+| option-brown on background                   | light | 4.6173  | 3         | Pass   |
+| option-brown on card                         | light | 4.9065  | 3         | Pass   |
+| option-brown on popover                      | light | 4.9065  | 3         | Pass   |
+| option-brown on sunken                       | light | 4.7358  | 3         | Pass   |
+| option-brown on accent                       | light | 4.3443  | 3         | Pass   |
 | selected-foreground on border                | light | 5.6848  | 3         | Pass   |
 | selected-foreground on muted                 | light | 6.3482  | 3         | Pass   |
 | selected-foreground on muted-hover           | light | 6.1682  | 3         | Pass   |
@@ -473,6 +505,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | ring on option-teal-subtle                   | light | 4.5275  | 3         | Pass   |
 | ring on option-red-subtle                    | light | 4.4268  | 3         | Pass   |
 | ring on option-yellow-subtle                 | light | 4.6940  | 3         | Pass   |
+| ring on option-pink-subtle                   | light | 4.4123  | 3         | Pass   |
+| ring on option-brown-subtle                  | light | 4.4901  | 3         | Pass   |
 | ring on selected                             | light | 4.4858  | 3         | Pass   |
 | ring on selected-hover                       | light | 4.8502  | 3         | Pass   |
 | border-strong on background                  | light | 3.1483  | 3         | Pass   |
@@ -527,6 +561,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | timeline-critical on option-teal-subtle      | light | 4.9246  | 3         | Pass   |
 | timeline-critical on option-red-subtle       | light | 4.8151  | 3         | Pass   |
 | timeline-critical on option-yellow-subtle    | light | 5.1058  | 3         | Pass   |
+| timeline-critical on option-pink-subtle      | light | 4.7994  | 3         | Pass   |
+| timeline-critical on option-brown-subtle     | light | 4.8840  | 3         | Pass   |
 | timeline-today on card                       | light | 5.2341  | 3         | Pass   |
 | timeline-today on sunken                     | light | 5.0520  | 3         | Pass   |
 | timeline-today on table-row-hover            | light | 4.7981  | 3         | Pass   |
@@ -610,6 +646,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | option-teal-text on option-teal-subtle       | light | 5.8862  | 4.5       | Pass   |
 | option-red-text on option-red-subtle         | light | 6.0354  | 4.5       | Pass   |
 | option-yellow-text on option-yellow-subtle   | light | 6.4070  | 4.5       | Pass   |
+| option-pink-text on option-pink-subtle       | light | 6.2090  | 4.5       | Pass   |
+| option-brown-text on option-brown-subtle     | light | 6.8258  | 4.5       | Pass   |
 | avatar-1-foreground on avatar-1              | light | 6.5004  | 4.5       | Pass   |
 | avatar-2-foreground on avatar-2              | light | 5.7578  | 4.5       | Pass   |
 | avatar-3-foreground on avatar-3              | light | 5.3336  | 4.5       | Pass   |
@@ -638,6 +676,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | foreground on option-teal-subtle             | dark  | 11.6031 | 4.5       | Pass   |
 | foreground on option-red-subtle              | dark  | 12.7574 | 4.5       | Pass   |
 | foreground on option-yellow-subtle           | dark  | 11.9023 | 4.5       | Pass   |
+| foreground on option-pink-subtle             | dark  | 12.3042 | 4.5       | Pass   |
+| foreground on option-brown-subtle            | dark  | 12.2511 | 4.5       | Pass   |
 | foreground on selected                       | dark  | 11.6734 | 4.5       | Pass   |
 | muted-foreground on background               | dark  | 7.0215  | 4.5       | Pass   |
 | muted-foreground on card                     | dark  | 6.7555  | 4.5       | Pass   |
@@ -686,6 +726,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | option-foreground on option-teal             | dark  | 5.2103  | 4.5       | Pass   |
 | option-foreground on option-red              | dark  | 5.6933  | 4.5       | Pass   |
 | option-foreground on option-yellow           | dark  | 5.3271  | 4.5       | Pass   |
+| option-foreground on option-pink             | dark  | 4.9019  | 4.5       | Pass   |
+| option-foreground on option-brown            | dark  | 4.9065  | 4.5       | Pass   |
 | input on background                          | dark  | 3.7805  | 3         | Pass   |
 | input on card                                | dark  | 3.6373  | 3         | Pass   |
 | input on popover                             | dark  | 3.3361  | 3         | Pass   |
@@ -693,6 +735,16 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | input on table-row-hover                     | dark  | 3.4147  | 3         | Pass   |
 | input on table-row-selected                  | dark  | 3.2880  | 3         | Pass   |
 | option-yellow-text on card                   | dark  | 10.8885 | 3         | Pass   |
+| option-pink on background                    | dark  | 3.7285  | 3         | Pass   |
+| option-pink on card                          | dark  | 3.5873  | 3         | Pass   |
+| option-pink on popover                       | dark  | 3.2902  | 3         | Pass   |
+| option-pink on sunken                        | dark  | 3.3677  | 3         | Pass   |
+| option-pink on accent                        | dark  | 3.0896  | 3         | Pass   |
+| option-brown on background                   | dark  | 3.7250  | 3         | Pass   |
+| option-brown on card                         | dark  | 3.5839  | 3         | Pass   |
+| option-brown on popover                      | dark  | 3.2872  | 3         | Pass   |
+| option-brown on sunken                       | dark  | 3.3646  | 3         | Pass   |
+| option-brown on accent                       | dark  | 3.0867  | 3         | Pass   |
 | selected-foreground on border                | dark  | 5.6245  | 3         | Pass   |
 | selected-foreground on muted                 | dark  | 6.2494  | 3         | Pass   |
 | selected-foreground on muted-hover           | dark  | 5.6245  | 3         | Pass   |
@@ -726,6 +778,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | ring on option-teal-subtle                   | dark  | 5.7669  | 3         | Pass   |
 | ring on option-red-subtle                    | dark  | 6.3407  | 3         | Pass   |
 | ring on option-yellow-subtle                 | dark  | 5.9157  | 3         | Pass   |
+| ring on option-pink-subtle                   | dark  | 6.1154  | 3         | Pass   |
+| ring on option-brown-subtle                  | dark  | 6.0890  | 3         | Pass   |
 | ring on selected                             | dark  | 5.8019  | 3         | Pass   |
 | ring on selected-hover                       | dark  | 6.5592  | 3         | Pass   |
 | border-strong on background                  | dark  | 3.7805  | 3         | Pass   |
@@ -780,6 +834,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | timeline-critical on option-teal-subtle      | dark  | 7.1289  | 3         | Pass   |
 | timeline-critical on option-red-subtle       | dark  | 7.8381  | 3         | Pass   |
 | timeline-critical on option-yellow-subtle    | dark  | 7.3127  | 3         | Pass   |
+| timeline-critical on option-pink-subtle      | dark  | 7.5596  | 3         | Pass   |
+| timeline-critical on option-brown-subtle     | dark  | 7.5270  | 3         | Pass   |
 | timeline-today on card                       | dark  | 7.2561  | 3         | Pass   |
 | timeline-today on sunken                     | dark  | 6.8120  | 3         | Pass   |
 | timeline-today on table-row-hover            | dark  | 6.8120  | 3         | Pass   |
@@ -863,6 +919,8 @@ The dark overlay and floating shadows use `{semantic.color.border}` for the oute
 | option-teal-text on option-teal-subtle       | dark  | 8.3630  | 4.5       | Pass   |
 | option-red-text on option-red-subtle         | dark  | 7.8381  | 4.5       | Pass   |
 | option-yellow-text on option-yellow-subtle   | dark  | 8.8770  | 4.5       | Pass   |
+| option-pink-text on option-pink-subtle       | dark  | 8.1652  | 4.5       | Pass   |
+| option-brown-text on option-brown-subtle     | dark  | 8.2735  | 4.5       | Pass   |
 | avatar-1-foreground on avatar-1              | dark  | 7.3972  | 4.5       | Pass   |
 | avatar-2-foreground on avatar-2              | dark  | 8.2479  | 4.5       | Pass   |
 | avatar-3-foreground on avatar-3              | dark  | 7.8337  | 4.5       | Pass   |

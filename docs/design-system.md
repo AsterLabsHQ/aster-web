@@ -105,12 +105,12 @@ Use `timeline-link` for quiet 1 px routes and `timeline-critical` for 2 px route
 
 ## 3. Option colors
 
-Single- and multi-select options use one of eight hues: `gray`, `blue`, `green`, `orange`, `purple`, `teal`, `red` and `yellow`. Each hue has three roles:
+Single- and multi-select options and workflow statuses share ten hues. The names are `gray`, `blue`, `green`, `orange`, `purple`, `teal`, `red`, `yellow`, `pink` and `brown`. Each hue has three roles.
 
 - `option-<hue>-subtle` with `option-<hue>-text`: the default tag;
 - `option-<hue>` with `option-foreground`: the solid tag, for terminal states such as "已上线".
 
-The hue of an option comes from the field configuration. The UI maps the hue key to roles and never derives a color from the option text. The status field uses the same palette, so workflow states look like any other option.
+`optionHue` from `@aster/ui` looks up a configured color in the generated palette. An option with no color keeps the gray tag. A status with no color keeps the cue for its category. The name stays visible alongside a swatch or inside a tag, including in the keyboard-accessible color picker. The Tag and Badge stories show every hue in both themes.
 
 ## 4. Work item types
 

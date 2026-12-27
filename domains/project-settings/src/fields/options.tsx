@@ -1,6 +1,8 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Input } from '@aster/ui'
 import type { Option } from '../api'
+import { ColorPicker } from '../color-picker'
+import { withColor } from '../colors'
 import { OrderedEditor } from '../ordered-editor'
 
 const mostOptions = 100
@@ -22,7 +24,7 @@ export function OptionsEditor({
 }) {
   const t = useMessages()
   return (
-    <OrderedEditor
+    <OrderedEditor<Option>
       label={t('fieldOptions')}
       adds={[
         {
@@ -39,17 +41,27 @@ export function OptionsEditor({
       }
       onChange={onChange}
       renderItem={({ item, name, focusRequest, onChange: change, onEnter }) => (
-        <div className="w-full min-w-0">
-          <Input
-            label={t('optionName', { name })}
-            labelHidden
-            size="md"
-            value={item.label}
-            onChange={(label) => {
-              change({ ...item, label })
+        <div className="flex w-full min-w-0 items-center gap-2">
+          <div className="w-full min-w-0">
+            <Input
+              label={t('optionName', { name })}
+              labelHidden
+              size="md"
+              value={item.label}
+              onChange={(label) => {
+                change({ ...item, label })
+              }}
+              onEnter={onEnter}
+              focusRequest={focusRequest}
+            />
+          </div>
+          <ColorPicker
+            name={name}
+            color={item.color}
+            disabled={disabled}
+            onChange={(color) => {
+              change(withColor(item, color))
             }}
-            onEnter={onEnter}
-            focusRequest={focusRequest}
           />
         </div>
       )}

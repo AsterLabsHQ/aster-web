@@ -46,6 +46,8 @@ const statusDot = cva('inline-block size-1.5 shrink-0 rounded-full', {
       teal: 'bg-option-teal',
       red: 'bg-option-red',
       yellow: 'bg-option-yellow',
+      pink: 'bg-option-pink',
+      brown: 'bg-option-brown',
     },
   },
 })

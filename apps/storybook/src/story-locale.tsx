@@ -19,6 +19,8 @@ const labels = new Map(
     teal: 'tagDraft',
     red: 'tagUrgent',
     yellow: 'tagBlocked',
+    pink: 'tagFeedback',
+    brown: 'tagPending',
   } satisfies Record<Hue, Message>),
 )
 

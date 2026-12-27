@@ -3,28 +3,26 @@ import { useMessages } from '@aster/i18n/work-items'
 import { NodeFlow } from '@aster/node-flow'
 import {
   EmptyState,
-  Field,
-  FieldList,
   FlowSkeleton,
   isWeekend,
   Menu,
   MenuItem,
   NodeCard,
-  NodeOwners,
   type MenuProps,
 } from '@aster/ui'
 import { useRef, useState } from 'react'
-import { toPerson, usePersonOf } from '../people'
+import { usePersonOf } from '../people'
 import type { RecordDetail, RecordPlace, RecordType } from '../record/api'
 import { peopleOf } from '../record/members'
 import { useRefusalToast } from '../use-saves'
 import { useViewLabels } from '../view-labels'
-import type { Flow, NodesApi } from './api'
+import type { NodesApi } from './api'
+import { CompletionNotice } from './completion-notice'
+import { Owners } from './owners'
 import { NodeActionDialog } from './dialog'
 import {
   endsWithNext,
   hasConfirmed,
-  needsAll,
   nextStep,
   returnTo,
   stepsOf,
@@ -43,67 +41,6 @@ export type RecordNodesProps = {
   readonly readOnly: boolean
   // The member who is signed in.
   readonly me: string
-}
-
-function Owners({
-  flow,
-  step: { definition, state },
-  detail,
-  me,
-}: {
-  flow: Flow
-  step: FlowStep
-} & Pick<RecordNodesProps, 'detail' | 'me'>) {
-  const t = useMessages()
-  const momentOf = useMomentTexts(currentDay())
-  const personOf = usePersonOf(peopleOf(detail.members, me))
-  const votes = flow.attempts.find(
-    ({ nodeId, attempt }) =>
-      nodeId === state.nodeId && attempt === state.attempt,
-  )?.votes
-  function confirmed(id: string) {
-    if (!state.confirmedMemberIds.includes(id)) return undefined
-    const vote = votes?.findLast(
-      ({ memberId, revokedAt }) => memberId === id && revokedAt === undefined,
-    )
-    return vote
-      ? t('nodeConfirmedOn', {
-          time: momentOf(new Date(vote.confirmedAt)).text,
-        })
-      : t('nodeConfirmed')
-  }
-  const ids = state.assigneeIds ?? []
-  const all = needsAll(definition)
-  function ownerOf(id: string) {
-    const person = personOf(id)
-    return {
-      id,
-      person: person
-        ? toPerson(person)
-        : { memberId: id, name: t('panelUnknownValue') },
-      confirmed: confirmed(id),
-    }
-  }
-  return (
-    <FieldList>
-      <Field label={t('nodeOwners')} emptyText={t('formEmpty')}>
-        <NodeOwners
-          owners={ids.map(ownerOf)}
-          progress={
-            all && ids.length > 1
-              ? t('nodeProgress', {
-                  done: ids.filter((id) =>
-                    state.confirmedMemberIds.includes(id),
-                  ).length,
-                  count: ids.length,
-                })
-              : undefined
-          }
-          emptyText={t('boardUnassigned')}
-        />
-      </Field>
-    </FieldList>
-  )
 }
 
 function mayDo(
@@ -136,7 +73,11 @@ export function RecordNodes({
   const momentOf = useMomentTexts(today)
   const personOf = usePersonOf(peopleOf(detail.members, me))
   const { joinValues } = useViewLabels()
-  const { answer, turnOf, phaseOf, act } = useNodes(api, place, me)
+  const { answer, turnOf, phaseOf, act, notices, dismiss } = useNodes(
+    api,
+    place,
+    me,
+  )
   const report = useRefusalToast(t('nodeNotDone'))
   const menu = useRef<NonNullable<MenuProps['triggerRef']>['current']>(null)
   // A choice holds until this person moved the node.
@@ -170,7 +111,8 @@ export function RecordNodes({
   const { definition, state } = step
   const id = state.nodeId
   const nameOf = (nodeId: string) =>
-    flow.definitions.find((one) => one.id === nodeId)?.name ?? nodeId
+    flow.definitions.find((one) => one.id === nodeId)?.name ??
+    t('panelUnknownValue')
   const phase = phaseOf(id)
   const busy = phase === 'sending' || phase === 'working'
   // What this person can do with a node now.
@@ -233,6 +175,15 @@ export function RecordNodes({
   const asking = asked && steps.find((one) => one.state.nodeId === asked.id)
   return (
     <>
+      {notices.map((notice) => (
+        <CompletionNotice
+          key={JSON.stringify([notice.nodeId, notice.attempt])}
+          notice={notice}
+          onDismiss={() => {
+            dismiss(notice)
+          }}
+        />
+      ))}
       <NodeFlow
         nodes={steps.map((one) => ({
           id: one.state.nodeId,

@@ -1,8 +1,12 @@
 import { useMessages } from '@aster/i18n/automation'
-import { SearchSelect } from '@aster/ui'
+import { SearchSelect, optionHue, type Choice } from '@aster/ui'
 import { choiceOf, useSelectLabels } from '../choices'
 
-type Named = { readonly id: string; readonly name: string }
+type Named = {
+  readonly id: string
+  readonly name: string
+  readonly color?: string
+}
 
 // A referenced item can disappear while the rule is open. Keep it until replaced.
 export function partChoices(
@@ -10,7 +14,10 @@ export function partChoices(
   ids: readonly string[],
   unavailable: string,
 ) {
-  const items = parts.map(({ id, name }) => choiceOf(id, name))
+  const items: Choice[] = parts.map(({ id, name, color }) => ({
+    ...choiceOf(id, name),
+    hue: optionHue(color),
+  }))
   const selected = ids.map((id) => {
     const found = items.find((item) => item.id === id)
     if (found) return found

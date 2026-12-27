@@ -6,6 +6,13 @@ const projectId = 'apollo'
 const place = { projectId, recordId }
 const { revision, typeId, title, displayCode } = record
 const reason = { id: 'replaced', name: 'Replaced' }
+const workflows = [
+  {
+    id: 'review',
+    initialStatusId: 'open',
+    statuses: [{ id: 'open', name: 'Open', category: 'todo', color: 'pink' }],
+  },
+]
 const terminationReasons = [
   reason,
   { id: 'retired', name: 'Other', disabled: true },
@@ -43,7 +50,7 @@ export const lifecycleAnswers: [string, unknown][] = [
           isTask: false,
           visibility: 'project',
           fields: [],
-          workflows: [],
+          workflows,
           terminationReasons,
         },
       ],
@@ -104,7 +111,7 @@ export async function exerciseLifecycle(
 ) {
   expect(await api.getProjectRecordSchema(projectId, signal)).toEqual({
     configRevision: 4,
-    types: [{ id: typeId, name: 'Story', terminationReasons }],
+    types: [{ id: typeId, name: 'Story', workflows, terminationReasons }],
   })
   await api.followWorkItem(place)
   expect(await api.listRecordFollowers(place, cursor, signal)).toEqual(

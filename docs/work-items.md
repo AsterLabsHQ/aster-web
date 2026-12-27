@@ -65,6 +65,8 @@ One import can run per project and three per organization. Closing the dialog du
 
 ## Fields
 
+A formatted number uses the same decimal formatter here, in tables, on board cards, in filter summaries and in the project preview. Grouping and rounding affect the display. Percentage style shows a ratio such as 0.125 as 12.5%. The separate percentage field keeps its 0 to 100 scale. Formula decimals stay strings through rounding, including carries into the integer part. Editors and clipboard values keep the plain decimal. Totals and chart scales keep their own rules.
+
 `schema.fields` holds the fields of the type in the order in which the page shows them. An item keeps its values by field ID in `values`. An empty field has no value there. The IDs `title`, `status` and `key` belong to the page.
 
 | Kind (`type.kind`)                   | Value                       | In the table                     | In the filter                        |
@@ -137,7 +139,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 - Every field opens its editor with a press or `Enter`. Text fields use `TextEdit`: `Enter` saves, in the description `Ctrl+Enter` or `⌘+Enter`, leaving the field saves a valid text too, and `Escape` keeps the old text.
 - Status and short fields stand in two columns, the others below them, each in the order of the type.
 - A link opens in a new tab, and a pencil beside it opens the editor. The editor takes only `http` and `https`.
-- Hours go up to 8760, a year, with at most two digits after the point, a percentage goes from 0 to 100 with at most two digits after the point, and a plain number has at most 15 digits before the point and six after it. An empty text clears a field that is not required. A title is never empty.
+- Hours go up to 8760, a year, with at most two digits after the point, a percentage goes from 0 to 100 with at most two digits after the point, and a plain number has at most 15 digits in total, including up to six after the point. An empty text clears a field that is not required. A title is never empty.
 - Opening the item that is already shown moves the focus into the drawer. Closing gives the focus back to the view.
 - A person can correct their own comments. The new text shows at once. A refused one keeps its place with the reason, and offers "Discard", "Edit" and "Try again". The draft of a new comment stays with its item in the caller.
 
@@ -146,7 +148,7 @@ It stands beside every view and shows the title, the type and status, the [workf
 `RecordPage` shows one item at an address of its own, `/s/<space>/p/<project>/r/<item>`. It has the title, the fields and the comments of the drawer, reads them from the public API and saves each change there. `record/definition.ts` turns the answer of the server into the schema and the values above, and a change back into a request.
 
 - **The type decides here too.** The fields are those of the detail form, in its order. A computed field is read only. A type of tasks adds the owners, the schedule and the estimate. The server counts an estimate in minutes, and the page shows hours.
-- **Option and status tags** use the color sent by the server when it belongs to the [option palette](design-system.md#3-option-colors). With no matching color, options stay gray and statuses use the color of their category. The workflow that an item keeps has no colors. The present status takes the one that came with the item, and the others take those that the project published last, so an item looks the same on its page as in a list.
+- **Option and status tags** use the color sent by the server from the [option palette](design-system.md#3-option-colors). Without a color, options stay gray and statuses use the color of their category. The current status uses the color on the item. The detail page looks up other statuses in the published schema of its named workflow so that a status with the same ID in a different workflow cannot supply its color.
 - **The project arranges the fields** in tabs with groups. Its first tab takes the place of "Details" and has the status above its groups, with all fields that have no place in the layout, such as the roles. The other tabs follow. `layout.ts` leaves out what this person cannot see, and groups and tabs that are then empty. The views of related items that a tab can have are not there yet.
 - **Members** keep their project identity in pickers and mentions. An agent gets the agent avatar and follows the editor’s agent mention rules.
 - **Roles** are fields that hold people, one for each role that the item has. Everybody sees them, and only an administrator of the project changes them. The server replaces the people of all roles at once. A change keeps every other assignment, including empty lists and roles without a field in the form. `record/roles.ts` holds this.
@@ -231,6 +233,8 @@ The list reads `listSavedViews` alongside project metadata. For a saved address 
 
 ## The nodes of an item
 
+A completion message appears once for the person who submitted the action. The page waits for a fresh reading that shows the same attempt completed. Acceptance, a partial vote, a return or opening an already completed node does not show the notice. The person can close it.
+
 An item whose workflow has nodes shows them above its tabs, with a card of the selected one. `@aster/work-items/nodes` loads only for such an item. `apps/web/src/record-parts.tsx` puts it there through `flowOf`. When it does not load, the item stays and its place offers another try.
 
 - **The selected node** is the one where it is this person's turn, then one that goes on. A choice of the person stays until the server moved that node.
@@ -277,6 +281,7 @@ The tab "Work time" shows what a person logged on the item: the day, the duratio
 - **The title comes first.** A person can start to write while the fields of the type load. Another type changes the fields and keeps the title, and values of the fields that both have. A message about the other type goes away.
 - **The project defines the fields** in the form for creating, in its order, with the values that it suggests. A field can be required because of what another one holds, such as a reason for an urgent item. That changes while a person writes. The value of a field that nobody can change here comes from the project. A column of the board gives its own value, also to a draft that was started in another one.
 - **A field that another one closes** shows the value that the project suggests, without a control. What a person wrote there before comes back when the field opens again, and is not sent while it is closed.
+- **Workflow selection** runs on the server after defaults. The request carries the form revision and leaves the workflow open. When a rule depends on a business line, the form uses the project directory or the choices and default from the creation policy. A hidden policy stays hidden. Clearing a suggested line explicitly skips the default. An assignment carries the directory revision. If the directory changes, the form keeps the previous choice by name and asks for another if it disappeared.
 - **Only what differs from the suggestions is sent.** The project fills in the rest. A suggested value that a person cleared is sent as empty.
 - **What nobody can enter here** is left out. If the project requires such a field, the dialog names it and cannot be sent.
 - **Nothing written is lost.** Closing the dialog keeps the text for the next time, until the item is made. A press outside does not close it. If the fields changed meanwhile, the dialog reads them again and then says so. An option that is gone is no choice any more.

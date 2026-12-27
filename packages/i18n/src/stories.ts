@@ -1,6 +1,8 @@
 // The texts of the examples. Only Storybook loads them.
 import { addTexts, createMessages, type Locale, type Plain } from './catalog'
 import { loadTexts } from './index'
+import type * as fieldSettings from './texts/field-settings'
+import type * as itemWorkflow from './texts/item-workflow'
 import type * as automation from './texts/automation'
 import type * as identity from './texts/identity'
 import type * as inbox from './texts/inbox'
@@ -109,6 +111,8 @@ type StoryVariables = {
   actionListActionsOf: { name: string }
 }
 type Product = automation.Variables &
+  fieldSettings.Variables &
+  itemWorkflow.Variables &
   identity.Variables &
   inbox.Variables &
   identitySettings.Variables &
@@ -122,6 +126,8 @@ type Product = automation.Variables &
   web.Variables &
   workItems.Variables
 export type Message =
+  | fieldSettings.Message
+  | itemWorkflow.Message
   | automation.Message
   | identity.Message
   | inbox.Message
