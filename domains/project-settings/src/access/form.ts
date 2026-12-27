@@ -100,8 +100,8 @@ export function ruleChoices({ rules }: AccessValues, type: ItemType) {
     // A rule with no other requirements needs at least one group.
     const missing =
       rule.participants !== true &&
-      !rule.relatedParticipants?.length &&
-      !rule.managersOf?.length &&
+      (rule.relatedParticipants ?? []).length === 0 &&
+      (rule.managersOf ?? []).length === 0 &&
       selected.groups.ids.length === 0
     return [{ ...selected, name: rule.name, missing }]
   })
