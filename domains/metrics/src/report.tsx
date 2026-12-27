@@ -44,7 +44,7 @@ export function Report({
   const result = answer.state === 'ready' ? answer.value : undefined
   const { display } = chart
   const current =
-    result &&
+    result !== undefined &&
     typeof result !== 'string' &&
     result.boardRevision === board.revision &&
     result.chartRevision === chart.revision

@@ -100,7 +100,7 @@ export function openChart(
     measures.length !== query.measures.length ||
     measures.some(
       (item) =>
-        item.filter ||
+        item.filter !== undefined ||
         ('columnId' in item &&
           !numericFields(fields).some((field) => field.id === item.columnId)),
     )
@@ -186,7 +186,7 @@ export function chartIssues(draft: MetricDraft, names: MetricNames) {
         Number(top) > 200 ||
         dimensions.length === 0),
     filter: typeof filter === 'string' ? filter : undefined,
-    search: [...view.text].length > 200,
+    search: Array.from(view.text).length > 200,
     sort:
       view.sort.length > 1 ||
       view.sort.some((row) => !orderInput(row, measures, dimensions)),

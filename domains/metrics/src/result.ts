@@ -66,9 +66,9 @@ export function projectResult(
   const dimensions = query ? dimensionsOf(query) : []
   const first = result.buckets[0]
   const size =
-    dimensions.length ||
-    first?.keys?.length ||
-    display.dimensions?.length ||
+    [dimensions.length, first?.keys?.length, display.dimensions?.length].find(
+      (length) => length !== undefined && length > 0,
+    ) ??
     (result.buckets.some((bucket) => bucket.key !== null) ||
     (!query &&
       ['bar', 'horizontal_bar', 'line', 'area', 'donut', 'funnel'].includes(
@@ -76,13 +76,15 @@ export function projectResult(
       ))
       ? 1
       : 0)
-  const axes = display.dimensions?.length
-    ? display.dimensions
-    : Array.from({ length: size }, (_, i) => i)
-  const ids = display.measureIds?.length
-    ? display.measureIds
-    : (query?.measures.map((item) => item.id) ??
-      Object.keys(first?.values ?? {}))
+  const axes =
+    display.dimensions !== undefined && display.dimensions.length > 0
+      ? display.dimensions
+      : Array.from({ length: size }, (_, i) => i)
+  const ids =
+    display.measureIds !== undefined && display.measureIds.length > 0
+      ? display.measureIds
+      : (query?.measures.map((item) => item.id) ??
+        Object.keys(first?.values ?? {}))
   const measures = ids.map((id, index) => {
     const measure = query?.measures.find((item) => item.id === id)
     const name = measure

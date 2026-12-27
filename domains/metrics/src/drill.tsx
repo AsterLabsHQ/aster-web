@@ -56,7 +56,7 @@ export function Drill({
   function content() {
     if (answer.state === 'loading')
       return <FormSkeleton label={t('placesLoading')} />
-    if (!page || typeof page === 'string')
+    if (page === undefined || typeof page === 'string')
       return (
         <>
           <ErrorMessage>{stale ? t('mbStale') : reason(page)}</ErrorMessage>
@@ -106,7 +106,7 @@ export function Drill({
               {t('mbPrevious')}
             </Button>
           )}
-          {next && (
+          {next !== undefined && next !== '' && (
             <Button
               variant="secondary"
               onClick={() => {

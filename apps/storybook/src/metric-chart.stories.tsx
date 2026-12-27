@@ -23,7 +23,7 @@ function Gallery({ extremes = false }: { extremes?: boolean }) {
     <>
       <MetricGrid>
         {samples.map(({ kind, title, names, columns, values, wide }) => (
-          <MetricTile key={title} wide={!!wide}>
+          <MetricTile key={title} wide={wide === true}>
             <Block title={title}>
               <MetricChart
                 kind={kind}

@@ -152,7 +152,7 @@ export function canPlot(
   columns: readonly Column[],
 ) {
   // Check individual values too. An invalid number must never disappear inside Other.
-  if (columns.some((column) => column.unsafe)) return false
+  if (columns.some((column) => column.unsafe === true)) return false
   return [...series, ...columns].every((column) =>
     categories.every((_, row) => {
       const value = column.values.at(row)

@@ -24,7 +24,7 @@ function Values({
               : 'flex min-h-6 max-w-full items-center justify-center'
           }
         >
-          {chart.showValues && (
+          {chart.showValues === true && (
             <NumberAction
               label={choiceLabel(chart, category, column.name, text)}
               choose={numberPicker(plot, column, category)}
@@ -66,7 +66,7 @@ export function CategoryLabels({
             <span className="flex max-w-full min-w-0">
               <Name text={name} />
             </span>
-            {(horizontal || plot.chart.showValues) && (
+            {(horizontal || plot.chart.showValues === true) && (
               <span className="flex max-w-full min-w-0 flex-col">
                 <Values
                   plot={plot}

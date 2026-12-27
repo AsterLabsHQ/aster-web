@@ -17,7 +17,7 @@ function SliceName({ part, chart }: { part: Part; chart: Plot['chart'] }) {
     <>
       <ChartSwatch color={part.color} />
       <span className="max-w-36 truncate">{part.name}</span>
-      {chart.showValues && (
+      {chart.showValues === true && (
         <span className="truncate text-foreground tabular-nums">
           {chart.format(part.value)}
         </span>

@@ -42,7 +42,7 @@ export function BoardsPage({
 
   async function createAndOpen(name: string) {
     const saved = await create(name)
-    if (!saved || typeof saved === 'string') return saved
+    if (saved === undefined || typeof saved === 'string') return saved
     linkTo(saved.id).onFollow()
     return true as const
   }

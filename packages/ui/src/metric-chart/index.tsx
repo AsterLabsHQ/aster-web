@@ -70,10 +70,11 @@ export function MetricChart(
   }
 
   const plot = { chart, columns, pick, choose }
+  const showTable = table !== false
   return (
     <ChartHints>
       <div className="flex min-w-0 flex-col gap-2">
-        {View && !table ? (
+        {View && !showTable ? (
           <View plot={plot} />
         ) : (
           <Table
@@ -85,10 +86,10 @@ export function MetricChart(
           <div className="flex justify-end">
             <Button
               onClick={() => {
-                setTable(!table)
+                setTable(!showTable)
               }}
             >
-              {table ? labels.chart : labels.table}
+              {showTable ? labels.chart : labels.table}
             </Button>
           </div>
         )}

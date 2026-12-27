@@ -77,7 +77,7 @@ export function ChartEditor({
   const { measures, dimensions, view } = draft
   const issues = chartIssues(draft, names)
   const nameError =
-    !tried || !issues.name
+    !tried || issues.name === undefined
       ? undefined
       : issues.name === 'required'
         ? t('placeNameRequired')
@@ -97,7 +97,7 @@ export function ChartEditor({
   }
   function submit() {
     setTried(true)
-    if (issues.name) setFocus({})
+    if (issues.name !== undefined) setFocus({})
     const input = chartInput(draft, names, chart)
     if (input) onSave(input)
   }

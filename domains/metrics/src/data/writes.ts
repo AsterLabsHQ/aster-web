@@ -22,7 +22,7 @@ export function useBoardWrites(
   const here = useOnScreen()
   return {
     refresh: cache.refresh,
-    async saveBoard(board: MetricBoard, name?: string) {
+    saveBoard: async (board: MetricBoard, name?: string) => {
       const { revision, filters } = board
       const saved =
         name === undefined
@@ -42,7 +42,7 @@ export function useBoardWrites(
       }
       return { saved }
     },
-    async saveChart(chart: MetricChart | undefined, input: ChartInput) {
+    saveChart: async (chart: MetricChart | undefined, input: ChartInput) => {
       const saved = chart
         ? await api.updateChart(boardId, chart.id, {
             ...input,
@@ -59,7 +59,7 @@ export function useBoardWrites(
       }
       return { saved }
     },
-    async removeChart(chart: MetricChart) {
+    removeChart: async (chart: MetricChart) => {
       const saved = await api.removeChart(boardId, chart.id, chart.revision)
       if (!here()) return
       if (saved === true) cache.removed(chart.id)

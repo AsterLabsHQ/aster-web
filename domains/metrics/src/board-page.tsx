@@ -131,9 +131,11 @@ export function BoardPage(page: BoardProps) {
   const { api, project, boardId, onTitle } = page
   const t = useMessages()
   const answer = useBoard(api, boardId)
-  const board = answer.state === 'ready' ? answer.value : undefined
+  const board = answer.state === 'ready' ? answer.value : null
   const matched =
-    board && board.projectId === project.id && board.spaceId === project.spaceId
+    board !== null &&
+    board.projectId === project.id &&
+    board.spaceId === project.spaceId
   const title = matched ? board.name : t('mbAll')
   useLayoutEffect(() => {
     onTitle(title)

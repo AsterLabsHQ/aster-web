@@ -141,6 +141,7 @@ export async function serveMetrics(
   await page.route(root + '/charts/*:drilldown', (route) => {
     const body = route.request().postDataJSON() as { cursor?: string }
     state.drills.push(body)
+    const firstPage = body.cursor === undefined || body.cursor === ''
     if (mode === 'stale')
       return route.fulfill({
         status: 409,
@@ -149,7 +150,7 @@ export async function serveMetrics(
     return route.fulfill({
       json: {
         ...revisions,
-        ...(!body.cursor && { nextCursor: 'more' }),
+        ...(firstPage && { nextCursor: 'more' }),
         items: [
           {
             project: projects[0],
@@ -158,10 +159,10 @@ export async function serveMetrics(
             contribution: '1',
             record: {
               ...record,
-              id: body.cursor ? recordId : recordId.slice(0, -2) + '84',
+              id: firstPage ? recordId.slice(0, -2) + '84' : recordId,
               canEdit: true,
               createdAt: '2026-12-22T09:00:00Z',
-              title: body.cursor ? record.title : 'First item',
+              title: firstPage ? 'First item' : record.title,
             },
           },
         ],

@@ -92,19 +92,27 @@ function validMapping(
   query: z.output<typeof metricQuery> | undefined,
 ) {
   const { type, sort, topN, pivot } = display
-  const dimensions = display.dimensions?.length ? display.dimensions : undefined
+  const dimensions =
+    display.dimensions !== undefined && display.dimensions.length > 0
+      ? display.dimensions
+      : undefined
   const axes = pivot && [...pivot.rowDimensions, ...pivot.columnDimensions]
   const count = query
     ? (query.dimensions?.length ?? (query.dimension ? 1 : 0))
     : (axes?.length ?? (type === 'table' ? undefined : dimensions?.length))
-  if (count !== undefined && dimensions?.some((i) => i >= count)) return false
+  if (count !== undefined && dimensions?.some((i) => i >= count) === true)
+    return false
   if (type !== 'table' && dimensions && dimensions.length !== count)
     return false
   if (count === 0 && topN !== undefined) return false
 
   const known = query?.measures.map(({ id }) => id)
-  const measures = display.measureIds?.length ? display.measureIds : known
-  if (known && measures?.some((id) => !known.includes(id))) return false
+  const measures =
+    display.measureIds !== undefined && display.measureIds.length > 0
+      ? display.measureIds
+      : known
+  if (known && measures?.some((id) => !known.includes(id)) === true)
+    return false
   if (
     sort &&
     'measureId' in sort &&

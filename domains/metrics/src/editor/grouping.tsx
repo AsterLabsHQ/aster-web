@@ -78,7 +78,7 @@ export function Grouping({
         disabled={disabled}
         error={error}
       />
-      {dates && group && group.kind !== 'project' && (
+      {dates === true && group && group.kind !== 'project' && (
         <Select
           label={t('mcPeriod')}
           value={periodOf(group)}
