@@ -68,6 +68,9 @@ import {
   Film as LucideFilm,
   Image as LucideImage,
   Download as LucideDownload,
+  GitBranch as LucideGitBranch,
+  GitCommitHorizontal as LucideGitCommitHorizontal,
+  GitPullRequest as LucideGitPullRequest,
   Layers as LucideLayers,
   Rocket as LucideRocket,
   Shapes as LucideShapes,
@@ -177,6 +180,9 @@ export const Building2 = icon(LucideBuilding2)
 export const Film = icon(LucideFilm)
 export const Image = icon(LucideImage)
 export const Download = icon(LucideDownload)
+export const GitBranch = icon(LucideGitBranch)
+export const GitCommitHorizontal = icon(LucideGitCommitHorizontal)
+export const GitPullRequest = icon(LucideGitPullRequest)
 export const Layers = icon(LucideLayers)
 export const Rocket = icon(LucideRocket)
 export const Shapes = icon(LucideShapes)
@@ -260,6 +266,9 @@ export type IconName =
   | 'Film'
   | 'Image'
   | 'Download'
+  | 'GitBranch'
+  | 'GitCommitHorizontal'
+  | 'GitPullRequest'
   | 'Layers'
   | 'Rocket'
   | 'Shapes'

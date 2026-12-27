@@ -604,6 +604,62 @@ export interface components {
     }
     /** @description Configured limit for total minutes per member and work date across all tenant projects. Omitted when uncapped. */
     DailyWorkTimeLimitMinutes: number
+    DevelopmentLink: {
+      /** Format: date-time */
+      createdAt: string
+      id: components['schemas']['WorkItemId']
+      /** @enum {string} */
+      kind: 'branch' | 'commit' | 'pull_request'
+      recordId: components['schemas']['WorkItemId']
+      /**
+       * @description Present for a pull request.
+       * @enum {string}
+       */
+      state?: 'draft' | 'open' | 'merged' | 'closed'
+      title: string
+      /** Format: date-time */
+      updatedAt: string
+      /** Format: uri */
+      url: string
+    }
+    DevelopmentLinkInput: {
+      /** @description Codes of work items, such as those found in a commit message. Codes and IDs together name at most 20 items. */
+      displayCodes?: string[]
+      /**
+       * @description pull_request also stands for a merge request.
+       * @enum {string}
+       */
+      kind: 'branch' | 'commit' | 'pull_request'
+      recordIds?: components['schemas']['WorkItemId'][]
+      /**
+       * @description Required for a pull request and not accepted for other kinds.
+       * @enum {string}
+       */
+      state?: 'draft' | 'open' | 'merged' | 'closed'
+      /** @description The name of the branch, the first line of the commit message or the title of the pull request. */
+      title: string
+      /**
+       * Format: uri
+       * @description HTTP or HTTPS address without credentials. It identifies the link in the project: a later report with the same address updates it.
+       */
+      url: string
+    }
+    DevelopmentLinkList: {
+      /** @description The last updated link comes first. */
+      items: components['schemas']['DevelopmentLink'][]
+    }
+    DevelopmentLinkReport: {
+      /** @description One link for each accepted item. */
+      items: components['schemas']['DevelopmentLink'][]
+      rejections: {
+        /** @description record_not_found for an item that is missing, archived or not visible to the caller. development_link_limit for an item that already has 100 links. */
+        code: string
+        /** @description Present when the request named the item by its code. */
+        displayCode?: string
+        /** @description Present when the request named the item by its ID. */
+        recordId?: components['schemas']['WorkItemId']
+      }[]
+    }
     /** @enum {string} */
     EmailNotificationKind:
       | 'space_access_review'
@@ -7023,6 +7079,38 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  reportDevelopmentLink: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DevelopmentLinkInput']
+      }
+    }
+    responses: {
+      /** @description The accepted and the rejected work items. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['DevelopmentLinkReport']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   createFileUpload: {
     parameters: {
       query?: never
@@ -8177,6 +8265,61 @@ export interface operations {
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listDevelopmentLinks: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The links of the work item. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['DevelopmentLinkList']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  deleteDevelopmentLink: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        linkId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+        recordId: components['parameters']['RecordId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The work item no longer has the link. A repeated removal returns the same result. */
+      204: {
+        headers: {
+          'X-Request-ID': components['headers']['RequestId']
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

@@ -54,6 +54,10 @@ export type ActionRow = {
   readonly panel?: ReactNode
   // The name leads there.
   readonly to?: NavTarget | undefined
+  // Stands in place of the name, such as a `TextLink` that leads out of the app.
+  readonly link?: ReactNode
+  // The state that it is in, beside the name. Usually a `Tag`.
+  readonly tag?: ReactNode
   // Without an action and a menu, the row only shows something.
   readonly actionLabel?: string | undefined
   readonly actionAriaLabel?: string | undefined
@@ -199,9 +203,10 @@ function ActionItem({
                   {row.name}
                 </a>
               ) : (
-                row.name
+                (row.link ?? row.name)
               )}
             </span>
+            {row.tag}
             {row.meta !== undefined && (
               <span className="text-body wrap-anywhere text-muted-foreground tabular-nums">
                 {row.meta}

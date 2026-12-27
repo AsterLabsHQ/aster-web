@@ -27,6 +27,7 @@
   "inboxCount_other": "{{count, number}} unread",
   "directoryRail": "Members",
   "linksTab": "Links",
+  "developmentTab": "Development",
   "partFailed": "Couldn’t load this part",
   "workTimeTab": "Work time",
   "sprintTab": "Sprint",

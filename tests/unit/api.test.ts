@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { connectDirectory } from '@aster/transport/directory'
 import { connectFiles } from '@aster/transport/files'
 import { connectInbox } from '@aster/transport/inbox'
+import { connectDevelopment } from '@aster/transport/development'
 import { connectLinks } from '@aster/transport/links'
 import { connectMyTime } from '@aster/transport/my-time'
 import { connectMyWork } from '@aster/transport/my-work'
@@ -256,6 +257,16 @@ const messages = [...someMessages, ...otherMessages.map(([, one]) => one)]
 const businessLine = {
   createMode: 'optional',
   requiredWhen: { fieldId: 'urgent', equals: true },
+}
+const developmentLink = {
+  id: recordId,
+  recordId,
+  kind: 'pull_request',
+  url: 'https://code.test/team/app/pull/12',
+  title: 'Cut the trailer',
+  state: 'open',
+  createdAt: '2026-12-26T09:00:00Z',
+  updatedAt: '2026-12-26T09:00:00Z',
 }
 const link = { relationId: 'blocks', sourceId: recordId, targetId: recordId }
 const choices = [
@@ -531,6 +542,11 @@ const answers = new Map<string, unknown>([
     { items: [linkedItem], configRevision: 1, nextCursor: 'more' },
   ],
   ['createLink', link],
+  ['listDevelopmentLinks', { items: [developmentLink] }],
+  [
+    'reportDevelopmentLink',
+    { items: [], rejections: [{ recordId, code: 'development_link_limit' }] },
+  ],
   ['getRecordNodeFlow', { ...nodeFlow, recordId, status: 'open' }],
   ['actOnRecordNode', { id: 'job', acceptedAt: '2026-12-03T09:00:00Z' }],
   ['getProjectConfiguration', { revision: 4, modules: navigation, types: [] }],
@@ -682,7 +698,8 @@ function serve() {
           .replace('{nodeId}', 'plan')
           .replace('{relationId}', 'blocks')
           .replace('{sourceId}', recordId)
-          .replace('{targetId}', recordId) === path &&
+          .replace('{targetId}', recordId)
+          .replace('{linkId}', developmentLink.id) === path &&
         item.method === init.method,
     )
     if (!found) throw Error('Not in the contract: ' + path)
@@ -813,6 +830,7 @@ function createApi() {
     ...connectDirectory(token),
     ...connectInbox(token),
     ...connectLinks(token),
+    ...connectDevelopment(token),
     ...connectMyWork(token),
     ...connectMyTime(token),
     ...connectNodes(token),
@@ -1037,6 +1055,13 @@ it('sends every listed operation as the contract describes it', async () => {
   })
   await api.createLink('apollo', link)
   await api.deleteLink('apollo', link)
+  const { recordId: _, createdAt: __, ...shownLink } = developmentLink
+  expect(await api.listDevelopmentLinks(place, signal)).toEqual([shownLink])
+  const { url, title } = developmentLink
+  expect(
+    await api.addDevelopmentLink(place, { kind: 'branch', url, title }),
+  ).toBe('development_link_limit')
+  await api.removeDevelopmentLink(place, developmentLink.id)
   expect(await api.readNodeFlow(place, signal)).toEqual(nodeFlow)
   await api.actOnNode({ ...place, nodeId: 'plan' }, 'key-of-the-action', {
     action: 'return',

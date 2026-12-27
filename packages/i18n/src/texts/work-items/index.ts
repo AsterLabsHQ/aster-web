@@ -148,6 +148,7 @@ export type Variables = {
   linksRemoved: { title: string }
   linksNotRemoved: { title: string }
   linksNotAdded: { title: string }
+  developmentUpdated: { moment: string }
   linksNotAddedWhy: { title: string; reason: string }
   workTimeMyTotal: { duration: string }
   workTimeTeamTotal: { duration: string }
