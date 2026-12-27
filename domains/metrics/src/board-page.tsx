@@ -17,7 +17,7 @@ import { ChartCard } from './card'
 import type { MetricBoard, MetricChart } from './data/api'
 import { useBoard, useCharts, usePeople } from './data/queries'
 import { useBoardWrites } from './data/writes'
-import { EditChart } from './edit'
+import { EditorPart } from './editor-part'
 import { Waiting } from './failure'
 import { nextPosition, tiles } from './layout'
 import type { BoardProps, BoardContext } from './ports'
@@ -115,13 +115,17 @@ function Charts({ page, board }: { page: BoardProps; board: MetricBoard }) {
       />
       {contents()}
       {board.canEdit && now && (
-        <EditChart
-          key={now.number}
-          context={context}
-          opening={now}
-          position={now.value.position}
-          chart={now.value.chart}
-        />
+        <EditorPart>
+          {(EditChart) => (
+            <EditChart
+              key={now.number}
+              context={context}
+              opening={now}
+              position={now.value.position}
+              chart={now.value.chart}
+            />
+          )}
+        </EditorPart>
       )}
     </>
   )

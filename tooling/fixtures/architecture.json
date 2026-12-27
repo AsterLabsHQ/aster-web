@@ -1106,6 +1106,9 @@
     "ARCH-LOADER import(\"./workspace\")": "^import(\"./fields\")",
     "ARCH-HEAVY import type {A} from \"./workspace\"": "^import \"./workspace\""
   },
+  "domains/metrics/src/editor-part.tsx": {
+    "ARCH-LOADER import(\"./edit\")": "^import(\"./editor/dialog\")"
+  },
   "apps/web/src/panoramas.tsx": {
     "ARCH-LOADER import(\"./work\")": "^import(\"./record\")",
     "ARCH-DEEP import \"@aster/panoramas\"": "^import \"@aster/panoramas/page\""

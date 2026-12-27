@@ -124,8 +124,9 @@ export function useBoardCache(
       // A name changes server order, which determines positions for opaque layouts.
       if (previous?.name !== saved.name) void charts.refresh()
     },
-    removed: (id: string) =>{ 
-      charts.change((rows) => rows.filter((row) => row.id !== id)); },
+    removed: (id: string) => {
+      charts.change((rows) => rows.filter((row) => row.id !== id))
+    },
   }
 }
 export function useBoardListRefresh(api: MetricsApi, projectId: string) {

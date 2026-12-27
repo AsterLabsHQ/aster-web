@@ -219,6 +219,7 @@ const loaders = new Map([
   ],
   ['apps/web/src/inbox.tsx', ['./work']],
   ['apps/web/src/metrics.tsx', ['./work']],
+  ['domains/metrics/src/editor-part.tsx', ['./edit']],
   ['apps/web/src/panoramas.tsx', ['./work']],
   ['apps/web/src/recycle-bin.tsx', ['./panorama-bin']],
   ['domains/panoramas/src/page.tsx', ['./views/table']],
