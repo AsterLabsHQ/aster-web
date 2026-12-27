@@ -143,6 +143,14 @@ const matrix = {
   fields: model,
   'view-model': model,
 }
+// A settings section has one route and type-only imports in its server adapter.
+const organizationEntries = new Map([
+  ['applications', ['applications', 'application-refusal']],
+  ['teams', ['planning-teams', 'team-refusal']],
+  ['work-calendar', ['work-calendar', 'calendar-refusal']],
+  ['member-hours', ['member-hours', 'hours-refusal']],
+  ['invitations', ['invitations', 'invitation-refusal']],
+])
 const loaders = new Map([
   ['apps/web/src/handover.tsx', ['./handover-dialog']],
   ['apps/web/src/project-settings.tsx', ['./server/automation']],
@@ -202,7 +210,9 @@ const loaders = new Map([
   ['apps/web/src/composition.ts', ['./server/renewal']],
   [
     'apps/web/src/organization-sections.ts',
-    ['./organization-applications', './organization-teams'],
+    [...organizationEntries.keys()].map(
+      (section) => './organization-' + section,
+    ),
   ],
   [
     'apps/web/src/personal-sections.ts',
@@ -393,22 +403,16 @@ export function edge(file, spec, dynamic = false, types = false) {
       file === 'apps/web/src/organization.tsx'
     )
       return
-    if (
-      spec === '@aster/organization/applications' &&
-      (file === 'apps/web/src/organization-applications.tsx' ||
-        (types &&
-          (file === 'apps/web/src/server/applications.ts' ||
-            file === 'apps/web/src/server/application-refusal.ts')))
-    )
-      return
-    if (
-      spec === '@aster/organization/teams' &&
-      (file === 'apps/web/src/organization-teams.tsx' ||
-        (types &&
-          (file === 'apps/web/src/server/planning-teams.ts' ||
-            file === 'apps/web/src/server/team-refusal.ts')))
-    )
-      return
+    for (const [section, adapters] of organizationEntries)
+      if (
+        spec === '@aster/organization/' + section &&
+        (file === 'apps/web/src/organization-' + section + '.tsx' ||
+          (types &&
+            adapters.some(
+              (name) => file === 'apps/web/src/server/' + name + '.ts',
+            )))
+      )
+        return
     if (
       spec === '@aster/inbox/preferences' &&
       (file === 'apps/web/src/personal-notifications.tsx' ||

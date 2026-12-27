@@ -634,6 +634,19 @@ try {
     '/open/v1/applications': { items: [] },
     '/open/v1/application-installations': { items: [] },
     '/open/v1/planning-teams': { items: [] },
+    '/open/v1/holiday-calendars': { calendars: [] },
+    '/open/v1/tenant/work-calendar': {
+      revision: 0,
+      workingWeekdays: [1, 2, 3, 4, 5],
+      standardDailyMinutes: 480,
+      canEdit: true,
+    },
+    '/open/v1/tenant/members/maya/work-time': {
+      memberId: 'maya',
+      revision: 0,
+      absences: [],
+    },
+    '/open/v1/tenant/invitations': { items: [] },
     '/open/v1/tenant/organization-directory': {
       revision: 1,
       departments: [
@@ -1672,6 +1685,20 @@ try {
       })
     if (url.pathname === '/open/v1/my-work/time-entries')
       return route.fulfill(myTimeAnswer(url.searchParams))
+    if (url.pathname === '/open/v1/tenant/work-calendar:preview') {
+      const { startDate, endDate } = route.request().postDataJSON()
+      const days = []
+      const day = new Date(startDate)
+      while (day.toISOString().slice(0, 10) <= endDate) {
+        days.push({
+          date: day.toISOString().slice(0, 10),
+          working: true,
+          source: 'weekday',
+        })
+        day.setUTCDate(day.getUTCDate() + 1)
+      }
+      return route.fulfill({ json: { revision: 0, days } })
+    }
     if (url.pathname === '/open/v1/my-work') {
       await waitForWork
       return route.fulfill(myWorkAnswer(url.searchParams))
@@ -1752,6 +1779,42 @@ try {
   async function check(path) {
     assert.deepEqual(await violations(page), [], path)
     assert.deepEqual(errors, [])
+  }
+  // The calendar exposes civil dates and weekday names formatted by the browser.
+  async function checkMonth(path, language, iso, durations = []) {
+    const labels = await page.evaluate(
+      ([locale, date]) => {
+        const day = new Date(date)
+        day.setUTCDate(1)
+        const format = (options) =>
+          new Intl.DateTimeFormat(locale, {
+            ...options,
+            timeZone: 'UTC',
+            calendar: 'gregory',
+          })
+        const full = format({ dateStyle: 'full' })
+        const long = format({ weekday: 'long' })
+        const short = format({ weekday: 'short' })
+        const month = day.getUTCMonth()
+        const values = new Set([
+          format({ month: 'long', year: 'numeric' }).format(day),
+          String(day.getUTCFullYear()),
+        ])
+        while (day.getUTCMonth() === month) {
+          values.add(full.format(day))
+          values.add(long.format(day))
+          values.add(short.format(day))
+          values.add(String(day.getUTCDate()))
+          day.setUTCDate(day.getUTCDate() + 1)
+        }
+        return [...values].sort((a, b) => b.length - a.length)
+      },
+      [language, iso],
+    )
+    const start = messages.length
+    messages.push(...durations, ...labels)
+    await check(path)
+    messages.splice(start)
   }
   await visit('/examples')
   await page.waitForFunction(() => typeof window.examples === 'function')
@@ -2438,6 +2501,25 @@ try {
       .click()
     await page.getByRole('textbox', { name: mark('teamName') }).waitFor()
     await check('new planning team')
+    await visit('/organization?section=work-calendar')
+    await page.getByRole('grid').getByRole('button').first().waitFor()
+    await checkMonth('work calendar', locale, today, ['8:00', '0:00'])
+    await visit('/organization?section=member-hours')
+    await page.getByRole('button', { name: mark('hoursOpen') }).waitFor()
+    await check('working hours picker')
+    await visit('/organization?section=invitations')
+    await page.getByRole('button', { name: mark('invitePeople') }).click()
+    await page.getByRole('textbox', { name: mark('inviteAddresses') }).waitFor()
+    await check('invite people')
+    await visit('/members')
+    await page
+      .getByRole('list', { name: mark('directory'), exact: true })
+      .getByRole('button', { name: mark('directoryActionsOf') })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: mark('directoryHours') }).click()
+    await page.getByRole('button', { name: mark('hoursAdd') }).waitFor()
+    await check('working hours editor')
     await visit('/members')
     await page
       .getByRole('button', { name: mark('directoryAdd'), exact: true })
@@ -2888,7 +2970,13 @@ try {
     await page.locator('#root > *').first().waitFor()
     // The editor replaces its start while the two trees are read.
     await page.locator('[data-composer-start]').waitFor({ state: 'detached' })
-    await check(story.id)
+    if (story.importPath === './src/calendar-month.stories.tsx')
+      await checkMonth(
+        story.id,
+        story.exportName === 'Dark' ? 'zh-CN' : 'en',
+        '2026-05-01',
+      )
+    else await check(story.id)
     await dialogs(story.id)
   }
   const count = Object.keys(routes).length

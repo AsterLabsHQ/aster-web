@@ -4,6 +4,9 @@ import { loadTexts } from './index'
 import type * as organization from './texts/organization'
 import type * as applications from './texts/applications'
 import type * as planningTeams from './texts/planning-teams'
+import type * as workCalendar from './texts/work-calendar'
+import type * as memberHours from './texts/member-hours'
+import type * as invitations from './texts/invitations'
 import type * as events from './texts/automation-events'
 import type * as automation from './texts/automation'
 import type * as identity from './texts/identity'
@@ -114,6 +117,10 @@ type StoryVariables = {
 }
 type Product = applications.Variables &
   planningTeams.Variables &
+  organization.Variables &
+  workCalendar.Variables &
+  memberHours.Variables &
+  invitations.Variables &
   events.Variables &
   automation.Variables &
   identity.Variables &
@@ -132,6 +139,9 @@ export type Message =
   | organization.Message
   | applications.Message
   | planningTeams.Message
+  | workCalendar.Message
+  | memberHours.Message
+  | invitations.Message
   | automation.Message
   | identity.Message
   | inbox.Message

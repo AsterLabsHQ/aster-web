@@ -427,6 +427,182 @@
         }
       }
     },
+    "/open/v1/tenant/invitations": {
+      "get": {
+        "operationId": "listTenantInvitations",
+        "tags": ["Member Identity"],
+        "summary": "List invitations",
+        "description": "Requires an organization administrator.",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of invitations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TenantInvitation"
+                      },
+                      "description": "Newest first."
+                    },
+                    "nextCursor": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createTenantInvitations",
+        "tags": ["Member Identity"],
+        "summary": "Invite people by e-mail",
+        "description": "Creates all invitations or none. A link is valid for 7 days. Requires an organization administrator. 409 already_tenant_member and 409 invitation_pending name the address in details.target. 429 invitation_rate_limited means that the organization sent 200 invitations in the last 24 hours. 409 identity_key_not_configured means that the deployment does not send mail.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["targets"],
+                "properties": {
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 254
+                    },
+                    "description": "E-mail addresses.",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "uniqueItems": true
+                  },
+                  "roleGrants": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/InvitationRoleGrant"
+                    },
+                    "description": "Roles that everyone in targets gets a few seconds after accepting. The caller must be able to give each role now and at that time.",
+                    "maxItems": 20
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The invitations. The mails follow within seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TenantInvitation"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/invitations/{invitationId}:resend": {
+      "post": {
+        "operationId": "resendTenantInvitation",
+        "tags": ["Member Identity"],
+        "summary": "Send an invitation again",
+        "description": "The new link is valid for 7 days, and the old one stops working. Requires an organization administrator. 409 invitation_not_open means that the invitation is closed or expired. 429 invitation_resend_rate_limited means that the last mail is less than 60 seconds old. 429 invitation_rate_limited means that the organization sent 200 invitations in the last 24 hours. 409 identity_key_not_configured means that the deployment does not send mail.",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invitation with its new end.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TenantInvitation" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/invitations/{invitationId}": {
+      "delete": {
+        "operationId": "revokeTenantInvitation",
+        "tags": ["Member Identity"],
+        "summary": "Withdraw an open invitation",
+        "description": "Requires an organization administrator. 409 invitation_not_open means that the invitation is closed or expired.",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": { "description": "The link stopped working." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/tenant/organization-directory": {
       "get": {
         "operationId": "getOrganizationDirectory",
@@ -1272,6 +1448,278 @@
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/work-calendar": {
+      "get": {
+        "operationId": "getTenantWorkCalendar",
+        "summary": "Read the active tenant work calendar",
+        "description": "Active tenant members can read the calendar. An unconfigured tenant uses Monday through Friday at revision 0 with 480 standard minutes per working day and no daily registration limit.",
+        "responses": {
+          "200": {
+            "description": "Current calendar revision and rules.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TenantWorkCalendar" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updateTenantWorkCalendar",
+        "summary": "Publish a work calendar revision",
+        "description": "Requires a tenant administrator and the current revision. Rule order determines precedence. Equivalent updates return the current revision.\nOmission of standardDailyMinutes or dailyWorkTimeLimitMinutes preserves the corresponding current value. Set dailyWorkTimeLimitMinutes to zero to remove the cap.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantWorkCalendarInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Published calendar.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TenantWorkCalendar" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/work-calendar:preview": {
+      "post": {
+        "operationId": "previewTenantWorkCalendar",
+        "summary": "Resolve working and nonworking days for a date range",
+        "description": "The inclusive date range may contain up to 366 days. Tenant administrators may preview draft rules.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["startDate", "endDate"],
+                "properties": {
+                  "startDate": { "type": "string", "format": "date" },
+                  "endDate": { "type": "string", "format": "date" },
+                  "calendar": {
+                    "$ref": "#/components/schemas/TenantWorkCalendarInput"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resolved days in ascending date order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["revision", "days"],
+                  "properties": {
+                    "revision": {
+                      "$ref": "#/components/schemas/WorkCalendarRevision"
+                    },
+                    "holidayRegion": {
+                      "$ref": "#/components/schemas/HolidayRegion"
+                    },
+                    "holidayDataMissing": {
+                      "type": "boolean",
+                      "description": "True when a holidayRegion is configured and at least one year in the preview range lacks imported holiday data."
+                    },
+                    "missingHolidayYears": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1970,
+                        "maximum": 2100
+                      }
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["date", "working", "source"],
+                        "properties": {
+                          "date": { "type": "string", "format": "date" },
+                          "working": { "type": "boolean" },
+                          "source": {
+                            "type": "string",
+                            "enum": ["weekday", "holiday", "rule"],
+                            "description": "Precedence source determining working status (enterprise rule > regional holiday > weekly weekday)."
+                          },
+                          "holidayName": {
+                            "type": "string",
+                            "description": "Regional holiday name when source is holiday."
+                          }
+                        }
+                      },
+                      "maxItems": 366
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/members/{memberId}/work-time": {
+      "get": {
+        "operationId": "getMemberWorkTime",
+        "summary": "Get the working time and absences of a member",
+        "description": "A member without own settings is at revision 0 and uses the calendar of the organization. Members use their own id. Administrators of the organization can use the id of any active member. Everybody else gets 404 tenant_member_not_found.",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The working time.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MemberWorkTime" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "replaceMemberWorkTime",
+        "summary": "Replace the working time and absences of a member",
+        "description": "Workload timelines then compare the plans of the member with this time. Days off of the organization stay days off. Members use their own id. Administrators of the organization can use the id of any active member. Everybody else gets 404 tenant_member_not_found. 400 invalid_member_work_time names the first value that cannot be used, and 409 stale_member_work_time_revision means that expectedRevision is not current.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["expectedRevision", "absences"],
+                "properties": {
+                  "expectedRevision": { "type": "integer", "minimum": 0 },
+                  "dailyMinutes": {
+                    "type": "integer",
+                    "description": "Minutes on each working day of the organization. Omit it to use the standard of the organization.",
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "absences": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/MemberWorkTimeAbsence"
+                    },
+                    "description": "Periods with other working time, such as leave, in date order. They do not overlap.",
+                    "maxItems": 200
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The saved working time.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MemberWorkTime" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/holiday-calendars": {
+      "get": {
+        "operationId": "listHolidayCalendars",
+        "summary": "List platform regional holiday calendars",
+        "description": "Active tenant members can list imported region-year holiday calendar datasets.",
+        "responses": {
+          "200": {
+            "description": "Imported regional holiday calendar summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["calendars"],
+                  "properties": {
+                    "calendars": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HolidayCalendarSummary"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/holiday-calendars/{region}/{year}": {
+      "parameters": [
+        {
+          "name": "region",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/HolidayRegion" },
+          "required": true
+        },
+        {
+          "name": "year",
+          "in": "path",
+          "schema": { "type": "integer", "minimum": 1970, "maximum": 2100 },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getHolidayCalendar",
+        "summary": "Read a platform holiday calendar for a region and year",
+        "description": "Active tenant members can read an imported region-year holiday calendar.",
+        "responses": {
+          "200": {
+            "description": "Imported holiday calendar entries.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HolidayCalendar" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -8106,6 +8554,55 @@
         "maxLength": 254,
         "description": "Managed login. The server trims and lowercases the value. It starts with an ASCII letter and contains ASCII letters, digits, periods, underscores, plus signs or hyphens."
       },
+      "TenantInvitation": {
+        "type": "object",
+        "required": [
+          "id",
+          "target",
+          "roleGrants",
+          "invitedBy",
+          "status",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "target": { "type": "string" },
+          "roleGrants": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/InvitationRoleGrant" }
+          },
+          "invitedBy": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "$ref": "#/components/schemas/Id" },
+              "name": { "type": "string" }
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "expired", "accepted", "declined", "revoked"]
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "InvitationRoleGrant": {
+        "type": "object",
+        "required": ["role"],
+        "properties": {
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "role": {
+            "type": "string",
+            "enum": ["admin", "member", "editor", "viewer"],
+            "description": "Spaces allow admin or member. Projects allow admin, editor or viewer."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["spaceId"] }, { "required": ["projectId"] }]
+      },
       "OrganizationDirectory": {
         "type": "object",
         "required": ["revision", "departments", "reportingLines"],
@@ -9957,6 +10454,186 @@
         ],
         "unevaluatedProperties": false
       },
+      "TenantWorkCalendar": {
+        "$ref": "#/components/schemas/TenantWorkCalendarSettings",
+        "properties": {
+          "dailyWorkTimeLimitMinutes": {
+            "$ref": "#/components/schemas/DailyWorkTimeLimitMinutes"
+          },
+          "canEdit": {
+            "type": "boolean",
+            "description": "Whether the current member is a tenant administrator.",
+            "readOnly": true
+          }
+        },
+        "unevaluatedProperties": false,
+        "required": ["standardDailyMinutes"]
+      },
+      "TenantWorkCalendarSettings": {
+        "type": "object",
+        "required": ["revision", "workingWeekdays"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/WorkCalendarRevision" },
+          "standardDailyMinutes": {
+            "$ref": "#/components/schemas/StandardDailyMinutes"
+          },
+          "holidayRegion": {
+            "type": "string",
+            "description": "Optional platform holiday region code (empty string clears the region)."
+          },
+          "workingWeekdays": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 1, "maximum": 7 },
+            "description": "ISO weekdays, Monday as 1 through Sunday as 7.",
+            "minItems": 1,
+            "maxItems": 7,
+            "uniqueItems": true
+          },
+          "rules": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkCalendarRule" },
+            "description": "The first rule matching a date overrides regional holidays and the weekly baseline.",
+            "maxItems": 100
+          }
+        }
+      },
+      "WorkCalendarRevision": {
+        "type": "integer",
+        "format": "int64",
+        "minimum": 0,
+        "description": "Revision zero denotes the built-in Monday through Friday calendar."
+      },
+      "StandardDailyMinutes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1440,
+        "description": "Standard minutes per working day. The fallback for an unconfigured tenant or older revision is 480 minutes."
+      },
+      "WorkCalendarRule": {
+        "type": "object",
+        "required": ["date", "working"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "working": { "type": "boolean" },
+          "repeatEveryDays": {
+            "type": "integer",
+            "description": "Repeat from the given date every N days. Omission sets a one-time rule.",
+            "minimum": 1,
+            "maximum": 366
+          },
+          "untilDate": {
+            "type": "string",
+            "description": "Inclusive ending date for a repeat rule.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": { "untilDate": ["repeatEveryDays"] }
+      },
+      "DailyWorkTimeLimitMinutes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1440,
+        "description": "Configured limit for total minutes per member and work date across all tenant projects. Omitted when uncapped."
+      },
+      "TenantWorkCalendarInput": {
+        "$ref": "#/components/schemas/TenantWorkCalendarSettings",
+        "properties": {
+          "dailyWorkTimeLimitMinutes": {
+            "type": "integer",
+            "description": "Set a positive daily limit in minutes or 0 to disable it. Omit to retain the current value.",
+            "minimum": 0,
+            "maximum": 1440
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "HolidayRegion": {
+        "type": "string",
+        "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,10})?$",
+        "description": "Platform holiday calendar region code such as CN or CN-HK."
+      },
+      "MemberWorkTime": {
+        "type": "object",
+        "required": ["memberId", "absences", "revision"],
+        "properties": {
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "dailyMinutes": {
+            "type": "integer",
+            "description": "Minutes on each working day of the organization. Omitted when the member uses the standard of the organization.",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "absences": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MemberWorkTimeAbsence" },
+            "description": "Periods with other working time, such as leave, in date order. They do not overlap.",
+            "maxItems": 200
+          },
+          "revision": {
+            "type": "integer",
+            "description": "0 until the working time was saved for the first time.",
+            "minimum": 0
+          },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "MemberWorkTimeAbsence": {
+        "type": "object",
+        "required": ["startDate", "endDate", "minutes"],
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "endDate": {
+            "type": "string",
+            "description": "Inclusive, at most 366 days in one period.",
+            "format": "date"
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "Minutes that remain on each working day of the period, 0 for a whole day off. Never more than the daily minutes count.",
+            "minimum": 0,
+            "maximum": 1440
+          }
+        }
+      },
+      "HolidayCalendarSummary": {
+        "type": "object",
+        "required": ["region", "year", "revision", "dayCount", "updatedAt"],
+        "properties": {
+          "region": { "$ref": "#/components/schemas/HolidayRegion" },
+          "year": { "type": "integer", "minimum": 1970, "maximum": 2100 },
+          "revision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "dayCount": { "type": "integer", "minimum": 0, "maximum": 366 },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "HolidayCalendar": {
+        "type": "object",
+        "required": ["region", "year", "revision", "updatedAt", "days"],
+        "properties": {
+          "region": { "$ref": "#/components/schemas/HolidayRegion" },
+          "year": { "type": "integer", "minimum": 1970, "maximum": 2100 },
+          "revision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "days": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/HolidayCalendarDay" },
+            "maxItems": 366
+          }
+        },
+        "additionalProperties": false
+      },
+      "HolidayCalendarDay": {
+        "type": "object",
+        "required": ["date", "working", "name"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "working": { "type": "boolean" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 }
+        },
+        "additionalProperties": false
+      },
       "PlanningTeamSummary": {
         "type": "object",
         "required": [
@@ -10194,24 +10871,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "WorkCalendarRevision": {
-        "type": "integer",
-        "format": "int64",
-        "minimum": 0,
-        "description": "Revision zero denotes the built-in Monday through Friday calendar."
-      },
-      "StandardDailyMinutes": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 1440,
-        "description": "Standard minutes per working day. The fallback for an unconfigured tenant or older revision is 480 minutes."
-      },
-      "DailyWorkTimeLimitMinutes": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 1440,
-        "description": "Configured limit for total minutes per member and work date across all tenant projects. Omitted when uncapped."
       },
       "WorkTimeSaturationPercent": {
         "type": "string",

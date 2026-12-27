@@ -3,6 +3,44 @@ import { Button } from './controls'
 import { IconButton } from './icon-button'
 import { Spinner } from './spinner'
 
+type Navigation = {
+  title: string
+  previousLabel: string
+  nextLabel: string
+  onPrevious: (() => void) | undefined
+  onNext: (() => void) | undefined
+}
+
+export function CalendarNavigation({
+  title,
+  previousLabel,
+  nextLabel,
+  onPrevious,
+  onNext,
+}: Navigation) {
+  return (
+    <>
+      <div className="flex items-center">
+        <IconButton
+          icon="ChevronLeft"
+          label={previousLabel}
+          onClick={onPrevious}
+          disabled={!onPrevious}
+          keepsFocus
+        />
+        <IconButton
+          icon="ChevronRight"
+          label={nextLabel}
+          onClick={onNext}
+          disabled={!onNext}
+          keepsFocus
+        />
+      </div>
+      <output className="text-title-sm">{title}</output>
+    </>
+  )
+}
+
 // The days of a month or a week, with the steps to other ones above them.
 export function CalendarFrame({
   label,
@@ -50,15 +88,13 @@ export function CalendarFrame({
         <div ref={numberRef} className="h-8" />
       </div>
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <div className="flex items-center">
-          <IconButton
-            icon="ChevronLeft"
-            label={previousLabel}
-            onClick={onPrevious}
-          />
-          <IconButton icon="ChevronRight" label={nextLabel} onClick={onNext} />
-        </div>
-        <output className="text-title-sm">{title}</output>
+        <CalendarNavigation
+          title={title}
+          previousLabel={previousLabel}
+          nextLabel={nextLabel}
+          onPrevious={onPrevious}
+          onNext={onNext}
+        />
         {busyLabel !== undefined && <Spinner label={busyLabel} />}
         <div className="ml-auto flex items-center gap-2">
           {toolbar}

@@ -131,6 +131,7 @@ export {
 } from './calendar-bar'
 export { CalendarDay } from './calendar-day'
 export { CalendarFrame, CalendarWeek } from './calendar-frame'
+export { CalendarMonth, CalendarPreviewLayout } from './calendar-month'
 export {
   CalendarDayList,
   useCalendarList,

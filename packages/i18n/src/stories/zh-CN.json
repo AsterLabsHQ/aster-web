@@ -1,4 +1,6 @@
 {
+  "monthHolidayExample": "劳动节",
+  "monthExplanation": "选择一天即可查看完整日期、是否工作以及节假日名称。可用方向键在日期之间移动。",
   "formHandOver": "移交工作项",
   "formHandOverDetail": "接手的人会收到带有备注的消息。",
   "formHandOverSend": "移交",

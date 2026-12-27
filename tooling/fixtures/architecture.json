@@ -1003,6 +1003,9 @@
     "ARCH-DEEP import \"@aster/identity/security\"": "^import \"@aster/identity/security/other\""
   },
   "apps/web/src/frame.tsx": {
+    "ARCH-DEEP import {workcalendar} from \"@aster/identity\"": "^import \"@aster/organization/work-calendar\"",
+    "ARCH-DEEP import {memberhours} from \"@aster/identity\"": "^import \"@aster/organization/member-hours\"",
+    "ARCH-DEEP import {invitations} from \"@aster/identity\"": "^import \"@aster/organization/invitations\"",
     "ARCH-DEEP import {Security} from \"@aster/identity\"": "^import \"@aster/identity/security\"",
     "ARCH-DEEP import {Renewal} from \"@aster/identity\"": "^import \"@aster/identity/renewal\"",
     "ARCH-DEEP import {Preferences} from \"@aster/inbox\"": "^import \"@aster/inbox/preferences\"",
@@ -1037,6 +1040,12 @@
     "ARCH-DEEP import \"@aster/i18n/inbox-preferences\"": "^import \"@aster/i18n/inbox\""
   },
   "apps/web/src/organization-sections.ts": {
+    "ARCH-LOADER import(\"./organization-work-calendar\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./organization-work-calendar\"": "^import \"./organization-work-calendar\"",
+    "ARCH-LOADER import(\"./organization-member-hours\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./organization-member-hours\"": "^import \"./organization-member-hours\"",
+    "ARCH-LOADER import(\"./organization-invitations\")": "^import(\"./frame\")",
+    "ARCH-HEAVY import type {A} from \"./organization-invitations\"": "^import \"./organization-invitations\"",
     "ARCH-LOADER import(\"./organization-applications\")": "^import(\"./frame\")",
     "ARCH-HEAVY import type {A} from \"./organization-applications\"": "^import \"./organization-applications\"",
     "ARCH-LOADER import(\"./organization-teams\")": "^import(\"./frame\")",
@@ -1070,6 +1079,45 @@
   },
   "domains/organization/src/teams/section.tsx": {
     "ARCH-DEEP import \"@aster/i18n/planning-teams\"": "^import \"@aster/i18n/organization\""
+  },
+  "apps/web/src/organization-work-calendar.tsx": {
+    "ARCH-DEEP import \"@aster/organization/work-calendar\"": "^import \"@aster/organization/work-calendar/other\""
+  },
+  "apps/web/src/server/work-calendar.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/organization/work-calendar\"": "^import \"@aster/organization/work-calendar\"",
+    "ARCH-DEEP import \"@aster/transport/work-calendar\"": "^import \"@aster/transport/work-calendar/other\""
+  },
+  "apps/web/src/server/calendar-refusal.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/organization/work-calendar\"": "^import \"@aster/organization/work-calendar\""
+  },
+  "domains/organization/src/work-calendar/section.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/work-calendar\"": "^import \"@aster/i18n/organization\""
+  },
+  "apps/web/src/organization-member-hours.tsx": {
+    "ARCH-DEEP import \"@aster/organization/member-hours\"": "^import \"@aster/organization/member-hours/other\""
+  },
+  "apps/web/src/server/member-hours.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/organization/member-hours\"": "^import \"@aster/organization/member-hours\"",
+    "ARCH-DEEP import \"@aster/transport/member-hours\"": "^import \"@aster/transport/member-hours/other\""
+  },
+  "apps/web/src/server/hours-refusal.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/organization/member-hours\"": "^import \"@aster/organization/member-hours\""
+  },
+  "domains/organization/src/member-hours/section.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/member-hours\"": "^import \"@aster/i18n/organization\""
+  },
+  "apps/web/src/organization-invitations.tsx": {
+    "ARCH-DEEP import \"@aster/organization/invitations\"": "^import \"@aster/organization/invitations/other\""
+  },
+  "apps/web/src/server/invitations.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/organization/invitations\"": "^import \"@aster/organization/invitations\"",
+    "ARCH-DEEP import \"@aster/transport/invitations\"": "^import \"@aster/transport/invitations/other\""
+  },
+  "apps/web/src/server/invitation-refusal.ts": {
+    "ARCH-DEEP import type {A} from \"@aster/organization/invitations\"": "^import \"@aster/organization/invitations\""
+  },
+  "domains/organization/src/invitations/section.tsx": {
+    "ARCH-DEEP import \"@aster/i18n/invitations\"": "^import \"@aster/i18n/organization\""
   },
   "domains/organization/src/page.tsx": {
     "ARCH-DEEP import \"@aster/i18n/organization\"": "^import \"@aster/i18n/web\""

@@ -723,6 +723,38 @@
         ]
       }
     },
+    "src/organization-work-calendar.tsx": {
+      "parent": "src/organization.tsx",
+      "jsKiB": 68,
+      "owners": ["domains/organization"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
+    "src/organization-member-hours.tsx": {
+      "parent": "src/organization.tsx",
+      "jsKiB": 69,
+      "owners": ["domains/organization"],
+      "entries": {
+        "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
+      }
+    },
+    "src/organization-invitations.tsx": {
+      "parent": "src/organization.tsx",
+      "jsKiB": 69,
+      "owners": ["domains/organization"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/combobox",
+          "@base-ui/react/select"
+        ]
+      }
+    },
     "src/personal.tsx": {
       "jsKiB": 15,
       "owners": [],

@@ -6,7 +6,10 @@
   "exports": {
     ".": "./src/page.tsx",
     "./applications": "./src/applications/index.ts",
-    "./teams": "./src/teams/index.ts"
+    "./teams": "./src/teams/index.ts",
+    "./invitations": "./src/invitations/index.ts",
+    "./member-hours": "./src/member-hours/index.ts",
+    "./work-calendar": "./src/work-calendar/index.ts"
   },
   "dependencies": {
     "@aster/i18n": "workspace:*",

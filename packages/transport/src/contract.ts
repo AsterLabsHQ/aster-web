@@ -1290,10 +1290,45 @@ export interface components {
       /** @description Present on a member's suggestions request with no keyword, even when empty. */
       recentItems?: components['schemas']['RecentSearchItem'][]
     }
+    HolidayCalendar: {
+      days: components['schemas']['HolidayCalendarDay'][]
+      region: components['schemas']['HolidayRegion']
+      /** Format: int64 */
+      revision: number
+      /** Format: date-time */
+      updatedAt: string
+      year: number
+    }
+    HolidayCalendarDay: {
+      /** Format: date */
+      date: string
+      name: string
+      working: boolean
+    }
+    HolidayCalendarSummary: {
+      dayCount: number
+      region: components['schemas']['HolidayRegion']
+      /** Format: int64 */
+      revision: number
+      /** Format: date-time */
+      updatedAt: string
+      year: number
+    }
+    /** @description Platform holiday calendar region code such as CN or CN-HK. */
+    HolidayRegion: string
     Id: string
     InstallApplication: {
       applicationId: components['schemas']['Id']
       scopes: components['schemas']['ApplicationScopes']
+    }
+    InvitationRoleGrant: {
+      projectId?: components['schemas']['Id']
+      /**
+       * @description Spaces allow admin or member. Projects allow admin, editor or viewer.
+       * @enum {string}
+       */
+      role: 'admin' | 'member' | 'editor' | 'viewer'
+      spaceId?: components['schemas']['Id']
     }
     Link: {
       relationId: components['schemas']['Id']
@@ -1753,6 +1788,28 @@ export interface components {
       triggerActor?: components['schemas']['MemberNotificationActor']
     }
     MemberWorkItemNotificationActions: unknown
+    MemberWorkTime: {
+      /** @description Periods with other working time, such as leave, in date order. They do not overlap. */
+      absences: components['schemas']['MemberWorkTimeAbsence'][]
+      /** @description Minutes on each working day of the organization. Omitted when the member uses the standard of the organization. */
+      dailyMinutes?: number
+      memberId: components['schemas']['Id']
+      /** @description 0 until the working time was saved for the first time. */
+      revision: number
+      /** Format: date-time */
+      updatedAt?: string
+    }
+    MemberWorkTimeAbsence: {
+      /**
+       * Format: date
+       * @description Inclusive, at most 366 days in one period.
+       */
+      endDate: string
+      /** @description Minutes that remain on each working day of the period, 0 for a whole day off. Never more than the daily minutes count. */
+      minutes: number
+      /** Format: date */
+      startDate: string
+    }
     /**
      * Format: uuid
      * @description Canonical lowercase UUIDv7 of a metric board.
@@ -6178,6 +6235,22 @@ export interface components {
       workItemTypeId?: components['schemas']['Id']
       workItemTypeName?: string
     }
+    TenantInvitation: {
+      /** Format: date-time */
+      createdAt: string
+      /** Format: date-time */
+      expiresAt: string
+      /** Format: uuid */
+      id: string
+      invitedBy: {
+        id: components['schemas']['Id']
+        name: string
+      }
+      roleGrants: components['schemas']['InvitationRoleGrant'][]
+      /** @enum {string} */
+      status: 'pending' | 'expired' | 'accepted' | 'declined' | 'revoked'
+      target: string
+    }
     TenantMember: {
       active: boolean
       /**
@@ -6256,6 +6329,18 @@ export interface components {
       revision: components['schemas']['Revision']
       /** @description Owning space for a space user group. Omission denotes a tenant-wide group. */
       spaceId?: components['schemas']['Id']
+    }
+    TenantWorkCalendar: components['schemas']['TenantWorkCalendarSettings']
+    TenantWorkCalendarInput: components['schemas']['TenantWorkCalendarSettings']
+    TenantWorkCalendarSettings: {
+      /** @description Optional platform holiday region code (empty string clears the region). */
+      holidayRegion?: string
+      revision: components['schemas']['WorkCalendarRevision']
+      /** @description The first rule matching a date overrides regional holidays and the weekly baseline. */
+      rules?: components['schemas']['WorkCalendarRule'][]
+      standardDailyMinutes?: components['schemas']['StandardDailyMinutes']
+      /** @description ISO weekdays, Monday as 1 through Sunday as 7. */
+      workingWeekdays: number[]
     }
     TerminationReason: {
       /**
@@ -6406,6 +6491,18 @@ export interface components {
      * @description Revision zero denotes the built-in Monday through Friday calendar.
      */
     WorkCalendarRevision: number
+    WorkCalendarRule: {
+      /** Format: date */
+      date: string
+      /** @description Repeat from the given date every N days. Omission sets a one-time rule. */
+      repeatEveryDays?: number
+      /**
+       * Format: date
+       * @description Inclusive ending date for a repeat rule.
+       */
+      untilDate?: string
+      working: boolean
+    }
     Workflow: {
       /** @description ID of the status assigned to new records of this type. */
       initialStatusId: components['schemas']['Id']
@@ -7274,6 +7371,50 @@ export interface operations {
           'application/json': components['schemas']['MemberSession']
         }
       }
+      default: components['responses']['Error']
+    }
+  }
+  listHolidayCalendars: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Imported regional holiday calendar summaries. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            calendars: components['schemas']['HolidayCalendarSummary'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  getHolidayCalendar: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        region: components['schemas']['HolidayRegion']
+        year: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Imported holiday calendar entries. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['HolidayCalendar']
+        }
+      }
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -12874,6 +13015,120 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listTenantInvitations: {
+    parameters: {
+      query?: {
+        cursor?: string
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description One page of invitations. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            /** @description Newest first. */
+            items: components['schemas']['TenantInvitation'][]
+            nextCursor?: string
+          }
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createTenantInvitations: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Roles that everyone in targets gets a few seconds after accepting. The caller must be able to give each role now and at that time. */
+          roleGrants?: components['schemas']['InvitationRoleGrant'][]
+          /** @description E-mail addresses. */
+          targets: string[]
+        }
+      }
+    }
+    responses: {
+      /** @description The invitations. The mails follow within seconds. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['TenantInvitation'][]
+          }
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      429: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  revokeTenantInvitation: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        invitationId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The link stopped working. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  resendTenantInvitation: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        invitationId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The invitation with its new end. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['TenantInvitation']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      429: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listTenantMembers: {
     parameters: {
       query?: never
@@ -13056,6 +13311,62 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  getMemberWorkTime: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        memberId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The working time. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MemberWorkTime']
+        }
+      }
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  replaceMemberWorkTime: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        memberId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Periods with other working time, such as leave, in date order. They do not overlap. */
+          absences: components['schemas']['MemberWorkTimeAbsence'][]
+          /** @description Minutes on each working day of the organization. Omit it to use the standard of the organization. */
+          dailyMinutes?: number
+          expectedRevision: number
+        }
+      }
+    }
+    responses: {
+      /** @description The saved working time. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MemberWorkTime']
+        }
+      }
+      400: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   getOrganizationDirectory: {
     parameters: {
       query?: never
@@ -13068,6 +13379,97 @@ export interface operations {
       200: components['responses']['OrganizationDirectoryResult']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getTenantWorkCalendar: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current calendar revision and rules. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['TenantWorkCalendar']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  updateTenantWorkCalendar: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TenantWorkCalendarInput']
+      }
+    }
+    responses: {
+      /** @description Published calendar. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['TenantWorkCalendar']
+        }
+      }
+      400: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewTenantWorkCalendar: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          calendar?: components['schemas']['TenantWorkCalendarInput']
+          /** Format: date */
+          endDate: string
+          /** Format: date */
+          startDate: string
+        }
+      }
+    }
+    responses: {
+      /** @description Resolved days in ascending date order. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            days: {
+              /** Format: date */
+              date: string
+              /** @description Regional holiday name when source is holiday. */
+              holidayName?: string
+              /**
+               * @description Precedence source determining working status (enterprise rule > regional holiday > weekly weekday).
+               * @enum {string}
+               */
+              source: 'weekday' | 'holiday' | 'rule'
+              working: boolean
+            }[]
+            /** @description True when a holidayRegion is configured and at least one year in the preview range lacks imported holiday data. */
+            holidayDataMissing?: boolean
+            holidayRegion?: components['schemas']['HolidayRegion']
+            missingHolidayYears?: number[]
+            revision: components['schemas']['WorkCalendarRevision']
+          }
+        }
+      }
       default: components['responses']['Error']
     }
   }

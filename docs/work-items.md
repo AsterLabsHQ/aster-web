@@ -301,6 +301,8 @@ Open **My work** between Inbox and Spaces in the rail. At `/my-work`, `MyWorkPag
 
 ## My work time
 
+Saving [working hours or the work calendar](organization.md#working-hours) invalidates both the My work time and people schedule queries. Both pages read the server’s latest capacity when opened.
+
 The button "My work time" on My work leads to `/my-work/time`. `MyTimePage` from `@aster/work-items/my-time` reads `listMyWorkTime`: what the member logged on all items they can read, for a year at most.
 
 - **The dates** begin with the current week. The arrows go one period further, and "This week" and "This month" stand ready beside the calendar.

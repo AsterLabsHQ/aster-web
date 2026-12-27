@@ -1,4 +1,6 @@
 {
+  "monthHolidayExample": "Labor Day",
+  "monthExplanation": "Select a day to see its full date, working status and holiday name. Use the arrow keys to move between days.",
   "formHandOver": "Hand the item over",
   "formHandOverDetail": "The next person gets a message with your note.",
   "formHandOverSend": "Hand over",

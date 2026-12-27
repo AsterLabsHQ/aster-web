@@ -1,6 +1,10 @@
 {
   "orgApplications": "应用",
   "orgPlanningTeams": "规划团队",
+  "orgWorkCalendar": "工作日历",
+  "orgMemberHours": "工作时长",
+  "orgInvitations": "邀请",
+  "orgDurationRange": "请按小时和分钟（h:mm）输入 {{min}} 至 {{max}} 之间的时长。",
   "orgAdminOnly": "只有组织管理员可以打开这些设置",
-  "orgAskAdmin": "如需管理应用或规划团队，请联系组织管理员。"
+  "orgAskAdmin": "如需更改这些设置，请联系组织管理员。"
 }

@@ -1,7 +1,6 @@
 import { useMessages } from '@aster/i18n/identity-settings'
 import { useRefresh } from '@aster/platform'
 import {
-  Button,
   ConfirmDialog,
   EmptyState,
   PageHeader,
@@ -15,6 +14,7 @@ import type {
   TenantRole,
 } from '../data/directory'
 import { AddMemberDialog, ChangeLoginDialog, SetupLinkDialog } from './dialogs'
+import { DirectoryHeader } from './header'
 import { DirectoryList } from './list'
 import { useDirectory } from './use-directory'
 
@@ -25,6 +25,8 @@ export type DirectoryPageProps = {
   readonly onTitle: (title: string) => void
   readonly onBack: () => void
   readonly onHandover: (member: Pick<DirectoryMember, 'id' | 'name'>) => void
+  readonly onHours: (member: Pick<DirectoryMember, 'id' | 'name'>) => void
+  readonly onInvite: (opener: FormDialogProps['returnFocus']) => void
 }
 
 type Shown =
@@ -68,6 +70,8 @@ function DirectoryContent({
   me,
   onBack,
   onHandover,
+  onHours,
+  onInvite,
 }: Omit<DirectoryPageProps, 'tenantAdmin' | 'onTitle'>) {
   const t = useMessages()
   const refresh = useRefresh()
@@ -157,22 +161,12 @@ function DirectoryContent({
 
   return (
     <>
-      <PageHeader
-        title={t('directory')}
-        actions={
-          readyMembers !== undefined &&
-          readyMembers !== null && (
-            <Button
-              icon="Plus"
-              variant="primary"
-              onClick={({ currentTarget }) => {
-                show({ kind: 'add', returnFocus: { current: currentTarget } })
-              }}
-            >
-              {t('directoryAdd')}
-            </Button>
-          )
-        }
+      <DirectoryHeader
+        ready={readyMembers !== undefined && readyMembers !== null}
+        onInvite={onInvite}
+        onAdd={(returnFocus) => {
+          show({ kind: 'add', returnFocus })
+        }}
       />
       {answer.state === 'loading' ? (
         <PlaceSkeleton label={t('placesLoading')} />
@@ -198,6 +192,7 @@ function DirectoryContent({
           noteOf={noteOf}
           offer={offer}
           onHandover={onHandover}
+          onHours={onHours}
           onRoleChange={(member, role) => {
             if (member.id === me) show({ kind: 'role', member, role })
             else changeRole(member, role)
@@ -291,6 +286,8 @@ export function DirectoryPage({
       me={directory.me}
       onBack={directory.onBack}
       onHandover={directory.onHandover}
+      onHours={directory.onHours}
+      onInvite={directory.onInvite}
     />
   )
 }

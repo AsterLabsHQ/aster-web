@@ -30,6 +30,7 @@ export function DirectoryList({
   noteOf,
   offer,
   onHandover,
+  onHours,
   onRoleChange,
   onNewLink,
   onChangeLogin,
@@ -44,6 +45,7 @@ export function DirectoryList({
     readonly dismiss: () => void
   }
   readonly onHandover: (member: Pick<DirectoryMember, 'id' | 'name'>) => void
+  readonly onHours: (member: Pick<DirectoryMember, 'id' | 'name'>) => void
   readonly onRoleChange: (member: DirectoryMember, role: TenantRole) => void
   readonly onNewLink: (member: DirectoryMember) => void
   readonly onChangeLogin: (member: DirectoryMember) => void
@@ -117,7 +119,19 @@ export function DirectoryList({
               {t('directoryChangeLogin')}
             </MenuItem>
           )}
-          {human && member.active && <MenuSeparator />}
+          {member.active && (
+            <>
+              <MenuItem
+                icon="Clock"
+                onSelect={() => {
+                  onHours({ id: member.id, name: member.name })
+                }}
+              >
+                {t('directoryHours')}
+              </MenuItem>
+              <MenuSeparator />
+            </>
+          )}
           {human && !member.active && (
             <MenuItem
               onSelect={() => {

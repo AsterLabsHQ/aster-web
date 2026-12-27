@@ -1,11 +1,5 @@
 import { useMessages, type Message } from '@aster/i18n/organization'
-import {
-  EmptyState,
-  FormColumn,
-  PageBody,
-  PageSections,
-  type NavTarget,
-} from '@aster/ui'
+import { EmptyState, PageBody, PageSections, type NavTarget } from '@aster/ui'
 import type { ReactNode } from 'react'
 
 type OrganizationProps = {
@@ -51,7 +45,7 @@ export function OrganizationPage({
           },
         ]}
       >
-        <FormColumn>{children}</FormColumn>
+        {children}
       </PageSections>
     </PageBody>
   )
