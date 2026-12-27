@@ -1,4 +1,4 @@
-import { useLocale } from '@aster/i18n'
+import { useListText } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/space-settings'
 import { useAnswer, useRefreshOf } from '@aster/platform'
 import {
@@ -33,11 +33,11 @@ type Connect = (onLost: () => void) => SpaceGroupsApi
 
 function useDepartmentNames() {
   const t = useMessages()
-  const list = new Intl.ListFormat(useLocale(), { type: 'unit' })
+  const list = useListText()
   return (departments: readonly Department[] = []) =>
     departments.length
       ? t('groupDepartmentNames', {
-          names: list.format(departments.map(({ name }) => name)),
+          names: list(departments.map(({ name }) => name)),
         })
       : t('groupNoDepartments')
 }

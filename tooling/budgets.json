@@ -189,7 +189,7 @@
       }
     },
     "src/create.tsx": {
-      "jsKiB": 106,
+      "jsKiB": 107,
       "owners": ["domains/work-items", "packages/editor"],
       "entries": {
         "packages/ui": [
@@ -360,7 +360,7 @@
     },
     "../../domains/project-settings/src/navigation/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 8,
+      "jsKiB": 9,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/switch"]
@@ -465,7 +465,7 @@
       }
     },
     "src/groups.tsx": {
-      "jsKiB": 62,
+      "jsKiB": 63,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -544,7 +544,7 @@
       }
     },
     "src/directory.tsx": {
-      "jsKiB": 39,
+      "jsKiB": 40,
       "owners": ["domains/identity"],
       "entries": {
         "packages/ui": ["@base-ui/react/alert-dialog"]
@@ -552,7 +552,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 196,
+      "jsKiB": 197,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -599,7 +599,7 @@
     },
     "../../domains/work-items/src/records/view-editor.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 15,
+      "jsKiB": 16,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": [
@@ -754,7 +754,7 @@
       }
     },
     "src/sprints.tsx": {
-      "jsKiB": 44,
+      "jsKiB": 45,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -770,7 +770,7 @@
     },
     "../../domains/work-items/src/import/dialog.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 27,
+      "jsKiB": 28,
       "owners": ["domains/work-items"],
       "entries": {
         "packages/ui": [
@@ -783,7 +783,7 @@
     },
     "../../domains/work-items/src/export/dialog.tsx": {
       "parent": "src/list.tsx",
-      "jsKiB": 16,
+      "jsKiB": 17,
       "owners": ["domains/work-items"],
       "entries": {}
     },
@@ -864,7 +864,7 @@
       "entries": {}
     },
     "src/channels.tsx": {
-      "jsKiB": 42,
+      "jsKiB": 43,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [

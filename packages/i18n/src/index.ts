@@ -10,7 +10,7 @@ import { currentDay, momentTexts } from './moments'
 import startEn from './start/en.json'
 import startZh from './start/zh-CN.json'
 
-export { LocaleProvider, useLocale } from './catalog'
+export { LocaleProvider, useListText, useLocale } from './catalog'
 export type { Locale } from './catalog'
 type Groups = Awaited<ReturnType<typeof loadTexts>>['later']
 export type Texts = Catalog<Parameters<Groups['get']>[0]>

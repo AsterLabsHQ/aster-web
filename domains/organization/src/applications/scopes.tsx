@@ -1,4 +1,4 @@
-import { useLocale } from '@aster/i18n'
+import { useListText } from '@aster/i18n'
 import { useMessages, type Message } from '@aster/i18n/applications'
 import { Checkbox, FormGroup } from '@aster/ui'
 import type { Scope } from './data/api'
@@ -39,9 +39,9 @@ function scopeGroups(allowed: readonly Scope[] | undefined) {
 
 export function useScopeSummary() {
   const t = useMessages()
-  const list = new Intl.ListFormat(useLocale(), { type: 'unit' })
+  const list = useListText()
   return (scopes: readonly Scope[]) =>
-    list.format(scopes.map((scope) => t(wording[scope].short)))
+    list(scopes.map((scope) => t(wording[scope].short)))
 }
 
 export function Scopes({

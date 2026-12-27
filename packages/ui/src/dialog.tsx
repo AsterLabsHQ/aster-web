@@ -21,23 +21,20 @@ const popup = cva(
   },
 )
 
-export function DialogFrame({
-  leading,
-  title,
-  description,
+type LayerProps = {
+  readonly size?: 'question' | 'form' | undefined
+  readonly children: ReactNode
+  readonly initialFocus?: RefObject<HTMLElement | null> | undefined
+  readonly finalFocus?: RefObject<HTMLElement | null> | undefined
+}
+
+// Where a dialog stands. It stays while what it says and asks changes.
+export function DialogLayer({
   children,
   size = 'question',
   initialFocus,
   finalFocus,
-}: {
-  leading?: ReactNode
-  size?: 'question' | 'form'
-  title: string
-  description: string
-  children: ReactNode
-  initialFocus?: RefObject<HTMLElement | null>
-  finalFocus?: RefObject<HTMLElement | null> | undefined
-}) {
+}: LayerProps) {
   const { host } = useScope()
   const layer = useRef<HTMLDivElement>(null)
   const page = useContext(PageContext)
@@ -61,14 +58,7 @@ export function DialogFrame({
         finalFocus={finalFocus && returnTo}
         className={popup({ size })}
       >
-        <OverlayHost host={layer}>
-          {leading}
-          <BaseDialog.Title className="text-title-lg">{title}</BaseDialog.Title>
-          <BaseDialog.Description className="text-body-lg text-muted-foreground">
-            {description}
-          </BaseDialog.Description>
-          {children}
-        </OverlayHost>
+        <OverlayHost host={layer}>{children}</OverlayHost>
       </BaseDialog.Popup>
     </BaseDialog.Portal>
   )
@@ -143,5 +133,48 @@ export function Dialog({
         </BaseDialog.Close>
       </DialogFrame>
     </BaseDialog.Root>
+  )
+}
+
+export function DialogHeading({
+  title,
+  description,
+}: {
+  readonly title: string
+  readonly description: string
+}) {
+  return (
+    <>
+      <BaseDialog.Title className="text-title-lg">{title}</BaseDialog.Title>
+      <BaseDialog.Description className="text-body-lg text-muted-foreground">
+        {description}
+      </BaseDialog.Description>
+    </>
+  )
+}
+
+export function DialogFrame({
+  leading,
+  title,
+  description,
+  children,
+  size,
+  initialFocus,
+  finalFocus,
+}: LayerProps & {
+  readonly leading?: ReactNode
+  readonly title: string
+  readonly description: string
+}) {
+  return (
+    <DialogLayer
+      size={size}
+      initialFocus={initialFocus}
+      finalFocus={finalFocus}
+    >
+      {leading}
+      <DialogHeading title={title} description={description} />
+      {children}
+    </DialogLayer>
   )
 }

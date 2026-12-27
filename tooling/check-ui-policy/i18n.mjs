@@ -295,7 +295,7 @@ const closedProps = new Map([
   [
     'packages/ui/src/form-dialog.tsx',
     {
-      'DialogFrame.size': ['form'],
+      'DialogLayer.size': ['form'],
       'Skeleton.shape': ['block', 'text'],
       'Skeleton.size': ['md', 'xs'],
     },

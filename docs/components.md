@@ -210,6 +210,8 @@ Use it for a few fields that a step needs before it goes on. The children are th
 
 A press outside leaves the dialog open, because it could throw away what a person wrote. While `pending` is set, nothing closes it. After a refusal pass `error` and keep the values. When the fields themselves have to load, put a `FormSkeleton` in their place and set `blocked`: the form cannot be sent then, and a person can still close it. `DateField` takes `form` to show its label and its error like the other fields. Pickers and menus inside open above the dialog. Pass `returnFocus` when the opener can disappear, such as a field that nobody can edit any more. See UI/Form dialog.
 
+When the steps of a dialog are components with a state of their own, put one `FormDialogSteps` around them and let each return a `FormDialogStep`. The dialog then opens and closes once. With a `FormDialog` in each step, the leaving one would give the focus back to the opener while the next one is on the screen.
+
 ### Agent run
 
 Place `AgentRunPanel` above the activity in the detail drawer. Set `level={3}` under the item title. The heading names the section and the state tag announces changes. The name truncates first. Pass the origin and optional localized progress, without a separator. The panel keeps a decorative dot with the origin when the line wraps. Use `action` for Pause, Resume or Run again and `menu` for other permitted actions. Pending and unavailable actions keep focus. If a run update removes the focused control, the heading gets focus. Leave focus alone if the person moved it or it was outside.
