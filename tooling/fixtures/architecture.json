@@ -734,6 +734,9 @@
     "ARCH-LOADER import(\"../import/dialog\")": "^import(\"../import/api\")",
     "ARCH-LOADER import(\"../export/dialog\")": "^import(\"../export/api\")"
   },
+  "domains/project-settings/src/sections.ts": {
+    "ARCH-LOADER import(\"./basics/section\")": "^import(\"./basics/form\")"
+  },
   "domains/work-items/src/import/dialog.tsx": {
     "ARCH-DEEP import \"@aster/i18n/record-files\"": "^import \"@aster/i18n/work-items\""
   },

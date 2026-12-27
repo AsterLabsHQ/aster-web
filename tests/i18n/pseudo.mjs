@@ -2292,7 +2292,7 @@ try {
     await check('recycle space dialog')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
-    await visit('/s/demo/p/test/settings?section=requests')
+    await visit('/s/demo/p/test/settings?section=basics')
     await page.getByRole('switch', { name: mark('requestSwitch') }).waitFor()
     await check('project requests')
     await visit('/s/demo/p/test/settings')

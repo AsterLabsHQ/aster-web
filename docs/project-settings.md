@@ -23,6 +23,8 @@ The server says what publishing would do: what is new, changed or removed, how m
 - **Retiring** a type keeps its items. Removing it works only while there are none, and no entry in the navigation leads to it. Its forms and its relations go too.
 - **Its fields** are the same choice as the types of a field, seen from the other side. `bindings.ts` changes both, with the forms.
 
+A type can be a **sprint type**. People then plan the items of other types into its items, see [sprints](sprints.md). The form offers the relations that give each item one sprint at most, and each type only once, in all sprint types together. Tasks and types with nodes cannot be sprints, and the switch says so. A relation that fills sprints cannot be removed, and its limit stays, until the type says something else.
+
 ## Fields
 
 - **The list** has the kind of each field, the types that use it, and whether it is new or changed in the draft.
@@ -134,9 +136,13 @@ Without a page of its own, a type shows every field, one after the other. An adm
 
 `forms/` holds what the page and the form for a new item share: which field is required when, and how a type gets a form of its own. [Work items](work-items.md) shows the result.
 
-## Access requests
+## General
 
-In **Access requests**, administrators can let eligible members of the home space request access to the project. The switch takes effect immediately and leaves pending requests open. Project and home-space administrators decide those requests on the members page. The server checks the project name on save, so a rename requires another look before trying again.
+**General** holds what applies at once, without a draft: the name of the project and the access requests. The request to rename carries the name that the person saw. When somebody else was faster, the form shows the newer name, keeps what was typed, and a second press replaces it.
+
+### Access requests
+
+Administrators can let eligible members of the home space request access to the project. The switch takes effect immediately and leaves pending requests open. Project and home-space administrators decide those requests on the members page. The server checks the project name on save, so a rename requires another look before trying again.
 
 ## Access
 

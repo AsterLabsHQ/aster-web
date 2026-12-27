@@ -5,6 +5,10 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
+  basicsRenamed: { name: string }
+  basicsOvertaken: { name: string }
+  relationSprint: { type: string }
+  relationSprintLimit: { type: string }
   fieldEdit: { name: string }
   fieldMore: { name: string }
   fieldAdded: { kind: string }

@@ -1,6 +1,7 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { PartList } from '../part-list'
 import type { SectionProps } from '../section-props'
+import { sprintOf } from '../types/sprint'
 import { RelationDialog } from './dialog'
 import { dropRelation, relationIcon } from './form'
 
@@ -35,6 +36,10 @@ export function RelationsSection({
         drop: dropRelation,
         detail: t('relationRemoveDetail'),
         refused: t('relationStillUsed'),
+        keeps: (id) => {
+          const type = sprintOf(definition, id)
+          return type && t('relationSprint', { type: type.name })
+        },
       }}
       save={save}
       renderDialog={(dialog) => (

@@ -193,6 +193,7 @@ const loaders = new Map([
   [
     'domains/project-settings/src/sections.ts',
     [
+      './basics/section',
       './navigation/section',
       './item-page/section',
       './new-items/section',

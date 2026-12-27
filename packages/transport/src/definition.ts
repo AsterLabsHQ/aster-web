@@ -69,6 +69,7 @@ const itemType: z.ZodMiniType<
     > & {
       actionPolicy?: z.output<typeof actionPolicy>
       terminationReasons?: NonNullable<z.output<typeof terminationReasons>>
+      sprint?: Schemas['SprintSettings']
       fieldBindings: (Pick<Schemas['ProjectFieldBinding'], 'fieldId'> &
         Partial<
           Pick<
@@ -92,6 +93,11 @@ const itemType: z.ZodMiniType<
   visibility: z.exactOptional(z.enum(['project', 'participants'])),
   actionPolicy: z.exactOptional(actionPolicy),
   terminationReasons,
+  sprint: z.exactOptional(
+    z.looseObject({
+      itemRelationIds: z.array(id).check(z.minLength(1), z.maxLength(10)),
+    }),
+  ),
   fieldBindings: z
     .array(
       z.looseObject({
