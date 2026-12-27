@@ -237,7 +237,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 99,
+      "jsKiB": 101,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -258,7 +258,7 @@
     },
     "../../domains/project-settings/src/automation/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 35,
+      "jsKiB": 43,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -274,7 +274,7 @@
     },
     "../../domains/project-settings/src/automation/triggers/created.tsx": {
       "parent": "../../domains/project-settings/src/automation/section.tsx",
-      "jsKiB": 4,
+      "jsKiB": 6,
       "owners": ["domains/project-settings"],
       "entries": {}
     },
