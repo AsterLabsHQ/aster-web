@@ -1,4 +1,4 @@
-import { useLocale } from '@aster/i18n'
+import { useListText } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/project-settings'
 import {
   ActionList,
@@ -68,7 +68,7 @@ function EntryList({
 } & Pick<ReturnType<typeof useNavigation>, 'save'> &
   Pick<SectionProps, 'api' | 'projectId' | 'settings'>) {
   const t = useMessages()
-  const list = new Intl.ListFormat(useLocale(), { type: 'unit' })
+  const list = useListText()
   const { start, now: dialog } = useOpening<Opened>()
   // The row that somebody pressed can be gone afterwards. This button stays.
   const [add] = useState<NonNullable<ButtonProps['triggerRef']>>({
@@ -183,7 +183,7 @@ function EntryList({
       )}
       {unpublished.length > 0 && (
         <Description>
-          {t('entryUnpublished', { types: list.format(unpublished) })}
+          {t('entryUnpublished', { types: list(unpublished) })}
         </Description>
       )}
       {dialog && (

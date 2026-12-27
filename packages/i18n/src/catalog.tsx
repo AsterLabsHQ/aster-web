@@ -72,6 +72,20 @@ export function useLocale(): Locale {
   return i18n.language === 'zh-CN' ? 'zh-CN' : 'en'
 }
 
+// Joins names that stand side by side, such as "A, B, C". The type `unit` of `Intl` would
+// look the same in English and leave out every mark in Chinese.
+export function listText(locale: Locale) {
+  const list = new Intl.ListFormat(locale, {
+    type: 'conjunction',
+    style: 'narrow',
+  })
+  return (names: readonly string[]) => list.format(names)
+}
+
+export function useListText() {
+  return listText(useLocale())
+}
+
 export const speak =
   <Message extends string, Variables>(t: TFunction) =>
   (...[key, values]: Args<Message, Variables>) =>

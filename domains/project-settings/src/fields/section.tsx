@@ -1,4 +1,4 @@
-import { useLocale } from '@aster/i18n'
+import { useListText } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/project-settings'
 import { usersOf } from '../bindings'
 import { PartList } from '../part-list'
@@ -14,7 +14,7 @@ export function FieldsSection({
   save,
 }: SectionProps) {
   const t = useMessages()
-  const list = new Intl.ListFormat(useLocale(), { type: 'unit' })
+  const list = useListText()
   const { definition } = draft
   return (
     <PartList
@@ -32,7 +32,7 @@ export function FieldsSection({
           detail:
             users.length === 0
               ? t('fieldUnused')
-              : t('fieldUsedBy', { types: list.format(users) }),
+              : t('fieldUsedBy', { types: list(users) }),
         }
       }}
       removal={{

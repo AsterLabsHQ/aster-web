@@ -205,7 +205,6 @@ export function Parts(props: Props) {
             }
           }}
         />
-        {!recurring && <Description>{t('autoDigestOnly')}</Description>}
         {entry && (
           <Later key={entry.id} deferred={entry.form}>
             {(Part) => (

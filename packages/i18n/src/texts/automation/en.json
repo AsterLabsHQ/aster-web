@@ -47,7 +47,6 @@
   "thenFeishu": "{{name}} · Feishu bot",
   "thenNone": "To send a channel message, ask a space administrator to enable a channel.",
   "notifyScheduled": "Scheduled rules have no triggering person. Only a specific node can supply its assignees.",
-  "autoDigestOnly": "A recurring schedule without items is available only for existing metrics digests.",
   "autoDigestFixed": "This schedule runs one metrics digest. Its charts and recipients are read-only. It has no item conditions or other steps.",
   "moveUnavailable": "No status change fits the workflow, starting status and filters at this step.",
   "autoCollectionCount": "Use 1 to 20 filters and conditions in total. Every filter must match.",
