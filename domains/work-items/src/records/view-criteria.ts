@@ -21,6 +21,7 @@ import {
   minutesOf,
   task,
 } from '../record/definition'
+import { sprintField } from '../sprints/choices'
 import type { WorkItemFieldType } from '../types'
 import { canFilter, sortKey } from './question'
 import type { SavedView } from './view-types'
@@ -33,6 +34,10 @@ const title: Field = { id: 'title', type: { kind: 'text', format: 'line' } }
 const number: Field = { id: 'key', type: { kind: 'number' } }
 const status: Field = {
   id: 'status',
+  type: { kind: 'options', multiple: false, options: [] },
+}
+const sprint: Field = {
+  id: sprintField,
   type: { kind: 'options', multiple: false, options: [] },
 }
 const dates = rangeFields(task.schedule)
@@ -81,9 +86,10 @@ function fieldOf(
             type: { kind: 'date' },
           }
         : undefined
+    case 'sprint':
+      return type.inSprints === true ? sprint : undefined
     case 'type':
     case 'state':
-    case 'sprint':
     case 'created_at':
     case 'updated_at':
     case 'manual':

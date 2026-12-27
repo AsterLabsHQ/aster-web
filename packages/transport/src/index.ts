@@ -74,22 +74,6 @@ function search(
   return text && '?' + text
 }
 
-export function isBlob(value: unknown) {
-  return value instanceof Blob
-}
-
-function multipart(input: unknown) {
-  if (!isObject(input)) throw new Error('TRANSPORT_BODY')
-  const entries = Object.entries(input)
-  const payload = new FormData()
-  for (const [name, value] of entries) {
-    if (typeof value !== 'string' && !isBlob(value))
-      throw new Error('TRANSPORT_BODY')
-    payload.append(name, value)
-  }
-  return { payload, body: Object.fromEntries(entries) }
-}
-
 function encode(input: unknown) {
   const payload = input === undefined ? undefined : JSON.stringify(input)
   const body: unknown = payload === undefined ? undefined : JSON.parse(payload)
@@ -103,8 +87,7 @@ function validate(operation: Operation, input: RequestOptions['body']) {
     throw new Error('TRANSPORT_BODY')
   if (!Number.isSafeInteger(operation.timeoutMs) || operation.timeoutMs <= 0)
     throw new Error('TRANSPORT_TIMEOUT')
-  const { payload, body } =
-    operation.multipart === true ? multipart(input) : encode(input)
+  const { payload, body } = (operation.encode ?? encode)(input)
   const expected = new Set<string>()
   for (const field of operation.preconditions) {
     const opaque = opaqueRevisions.has(field)

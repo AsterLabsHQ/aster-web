@@ -1,6 +1,7 @@
 import * as z from 'zod/mini'
 import { fieldKind, option, optionColor, type FieldOption } from './fields'
 import { terminationReasons } from './termination-reasons'
+import { actionPolicy, groupIds, visibilityRules } from './permission-rules'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
   displayKind,
@@ -30,32 +31,6 @@ const field: z.ZodMiniType<
     z.array(z.looseObject(option)).check(z.maxLength(100)),
   ),
 })
-const actionRule: z.ZodMiniType<Partial<Schemas['WorkItemActionRule']>> =
-  z.looseObject({
-    projectEditors: z.exactOptional(z.boolean()),
-    creator: z.exactOptional(z.boolean()),
-    assignees: z.exactOptional(z.boolean()),
-    applications: z.exactOptional(z.boolean()),
-    roleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
-    groupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
-  })
-type ActionPolicyKey = Exclude<
-  keyof Schemas['WorkItemActionPolicy'],
-  'teamWorkTime' | 'teamWorkload'
->
-const actionPolicy: z.ZodMiniType<
-  Partial<Record<ActionPolicyKey, z.output<typeof actionRule>>>
-> = z.looseObject({
-  create: z.exactOptional(actionRule),
-  update: z.exactOptional(actionRule),
-  batchUpdate: z.exactOptional(actionRule),
-  transition: z.exactOptional(actionRule),
-  archive: z.exactOptional(actionRule),
-  restore: z.exactOptional(actionRule),
-  delete: z.exactOptional(actionRule),
-  recover: z.exactOptional(actionRule),
-  export: z.exactOptional(actionRule),
-})
 const itemType: z.ZodMiniType<
   Pick<
     Schemas['ProjectWorkItemType'],
@@ -64,11 +39,18 @@ const itemType: z.ZodMiniType<
     Partial<
       Pick<
         Schemas['ProjectWorkItemType'],
-        'isTask' | 'disabled' | 'visibility' | 'createFormId' | 'detailFormId'
+        | 'isTask'
+        | 'disabled'
+        | 'visibility'
+        | 'readGroupIds'
+        | 'visibilityRules'
+        | 'createFormId'
+        | 'detailFormId'
       >
     > & {
       actionPolicy?: z.output<typeof actionPolicy>
       terminationReasons?: NonNullable<z.output<typeof terminationReasons>>
+      sprint?: Schemas['SprintSettings']
       fieldBindings: (Pick<Schemas['ProjectFieldBinding'], 'fieldId'> &
         Partial<
           Pick<
@@ -90,8 +72,15 @@ const itemType: z.ZodMiniType<
   isTask: z.exactOptional(z.boolean()),
   disabled: z.exactOptional(z.boolean()),
   visibility: z.exactOptional(z.enum(['project', 'participants'])),
+  readGroupIds: groupIds,
+  visibilityRules: z.exactOptional(visibilityRules),
   actionPolicy: z.exactOptional(actionPolicy),
   terminationReasons,
+  sprint: z.exactOptional(
+    z.looseObject({
+      itemRelationIds: z.array(id).check(z.minLength(1), z.maxLength(10)),
+    }),
+  ),
   fieldBindings: z
     .array(
       z.looseObject({
@@ -99,9 +88,9 @@ const itemType: z.ZodMiniType<
         required: z.exactOptional(z.boolean()),
         defaultValue: z.exactOptional(z.unknown()),
         readRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
-        readGroupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
+        readGroupIds: groupIds,
         writeRoleIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
-        writeGroupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
+        writeGroupIds: groupIds,
       }),
     )
     .check(z.maxLength(80)),

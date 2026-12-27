@@ -1,5 +1,6 @@
 import * as z from 'zod/mini'
 import { createTransport, type Cancellation, type Token } from './index'
+import { groupIds } from './permission-rules'
 import {
   id,
   moduleIcons,
@@ -17,7 +18,7 @@ const entry = {
   typeId: id,
   name: z.string().check(z.minLength(1), z.maxLength(120)),
   icon: z.exactOptional(z.enum(moduleIcons)),
-  visibleGroupIds: z.exactOptional(z.array(id).check(z.maxLength(80))),
+  visibleGroupIds: groupIds,
   defaultViewId: z.exactOptional(id),
 }
 // The server may leave out an empty list and the flag of a visible entry.

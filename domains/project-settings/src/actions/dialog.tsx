@@ -7,6 +7,7 @@ import { editOf } from '../edit-of'
 import { fittingRoles } from '../roles/fitting'
 import type { SectionProps } from '../section-props'
 import type { TypeDialog } from '../type-list'
+import { GroupStatus, useGroupDirectory } from '../who-choice'
 import {
   changedRules,
   emptyRules,
@@ -19,6 +20,8 @@ import { RuleEditor } from './rule-editor'
 
 // Who may do what with the items of a type.
 export function ActionsDialog({
+  api,
+  projectId,
   type,
   dialog,
   definition,
@@ -27,8 +30,9 @@ export function ActionsDialog({
   readonly type: ItemType
   readonly dialog: TypeDialog
   readonly definition: Definition
-} & Pick<SectionProps, 'save'>) {
+} & Pick<SectionProps, 'api' | 'projectId' | 'save'>) {
   const t = useMessages()
+  const directory = useGroupDirectory(api, projectId)
   const [start] = useState(() => valuesOf(type))
   const [values, setValues] = useState(start)
   const roles = fittingRoles(definition, [type], [])
@@ -48,16 +52,19 @@ export function ActionsDialog({
       title={t('actionsEdit', { type: type.name })}
       values={values}
       invalid={empty.length > 0}
+      blocked={directory.state !== 'ready'}
       commit={commit}
       save={save}
     >
       {({ tried, pending }) => (
         <>
           <Description>{t('actionsNote')}</Description>
+          <GroupStatus directory={directory} />
           {values.rules.map((choice) => (
             <RuleEditor
               key={choice.action}
               choice={choice}
+              directory={directory}
               roles={roles}
               error={
                 tried && empty.includes(choice.action)

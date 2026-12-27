@@ -372,6 +372,12 @@ try {
     expiresAt: '2020-03-12T12:00:00Z',
   }
   const importPath = imports + '/' + upload.id
+  const importing = {
+    ...upload,
+    status: 'running',
+    validRows: 2,
+    createdRows: 1,
+  }
   messages.unshift(upload.fileName)
   const file = {
     id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5f01',
@@ -582,6 +588,14 @@ try {
     latestAt: moment,
   }
   const connectionId = randomUUID()
+  const group = {
+    id: 'reviewers',
+    name: mark('title'),
+    active: true,
+    revision: 1,
+    spaceId: 'demo',
+  }
+  const department = { id: randomUUID(), name: mark('project') }
   const places = {
     '/open/v1/me/notification-preferences': {
       revision: 0,
@@ -756,6 +770,57 @@ try {
       ],
       unreadCount: 0,
     },
+    '/open/v1/spaces/demo/access-policy': {
+      revision: 0,
+      approverMemberIds: ['maya'],
+    },
+    '/open/v1/projects/test/settings': {
+      projectId: 'test',
+      name: project.name,
+      accessRequestsEnabled: true,
+    },
+    '/open/v1/spaces/demo/access-requests': {
+      items: [
+        {
+          id: 'apply',
+          applicantMemberId: 'noor',
+          applicantName: mark('project'),
+          reason: mark('title'),
+          createdAt: moment,
+          status: 'pending',
+        },
+      ],
+    },
+    '/open/v1/projects/test/access-requests': {
+      items: [
+        {
+          id: 'apply',
+          applicantMemberId: 'noor',
+          applicantName: mark('brand'),
+          reason: mark('title'),
+          createdAt: moment,
+          status: 'pending',
+          requestedRole: 'editor',
+          revision: 1,
+        },
+      ],
+    },
+    '/open/v1/spaces/demo/access-availability': {
+      spaceName: mark('brand'),
+      member: true,
+      canRequest: false,
+    },
+    '/open/v1/projects/test/access-availability': {
+      projectName: project.name,
+      member: true,
+      canRequest: false,
+    },
+    '/open/v1/spaces/join/access-availability': {
+      spaceName: mark('brand'),
+      member: false,
+      canRequest: true,
+    },
+    '/open/v1/spaces/join/access-requests': { items: [] },
     '/open/v1/spaces/demo/members': {
       items: [
         {
@@ -769,6 +834,58 @@ try {
     },
     '/open/v1/spaces/demo/member-candidates': {
       items: [{ id: 'noor', name: mark('project'), kind: 'agent' }],
+    },
+    '/open/v1/spaces/demo/user-groups': {
+      systemGroups: [
+        {
+          id: 'admin',
+          name: mark('groupAdmins'),
+          memberIds: ['maya'],
+          departmentIds: [department.id],
+          departments: [department],
+        },
+        { id: 'member', name: mark('members'), memberIds: ['maya'] },
+      ],
+      customGroups: [{ ...group, memberCount: 1 }],
+      departmentGrantRevision: 1,
+    },
+    '/open/v1/spaces/demo/user-groups/reviewers': {
+      ...group,
+      memberIds: ['maya'],
+      departmentIds: [department.id],
+      departments: [department],
+    },
+    '/open/v1/spaces/demo/system-user-group-departments': {
+      revision: 1,
+      adminDepartmentIds: [department.id],
+      memberDepartmentIds: [],
+    },
+    '/open/v1/spaces/demo/permission-groups/reviewers/usage': {
+      groupId: group.id,
+      active: true,
+      items: [
+        {
+          id: project.id,
+          name: project.name,
+          kind: 'project',
+          state: 'published',
+          revision: 1,
+          references: [
+            {
+              targetKind: 'module',
+              targetId: 'story',
+              targetName: mark('modules'),
+              permission: 'module_visibility',
+            },
+          ],
+        },
+      ],
+    },
+    '/open/v1/projects/test/permission-groups': {
+      items: [
+        group,
+        { id: 'leads', name: mark('brand'), active: false, revision: 2 },
+      ],
     },
     '/open/v1/spaces/demo/settings': {
       spaceId: 'demo',
@@ -919,12 +1036,7 @@ try {
       rowErrors: [],
       previewHash: 'a'.repeat(64),
     },
-    [importPath]: {
-      ...upload,
-      status: 'running',
-      validRows: 2,
-      createdRows: 1,
-    },
+    [importPath]: importing,
     '/open/v1/projects/test/records:query': {
       items: [
         {
@@ -1530,6 +1642,17 @@ try {
           ],
         },
       })
+    // An open list asks for changes again and again.
+    if (url.pathname.endsWith('/records:changes'))
+      return route.fulfill({
+        json: {
+          cursor: 'here',
+          hasMore: false,
+          configRevision: 1,
+          items: [],
+          unavailableIds: [],
+        },
+      })
     if (url.pathname === imports)
       return route.fulfill({ status: 201, json: upload })
     if (url.pathname === importPath + ':apply')
@@ -1541,6 +1664,11 @@ try {
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
       )
+    if (url.pathname === '/open/v1/spaces/other/access-availability')
+      return route.fulfill({
+        status: 404,
+        json: { code: 'space_not_found', message: '' },
+      })
     if (url.pathname.startsWith('/open/v1/auth/password-setup:'))
       return route.fulfill({
         status: 404,
@@ -1638,9 +1766,12 @@ try {
     '/member/my-work/time': ['/my-work/time', 'myTimeTitle'],
     '/member/members': ['/members', 'directory'],
     '/member/recycle-bin': ['/recycle-bin', 'recycleBin'],
+    '/member/p/$projectId': ['/p/test', 'shellProjects'],
+    '/member/p/$projectId/members': ['/p/test/members', 'membersOf'],
     '/member/s/$spaceId': ['/s/demo', 'brand'],
     '/member/s/$spaceId/schedule': ['/s/demo/schedule', 'timelinePeopleTitle'],
     '/member/s/$spaceId/members': ['/s/demo/members', 'membersOf'],
+    '/member/s/$spaceId/groups': ['/s/demo/groups', 'groupsOf'],
     '/member/s/$spaceId/settings': ['/s/demo/settings', 'settingsOf'],
     '/member/s/$spaceId/audit': ['/s/demo/audit', 'spaceAuditOf'],
     '/member/s/$spaceId/p/$projectId/archive': [
@@ -1800,6 +1931,8 @@ try {
       await button('importCheck').click()
       await button('importApply_other').waitFor()
       await check('import preview')
+      // The dialogs are opened more than once, and each import starts anew.
+      places[importPath] = importing
       await button('importApply_other').click()
       await button('importCancel').waitFor()
       await check('import progress')
@@ -1942,6 +2075,12 @@ try {
         await myWorkStates()
       } else if (keys.includes('myTimeTitle')) {
         await myTimeStates()
+      } else if (keys.includes('membersOf')) {
+        await page
+          .getByRole('button', { name: mark('accessApprove'), exact: true })
+          .waitFor()
+      } else if (keys.includes('groupsOf')) {
+        await page.getByRole('button', { name: mark('groupEditOne') }).waitFor()
       } else if (path.endsWith('/test/settings')) {
         await page.getByRole('button', { name: mark('fieldEdit') }).waitFor()
       } else if (keys.includes('settingsOf')) {
@@ -2132,7 +2271,19 @@ try {
     await check('new project')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/join')
+    await page
+      .getByRole('button', { name: mark('accessAsk'), exact: true })
+      .waitFor()
+    await check('request space access')
     await visit('/s/demo/members')
+    await page
+      .getByRole('button', { name: mark('accessReject'), exact: true })
+      .click()
+    await page.getByRole('alertdialog').waitFor()
+    await check('reject a request')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
     await page
       .getByRole('button', { name: mark('membersAdd'), exact: true })
       .click()
@@ -2210,8 +2361,57 @@ try {
     await check('add a development link')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/groups')
+    const groupDialog = page.getByRole('dialog')
+    await page.getByRole('button', { name: mark('groupNew') }).click()
+    await groupDialog
+      .getByRole('textbox', { name: mark('placeName') })
+      .waitFor()
+    await groupDialog
+      .getByRole('combobox', { name: mark('groupDepartments') })
+      .click()
+    await page
+      .getByRole('combobox', { name: mark('groupDepartmentSearch') })
+      .waitFor()
+    await check('new group and department search')
+    await page.keyboard.press('Escape')
+    await page
+      .getByRole('combobox', { name: mark('groupDepartmentSearch') })
+      .waitFor({ state: 'hidden' })
+    await page.keyboard.press('Escape')
+    await groupDialog.waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('groupEditDepartments') })
+      .click()
+    await groupDialog
+      .getByRole('combobox', { name: mark('groupAdmins') })
+      .waitFor()
+    await check('system group departments')
+    await page.keyboard.press('Escape')
+    await groupDialog.waitFor({ state: 'hidden' })
+    await page.getByRole('button', { name: mark('groupEditOne') }).click()
+    await groupDialog
+      .getByRole('checkbox', { name: mark('groupActive') })
+      .uncheck()
+    await groupDialog
+      .getByRole('button', { name: mark('composerSave') })
+      .click()
+    await page
+      .getByRole('alertdialog', { name: mark('groupDeactivateTitle') })
+      .waitFor()
+    await check('deactivate a group')
+    await page.keyboard.press('Escape')
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
+    await groupDialog.waitFor()
+    await check('where a group is used')
+    await page.keyboard.press('Escape')
+    await groupDialog.waitFor({ state: 'hidden' })
     await visit('/s/demo/settings')
     await page.getByRole('radiogroup').waitFor()
+    await page
+      .getByRole('combobox', { name: mark('policyApprovers') })
+      .waitFor()
+    await check('space approvers')
     await page
       .getByRole('button', { name: mark('recycleMove'), exact: true })
       .click()
@@ -2219,6 +2419,9 @@ try {
     await check('recycle space dialog')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await visit('/s/demo/p/test/settings?section=basics')
+    await page.getByRole('switch', { name: mark('requestSwitch') }).waitFor()
+    await check('project requests')
     await visit('/s/demo/p/test/settings')
     await page
       .getByRole('button', { name: mark('typeNew'), exact: true })
@@ -2307,6 +2510,11 @@ try {
     await page
       .getByRole('option', { name: mark('actionPeople'), exact: true })
       .click()
+    await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    await page.getByRole('combobox', { name: mark('actionGroups') }).click()
+    await page.getByRole('option', { name: group.name }).waitFor()
+    await check('project permission groups')
+    await page.keyboard.press('Escape')
     await page.getByRole('listbox').waitFor({ state: 'hidden' })
     await page
       .getByRole('button', { name: mark('composerSave'), exact: true })

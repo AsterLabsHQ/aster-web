@@ -69,8 +69,27 @@ export type ActionName =
   | 'delete'
   | 'recover'
   | 'export'
+  | 'teamWorkTime'
+  | 'teamWorkload'
 
 export type ActionPolicy = Partial<Record<ActionName, ActionRule>>
+
+export type PermissionGroup = {
+  readonly id: string
+  readonly name: string
+  readonly active: boolean
+  readonly spaceId?: string
+}
+
+// The conditions and other requirements of a rule go back unchanged.
+export type VisibilityRule = {
+  readonly id: string
+  readonly name: string
+  readonly groupIds?: readonly string[]
+  readonly participants?: boolean
+  readonly relatedParticipants?: readonly object[]
+  readonly managersOf?: readonly object[]
+}
 
 export type TerminationReason = {
   readonly id: string
@@ -91,9 +110,13 @@ export type ItemType = {
   readonly disabled?: boolean
   // Who sees its items: everybody in the project, or whoever takes part in one.
   readonly visibility?: 'project' | 'participants'
+  readonly readGroupIds?: readonly string[]
+  readonly visibilityRules?: readonly VisibilityRule[]
   // Who may do what with its items.
   readonly actionPolicy?: ActionPolicy
   readonly terminationReasons?: readonly TerminationReason[]
+  // Its items are sprints, and these relations put the items of other types into them.
+  readonly sprint?: { readonly itemRelationIds: readonly string[] }
   readonly fieldBindings: readonly FieldBinding[]
   // What a new item asks for. Without it, for every field.
   readonly createFormId?: string
@@ -388,6 +411,7 @@ export type Refusal =
   | 'forbidden'
   | 'gone'
   | 'invalidDefault'
+  | 'invalidGroups'
   // It breaks a rule of the server, or something else needs what would go.
   | 'refused'
   | 'failed'
@@ -416,7 +440,29 @@ export type VersionDetail = {
   }
 }
 
+export type Basics = {
+  readonly name: string
+  readonly accessRequestsEnabled: boolean
+}
+
 export type ProjectSettingsApi = {
+  readonly listGroups: (
+    projectId: string,
+    signal: CancellationSignal,
+  ) => Promise<readonly PermissionGroup[] | null>
+  readonly readBasics: (
+    projectId: string,
+    signal: CancellationSignal,
+  ) => Promise<Basics>
+  readonly saveBasics: (
+    projectId: string,
+    // The server compares the name that the person saw. What is missing stays.
+    change: {
+      readonly name: string
+      readonly expectedName: string
+      readonly accessRequestsEnabled?: boolean
+    },
+  ) => Promise<Basics | Refusal>
   readonly read: (
     projectId: string,
     signal: CancellationSignal,
@@ -461,6 +507,30 @@ export type ProjectSettingsApi = {
     navigation: Navigation,
   ) => Promise<Navigation | Refusal>
   readonly newId: () => string
+}
+
+export function groupsReading(
+  api: ProjectSettingsApi,
+  projectId: string,
+): Reading<readonly PermissionGroup[] | null> {
+  return {
+    kind: 'preview',
+    staleTime: 0,
+    name: ['project-permission-groups', projectId],
+    read: (signal) => api.listGroups(projectId, signal),
+  }
+}
+
+export function basicsReading(
+  api: ProjectSettingsApi,
+  projectId: string,
+): Reading<Basics> {
+  return {
+    kind: 'metadata',
+    staleTime: 0,
+    name: ['project-basics', projectId],
+    read: (signal) => api.readBasics(projectId, signal),
+  }
 }
 
 export function settingsReading(

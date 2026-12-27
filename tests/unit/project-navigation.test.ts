@@ -12,6 +12,7 @@ import {
   typesWithoutEntry,
 } from '../../domains/project-settings/src/navigation/edit'
 import { afterSave } from '../../domains/project-settings/src/navigation/use-navigation'
+import { groupSelection } from '../../domains/project-settings/src/groups'
 
 const entry = (id: string, typeId = id): Entry => ({
   id,
@@ -31,14 +32,31 @@ it('keeps the view only while the entry leads to the same type', () => {
     icon: 'board',
   } as const
   const newId = () => 'new'
-  expect(entryOf(values, current, newId)).toEqual({ ...current, ...values })
-  expect(entryOf({ ...values, typeId: 'bug' }, current, newId)).toStrictEqual({
+  const initial = { ...values, groups: groupSelection(current.visibleGroupIds) }
+  expect(entryOf(initial, current, newId)).toEqual({ ...current, ...values })
+  expect(entryOf({ ...initial, typeId: 'bug' }, current, newId)).toStrictEqual({
     id: 'stories',
     ...values,
     typeId: 'bug',
     visibleGroupIds: ['team'],
   })
-  expect(entryOf(values, undefined, newId)).toEqual({ id: 'new', ...values })
+  expect(
+    entryOf({ ...values, groups: groupSelection() }, undefined, newId),
+  ).toEqual({ id: 'new', ...values })
+  expect(
+    entryOf(
+      { ...values, groups: { initial: ['team'], ids: [] } },
+      current,
+      newId,
+    ),
+  ).not.toHaveProperty('visibleGroupIds')
+  expect(
+    entryOf(
+      { ...values, groups: { initial: [], ids: ['design'] } },
+      undefined,
+      newId,
+    ).visibleGroupIds,
+  ).toEqual(['design'])
 })
 
 it('reads the project again after a change by either administrator', async () => {

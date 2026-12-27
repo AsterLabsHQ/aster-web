@@ -65,6 +65,43 @@ async function words(locale: Locale) {
   )
 }
 
+it('directs access requests to reviewers and their results to applicants', async () => {
+  const describeNotice = await words('en')
+  const base = { id: 'notice', latestAt: '2026-12-23T10:00:00Z', mergeCount: 1 }
+  const notices: Notification[] = [
+    {
+      ...base,
+      kind: 'space_access_review',
+      spaceId: 'design',
+      status: 'pending',
+    },
+    {
+      ...base,
+      kind: 'space_access_result',
+      spaceId: 'design',
+      status: 'approved',
+    },
+    {
+      ...base,
+      kind: 'project_access_review',
+      projectId: 'apollo',
+      status: 'pending',
+    },
+    {
+      ...base,
+      kind: 'project_access_result',
+      projectId: 'apollo',
+      status: 'rejected',
+    },
+  ]
+  expect(notices.map((one) => describeNotice(one).destination)).toEqual([
+    { spaceId: 'design', review: true },
+    { spaceId: 'design', review: false },
+    { projectId: 'apollo', review: true },
+    { projectId: 'apollo', review: false },
+  ])
+})
+
 async function read(items: readonly object[]) {
   vi.stubGlobal('fetch', () =>
     Promise.resolve(Response.json({ items, unreadCount: 1 })),

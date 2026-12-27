@@ -16,7 +16,13 @@ import {
   Tabs,
   Tag,
 } from '@aster/ui'
-import { Fragment, useState, type ReactNode } from 'react'
+import {
+  Fragment,
+  useEffect,
+  useEffectEvent,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useCorrections } from './comments'
 import { feedView } from './feed-part'
 import { PartLoader } from './part-loader'
@@ -111,9 +117,11 @@ function Workflow({
 function Title({
   item: { id, title },
   page,
+  onEditing,
 }: {
   item: ItemDetail['item']
   page: FieldsPage
+  onEditing: (open: boolean) => void
 }) {
   const t = useMessages()
   const error = page.saves.refusal(id, 'title')
@@ -126,6 +134,7 @@ function Title({
       error={error}
       savingText={saving ? t('gridSaving') : undefined}
       readOnly={page.locked?.title}
+      onEditingChange={onEditing}
       onSave={(next) => {
         void page.saves.save(
           [{ id, field: 'title' }],
@@ -157,6 +166,7 @@ export function WorkItemContent({
   flow,
   tabs = [],
   layout,
+  onEditing,
 }: {
   detail: ItemDetail
   notices?: ReactNode
@@ -168,6 +178,8 @@ export function WorkItemContent({
   tabs?: readonly ItemTab[] | undefined
   // Without it, one tab shows all fields.
   layout?: ItemLayout | undefined
+  // Whether an editor of the title or of a field is open.
+  onEditing?: ((open: boolean) => void) | undefined
 }) {
   const t = useMessages()
   const [section, setSection] = useState<string | null>('details')
@@ -182,6 +194,12 @@ export function WorkItemContent({
   const texts = useItemTexts(item, page.schema, page.saves)
   const [field, setField] = useState<string>()
   const editing = { field, onChange: setField }
+  const [titleOpen, setTitleOpen] = useState(false)
+  const busy = titleOpen || field !== undefined
+  const tellEditing = useEffectEvent((open: boolean) => onEditing?.(open))
+  useEffect(() => {
+    tellEditing(busy)
+  }, [busy])
   const {
     rest,
     tabs: [first, ...others],
@@ -219,6 +237,7 @@ export function WorkItemContent({
           key={Number(page.locked?.title === true)}
           item={item}
           page={page}
+          onEditing={setTitleOpen}
         />
         <Inline className="items-center gap-2">
           {kind}

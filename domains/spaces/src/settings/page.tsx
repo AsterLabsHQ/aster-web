@@ -1,4 +1,4 @@
-import { useMessages } from '@aster/i18n/spaces'
+import { useMessages } from '@aster/i18n/space-settings'
 import { useAnswer, useKept, useOnScreen, useRefresh } from '@aster/platform'
 import {
   Block,
@@ -26,7 +26,8 @@ import { SpaceGate } from '../pages'
 import { PlacePage, ready } from '../place-page'
 import type { Places } from '../places'
 import { iconOptions, refusalText } from './options'
-import { RecycleSpace } from './recycle-space'
+import { RequestPolicy } from './request-policy'
+import { RecycleSpace } from '../recycle-bin/space-dialog'
 
 type Values = Omit<SpaceSettings, 'spaceId' | 'revision'>
 
@@ -203,6 +204,7 @@ function SettingsContent({
           settings={settings}
           after={
             <>
+              <RequestPolicy api={api} spaceId={space.id} />
               <Block
                 title={t('spaceAudit')}
                 description={t('spaceAuditSettingsHint')}

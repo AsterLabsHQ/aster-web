@@ -26,7 +26,7 @@
           "en": "../../packages/i18n/src/en-settings.ts",
           "zh-CN": "../../packages/i18n/src/zh-CN-settings.ts"
         },
-        "jsKiB": 9
+        "jsKiB": 10
       },
       "account": {
         "languages": {
@@ -34,6 +34,13 @@
           "zh-CN": "../../packages/i18n/src/zh-CN-account.ts"
         },
         "jsKiB": 6
+      },
+      "space-settings": {
+        "languages": {
+          "en": "../../packages/i18n/src/en-space-settings.ts",
+          "zh-CN": "../../packages/i18n/src/zh-CN-space-settings.ts"
+        },
+        "jsKiB": 5
       }
     },
     "jsKiB": 280,
@@ -75,7 +82,7 @@
   },
   "parts": {
     "src/record.tsx": {
-      "jsKiB": 197,
+      "jsKiB": 199,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -199,8 +206,19 @@
         "packages/ui": ["@base-ui/react/radio", "@base-ui/react/radio-group"]
       }
     },
+    "src/access.tsx": {
+      "jsKiB": 34,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/alert-dialog",
+          "@base-ui/react/radio",
+          "@base-ui/react/radio-group"
+        ]
+      }
+    },
     "src/members.tsx": {
-      "jsKiB": 58,
+      "jsKiB": 66,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -212,7 +230,7 @@
       }
     },
     "src/project-settings.tsx": {
-      "jsKiB": 97,
+      "jsKiB": 99,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": [
@@ -227,7 +245,7 @@
     },
     "../../domains/project-settings/src/navigation/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 7,
+      "jsKiB": 8,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/switch"]
@@ -267,7 +285,7 @@
     },
     "../../domains/project-settings/src/access/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 5,
+      "jsKiB": 7,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/select"]
@@ -275,7 +293,7 @@
     },
     "../../domains/project-settings/src/actions/section.tsx": {
       "parent": "src/project-settings.tsx",
-      "jsKiB": 8,
+      "jsKiB": 10,
       "owners": ["domains/project-settings"],
       "entries": {
         "packages/ui": ["@base-ui/react/combobox", "@base-ui/react/select"]
@@ -331,8 +349,18 @@
         ]
       }
     },
+    "src/groups.tsx": {
+      "jsKiB": 62,
+      "owners": ["domains/spaces"],
+      "entries": {
+        "packages/ui": [
+          "@base-ui/react/combobox",
+          "@base-ui/react/alert-dialog"
+        ]
+      }
+    },
     "src/settings.tsx": {
-      "jsKiB": 52,
+      "jsKiB": 56,
       "owners": ["domains/spaces"],
       "entries": {
         "packages/ui": [
@@ -409,7 +437,7 @@
     },
     "src/work.tsx": {
       "parent": "src/inbox.tsx",
-      "jsKiB": 194,
+      "jsKiB": 196,
       "owners": [
         "domains/work-items",
         "packages/editor",
@@ -440,7 +468,7 @@
       }
     },
     "src/list.tsx": {
-      "jsKiB": 169,
+      "jsKiB": 173,
       "owners": [
         "domains/work-items",
         "packages/view-query",
@@ -630,6 +658,12 @@
       "parent": "src/list.tsx",
       "jsKiB": 16,
       "owners": ["domains/work-items"],
+      "entries": {}
+    },
+    "../../domains/project-settings/src/basics/section.tsx": {
+      "parent": "src/project-settings.tsx",
+      "jsKiB": 4,
+      "owners": ["domains/project-settings"],
       "entries": {}
     }
   },

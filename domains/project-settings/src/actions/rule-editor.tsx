@@ -1,8 +1,7 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Checkbox, Description, FormGroup, Select } from '@aster/ui'
 import type { Role } from '../api'
-import { PartChoice } from '../part-choice'
-import { roleChoices } from '../roles/fitting'
+import { WhoChoice, type Directory } from '../who-choice'
 import { withPeopleGrant, withRoles, withWho, type ActionChoice } from './form'
 import {
   choicesFor,
@@ -38,24 +37,17 @@ function GrantChoice({
   )
 }
 
-function keptText(
-  applications: boolean,
-  groups: boolean,
-): 'actionKeptBoth' | 'actionKeptGroups' | 'actionKeptApps' | undefined {
-  if (applications && groups) return 'actionKeptBoth'
-  if (groups) return 'actionKeptGroups'
-  return applications ? 'actionKeptApps' : undefined
-}
-
 // Who may perform one action on the items of a type.
 export function RuleEditor({
   choice,
+  directory,
   roles,
   error,
   disabled,
   onChange,
 }: {
   readonly choice: ActionChoice
+  readonly directory: Directory
   // Those that an item of the type has.
   readonly roles: readonly Pick<Role, 'id' | 'name'>[]
   readonly error: string | undefined
@@ -66,8 +58,6 @@ export function RuleEditor({
   const { action, who, people, roleIds, applications, groups } = choice
   const name = t(kindOfAction(action).name)
   const allowedPeople = peopleGrantsOf(action)
-  const parts = roleChoices(roles, roleIds, t('accessRoleGone'))
-  const kept = keptText(applications, groups)
   function toggle(grant: PeopleGrant, enabled: boolean) {
     onChange(withPeopleGrant(choice, grant, enabled))
   }
@@ -99,22 +89,33 @@ export function RuleEditor({
               />
             ))}
           </div>
-          {takesRoles(action) && (
-            <PartChoice
-              label={t('actionRoles', { name })}
-              placeholder={t(
-                parts.length === 0 ? 'actionRolesNone' : 'actionRolesPick',
-              )}
-              parts={parts}
-              value={roleIds}
-              disabled={disabled || parts.length === 0}
-              onChange={(next) => {
-                onChange(withRoles(choice, next))
-              }}
-            />
-          )}
-          {kept !== undefined && <Description>{t(kept)}</Description>}
+          <WhoChoice
+            directory={directory}
+            label={t('actionGroups', { name })}
+            roles={
+              takesRoles(action)
+                ? {
+                    label: t('actionRoles', { name }),
+                    placeholder: t('actionRolesPick'),
+                    available: roles,
+                    value: roleIds,
+                    onChange: (next) => {
+                      onChange(withRoles(choice, next))
+                    },
+                  }
+                : undefined
+            }
+            groups={groups}
+            disabled={disabled}
+            onChange={(next) => {
+              onChange({ ...choice, groups: next })
+            }}
+          />
+          {applications && <Description>{t('actionKeptApps')}</Description>}
         </FormGroup>
+      )}
+      {who !== 'people' && groups.initial.length > 0 && (
+        <Description>{t('actionClearsGroups')}</Description>
       )}
     </div>
   )

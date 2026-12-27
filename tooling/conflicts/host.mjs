@@ -147,6 +147,7 @@ const grants = {
   __proto__: null,
   'packages/platform/src/browser.ts':
     'Document.getElementById HTMLElement.lang Document.documentElement Document.title NavigatorLocks.locks Location.pathname Location.search Location.hash URLSearchParams.size History.replaceState Location.origin Location.assign Location.reload Window.addEventListener Window.removeEventListener KeyboardEvent.key KeyboardEvent.ctrlKey KeyboardEvent.metaKey KeyboardEvent.altKey KeyboardEvent.shiftKey KeyboardEvent.repeat KeyboardEvent.code KeyboardEvent.isComposing Event.defaultPrevented Event.preventDefault ParentNode.querySelector Element.closest PageTransitionEvent.persisted Console.error Crypto.randomUUID Navigator.clipboard Clipboard.writeText Navigator.locks LockManager.request',
+  'packages/platform/src/kept.ts': 'Storage.getItem Storage.setItem',
   'packages/platform/src/save-file.ts':
     'Document.createElement URL.createObjectURL URL.revokeObjectURL HTMLHyperlinkElementUtils.href HTMLAnchorElement.download HTMLElement.click',
   'packages/grid/src/paste-job.ts':
@@ -158,7 +159,8 @@ const grants = {
   'packages/platform/src/resource-owner.ts':
     'AbortController.signal AbortController.abort',
   'packages/transport/src/index.ts':
-    'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has URLSearchParams.toString FormData.append Body.blob',
+    'Headers.get Response.headers Body.arrayBuffer TextDecoder.decode AbortSignal.timeout Response.status Headers.set AbortSignal.any AbortSignal.throwIfAborted Response.ok Headers.has URLSearchParams.toString Body.blob',
+  'packages/transport/src/form.ts': 'FormData.append',
   'packages/transport/src/session.ts': 'AbortSignal.aborted',
   'packages/transport/src/send-file.ts': 'AbortSignal.aborted',
   'packages/transport/src/bytes.ts':

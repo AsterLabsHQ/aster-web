@@ -9,11 +9,13 @@ import {
   type FormDialogProps,
 } from '@aster/ui'
 import { useState } from 'react'
-import type { Entry, ItemType, Refusal } from '../api'
+import type { Entry, ItemType, Refusal, ProjectSettingsApi } from '../api'
 import { choiceOf, useSelectLabels } from '../choices'
 import { editOf } from '../edit-of'
+import { groupSelection } from '../groups'
 import { longestName, nameProblem } from '../limits'
 import { refusalText } from '../refusal-text'
+import { GroupStatus, useGroupDirectory, WhoChoice } from '../who-choice'
 import { entryOf, putEntry, type Entries } from './edit'
 import { allIcons, iconText } from './icons'
 import type { SaveNavigation } from './use-navigation'
@@ -24,7 +26,8 @@ export function EntryDialog({
   gone,
   type,
   types,
-  newId,
+  api,
+  projectId,
   save,
   open,
   returnFocus,
@@ -38,12 +41,17 @@ export function EntryDialog({
   // The one that a new entry leads to at first.
   readonly type: ItemType | undefined
   readonly types: readonly ItemType[]
-  readonly newId: () => string
+  readonly api: ProjectSettingsApi
+  readonly projectId: string
   readonly save: SaveNavigation
   readonly onClose: () => void
   readonly onSaved: () => void
 } & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
   const t = useMessages()
+  const directory = useGroupDirectory(api, projectId)
+  const [groups, setGroups] = useState(() =>
+    groupSelection(entry?.visibleGroupIds),
+  )
   const labels = useSelectLabels()
   // Until somebody types a name, the entry is called like its type.
   const [ownName, setOwnName] = useState(entry?.name)
@@ -65,12 +73,12 @@ export function EntryDialog({
   async function send(to: string) {
     setPending(true)
     setRefusal(undefined)
-    const values = { name, typeId: to, icon, hidden: !shown }
+    const values = { name, typeId: to, icon, hidden: !shown, groups }
     const result = await save(
       editOf(
         entry,
         (now: Entries) => now,
-        (now, before) => putEntry(now, entryOf(values, before, newId)),
+        (now, before) => putEntry(now, entryOf(values, before, api.newId)),
       ),
     )
     setPending(false)
@@ -88,6 +96,7 @@ export function EntryDialog({
       submitLabel={t('composerSave')}
       cancelLabel={t('stepCancel')}
       pending={pending ? t('memberSaving') : undefined}
+      blocked={directory.state !== 'ready'}
       error={
         refusal
           ? refusalText(t, refusal)
@@ -150,6 +159,18 @@ export function EntryDialog({
         checked={shown}
         disabled={pending}
         onCheckedChange={setShown}
+      />
+      <GroupStatus directory={directory} />
+      <WhoChoice
+        directory={directory}
+        label={t('entryVisibleGroups')}
+        placeholder={t('accessUnrestricted')}
+        groups={groups}
+        disabled={pending}
+        onChange={(next) => {
+          setGroups(next)
+          setRefusal(undefined)
+        }}
       />
     </FormDialog>
   )

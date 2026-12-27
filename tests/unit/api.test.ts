@@ -4,6 +4,7 @@ import { connectDirectory } from '@aster/transport/directory'
 import { connectFiles } from '@aster/transport/files'
 import { connectInbox } from '@aster/transport/inbox'
 import { connectDevelopment } from '@aster/transport/development'
+import { connectChanges } from '@aster/transport/changes'
 import { connectExport } from '@aster/transport/export'
 import { connectImport } from '@aster/transport/import'
 import { connectLinks } from '@aster/transport/links'
@@ -62,6 +63,13 @@ import {
 import { callFiles, fileAnswers, uploadId } from './file-requests'
 import { callImports, importAnswers, importId } from './import-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
+import { accessAnswers, accessQueries, callAccess } from './access-requests'
+import {
+  callGroups,
+  groupAnswers,
+  groupId,
+  groupQueries,
+} from './group-requests'
 
 type Schema = {
   $ref?: string
@@ -514,6 +522,8 @@ const answers = new Map<string, unknown>([
   ...lifecycleAnswers,
   ...fileAnswers,
   ...sprintAnswers,
+  ...accessAnswers,
+  ...groupAnswers,
   ['getMemberSession', session],
   ['renewMemberSession', session],
   [
@@ -613,6 +623,16 @@ const answers = new Map<string, unknown>([
   ],
   ['createLink', link],
   ['listDevelopmentLinks', { items: [developmentLink] }],
+  [
+    'listRecordChanges',
+    {
+      cursor: 'next',
+      hasMore: false,
+      configRevision: 4,
+      items: [{ id: recordId, revision: 'a'.repeat(64) }],
+      unavailableIds: [],
+    },
+  ],
   ['createRecordExport', exportJob],
   ['listRecordExports', { items: [exportJob] }],
   ['getRecordExport', readyExport],
@@ -762,7 +782,9 @@ function serve() {
       ([, item]) =>
         item.path
           .replace('{spaceId}', 'design')
+          .replace('{groupId}', groupId)
           .replace('{projectId}', 'apollo')
+          .replace('{requestId}', 'ask1')
           .replace('{viewId}', savedView.id)
           .replace('{recordId}', recordId)
           .replace('{exportId}', exportJob.id)
@@ -896,7 +918,9 @@ function serve() {
                                       ['includeCompleted', 'false'],
                                       ['handlingStates', 'frozen'],
                                     ]
-                                  : (sprintQueries.get(id) ??
+                                  : (accessQueries.get(id) ??
+                                    groupQueries.get(id) ??
+                                    sprintQueries.get(id) ??
                                     lifecycleRequest(id, init, body)),
     )
     seen.push(id)
@@ -930,6 +954,7 @@ function createApi() {
     ...connectInbox(token),
     ...connectLinks(token),
     ...connectDevelopment(token),
+    ...connectChanges(token),
     ...connectExport(token),
     ...connectImport(token),
     ...connectMyWork(token),
@@ -1119,6 +1144,8 @@ it('sends every listed operation as the contract describes it', async () => {
     nextCursor: 'second',
   })
   await callSprints(api.token, signal)
+  await callAccess(api.token, signal)
+  await callGroups(api.token, signal)
   const time = await api.listMyWorkTime(
     { startDate: '2026-12-21', endDate: '2026-12-22' },
     signal,
@@ -1163,6 +1190,13 @@ it('sends every listed operation as the contract describes it', async () => {
     await api.addDevelopmentLink(place, { kind: 'branch', url, title }),
   ).toBe('development_link_limit')
   await api.removeDevelopmentLink(place, developmentLink.id)
+  expect(
+    await api.listRecordChanges(
+      'apollo',
+      { cursor: 'last', recordIds: [recordId] },
+      signal,
+    ),
+  ).toMatchObject({ cursor: 'next', hasMore: false })
   expect(
     await api.createRecordExport('apollo', {
       query: { typeIds: ['story'], search: 'plan' },

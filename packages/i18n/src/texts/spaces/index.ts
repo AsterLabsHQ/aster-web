@@ -4,16 +4,8 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
-  membersOf: { name: string }
-  membersAddTo: { name: string }
-  memberRemoveOne: { name: string }
-  memberRemove: { name: string }
-  memberLeave: { name: string }
-  memberStepDown: { name: string }
-  settingsSaved: { name: string }
-  settingsNotSaved: { name: string }
-  recycleSpaceTitle: { name: string }
   recycleSpaceConfirm: { name: string }
+  recycleSpaceTitle: { name: string }
   recycleProjectTitle: { name: string }
   recycleMoved: { name: string }
   recycleMoveFailed: { name: string }

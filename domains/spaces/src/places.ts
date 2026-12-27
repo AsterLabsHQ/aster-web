@@ -1,6 +1,7 @@
 import type { Choice, NavTarget } from '@aster/ui'
 import type { IconName } from '@aster/ui/icons'
 import type { ReactNode } from 'react'
+import type { AccessPlace } from './data/access'
 import type { Person } from './data/members'
 import type { ItemType, Space, SpaceIconKey, SpacesApi } from './data/places'
 
@@ -14,6 +15,7 @@ export function personChoice({
 
 // What the shell gives to every page. The pages know no addresses.
 export type Places<Type extends ItemType = ItemType> = {
+  readonly access: (place: AccessPlace) => ReactNode
   readonly api: SpacesApi<Type>
   readonly links: {
     readonly spaces: NavTarget

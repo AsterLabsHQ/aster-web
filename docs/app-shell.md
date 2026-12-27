@@ -163,6 +163,7 @@ type PageHeaderProps = {
 | `/s/<space>/p/<project>/settings`   | [The settings of the project](project-settings.md)                                          |
 | `/s/<space>/p/<project>/m/<module>` | [The list of a project](work-items.md#the-list-of-a-project) at its readable default or All |
 | `/s/<space>/members`                | [The members of the space](#members)                                                        |
+| `/s/<space>/groups`                 | [Groups of the space](#groups-of-a-space)                                                   |
 | `/s/<space>/settings`               | [The settings of the space](#space-settings)                                                |
 | `/s/<space>/audit`                  | [The log of a space](#the-log-of-a-space)                                                   |
 | `/s/<space>/p/<project>/v/<view>`   | [A saved list](work-items.md#saved-views) with optional quick filters                       |
@@ -183,7 +184,7 @@ Open "Personal settings" from the account menu. The rail stays in place. The pag
 
 - **Notifications** (`?section=notifications`) opens by default. [Each change saves immediately](inbox.md#notification-preferences). A refused change returns to its previous value with an explanation.
 - **Sign-in and security** (`?section=security`) shows the [sessions and sign-in methods](entry.md#sessions-and-sign-in-methods) of this member. "Change password" is there when the session says that this account can change its password here. Personal accounts use the account center.
-- **Appearance** (`?section=appearance`) and the account menu both use `useLookChoices`. Changing the theme or density updates the same page scope immediately. The deployment selects the language.
+- **Appearance** (`?section=appearance`) and the account menu both use `useLookChoices`. Changing the theme or density updates the same page scope immediately, and `apps/web/src/look.ts` keeps both in this browser for the next visit. The first visit is light and comfortable. The deployment selects the language.
 
 ## Creating spaces and projects
 
@@ -192,7 +193,19 @@ Open "Personal settings" from the account menu. The rail stays in place. The pag
 - **New project:** `NewProjectDialog` asks for a name (1–120 characters after trimming) and a template via card `RadioGroup`. It lists built-in templates (without `spaceId`) plus custom templates of the current space when the member is a space `admin`, followed by a "Blank project" choice. The first template is selected by default. When the chosen template has `sampleDataAvailable`, an unchecked "Include sample data" `Checkbox` appears below the cards. While templates load, `FormSkeleton` shows and submission is blocked; on failure, `EmptyState` offers a retry and submission stays blocked. Retries of the same payload reuse one `Idempotency-Key`. On success, the projects query refreshes before navigating to `/s/<space>/p/<project>`.
 - **Lazy loading:** Both dialogs load on demand through `apps/web/src/create-place.tsx` so neither the dialogs nor the card radio group enter the initial shell bundle.
 
+## Asking for access
+
+When a space or project cannot open, the page checks availability before it asks for any request history. A hidden place and an unknown one keep the same unavailable page. An item link checks its project and stays at the original address. The app never offers project membership to someone who already has it but cannot see a particular item.
+
+- **Request access** starts with Viewer for a project. You can choose Editor instead. A space request is for membership. Give a reason of up to 500 characters, optional for projects.
+- **While waiting**, you can check the status or withdraw a project request. The page checks again every 30 seconds while in front. A grant refreshes the original page in place. After a rejection you can ask again if the place still accepts requests. Neither kind of decision carries a rejection note.
+- **Inbox links** use `/p/<project>` and `/p/<project>/members` when the message identifies only the project. The workspace supplies its home space once the person can open it. A home-space administrator can review requests even without project membership.
+
 ## Members
+
+**Requests** appears above the member search when the server lets you read the review queue. It shows the pending count once the last page is loaded. While there are more pages, it labels the number shown. Both queues use the same list and the same form in `domains/spaces/src/access/`. Project reviewers can grant either Viewer or Editor.
+
+Rejection always asks for confirmation because a reviewer cannot reopen a request. Approval asks when the reviewer cannot change or remove the resulting membership on this page. After a competing decision the page reads that request again, explains what changed and refreshes the queue and members. It never resubmits a decision automatically.
 
 - **Ways in:** "Members" in the sidebar opens those of the space, the button in the header of a project those of the project. Both are the same page, `domains/spaces/src/members`, which loads on demand.
 - **Who changes what:** an administrator of the place adds people, changes roles and removes members. Everybody else sees the list without controls. The search above the list filters by name.
@@ -210,9 +223,23 @@ Open "Personal settings" from the account menu. The rail stays in place. The pag
 - **Roles and actions:** only an organization owner (determined from the caller's own `tenantRole` in the list) can change roles; administrators see roles as read-only text. Changing one's own role, deactivating a member, or making a new link asks with `ConfirmDialog` first, because a new link ends the one before. Only active members can get another login. Agents have no login or password-link actions; departed members have no actions. Mutations run through `useQueue`, revert on refusal, and show the reason inline. A refusal for missing rights reads the session again, so the entry in the rail goes too.
 - **Adding members and setup links:** `AddMemberDialog` validates name and login (`3–254` characters, starting with an ASCII letter, containing only ASCII letters, digits and `. _ + -`, trimmed and lowercased). On creation, the same dialog switches to the read-only one-time setup link with copy and expiry time, or offers a retry while noting the member was already added. Invite and password-reset actions reuse the same link view. Every opening is a new dialog, so a link never shows up for the next member, and nobody can close it while the link is on its way. The link stays in dialog component state only, never enters the query cache, URL, logs or toasts, and clears when the dialog unmounts.
 
+## Groups of a space
+
+Space administrators open **Groups** between **Members** and **Settings**. Opening the address as anyone else shows the access requirement without requesting group data. If the server refuses access later, the page hides its contents and refreshes the space list.
+
+- **Administrators** and **Members** show effective membership counts and the departments that grant the role. Members include the administrators. **Edit departments** saves both lists together at one revision. People in active subdepartments inherit the role. Administrators keep the higher role when both apply. The space must keep an active administrator.
+- **Custom groups** show the server’s count of direct and department members. The directory loads ten rows at a time and gets their department names from each group’s details. Above ten custom groups, search matches part of a name across the whole list.
+- **New group** takes a name of 1 to 120 characters, active space members and departments. Type part of a department name to search. Departments also include their active subdepartments. Only space members gain access through a custom group. Groups start active.
+- **Edit** keeps the revision shown when editing began. After a conflict the form reads the latest version, reapplies your changes and asks you to review them. The same applies to the two system lists. Neither form saves again automatically.
+- Clear **Active** to see the projects and templates you administer that reference the group, including drafts. The dialog follows every page of results before enabling **Save**. Confirm once to deactivate. The group stays in [project rules](project-settings.md#access) and grants no access while inactive. Edit it again to reactivate it.
+
+The page and its server calls load from `apps/web/src/groups.tsx` on demand. The dialogs use the same named department picker. The app’s member picker shows only active choices and keeps a configured member who is no longer eligible visible for removal.
+
 ## Space settings
 
-- "Settings" stands below "Members" in the sidebar, for administrators of the space. Everybody else who opens the address learns who can change them.
+Under **Access requests**, a space administrator chooses up to 50 members who can approve or reject requests. People in the organization can request access while at least one approver is active. Save an empty list to close new submissions. This block saves separately from the general settings and keeps the policy revision from the start of an edit. If someone else saves first, review their latest list and make the change again.
+
+- "Settings" stands below "Groups" in the sidebar, for administrators of the space. Everybody else who opens the address learns who can change them.
 - The page (`domains/spaces/src/settings`) loads on demand. It is one `PageForm` with the name, the icon, the time zone and whether late nodes are marked. Enter in the name saves like the button.
 - The form keeps only what differs from the server. When somebody else saved first, nothing is sent again by itself: the own changes stay, the rest shows what is new, and the form asks to look at it.
 - After saving, the app reads everything on the screen again, because the name and the icon stand in many places.
@@ -253,6 +280,7 @@ Open **More → Archive and recycle bin** in a project header. This page loads o
 
 ## Stories and tests
 
+- `tests/browser/group-flows.ts` covers the directory, department search, conflict recovery, deactivation, the last administrator, groups in project rules and access by a non-administrator.
 - `tests/browser/account-flows.ts` covers opening personal settings, saving and reverting a notification choice, changing appearance from both places, ending sessions, linking and unlinking services, and renewing an active session.
 - **Story `UI/App shell`, `Workspace`:** the whole frame with the rail, a sidebar with the features, pinned views and personal views, a page header with view tabs, and the board or the table below. Links change the page inside the story. **`Long`:** 60 views, long names, a folded section with the current view, three-digit counts. **`NoSidebar`:** the inbox. **`States`:** rail and sidebar interactions on one sheet.
 - **Browser flows:** a plain click stays in the app, a click with `Ctrl` and the middle button do not, the skip link, the scroll position of the sidebar after following a link, folding with the current item inside, the menu of an item by pointer and by keyboard, resizing, the drawer below `md` with following a link and with growing the window, a low window, a wide table that does not move the frame.

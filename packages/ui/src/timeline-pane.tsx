@@ -148,7 +148,7 @@ export function TimelinePane({
       </div>
       <div
         ref={bodyHeightRef}
-        className="relative h-(--timeline-height) w-full shrink-0 overflow-x-clip"
+        className="relative h-(--timeline-height) w-full shrink-0 grow overflow-x-clip"
       >
         <div
           ref={bgTrackRef}
@@ -187,7 +187,7 @@ export function TimelinePane({
           onBlur={blurPane}
           onPointerDown={focusPane}
           data-timeline-pane=""
-          className="peer relative isolate block h-full w-full"
+          className="peer relative isolate block h-(--timeline-height) w-full"
         >
           <tbody
             ref={bodyTrackRef}

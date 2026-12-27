@@ -31,6 +31,10 @@ import { useSaves } from '../use-saves'
 import { dividersOf, isSorted } from './view'
 import { createPart } from '../part'
 import { PartLoader } from '../part-loader'
+import type { ChangesApi } from '../live/api'
+import { choicesReading, type SprintChoicesApi } from '../sprints/choices'
+import { listChanged } from '../live/feed'
+import { useLive } from '../live/use-live'
 import type { MoveContext } from './move-dialog'
 import { canFilter, groupBy, sortKey } from './question'
 import { useRecordList } from './use-list'
@@ -51,6 +55,8 @@ export type RecordListPageProps = {
   readonly api: Pick<RecordsApi, 'members' | 'change' | 'newKey' | 'readStep'> &
     RecordListApi &
     SavedViewsApi &
+    ChangesApi &
+    SprintChoicesApi &
     ListCommandContext['api'] & { readonly files: FilesApi }
   readonly views: ViewSelection
   readonly projectId: string
@@ -131,6 +137,13 @@ export function RecordListPage({
     select: (all) => all,
   })
   const directory = members.state === 'ready' ? members.value : []
+  // A filter by the active sprints works without their names.
+  const inSprints = type.inSprints === true
+  const sprints = useAnswer({
+    ...choicesReading(api, projectId, inSprints),
+    select: (all) => all,
+  })
+  const planned = sprints.state === 'ready' ? sprints.value : undefined
   const board = view === 'board'
   const field = isCalendar(view)
     ? undefined
@@ -146,6 +159,7 @@ export function RecordListPage({
       readOnly,
     ),
     kind: type.name,
+    ...(inSprints && { sprints: planned ?? [] }),
     people: peopleOf(directory, me),
     abilities: (id) => ({
       filterable: canFilter(type, id),
@@ -187,6 +201,10 @@ export function RecordListPage({
   useEffect(() => {
     if (outdated) tellOutdated()
   }, [outdated])
+  useLive(api, projectId, list.ids, (news) => {
+    if (listChanged(news, list.revisionOf)) void list.refresh()
+    if (news.configRevision > configRevision) onOutdated()
+  })
   const saves = useSaves(list.save)
   const failed = [
     members.state === 'failed' ? members.onRetry : undefined,

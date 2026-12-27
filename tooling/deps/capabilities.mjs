@@ -15,17 +15,10 @@ const builtins = new Set(
 const adapters = new Map([
   [
     'packages/transport/src/index.ts',
-    [
-      'fetch',
-      'Headers',
-      'TextDecoder',
-      'AbortSignal',
-      'URLSearchParams',
-      // A form with a file goes out, and a file that the server writes comes back.
-      'Blob',
-      'FormData',
-    ],
+    ['fetch', 'Headers', 'TextDecoder', 'AbortSignal', 'URLSearchParams'],
   ],
+  // A form with a file goes out.
+  ['packages/transport/src/form.ts', ['Blob', 'FormData']],
   [
     'packages/platform/src/browser.ts',
     'document location history window console crypto navigator URLSearchParams'.split(
@@ -40,6 +33,8 @@ const adapters = new Map([
   ],
   // A file that the server wrote goes to the downloads.
   ['packages/platform/src/save-file.ts', ['document', 'URL']],
+  // The theme and the density of this browser.
+  ['packages/platform/src/kept.ts', ['localStorage']],
   ['packages/ui/src/choice-search.ts', ['AbortController']],
   ['packages/editor/src/dom.ts', ['DOMRect']],
   ['packages/platform/src/resource-owner.ts', ['AbortController']],

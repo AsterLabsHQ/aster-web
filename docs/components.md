@@ -48,6 +48,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `SpaceIconPicker`     | Wrapping square radio tiles for space icons                       | Radio        | done   |
 | `Switch`              | Immediate setting, or one of the fields of a `PageForm`           | Switch       | done   |
 | `PageForm`            | Fields on a page that are saved together                          | —            | done   |
+| `BlockForm`           | The same in one block, among other blocks of a page               | —            | done   |
 | `Select`              | Single choice from a short list                                   | Select       | done   |
 | `SearchList`          | Searchable choices inside an open popover                         | Combobox     | done   |
 | `SearchSelect`        | Single and multi choice of options or people, with search         | Combobox     | done   |

@@ -89,6 +89,8 @@ it('offers the actions and grants of the contract in order', () => {
     'delete',
     'recover',
     'export',
+    'teamWorkTime',
+    'teamWorkload',
   ])
   expect(peopleGrantsOf('create')).toEqual(['projectEditors'])
   expect(takesRoles('create')).toBe(false)
@@ -107,6 +109,13 @@ it('offers the actions and grants of the contract in order', () => {
     'admins',
     'people',
   ])
+  for (const action of ['teamWorkTime', 'teamWorkload'] as const) {
+    expect(choicesFor(action)).toEqual([
+      { value: 'usual', label: 'actionOff' },
+      { value: 'admins', label: 'actionAdmins' },
+      { value: 'people', label: 'actionPeople' },
+    ])
+  }
   // Missing rules on delete and recover already mean administrators only.
   for (const action of ['delete', 'recover'] as const) {
     expect(choicesFor(action)).toEqual([
@@ -118,7 +127,7 @@ it('offers the actions and grants of the contract in order', () => {
 
 it('changes nothing when somebody only opens and saves', () => {
   const values = valuesOf(story)
-  expect(ruledCount(values)).toBe(3)
+  expect(ruledCount(values)).toBe(5)
   expect(emptyRules(values)).toEqual([])
   expect(putActions(definition, 'story', values.rules)).toEqual(definition)
 
@@ -271,7 +280,8 @@ it('keeps a rule that somebody else changed and this person did not', () => {
 })
 
 it('keeps changes somebody else made to the type in the meantime', () => {
-  let values = valuesOf(story)
+  const start = valuesOf(story)
+  let values = start
   values = withChoice(
     values,
     withPeopleGrant(
@@ -295,7 +305,7 @@ it('keeps changes somebody else made to the type in the meantime', () => {
   const { types } = putActions(
     { ...definition, types: [newerStory, task] },
     'story',
-    values.rules,
+    changedRules(values, start),
   )
   expect(types[0]).toEqual({
     ...newerStory,

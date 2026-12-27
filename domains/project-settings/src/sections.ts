@@ -107,6 +107,13 @@ export const sectionGroups: readonly [Group, ...Group[]] = [
     text: (t) => t('groupProject'),
     sections: [
       {
+        id: 'basics',
+        text: (t) => t('basics'),
+        Content: laterSection(
+          async () => (await import('./basics/section')).BasicsSection,
+        ),
+      },
+      {
         id: 'access',
         text: (t) => t('access'),
         Content: laterSection(

@@ -1,8 +1,9 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { serveCreating } from './creates'
 import { record, recordId } from './records'
-import { rowsInAll, serveList } from './record-list'
-import { member } from './session'
+import { listTypes, rowsInAll, serveList } from './record-list'
+import { member, modules, projects } from './session'
+import { sprints } from './sprints'
 
 const button = (scope: Page | Locator, name: string | RegExp) =>
   scope.getByRole('button', { name, exact: typeof name === 'string' })
@@ -121,6 +122,66 @@ async function asks(page: Page) {
       ],
     })
   await expect(table(page)).toHaveAttribute('aria-rowcount', '41')
+}
+
+async function plans(page: Page) {
+  const { state } = await serveList(page)
+  await page.route('/open/v1/projects/apollo/workspace', async (route) => {
+    await route.fulfill({
+      json: {
+        project: projects[0],
+        configRevision: 1,
+        role: 'editor',
+        types: [
+          ...listTypes,
+          {
+            id: 'sprint',
+            name: 'Sprint',
+            isTask: false,
+            fields: [],
+            sprint: { itemRelationIds: ['in-sprint'] },
+          },
+        ],
+        modules,
+        relations: [
+          {
+            id: 'in-sprint',
+            name: 'Items',
+            reverseName: 'Sprint',
+            sourceTypeId: 'sprint',
+            targetTypeId: 'story',
+          },
+        ],
+      },
+    })
+  })
+  await page.route('/open/v1/projects/apollo/sprints*', (route) =>
+    route.fulfill({ json: { items: sprints } }),
+  )
+  await page.goto(address, { waitUntil: 'commit' })
+  await expect(row(page, story(1))).toHaveCount(1, { timeout: 20_000 })
+  const last = () => state.questions.at(-1)?.filter
+  await button(page, 'Filter').click()
+  await page.getByRole('option', { name: 'Sprint', exact: true }).click()
+  await expect(page.getByRole('option')).toHaveText([
+    'Active sprints',
+    'Spring release',
+    'Summer release',
+    'Winter release',
+  ])
+  await page.getByRole('option', { name: 'Active sprints' }).click()
+  await expect
+    .poll(last)
+    .toEqual({ property: 'sprint', operator: 'any_of', value: ['active'] })
+  await expect(row(page, story(1))).toHaveCount(1)
+  await expect(row(page, story(9))).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  // The table has no column for it, because the rows do not say their sprint.
+  await expect(
+    table(page).getByRole('columnheader', { name: 'Sprint' }),
+  ).toHaveCount(0)
 }
 
 async function edits(page: Page) {
@@ -304,6 +365,11 @@ async function tasks(page: Page) {
   await expect(
     button(chart, /^Prepare the brief, starts Dec 15, ends Dec 17/),
   ).toBeInViewport()
+  // Two rows do not fill the frame, but its days do.
+  const today = page.locator('[data-timeline-today]')
+  await expect
+    .poll(async () => (await today.boundingBox())?.height ?? 0)
+    .toBeGreaterThan(400)
   await tabs.getByRole('tab', { name: 'Calendar' }).click()
   const task = button(page, 'Prepare the brief, Dec 15 → Dec 17, In progress')
   await expect(task).toBeVisible()
@@ -471,6 +537,7 @@ async function reads(page: Page) {
 export const listFlows = [
   ['a list opens at any place', 'editor', scrolls],
   ['a list asks for what the query says', 'editor', asks],
+  ['a list shows what is in the active sprints', 'editor', plans],
   ['a list saves a cell', 'editor', edits],
   ['a list changes several items together', 'editor', together],
   ['a list saves task hours and keeps the dates', 'editor', tasks],

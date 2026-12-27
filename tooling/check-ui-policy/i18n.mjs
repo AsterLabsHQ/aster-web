@@ -265,7 +265,7 @@ const closedProps = new Map([
     },
   ],
   [
-    'domains/spaces/src/settings/recycle-space.tsx',
+    'domains/spaces/src/recycle-bin/space-dialog.tsx',
     { 'FormDialog.tone': ['destructive'] },
   ],
   [

@@ -8,7 +8,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Account } from './account'
 import { useAddress, useLinks, usePath } from './addresses'
 import type { Access, Api } from './composition'
-import { pageAt } from './pages'
+import { accessPage, pageAt } from './pages'
 import { useRailItems } from './rail'
 import { SearchLayer, useSearchDialog } from './search-layer'
 import { useSpaceMenu } from './space-menu'
@@ -77,6 +77,7 @@ export function Frame({
     signInError,
     tenantAdmin: person.tenantAdmin,
     places: {
+      access: accessPage,
       api: api.spaces,
       links,
       onTitle: setTitle,

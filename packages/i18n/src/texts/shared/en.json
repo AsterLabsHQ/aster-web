@@ -1,4 +1,5 @@
 {
+  "requestSettings": "Access requests",
   "lifecycleUnarchiveBlocked": "Restore the archived parent or resolve blocking dependencies first.",
   "lifecycleRestoreBlocked": "Restore deleted parents and predecessors first, then check the item’s dependencies.",
   "composerSave": "Save",
@@ -97,5 +98,7 @@
   "reorderPosition": "{{name}}, position {{position, number}} of {{total, number}}",
   "reorderUp": "Move up",
   "reorderDown": "Move down",
-  "settingsOf": "Settings of {{name}}"
+  "settingsOf": "Settings of {{name}}",
+  "space": "Space",
+  "project": "Project"
 }

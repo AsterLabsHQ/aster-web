@@ -5,7 +5,12 @@ import { ActionsDialog } from './dialog'
 import { ruledCount, valuesOf } from './form'
 
 // Who may do what with the items of each type.
-export function ActionsSection({ settings, save }: SectionProps) {
+export function ActionsSection({
+  api,
+  projectId,
+  settings,
+  save,
+}: SectionProps) {
   const t = useMessages()
   return (
     <TypeList
@@ -19,6 +24,8 @@ export function ActionsSection({ settings, save }: SectionProps) {
       }}
       renderDialog={(type, dialog) => (
         <ActionsDialog
+          api={api}
+          projectId={projectId}
           type={type}
           dialog={dialog}
           definition={settings.draft.definition}

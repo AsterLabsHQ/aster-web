@@ -5,6 +5,10 @@ import type en from './en.json'
 
 // The values that a text takes.
 export type Variables = {
+  basicsRenamed: { name: string }
+  basicsOvertaken: { name: string }
+  relationSprint: { type: string }
+  relationSprintLimit: { type: string }
   fieldEdit: { name: string }
   fieldMore: { name: string }
   fieldAdded: { kind: string }
@@ -58,10 +62,18 @@ export type Variables = {
   accessLimits: { who: string; count: number }
   accessRead: { name: string }
   accessWrite: { name: string }
+  accessRuleGroups: { name: string }
+  accessReadGroups: { name: string }
+  accessWriteGroups: { name: string }
+  ruleGroupInactive: { name: string }
+  ruleGroupSpace: { name: string }
+  ruleGroupOrganization: { name: string }
+  ruleGroupsLimit: { most: number }
   actionsEdit: { type: string }
   actionRules: { count: number }
   actionWho: { name: string }
   actionRoles: { name: string }
+  actionGroups: { name: string }
   stepFormUses: { count: number }
   stepFormDetail: { fields: string; steps: string }
   stepNode: { workflow: string; name: string }

@@ -618,6 +618,17 @@ export interface components {
     }
     /** @description Configured limit for total minutes per member and work date across all tenant projects. Omitted when uncapped. */
     DailyWorkTimeLimitMinutes: number
+    DecideProjectAccessRequest: {
+      /** @enum {string} */
+      decision: 'approve' | 'reject'
+      expectedRevision: components['schemas']['Revision']
+      /** @description Only on approval. Defaults to the requested role. */
+      grantedRole?: components['schemas']['ProjectAccessRequestRole']
+    }
+    DecideSpaceAccessRequest: {
+      /** @enum {string} */
+      decision: 'approve' | 'reject'
+    }
     DevelopmentLink: {
       /** Format: date-time */
       createdAt: string
@@ -1820,6 +1831,14 @@ export interface components {
       /** @description Shown after the number. */
       unit?: string
     }
+    /** Format: uuid */
+    OrganizationDepartmentId: string
+    OrganizationDepartmentOption: {
+      id: components['schemas']['OrganizationDepartmentId']
+      key: components['schemas']['Id']
+      name: string
+      parentKey?: components['schemas']['Id']
+    }
     /**
      * @description Inclusive range of 1 to 3660 recorded work dates. End date must be on or after start date. Valid for node and subtask queries that reference actualMinutes in a dimension, measure, or filter. Contributor queries may use the range with any supported measure.
      *     Omission considers all recorded work dates. This range is independent of the planned allocation dateRange, and recorded minutes are summed on their recorded dates without interpolation.
@@ -2142,7 +2161,57 @@ export interface components {
     }
     /** @description Opaque one-time password setup token. Treat it as a secret. */
     PasswordSetupToken: string
+    PermissionGroupDepartment: {
+      id: components['schemas']['OrganizationDepartmentId']
+      name: string
+    }
+    /** @description Configured department IDs in the current tenant. Newly selected departments must be active. */
+    PermissionGroupDepartmentIds: components['schemas']['OrganizationDepartmentId'][]
     PermissionGroupIds: components['schemas']['Id'][]
+    PermissionGroupMemberIds: components['schemas']['Id'][]
+    PermissionGroupUsagePage: {
+      active: boolean
+      groupId: components['schemas']['Id']
+      items: components['schemas']['PermissionGroupUsageSource'][]
+      nextCursor?: string
+    }
+    PermissionGroupUsageReference: {
+      /** @enum {string} */
+      permission:
+        | 'type_read'
+        | 'conditional_row_visibility'
+        | 'field_read'
+        | 'field_write'
+        | 'module_visibility'
+        | 'create'
+        | 'update'
+        | 'batch_update'
+        | 'export'
+        | 'team_work_time'
+        | 'team_workload'
+        | 'transition'
+        | 'archive'
+        | 'restore'
+        | 'delete'
+        | 'recover'
+      targetId: components['schemas']['Id']
+      /** @enum {string} */
+      targetKind: 'work_item_type' | 'visibility_rule' | 'field' | 'module'
+      targetName: string
+      typeId?: components['schemas']['Id']
+      typeName?: string
+    }
+    PermissionGroupUsageSource: {
+      id: components['schemas']['Id']
+      kind: components['schemas']['PermissionGroupUsageSourceKind']
+      name: string
+      references: components['schemas']['PermissionGroupUsageReference'][]
+      revision: components['schemas']['Revision']
+      /** @enum {string} */
+      state: 'draft' | 'published' | 'current'
+    }
+    /** @enum {string} */
+    PermissionGroupUsageSourceKind: 'project' | 'template'
     /** @description A plan row key of the form record:<workItemId> for a task or node:<workItemId>:<nodeId> for a pinned workflow node. */
     PlanActivityId: string
     /** Format: uuid */
@@ -2173,6 +2242,40 @@ export interface components {
       templateId?: components['schemas']['Id']
       templateRevision?: components['schemas']['Revision']
     }
+    ProjectAccessAvailability: {
+      /** @description Whether the caller can submit a new request now. */
+      canRequest: boolean
+      /** @description Whether the caller already has project access. */
+      member: boolean
+      /** @description The caller's pending request. */
+      pendingRequestId?: components['schemas']['Id']
+      projectName: string
+    }
+    ProjectAccessRequest: {
+      applicantMemberId: components['schemas']['Id']
+      applicantName: string
+      /** Format: date-time */
+      createdAt: string
+      /** Format: date-time */
+      decidedAt?: string
+      /** @description Visible only to reviewers. */
+      decidedByMemberId?: components['schemas']['Id']
+      /** @description Visible only to reviewers. */
+      decidedByName?: string
+      /** @description Role chosen on approval. */
+      grantedRole?: components['schemas']['ProjectAccessRequestRole']
+      id: components['schemas']['Id']
+      reason: string
+      requestedRole: components['schemas']['ProjectAccessRequestRole']
+      revision: components['schemas']['Revision']
+      status: components['schemas']['ProjectAccessRequestStatus']
+    }
+    ProjectAccessRequestPage: {
+      items: components['schemas']['ProjectAccessRequest'][]
+      nextCursor?: string
+    }
+    /** @enum {string} */
+    ProjectAccessRequestRole: 'viewer' | 'editor'
     /**
      * @description A pending request closes without a decision if the applicant joins another way or the project becomes inactive.
      * @enum {string}
@@ -2961,6 +3064,12 @@ export interface components {
       )[]
       sourceTypeId: components['schemas']['Id']
     }
+    ProjectSettings: {
+      /** @description Whether eligible members of the home space can request project access. */
+      accessRequestsEnabled: boolean
+      name: string
+      projectId: components['schemas']['Id']
+    }
     ProjectTaskResource: {
       estimateMinutes?: number
       id: components['schemas']['Id']
@@ -3434,6 +3543,24 @@ export interface components {
       message?: string
       /** @description Custom fields that the caller may change on this item, in the order of its type. Empty when update is not listed. */
       writableFieldIds: components['schemas']['Id'][]
+    }
+    RecordChangeInput: {
+      /** @description The cursor of the previous answer. Omit it to get a cursor for the current state. */
+      cursor?: string
+      /** @description The items that the client shows. The answer names those that are no longer available to the caller. */
+      recordIds?: components['schemas']['WorkItemId'][]
+    }
+    RecordChangePage: {
+      /** @description The current definition of the project. Read the definition again when it differs from the one in use. */
+      configRevision: components['schemas']['Revision']
+      /** @description Where the next call continues. */
+      cursor: string
+      /** @description There are more changes already. Call again without waiting. */
+      hasMore: boolean
+      /** @description The active items that the caller can read and that changed, each once, in the order of the last change. An unchanged revision means that something other than the fields, status or people changed, such as a comment, a link or the plan. */
+      items: components['schemas']['WorkItemBatchItem'][]
+      /** @description Those of the submitted recordIds that are archived, deleted or not readable. The answer does not tell which. */
+      unavailableIds: components['schemas']['WorkItemId'][]
     }
     RecordColumnLimit: {
       /** @description Distinct visible items in the column, counting each item once across all lanes. */
@@ -4898,6 +5025,11 @@ export interface components {
       /** @enum {string} */
       unit: 'day' | 'week' | 'month'
     }
+    ReplaceSpaceAccessPolicy: {
+      approverMemberIds: components['schemas']['SpaceAccessApproverMemberIds']
+      /** Format: int64 */
+      expectedRevision: number
+    }
     RestoreProjectDefinitionDraft: {
       baseProjectRevision: components['schemas']['Revision']
       /**
@@ -5147,6 +5279,41 @@ export interface components {
       name: string
       role: components['schemas']['SpaceRole']
     }
+    SpaceAccessApproverMemberIds: components['schemas']['Id'][]
+    SpaceAccessAvailability: {
+      /** @description Whether the space accepts a request of the caller. */
+      canRequest: boolean
+      /** @description Whether the caller already has access. */
+      member: boolean
+      /** @description The caller's request that waits for a decision. A new request has to replace it. */
+      pendingRequestId?: components['schemas']['Id']
+      spaceName: string
+    }
+    SpaceAccessPolicy: {
+      approverMemberIds: components['schemas']['SpaceAccessApproverMemberIds']
+      /** Format: int64 */
+      revision: number
+    }
+    SpaceAccessRequest: {
+      applicantMemberId: components['schemas']['Id']
+      /** @description Present name of the applicant, who is not a member of the space yet. */
+      applicantName: string
+      /** Format: date-time */
+      createdAt: string
+      /** Format: date-time */
+      decidedAt?: string
+      decidedByMemberId?: components['schemas']['Id']
+      /** @description Present name of the member who decided. */
+      decidedByName?: string
+      id: components['schemas']['Id']
+      reason: string
+      replacesRequestId?: components['schemas']['Id']
+      status: components['schemas']['SpaceAccessRequestStatus']
+    }
+    SpaceAccessRequestPage: {
+      items: components['schemas']['SpaceAccessRequest'][]
+      nextCursor?: string
+    }
     /** @enum {string} */
     SpaceAccessRequestStatus: 'pending' | 'approved' | 'rejected' | 'superseded'
     SpaceAuditActor: {
@@ -5185,6 +5352,12 @@ export interface components {
     SpaceAuditTimestamp: string
     /** @description UTC or an IANA time zone such as Asia/Shanghai. Determines the local date used when evaluating completed node lateness. */
     SpaceBaseTimeZone: string
+    SpaceDepartmentGrants: {
+      adminDepartmentIds: components['schemas']['PermissionGroupDepartmentIds']
+      memberDepartmentIds: components['schemas']['PermissionGroupDepartmentIds']
+      /** Format: int64 */
+      revision: number
+    }
     /**
      * @description An empty value selects the default space icon. The space summary can omit this field when the default is selected.
      * @enum {string}
@@ -5233,6 +5406,24 @@ export interface components {
       revision: components['schemas']['Revision']
       showLateNodes: boolean
       spaceId: components['schemas']['Id']
+    }
+    SpaceUserGroupDirectory: {
+      customGroups: components['schemas']['TenantPermissionGroupSummary'][]
+      /**
+       * Format: int64
+       * @description Current system user group department grant revision. Omission denotes revision zero.
+       */
+      departmentGrantRevision?: number
+      systemGroups: {
+        /** @description Configured department grants for this system group. */
+        departmentIds?: components['schemas']['PermissionGroupDepartmentIds']
+        /** @description The departments of departmentIds with their names. */
+        departments?: components['schemas']['PermissionGroupDepartment'][]
+        /** @enum {string} */
+        id: 'admin' | 'member'
+        memberIds: components['schemas']['Id'][]
+        name: string
+      }[]
     }
     SpaceWorkloadTimelineInput: components['schemas']['WorkloadTimelineInput'] & {
       /**
@@ -5351,6 +5542,16 @@ export interface components {
     }
     /** @description Standard minutes per working day. The fallback for an unconfigured tenant or older revision is 480 minutes. */
     StandardDailyMinutes: number
+    SubmitProjectAccessRequest: {
+      /** @description Up to 500 characters after trimming leading and trailing whitespace. */
+      reason?: string
+      requestedRole: components['schemas']['ProjectAccessRequestRole']
+    }
+    SubmitSpaceAccessRequest: {
+      /** @description Must contain 1 to 500 characters after trimming leading and trailing whitespace. */
+      reason: string
+      replacesRequestId?: components['schemas']['Id']
+    }
     /**
      * @description Forward computes from an inclusive start and backward computes from an inclusive finish. Dependent tasks use the next eligible workday at the dependency boundary.
      * @enum {string}
@@ -5547,6 +5748,22 @@ export interface components {
       workEmail?: string | null
       workPhone?: string | null
     }
+    TenantPermissionGroup: components['schemas']['TenantPermissionGroupSummary'] & {
+      departmentIds?: components['schemas']['PermissionGroupDepartmentIds']
+      /** @description The departments of departmentIds with their names, also inactive ones. Only for user groups of a space. */
+      departments?: components['schemas']['PermissionGroupDepartment'][]
+      memberIds: components['schemas']['PermissionGroupMemberIds']
+    }
+    TenantPermissionGroupSummary: {
+      active: boolean
+      id: components['schemas']['Id']
+      /** @description People who are in the group directly or through a department. Only in the user group directory of a space. */
+      memberCount?: number
+      name: string
+      revision: components['schemas']['Revision']
+      /** @description Owning space for a space user group. Omission denotes a tenant-wide group. */
+      spaceId?: components['schemas']['Id']
+    }
     TerminationReason: {
       /**
        * @description Cannot be chosen any more. Work items that have the reason keep it.
@@ -5576,6 +5793,13 @@ export interface components {
       expectedRevision: number
       mutedKinds: components['schemas']['MutableNotificationKind'][]
       mutedProjectIds: components['schemas']['Id'][]
+    }
+    UpdateProjectSettings: {
+      /** @description Omit to keep the current access request setting. */
+      accessRequestsEnabled?: boolean
+      /** @description The name that the caller has read. */
+      expectedName: string
+      name: string
     }
     UpdateRecord: {
       /** @description Replace the current assignments. An empty array clears them. */
@@ -5671,6 +5895,9 @@ export interface components {
       id: components['schemas']['Id']
       /** @description Unique in the view. */
       name: string
+    }
+    WithdrawProjectAccessRequest: {
+      expectedRevision: components['schemas']['Revision']
     }
     /**
      * Format: int64
@@ -6025,6 +6252,13 @@ export interface components {
       }
       content: {
         'application/json': components['schemas']['Error']
+      }
+    }
+    /** @description Permission group metadata and roster for the authorized scope. */
+    PermissionGroupResult: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': components['schemas']['TenantPermissionGroup']
       }
     }
     /** @description Ordered field projection for the current caller and project configuration. */
@@ -6955,6 +7189,189 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  getProjectAccessAvailability: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The project name and the caller's options. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessAvailability']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listProjectAccessRequests: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor for the same project, viewer and filters. */
+        cursor?: string
+        limit?: components['parameters']['RecordPageLimit']
+        /** @description Defaults to all statuses in mine and pending in review. */
+        status?: components['schemas']['ProjectAccessRequestStatus']
+        view?: 'mine' | 'review'
+      }
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of visible project access requests. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessRequestPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  submitProjectAccessRequest: {
+    parameters: {
+      query?: never
+      header: {
+        'Idempotency-Key': components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SubmitProjectAccessRequest']
+      }
+    }
+    responses: {
+      /** @description The submitted request or the current state of the same request on retry. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getProjectAccessRequest: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        requestId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The requested access record. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  decideProjectAccessRequest: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        requestId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DecideProjectAccessRequest']
+      }
+    }
+    responses: {
+      /** @description The request with its saved decision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  withdrawProjectAccessRequest: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+        requestId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WithdrawProjectAccessRequest']
+      }
+    }
+    responses: {
+      /** @description The withdrawn request. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   getProjectConfiguration: {
     parameters: {
       query?: never
@@ -7790,6 +8207,32 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listProjectPermissionGroups: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Available permission group summaries. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['TenantPermissionGroupSummary'][]
+          }
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listRecordExports: {
     parameters: {
       query?: never
@@ -8364,6 +8807,31 @@ export interface operations {
         headers: Record<string, unknown>
         content: {
           'application/json': components['schemas']['RecordCapabilities']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  listRecordChanges: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordChangeInput']
+      }
+    }
+    responses: {
+      /** @description The changed items and the next cursor. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordChangePage']
         }
       }
       default: components['responses']['Error']
@@ -9763,6 +10231,60 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  getProjectSettings: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The project settings. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectSettings']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateProjectSettings: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateProjectSettings']
+      }
+    }
+    responses: {
+      /** @description The saved settings. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['ProjectSettings']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listProjectSprints: {
     parameters: {
       query?: {
@@ -10157,6 +10679,212 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  getSpaceAccessAvailability: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description What the caller can do. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessAvailability']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceAccessPolicy: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current policy revision and designated approver member IDs. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessPolicy']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  replaceSpaceAccessPolicy: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceSpaceAccessPolicy']
+      }
+    }
+    responses: {
+      /** @description Saved policy revision and approver member IDs. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessPolicy']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listSpaceAccessRequests: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor for the same space, viewer and filters. */
+        cursor?: string
+        limit?: components['parameters']['RecordPageLimit']
+        /** @description Filter by status. Defaults to all statuses in mine and pending in review. */
+        status?: components['schemas']['SpaceAccessRequestStatus']
+        view?: 'mine' | 'review'
+      }
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description A page of access requests visible to the caller. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessRequestPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  submitSpaceAccessRequest: {
+    parameters: {
+      query?: never
+      header: {
+        'Idempotency-Key': components['schemas']['Id']
+      }
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SubmitSpaceAccessRequest']
+      }
+    }
+    responses: {
+      /** @description The submitted access request or the result of an exact retry. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceAccessRequestDetail: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        requestId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The exact request authorized for this member. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  decideSpaceAccessRequest: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        requestId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DecideSpaceAccessRequest']
+      }
+    }
+    responses: {
+      /** @description The request with its saved decision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceAccessRequest']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listSpaceAudit: {
     parameters: {
       query?: {
@@ -10352,6 +11080,39 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listSpacePermissionGroupUsage: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor for the same caller, space, group and sourceKind filter. */
+        cursor?: string
+        /** @description Maximum authorized source versions scanned on this page. */
+        limit?: number
+        /** @description Omit to scan both source kinds. */
+        sourceKind?: components['schemas']['PermissionGroupUsageSourceKind']
+      }
+      header?: never
+      path: {
+        groupId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Page of configuration sources and their references to the group. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PermissionGroupUsagePage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   getSpaceSettings: {
     parameters: {
       query?: never
@@ -10399,6 +11160,210 @@ export interface operations {
           'application/json': components['schemas']['SpaceSettings']
         }
       }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceDepartmentGrants: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current revision and configured department IDs for each system group. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceDepartmentGrants']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  replaceSpaceDepartmentGrants: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpaceDepartmentGrants']
+      }
+    }
+    responses: {
+      /** @description Current revision and saved department grants. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceDepartmentGrants']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The grant revision changed or the replacement would leave the space without an active administrator. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  searchSpacePermissionGroupDepartments: {
+    parameters: {
+      query?: {
+        /** @description The exact name. */
+        name?: string
+        /** @description A part of the name, in any case. */
+        search?: string
+      }
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Department options for use in custom group bindings. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            items: components['schemas']['OrganizationDepartmentOption'][]
+          }
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listSpaceUserGroups: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current system rosters and space-owned custom group summaries. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['SpaceUserGroupDirectory']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createSpaceUserGroup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          departmentIds?: components['schemas']['PermissionGroupDepartmentIds']
+          memberIds?: components['schemas']['PermissionGroupMemberIds']
+          name: string
+        }
+      }
+    }
+    responses: {
+      201: components['responses']['PermissionGroupResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getSpaceUserGroup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        groupId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['PermissionGroupResult']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateSpaceUserGroup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        groupId: components['schemas']['Id']
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          active: boolean
+          departmentIds?: components['schemas']['PermissionGroupDepartmentIds']
+          memberIds: components['schemas']['PermissionGroupMemberIds']
+          name: string
+          revision: components['schemas']['Revision']
+        }
+      }
+    }
+    responses: {
+      200: components['responses']['PermissionGroupResult']
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']

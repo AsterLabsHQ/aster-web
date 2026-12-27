@@ -23,7 +23,11 @@ export type Names = {
 
 type Say = ReturnType<typeof useMessages>
 export type NoticeIcon = typeof User | 'agent'
+export type AccessDestination =
+  | { readonly spaceId: string; readonly review: boolean }
+  | { readonly projectId: string; readonly review: boolean }
 type Heading = {
+  destination?: AccessDestination
   icon: NoticeIcon
   title: string
   detail?: string | undefined
@@ -164,13 +168,21 @@ export function noticeTexts(
       case 'space_access_result': {
         const space = names.space(one.spaceId) ?? t('inboxSpace')
         const asked = one.kind === 'space_access_review'
-        return { icon: User, title: accessTitle(one, space, asked) }
+        return {
+          icon: User,
+          title: accessTitle(one, space, asked),
+          destination: { spaceId: one.spaceId, review: asked },
+        }
       }
       case 'project_access_review':
       case 'project_access_result': {
         const project = names.project(one.projectId) ?? t('inboxProject')
         const asked = one.kind === 'project_access_review'
-        return { icon: User, title: accessTitle(one, project, asked) }
+        return {
+          icon: User,
+          title: accessTitle(one, project, asked),
+          destination: { projectId: one.projectId, review: asked },
+        }
       }
       case 'agent_question':
         return { icon: 'agent', title: t('inboxAgentAsks'), detail: item }
@@ -262,12 +274,13 @@ export function noticeTexts(
       link,
     } = 'content' in one ? one.content : {}
     const { projectId, triggerActor, mergeCount } = one
-    const { icon, title, detail } = heading(one)
+    const { icon, title, detail, destination } = heading(one)
     // The title of a request for access already names the person and the place.
     const access = 'status' in one && !('content' in one)
     return {
       title,
       icon,
+      destination,
       moment: momentOf(new Date(one.latestAt)),
       details: joined([
         detail,

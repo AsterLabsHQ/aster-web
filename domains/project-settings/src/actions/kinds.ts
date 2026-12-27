@@ -9,6 +9,8 @@ export type ActionKind = {
   readonly name: Message
   // Without a rule, only administrators may do it.
   readonly adminsOnly?: true
+  // Team summaries need an explicit rule even for administrators.
+  readonly offByDefault?: true
   readonly grants: readonly Grant[]
   readonly ruleIn: (policy: ActionPolicy) => ActionRule | undefined
   readonly withRule: (
@@ -132,6 +134,26 @@ const actionKinds: Readonly<Record<ActionName, ActionKind>> = {
       ...(rule !== undefined && { export: rule }),
     }),
   },
+  teamWorkTime: {
+    name: 'actionTeamTime',
+    offByDefault: true,
+    grants: allGrants,
+    ruleIn: ({ teamWorkTime }) => teamWorkTime,
+    withRule: ({ teamWorkTime: _before, ...rest }, teamWorkTime) => ({
+      ...rest,
+      ...(teamWorkTime !== undefined && { teamWorkTime }),
+    }),
+  },
+  teamWorkload: {
+    name: 'actionTeamWorkload',
+    offByDefault: true,
+    grants: allGrants,
+    ruleIn: ({ teamWorkload }) => teamWorkload,
+    withRule: ({ teamWorkload: _before, ...rest }, teamWorkload) => ({
+      ...rest,
+      ...(teamWorkload !== undefined && { teamWorkload }),
+    }),
+  },
 }
 
 export const actions: readonly ActionName[] = Object.keys(
@@ -164,6 +186,7 @@ export function keptInRule(before: ActionRule | undefined): ActionRule {
     creator: _creator,
     assignees: _assignees,
     roleIds: _roles,
+    groupIds: _groups,
     ...kept
   } = before ?? {}
   return kept
@@ -187,7 +210,12 @@ export const choicesFor = (
         { value: 'people', label: 'actionPeople' },
       ]
     : [
-        { value: 'usual', label: 'actionUsual' },
+        {
+          value: 'usual',
+          label: kindOfAction(action).offByDefault
+            ? 'actionOff'
+            : 'actionUsual',
+        },
         { value: 'admins', label: 'actionAdmins' },
         { value: 'people', label: 'actionPeople' },
       ]

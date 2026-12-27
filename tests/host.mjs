@@ -30,9 +30,19 @@ pair(
   'function f(link:HTMLAnchorElement){^link.remove()}',
 )
 pair(
+  'packages/platform/src/kept.ts',
+  'function f(kept:Storage){return kept.getItem("a")}',
+  'function f(kept:Storage){^kept.clear()}',
+)
+pair(
+  'packages/transport/src/form.ts',
+  'function f(form:FormData){form.append("a","b")}',
+  'function f(form:FormData){^form.delete("a")}',
+)
+pair(
   'packages/transport/src/index.ts',
-  'function f(form:FormData,answer:Response){form.append("a","b");return answer.blob()}',
-  'function f(form:FormData,answer:Response){^form.delete("a");return ^answer.formData()}',
+  'function f(answer:Response){return answer.blob()}',
+  'function f(answer:Response){return ^answer.formData()}',
 )
 pair(
   web,

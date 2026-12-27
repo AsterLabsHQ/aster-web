@@ -9,6 +9,7 @@ const texts = {
   forbidden: 'definitionForbidden',
   gone: 'definitionGone',
   invalidDefault: 'issueDefault',
+  invalidGroups: 'issueGroups',
   refused: 'definitionRefused',
   failed: 'definitionFailed',
 } as const satisfies Record<Refusal | 'missing', string>

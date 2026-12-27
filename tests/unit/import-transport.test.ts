@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createTransport, HttpError, type Operation } from '@aster/transport'
 import { connectImport } from '@aster/transport/import'
+import { encodeForm } from '../../packages/transport/src/form'
 import { openImport } from '../../apps/web/src/server/import'
 import { importAnswers, importId } from './import-requests'
 
@@ -15,7 +16,7 @@ it('sends only the validated form parts and lets fetch set the multipart boundar
     browser: true,
     csrf: true,
     timeoutMs: 3000,
-    multipart: true,
+    encode: encodeForm,
     idempotency: false,
     preconditions: [],
     conflicts: {},

@@ -51,7 +51,8 @@ export function NavigationSection({ api, projectId, settings }: SectionProps) {
       entries={answer.value}
       settings={settings}
       save={save}
-      newId={api.newId}
+      api={api}
+      projectId={projectId}
     />
   )
 }
@@ -60,12 +61,12 @@ function EntryList({
   entries,
   settings: { published, draft },
   save,
-  newId,
+  api,
+  projectId,
 }: {
   readonly entries: Entries
-  readonly newId: () => string
 } & Pick<ReturnType<typeof useNavigation>, 'save'> &
-  Pick<SectionProps, 'settings'>) {
+  Pick<SectionProps, 'api' | 'projectId' | 'settings'>) {
   const t = useMessages()
   const list = new Intl.ListFormat(useLocale(), { type: 'unit' })
   const { start, now: dialog } = useOpening<Opened>()
@@ -192,7 +193,8 @@ function EntryList({
           gone={opened !== undefined && current === undefined}
           type={dialog.value.type}
           types={types}
-          newId={newId}
+          api={api}
+          projectId={projectId}
           save={save}
           open={dialog.open}
           returnFocus={dialog.returnFocus}

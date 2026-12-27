@@ -1,5 +1,6 @@
 import type { ActionName, ActionRule, Definition, ItemType } from '../api'
 import { same } from '../changes'
+import { groupSelection, savedGroups, type GroupSelection } from '../groups'
 import {
   actions,
   keptInRule,
@@ -18,13 +19,22 @@ export type ActionChoice = {
   readonly who: Who
   readonly people: readonly PeopleGrant[]
   readonly roleIds: readonly string[]
-  // The server also knows applications and groups of the organization. They stay as they are.
+  // A grant to applications stays as it came.
   readonly applications: boolean
-  readonly groups: boolean
+  readonly groups: GroupSelection
 }
 
 export type ActionValues = {
   readonly rules: readonly ActionChoice[]
+}
+
+function hasGrant({
+  people,
+  roleIds,
+  applications,
+  groups,
+}: Omit<ActionChoice, 'action' | 'who'>) {
+  return people.length + roleIds.length + groups.ids.length > 0 || applications
 }
 
 function choiceOf(
@@ -34,18 +44,17 @@ function choiceOf(
   const people = peopleIn(action, rule)
   const roleIds = takesRoles(action) ? (rule?.roleIds ?? []) : []
   const applications = rule?.applications === true
-  const groups = (rule?.groupIds?.length ?? 0) > 0
-  const granted =
-    people.length > 0 || roleIds.length > 0 || applications || groups
+  const groups = groupSelection(rule?.groupIds)
+  const grants = { people, roleIds, applications, groups }
   const who: Who =
     rule === undefined
       ? 'usual'
-      : granted
+      : hasGrant(grants)
         ? 'people'
         : kindOfAction(action).adminsOnly === true
           ? 'usual'
           : 'admins'
-  return { action, who, people, roleIds, applications, groups }
+  return { action, who, ...grants }
 }
 
 export const valuesOf = ({ actionPolicy }: ItemType): ActionValues => ({
@@ -99,14 +108,6 @@ export const withRoles = (
 export const ruledCount = ({ rules }: ActionValues): number =>
   rules.filter(({ who }) => who !== 'usual').length
 
-const hasGrant = ({
-  people,
-  roleIds,
-  applications,
-  groups,
-}: ActionChoice): boolean =>
-  people.length > 0 || roleIds.length > 0 || applications || groups
-
 // Actions chosen for certain people where nobody is named yet.
 export const emptyRules = ({ rules }: ActionValues): readonly ActionName[] =>
   rules
@@ -121,9 +122,11 @@ function ruleWith(
   if (choice.who === 'usual') return undefined
   if (choice.who === 'admins') return {}
   const base = withPeople(keptInRule(before), choice.people)
+  const groupIds = savedGroups(choice.groups, before?.groupIds)
   return {
     ...base,
     ...(choice.roleIds.length > 0 && { roleIds: choice.roleIds }),
+    ...(groupIds.length > 0 && { groupIds }),
   }
 }
 

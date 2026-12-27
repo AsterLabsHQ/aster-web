@@ -18,7 +18,7 @@ import { Scope } from '@aster/ui'
 import '@aster/ui/styles.css'
 import { bootstrap } from './composition'
 import { InvitationEntry } from './entry'
-import { LookContext, type Look } from './look'
+import { keepLook, keptLook, LookContext, type Look } from './look'
 import {
   AssetLoadFailure,
   errorMessage,
@@ -48,12 +48,13 @@ class GlobalBoundary extends Component<
 }
 
 function Appearance({ children }: { children: ReactNode }) {
-  const [look, setLook] = useState<Look>({
-    theme: 'light',
-    density: 'comfortable',
-  })
+  const [look, setLook] = useState(keptLook)
+  function change(next: Look) {
+    keepLook(next)
+    setLook(next)
+  }
   return (
-    <LookContext value={{ look, onLookChange: setLook }}>
+    <LookContext value={{ look, onLookChange: change }}>
       <Scope theme={look.theme} density={look.density}>
         {children}
       </Scope>

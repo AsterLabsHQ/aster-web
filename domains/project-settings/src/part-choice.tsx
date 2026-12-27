@@ -18,6 +18,7 @@ export function PartChoice({
     readonly id: string
     readonly name: string
     readonly icon?: IconName
+    readonly disabled?: boolean
   }[]
   readonly value: readonly string[]
   readonly error?: string | undefined
@@ -25,7 +26,10 @@ export function PartChoice({
   readonly onChange: (ids: readonly string[]) => void
 }) {
   const labels = useSelectLabels()
-  const choices = parts.map(({ id, name, icon }) => choiceOf(id, name, icon))
+  const choices = parts.map(({ id, name, icon, disabled: unavailable }) => ({
+    ...choiceOf(id, name, icon),
+    disabled: unavailable,
+  }))
   return (
     <SearchSelect
       multiple

@@ -1,7 +1,8 @@
 import * as z from 'zod/mini'
 import type { Bytes } from './bytes'
 import type { operations } from './contract'
-import { createTransport, isBlob, type Cancellation, type Token } from './index'
+import { encodeForm, isBlob } from './form'
+import { createTransport, type Cancellation, type Token } from './index'
 import {
   fileSHA256,
   id,
@@ -145,7 +146,7 @@ const registry: Registry = [
     'createRecordImport',
     {
       ...send('POST', path, upload),
-      multipart: true,
+      encode: encodeForm,
       statuses: [201],
       timeoutMs: 120_000,
     },

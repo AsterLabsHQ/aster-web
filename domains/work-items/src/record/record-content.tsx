@@ -6,8 +6,11 @@ import {
   isWeekend,
   type EmptyStateProps,
 } from '@aster/ui'
+import { useRefreshAbout } from '@aster/platform'
 import { useState, type ReactNode } from 'react'
 import { CommentForm } from '../comments'
+import { createPatience, itemChanged } from '../live/feed'
+import { useLive } from '../live/use-live'
 import { useComposerFiles } from '../files/comment-files'
 import { FilesScope } from '../files/scope'
 import { WorkItemContent, type ItemTab } from '../content'
@@ -87,6 +90,26 @@ export function RecordContent({
     void history.refresh()
     onChanged?.()
   }
+  const refreshAbout = useRefreshAbout()
+  const [patience] = useState(createPatience)
+  const { projectId, recordId } = place
+  useLive(
+    api,
+    projectId,
+    () => [recordId],
+    (news) => {
+      const { kept } = queue
+      const old = itemChanged(news, recordId, kept.get()?.record.revision)
+      if (!old) return
+      void refreshAbout('detail', [projectId, recordId], ['record'])
+      // An open editor saves with the revision that the person began with. The server
+      // then refuses to replace what somebody else wrote meanwhile.
+      if (old === 'item')
+        patience.run(() => {
+          void kept.refresh()
+        })
+    },
+  )
   const actions = { api, place, queue, onChanged }
   const { act, archived } = useLifecycle(actions, onLeave)
   const changes = useRecordChanges(
@@ -144,6 +167,7 @@ export function RecordContent({
       >
         <WorkItemContent
           key={type.id}
+          onEditing={patience.setBusy}
           notices={
             <RecordBars
               linkTo={commands.linkTo}

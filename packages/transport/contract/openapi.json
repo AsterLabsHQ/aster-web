@@ -2222,6 +2222,309 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/settings": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "getProjectSettings",
+        "tags": ["Projects"],
+        "summary": "Get project settings",
+        "description": "Any member of the project may read them.",
+        "responses": {
+          "200": {
+            "description": "The project settings.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProjectSettings" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updateProjectSettings",
+        "tags": ["Projects"],
+        "summary": "Update project settings",
+        "description": "A project or home-space administrator can rename the project or change whether it accepts new access requests. Omit accessRequestsEnabled to preserve the current setting. Disabling requests leaves pending requests open. A name that changed meanwhile gives a conflict.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateProjectSettings" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved settings.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProjectSettings" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/access-requests": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listProjectAccessRequests",
+        "tags": ["Projects"],
+        "summary": "List the caller's requests or the project's review queue",
+        "description": "The mine view returns the caller's requests. The review view lists other applicants' requests for current project or home-space administrators and defaults to pending requests.",
+        "parameters": [
+          { "$ref": "#/components/parameters/RecordPageLimit" },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["mine", "review"],
+              "default": "mine"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ProjectAccessRequestStatus"
+            },
+            "description": "Defaults to all statuses in mine and pending in review."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "description": "Opaque nextCursor for the same project, viewer and filters."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of visible project access requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAccessRequestPage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "submitProjectAccessRequest",
+        "tags": ["Projects"],
+        "summary": "Request access to a project",
+        "description": "An active member of the home space without project access can request the viewer or editor role. Only one request per applicant and project may be pending. Reuse the same Idempotency-Key and content to retrieve the same request. Different content with that key returns 409.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitProjectAccessRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The submitted request or the current state of the same request on retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAccessRequest"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/access-availability": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "getProjectAccessAvailability",
+        "tags": ["Projects"],
+        "summary": "Check whether the caller can request project access",
+        "description": "Returns only the project name and the caller's access and request state. Home-space members can use this link when the project accepts requests and has an eligible reviewer, or when they already have a request on file. Project members and home-space administrators retain access. A hidden project and an unknown project both return 404.",
+        "responses": {
+          "200": {
+            "description": "The project name and the caller's options.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAccessAvailability"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/access-requests/{requestId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "requestId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getProjectAccessRequest",
+        "tags": ["Projects"],
+        "summary": "Read one project access request",
+        "description": "The applicant can read the outcome, including a rejection. Current project and home-space administrators can review requests. The applicant's response omits reviewer identity.",
+        "responses": {
+          "200": {
+            "description": "The requested access record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAccessRequest"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/access-requests/{requestId}:decide": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "requestId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "decideProjectAccessRequest",
+        "tags": ["Projects"],
+        "summary": "Approve or reject a project access request",
+        "description": "A current project or home-space administrator can decide another member's pending request. Approval grants the requested role or the specified viewer or editor role and preserves higher access. Rejection takes no role. The same reviewer can retry the same decision and role with the original revision. A revision conflict returns 409.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideProjectAccessRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The request with its saved decision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAccessRequest"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/access-requests/{requestId}:withdraw": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "requestId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "withdrawProjectAccessRequest",
+        "tags": ["Projects"],
+        "summary": "Withdraw a project access request",
+        "description": "Only the applicant can withdraw a pending request. Retrying with the original revision returns the withdrawn request. A revision conflict returns 409.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawProjectAccessRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The withdrawn request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAccessRequest"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/recycle-bin": {
       "get": {
         "operationId": "listProjectRecycleBin",
@@ -2342,6 +2645,40 @@
             }
           },
           "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/permission-groups": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listProjectPermissionGroups",
+        "tags": ["Configuration"],
+        "summary": "List permission groups available to a project administrator",
+        "description": "Returns tenant-wide groups and groups owned by the project's space for policy editing. Rosters require the corresponding tenant or space administrator role.",
+        "responses": {
+          "200": {
+            "description": "Available permission group summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TenantPermissionGroupSummary"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
@@ -2730,6 +3067,577 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/user-group-departments": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "searchSpacePermissionGroupDepartments",
+        "tags": ["Spaces"],
+        "summary": "Find active departments by name as a space administrator",
+        "description": "Supply either name or search. name matches one trimmed, case-sensitive department name and returns up to 1000 active matches. search matches a part of the name in any case and returns up to 50. Both order by department key. Each result contains only the department ID, key, name and optional parent key.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "description": "The exact name."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "description": "A part of the name, in any case."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Department options for use in custom group bindings.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrganizationDepartmentOption"
+                      },
+                      "maxItems": 1000
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/permission-groups/{groupId}/usage": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        {
+          "name": "groupId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "listSpacePermissionGroupUsage",
+        "tags": ["Spaces"],
+        "summary": "Find where a permission group is referenced in the space's projects and templates",
+        "description": "Requires a current effective space administrator. Project definitions\nrequire project administrator access to the exact project. The scan\nincludes saved drafts and published or currently effective definitions of\nthe space's projects and templates. Inactive groups can be inspected. A page can be empty\nwhile nextCursor shows there are more source versions to scan.\n",
+        "parameters": [
+          {
+            "name": "sourceKind",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PermissionGroupUsageSourceKind"
+            },
+            "description": "Omit to scan both source kinds."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "description": "Maximum authorized source versions scanned on this page."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "description": "Opaque nextCursor for the same caller, space, group and sourceKind filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of configuration sources and their references to the group.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionGroupUsagePage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/access-policy": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "getSpaceAccessPolicy",
+        "tags": ["Spaces"],
+        "summary": "Read a space's access request policy",
+        "description": "Requires a member identity and current space administrator access.",
+        "responses": {
+          "200": {
+            "description": "Current policy revision and designated approver member IDs.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpaceAccessPolicy" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "replaceSpaceAccessPolicy",
+        "tags": ["Spaces"],
+        "summary": "Replace a space's designated access request approvers",
+        "description": "Requires a member identity and current space administrator access. Submit the\ncurrent revision and the full list of approver members. Approvers need active\naccess to the space. An empty array clears the list and closes new submissions.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceSpaceAccessPolicy"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved policy revision and approver member IDs.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpaceAccessPolicy" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/access-requests": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "listSpaceAccessRequests",
+        "tags": ["Spaces"],
+        "summary": "List a member's access requests or the space's review queue",
+        "description": "Requires an active member identity in the same tenant. The mine view shows\nthe caller's requests. The review view requires current space access as a\ndesignated approver.\n",
+        "parameters": [
+          { "$ref": "#/components/parameters/RecordPageLimit" },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["mine", "review"],
+              "default": "mine"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SpaceAccessRequestStatus"
+            },
+            "description": "Filter by status. Defaults to all statuses in mine and pending in review."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "description": "Opaque nextCursor for the same space, viewer and filters."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of access requests visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceAccessRequestPage"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "submitSpaceAccessRequest",
+        "tags": ["Spaces"],
+        "summary": "Request membership in a space",
+        "description": "Requires an active same-tenant member identity without effective access to\nthe space. If supplied, replacesRequestId refers to the caller's eligible\nprevious request. An exact idempotent retry returns the same request identity.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitSpaceAccessRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The submitted access request or the result of an exact retry.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpaceAccessRequest" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/access-availability": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "getSpaceAccessAvailability",
+        "tags": ["Spaces"],
+        "summary": "See whether the caller can ask for access to a space",
+        "description": "For the page that a person sees at the address of a space without access. It answers members of the space, people with a pending request and, while the space has active approvers, every member of the organization. Otherwise 404 space_access_request_unavailable, which is also the answer for an unknown space.",
+        "responses": {
+          "200": {
+            "description": "What the caller can do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceAccessAvailability"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/access-requests/{requestId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        {
+          "name": "requestId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getSpaceAccessRequestDetail",
+        "tags": ["Spaces"],
+        "summary": "Read one space access request",
+        "description": "Requires the active applicant or a current designated approver. This operation accepts no query parameters.",
+        "responses": {
+          "200": {
+            "description": "The exact request authorized for this member.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpaceAccessRequest" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/access-requests/{requestId}:decide": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        {
+          "name": "requestId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "decideSpaceAccessRequest",
+        "tags": ["Spaces"],
+        "summary": "Approve or reject a space access request",
+        "description": "Requires current space access as a designated approver. Approval grants\nregular space membership. Projects continue to use their own membership checks.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideSpaceAccessRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The request with its saved decision.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpaceAccessRequest" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/system-user-group-departments": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "getSpaceDepartmentGrants",
+        "tags": ["Spaces"],
+        "summary": "Read department grants for a space's system user groups",
+        "description": "Requires a member identity and current space administrator access. Revision zero has no configured department grants.",
+        "responses": {
+          "200": {
+            "description": "Current revision and configured department IDs for each system group.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceDepartmentGrants"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "replaceSpaceDepartmentGrants",
+        "tags": ["Spaces"],
+        "summary": "Replace both system user groups' department grants",
+        "description": "Requires a member identity and current space administrator access. Submit the current revision and both full department lists. An empty list clears that group's grants. Added departments must be active in the current tenant.\nEach grant applies to active members of its department and active descendants. Both groups may include the same department. Administrator access takes precedence. These grants provide space access and preserve separate project membership checks.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SpaceDepartmentGrants" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current revision and saved department grants.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceDepartmentGrants"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The grant revision changed or the replacement would leave the space without an active administrator.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/user-groups": {
+      "parameters": [{ "$ref": "#/components/parameters/SpaceId" }],
+      "get": {
+        "operationId": "listSpaceUserGroups",
+        "tags": ["Spaces"],
+        "summary": "List system and custom user groups as a space administrator",
+        "description": "System rows include current space access from direct memberships and department grants. The member group includes administrators. Direct memberships and department grants have separate management routes.",
+        "responses": {
+          "200": {
+            "description": "Current system rosters and space-owned custom group summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceUserGroupDirectory"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createSpaceUserGroup",
+        "tags": ["Spaces"],
+        "summary": "Create a custom user group as a space administrator",
+        "description": "Direct members must be active members of the space. Optionally grant membership to active departments in the current tenant. Department membership and active descendants confer access only for eligible current space members. The group starts at revision one and is active.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "memberIds": {
+                    "$ref": "#/components/schemas/PermissionGroupMemberIds"
+                  },
+                  "departmentIds": {
+                    "$ref": "#/components/schemas/PermissionGroupDepartmentIds"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "$ref": "#/components/responses/PermissionGroupResult" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/spaces/{spaceId}/user-groups/{groupId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/SpaceId" },
+        {
+          "name": "groupId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/Id" },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getSpaceUserGroup",
+        "tags": ["Spaces"],
+        "summary": "Read a custom group's configured member and department IDs as a space administrator",
+        "responses": {
+          "200": { "$ref": "#/components/responses/PermissionGroupResult" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updateSpaceUserGroup",
+        "tags": ["Spaces"],
+        "summary": "Replace a custom group at its current revision",
+        "description": "Space administrators submit the name, active flag and full list of direct member IDs. Send departmentIds to replace department bindings. An empty array clears them and omission preserves them. The group stops granting access while inactive and retains its ID for referenced policies.\nRoster and directory changes take effect for existing references on commit. Removing a space member revokes their custom group access in that space.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["revision", "name", "active", "memberIds"],
+                "properties": {
+                  "revision": { "$ref": "#/components/schemas/Revision" },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "active": { "type": "boolean" },
+                  "memberIds": {
+                    "$ref": "#/components/schemas/PermissionGroupMemberIds"
+                  },
+                  "departmentIds": {
+                    "$ref": "#/components/schemas/PermissionGroupDepartmentIds"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/PermissionGroupResult" },
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Error" },
@@ -4484,6 +5392,35 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/RecordGroupResult" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records:changes": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "listRecordChanges",
+        "tags": ["Records"],
+        "summary": "List the work items of a project that changed since a cursor",
+        "description": "Keeps an open page current without loading it again. First get a cursor by a call without one, then load the page, then call with the last cursor every few seconds while the page is visible. The answer names the changed items in commit order and does not contain their content: read the rows or the detail that the page shows again. Changes cover fields, status, people, links, comments, work time, workflow nodes and the plan. A manual order, a view and a formula value over other items have no change of their own. One answer covers up to 1000 events. A cursor that is more than 20000 events old, or that a restored database does not know, returns 410 record_change_cursor_expired: load the page again and start without a cursor. Loss of access to the project or the end of the session shows as the usual 401, 403 or 404. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordChangeInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed items and the next cursor.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordChangePage" }
               }
             }
           },
@@ -15384,6 +16321,151 @@
           "deletedByMemberId": { "$ref": "#/components/schemas/Id" }
         }
       },
+      "ProjectSettings": {
+        "type": "object",
+        "required": ["projectId", "name", "accessRequestsEnabled"],
+        "properties": {
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "accessRequestsEnabled": {
+            "type": "boolean",
+            "description": "Whether eligible members of the home space can request project access."
+          }
+        }
+      },
+      "UpdateProjectSettings": {
+        "type": "object",
+        "required": ["name", "expectedName"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "expectedName": {
+            "type": "string",
+            "description": "The name that the caller has read.",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "accessRequestsEnabled": {
+            "type": "boolean",
+            "description": "Omit to keep the current access request setting."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectAccessRequestPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProjectAccessRequest" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "ProjectAccessRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "applicantMemberId",
+          "applicantName",
+          "requestedRole",
+          "reason",
+          "status",
+          "revision",
+          "createdAt"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "applicantMemberId": { "$ref": "#/components/schemas/Id" },
+          "applicantName": { "type": "string" },
+          "requestedRole": {
+            "$ref": "#/components/schemas/ProjectAccessRequestRole"
+          },
+          "reason": { "type": "string", "maxLength": 500 },
+          "status": {
+            "$ref": "#/components/schemas/ProjectAccessRequestStatus"
+          },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "grantedRole": {
+            "$ref": "#/components/schemas/ProjectAccessRequestRole",
+            "description": "Role chosen on approval."
+          },
+          "decidedByMemberId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Visible only to reviewers."
+          },
+          "decidedByName": {
+            "type": "string",
+            "description": "Visible only to reviewers."
+          },
+          "decidedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "ProjectAccessRequestRole": {
+        "type": "string",
+        "enum": ["viewer", "editor"]
+      },
+      "SubmitProjectAccessRequest": {
+        "type": "object",
+        "required": ["requestedRole"],
+        "properties": {
+          "requestedRole": {
+            "$ref": "#/components/schemas/ProjectAccessRequestRole"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Up to 500 characters after trimming leading and trailing whitespace."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectAccessAvailability": {
+        "type": "object",
+        "required": ["projectName", "member", "canRequest"],
+        "properties": {
+          "projectName": { "type": "string" },
+          "member": {
+            "type": "boolean",
+            "description": "Whether the caller already has project access."
+          },
+          "canRequest": {
+            "type": "boolean",
+            "description": "Whether the caller can submit a new request now."
+          },
+          "pendingRequestId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The caller's pending request."
+          }
+        },
+        "additionalProperties": false
+      },
+      "DecideProjectAccessRequest": {
+        "type": "object",
+        "required": ["decision", "expectedRevision"],
+        "properties": {
+          "decision": { "type": "string", "enum": ["approve", "reject"] },
+          "expectedRevision": { "$ref": "#/components/schemas/Revision" },
+          "grantedRole": {
+            "$ref": "#/components/schemas/ProjectAccessRequestRole",
+            "description": "Only on approval. Defaults to the requested role."
+          }
+        },
+        "additionalProperties": false,
+        "if": { "properties": { "decision": { "const": "reject" } } },
+        "then": { "properties": { "grantedRole": false } }
+      },
+      "WithdrawProjectAccessRequest": {
+        "type": "object",
+        "required": ["expectedRevision"],
+        "properties": {
+          "expectedRevision": { "$ref": "#/components/schemas/Revision" }
+        },
+        "additionalProperties": false
+      },
       "ProjectRecycleBinPage": {
         "type": "object",
         "required": ["items"],
@@ -15453,6 +16535,25 @@
         "properties": {
           "code": { "type": "string" },
           "message": { "type": "string" }
+        }
+      },
+      "TenantPermissionGroupSummary": {
+        "type": "object",
+        "required": ["id", "name", "revision", "active"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "active": { "type": "boolean" },
+          "spaceId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Owning space for a space user group. Omission denotes a tenant-wide group."
+          },
+          "memberCount": {
+            "type": "integer",
+            "description": "People who are in the group directly or through a department. Only in the user group directory of a space.",
+            "minimum": 0
+          }
         }
       },
       "ProjectMember": {
@@ -15590,6 +16691,324 @@
           "expectedRevision": { "$ref": "#/components/schemas/Revision" }
         },
         "additionalProperties": false
+      },
+      "OrganizationDepartmentOption": {
+        "type": "object",
+        "required": ["id", "key", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/OrganizationDepartmentId" },
+          "key": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "parentKey": { "$ref": "#/components/schemas/Id" }
+        },
+        "additionalProperties": false
+      },
+      "OrganizationDepartmentId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "PermissionGroupUsageSourceKind": {
+        "type": "string",
+        "enum": ["project", "template"]
+      },
+      "PermissionGroupUsagePage": {
+        "type": "object",
+        "required": ["groupId", "active", "items"],
+        "properties": {
+          "groupId": { "$ref": "#/components/schemas/Id" },
+          "active": { "type": "boolean" },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionGroupUsageSource"
+            },
+            "maxItems": 50
+          },
+          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "PermissionGroupUsageSource": {
+        "type": "object",
+        "required": ["kind", "id", "name", "state", "revision", "references"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PermissionGroupUsageSourceKind"
+          },
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "state": {
+            "type": "string",
+            "enum": ["draft", "published", "current"]
+          },
+          "revision": { "$ref": "#/components/schemas/Revision" },
+          "references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionGroupUsageReference"
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "PermissionGroupUsageReference": {
+        "type": "object",
+        "required": ["targetKind", "targetId", "targetName", "permission"],
+        "properties": {
+          "typeId": { "$ref": "#/components/schemas/Id" },
+          "typeName": { "type": "string" },
+          "targetKind": {
+            "type": "string",
+            "enum": ["work_item_type", "visibility_rule", "field", "module"]
+          },
+          "targetId": { "$ref": "#/components/schemas/Id" },
+          "targetName": { "type": "string" },
+          "permission": {
+            "type": "string",
+            "enum": [
+              "type_read",
+              "conditional_row_visibility",
+              "field_read",
+              "field_write",
+              "module_visibility",
+              "create",
+              "update",
+              "batch_update",
+              "export",
+              "team_work_time",
+              "team_workload",
+              "transition",
+              "archive",
+              "restore",
+              "delete",
+              "recover"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpaceAccessPolicy": {
+        "type": "object",
+        "required": ["revision", "approverMemberIds"],
+        "properties": {
+          "revision": { "type": "integer", "format": "int64", "minimum": 0 },
+          "approverMemberIds": {
+            "$ref": "#/components/schemas/SpaceAccessApproverMemberIds"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpaceAccessApproverMemberIds": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/Id" },
+        "maxItems": 50,
+        "uniqueItems": true
+      },
+      "ReplaceSpaceAccessPolicy": {
+        "type": "object",
+        "required": ["expectedRevision", "approverMemberIds"],
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "approverMemberIds": {
+            "$ref": "#/components/schemas/SpaceAccessApproverMemberIds"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SpaceAccessRequestPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SpaceAccessRequest" },
+            "maxItems": 100
+          },
+          "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "SpaceAccessRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "applicantMemberId",
+          "reason",
+          "status",
+          "createdAt",
+          "applicantName"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "applicantMemberId": { "$ref": "#/components/schemas/Id" },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "status": { "$ref": "#/components/schemas/SpaceAccessRequestStatus" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "replacesRequestId": { "$ref": "#/components/schemas/Id" },
+          "decidedByMemberId": { "$ref": "#/components/schemas/Id" },
+          "decidedAt": { "type": "string", "format": "date-time" },
+          "applicantName": {
+            "type": "string",
+            "description": "Present name of the applicant, who is not a member of the space yet."
+          },
+          "decidedByName": {
+            "type": "string",
+            "description": "Present name of the member who decided."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SubmitSpaceAccessRequest": {
+        "type": "object",
+        "required": ["reason"],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Must contain 1 to 500 characters after trimming leading and trailing whitespace.",
+            "minLength": 1
+          },
+          "replacesRequestId": { "$ref": "#/components/schemas/Id" }
+        },
+        "additionalProperties": false
+      },
+      "SpaceAccessAvailability": {
+        "type": "object",
+        "required": ["spaceName", "member", "canRequest"],
+        "properties": {
+          "spaceName": { "type": "string" },
+          "member": {
+            "type": "boolean",
+            "description": "Whether the caller already has access."
+          },
+          "canRequest": {
+            "type": "boolean",
+            "description": "Whether the space accepts a request of the caller."
+          },
+          "pendingRequestId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "The caller's request that waits for a decision. A new request has to replace it."
+          }
+        }
+      },
+      "DecideSpaceAccessRequest": {
+        "type": "object",
+        "required": ["decision"],
+        "properties": {
+          "decision": { "type": "string", "enum": ["approve", "reject"] }
+        },
+        "additionalProperties": false
+      },
+      "SpaceDepartmentGrants": {
+        "type": "object",
+        "required": ["revision", "adminDepartmentIds", "memberDepartmentIds"],
+        "properties": {
+          "revision": { "type": "integer", "format": "int64", "minimum": 0 },
+          "adminDepartmentIds": {
+            "$ref": "#/components/schemas/PermissionGroupDepartmentIds"
+          },
+          "memberDepartmentIds": {
+            "$ref": "#/components/schemas/PermissionGroupDepartmentIds"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PermissionGroupDepartmentIds": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/OrganizationDepartmentId" },
+        "maxItems": 1000,
+        "uniqueItems": true,
+        "description": "Configured department IDs in the current tenant. Newly selected departments must be active."
+      },
+      "SpaceUserGroupDirectory": {
+        "type": "object",
+        "required": ["systemGroups", "customGroups"],
+        "properties": {
+          "systemGroups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "memberIds"],
+              "properties": {
+                "id": { "type": "string", "enum": ["admin", "member"] },
+                "name": { "type": "string" },
+                "memberIds": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Id" },
+                  "uniqueItems": true
+                },
+                "departmentIds": {
+                  "$ref": "#/components/schemas/PermissionGroupDepartmentIds",
+                  "description": "Configured department grants for this system group."
+                },
+                "departments": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionGroupDepartment"
+                  },
+                  "description": "The departments of departmentIds with their names."
+                }
+              }
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "customGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantPermissionGroupSummary"
+            }
+          },
+          "departmentGrantRevision": {
+            "type": "integer",
+            "description": "Current system user group department grant revision. Omission denotes revision zero.",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "PermissionGroupDepartment": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/OrganizationDepartmentId" },
+          "name": { "type": "string" }
+        }
+      },
+      "PermissionGroupMemberIds": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/Id" },
+        "maxItems": 1000,
+        "uniqueItems": true
+      },
+      "TenantPermissionGroup": {
+        "allOf": [
+          { "$ref": "#/components/schemas/TenantPermissionGroupSummary" },
+          {
+            "type": "object",
+            "required": ["memberIds"],
+            "properties": {
+              "memberIds": {
+                "$ref": "#/components/schemas/PermissionGroupMemberIds"
+              },
+              "departmentIds": {
+                "$ref": "#/components/schemas/PermissionGroupDepartmentIds"
+              },
+              "departments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PermissionGroupDepartment"
+                },
+                "description": "The departments of departmentIds with their names, also inactive ones. Only for user groups of a space."
+              }
+            }
+          }
+        ]
       },
       "SpaceMember": {
         "type": "object",
@@ -18277,6 +19696,59 @@
           }
         }
       },
+      "RecordChangeInput": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "The cursor of the previous answer. Omit it to get a cursor for the current state.",
+            "minLength": 1
+          },
+          "recordIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "The items that the client shows. The answer names those that are no longer available to the caller.",
+            "maxItems": 500,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordChangePage": {
+        "type": "object",
+        "required": [
+          "cursor",
+          "hasMore",
+          "configRevision",
+          "items",
+          "unavailableIds"
+        ],
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Where the next call continues."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "There are more changes already. Call again without waiting."
+          },
+          "configRevision": {
+            "$ref": "#/components/schemas/Revision",
+            "description": "The current definition of the project. Read the definition again when it differs from the one in use."
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemBatchItem" },
+            "description": "The active items that the caller can read and that changed, each once, in the order of the last change. An unchanged revision means that something other than the fields, status or people changed, such as a comment, a link or the plan."
+          },
+          "unavailableIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "Those of the submitted recordIds that are archived, deleted or not readable. The answer does not tell which.",
+            "maxItems": 500
+          }
+        }
+      },
       "RecordExportList": {
         "type": "object",
         "required": ["items"],
@@ -20213,6 +21685,14 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "PermissionGroupResult": {
+        "description": "Permission group metadata and roster for the authorized scope.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/TenantPermissionGroup" }
           }
         }
       },

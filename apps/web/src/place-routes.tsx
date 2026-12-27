@@ -134,7 +134,7 @@ function ProjectMore({
 export function ProjectRoute({
   place: { spaceId, projectId },
 }: {
-  place: PlaceAt<'/s/$spaceId/p/$projectId'>
+  place: { readonly projectId: string; readonly spaceId?: string }
 }) {
   const { places, api, me } = useFrame()
   const t = useMessages()
@@ -143,44 +143,45 @@ export function ProjectRoute({
       places={places}
       spaceId={spaceId}
       projectId={projectId}
-      actions={(workspace) => (
-        <>
-          {workspace.types.some(({ isSprint = false }) => isSprint) && (
+      actions={(workspace) => {
+        const home = workspace.project.spaceId
+        return (
+          <>
+            {workspace.types.some(({ isSprint = false }) => isSprint) && (
+              <IconButton
+                icon="Rocket"
+                label={t('sprints')}
+                onClick={places.links.projectSprints(home, projectId).onFollow}
+              />
+            )}
             <IconButton
-              icon="Rocket"
-              label={t('sprints')}
-              onClick={places.links.projectSprints(spaceId, projectId).onFollow}
+              icon="User"
+              label={t('members')}
+              onClick={places.links.projectMembers(home, projectId).onFollow}
             />
-          )}
-          <IconButton
-            icon="User"
-            label={t('members')}
-            onClick={places.links.projectMembers(spaceId, projectId).onFollow}
-          />
-          {workspace.role === 'admin' && (
-            <IconButton
-              icon="Settings"
-              label={t('settings')}
-              onClick={
-                places.links.projectSettings(spaceId, projectId).onFollow
-              }
+            {workspace.role === 'admin' && (
+              <IconButton
+                icon="Settings"
+                label={t('settings')}
+                onClick={places.links.projectSettings(home, projectId).onFollow}
+              />
+            )}
+            <ProjectMore
+              key={projectId}
+              places={places}
+              api={api}
+              workspace={workspace}
             />
-          )}
-          <ProjectMore
-            key={projectId}
-            places={places}
-            api={api}
-            workspace={workspace}
-          />
-          <NewItem
-            key={projectId}
-            places={places}
-            api={api}
-            me={me}
-            workspace={workspace}
-          />
-        </>
-      )}
+            <NewItem
+              key={projectId}
+              places={places}
+              api={api}
+              me={me}
+              workspace={workspace}
+            />
+          </>
+        )
+      }}
     />
   )
 }

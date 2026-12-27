@@ -134,7 +134,13 @@ export function TimelineLaneHeaderRow({
                 {statSeparator}
               </span>
             )}
-            <span className="shrink-0">{stat}</span>
+            <span
+              className={
+                statIndex === stats.length - 1 ? 'min-w-0 truncate' : 'shrink-0'
+              }
+            >
+              {stat}
+            </span>
           </Fragment>
         ))
       : null

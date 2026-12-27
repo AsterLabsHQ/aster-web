@@ -40,6 +40,8 @@ export const usePath = () =>
 
 export type AppLinks = Places['links'] & {
   readonly inbox: NavTarget
+  readonly projectAccess: (projectId: string, review: boolean) => NavTarget
+  readonly spaceMembers: (spaceId: string) => NavTarget
   readonly personal: (section?: string) => NavTarget
   readonly myWork: NavTarget
   readonly myTime: NavTarget
@@ -78,6 +80,13 @@ export function useLinks(onFollowed: () => void): AppLinks {
   return {
     inSpace,
     inbox: link(router.buildLocation({ to: '/inbox' })),
+    projectAccess: (projectId, review) =>
+      link(
+        router.buildLocation({
+          to: review ? '/p/$projectId/members' : '/p/$projectId',
+          params: { projectId },
+        }),
+      ),
     personal: (section) =>
       link(
         router.buildLocation({
@@ -93,6 +102,7 @@ export function useLinks(onFollowed: () => void): AppLinks {
     space: (spaceId) =>
       link(router.buildLocation({ to: '/s/$spaceId', params: { spaceId } })),
     audit: (spaceId) => inSpace('/s/$spaceId/audit', spaceId),
+    spaceMembers: (spaceId) => inSpace('/s/$spaceId/members', spaceId),
     project: (spaceId, projectId) =>
       link(
         router.buildLocation({
