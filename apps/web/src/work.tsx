@@ -1,6 +1,14 @@
+import { currentDay, useLocale } from '@aster/i18n'
+import { isWeekend } from '@aster/ui'
+import type { ReactNode } from 'react'
 import { useVisit } from '@aster/search'
 import { useSpaces, useWorkspace } from '@aster/spaces'
-import { RecordDrawer, type OpenedWork } from '@aster/work-items'
+import {
+  RecordDrawer,
+  useDateLabels,
+  useViewLabels,
+  type OpenedWork,
+} from '@aster/work-items'
 import { useState } from 'react'
 import { useRecordParts } from './record-parts'
 import { openItem } from './server/item'
@@ -60,4 +68,22 @@ export function WorkDrawer({ opened }: { opened: OpenedWork }) {
       returnFocus={opened.returnFocus}
     />
   )
+}
+
+// These labels belong to the same work item filters in a list and in a chart.
+function useWorkFilter() {
+  const labels = useViewLabels()
+  const dates = useDateLabels(useLocale())
+  const [today] = useState(currentDay)
+  return {
+    labels,
+    dates: { ...dates, today, calendar: { isNonWorking: isWeekend } },
+  }
+}
+export function WorkFilterTools({
+  children,
+}: {
+  children: (filter: ReturnType<typeof useWorkFilter>) => ReactNode
+}) {
+  return children(useWorkFilter())
 }

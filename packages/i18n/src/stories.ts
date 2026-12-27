@@ -1,6 +1,9 @@
 // The texts of the examples. Only Storybook loads them.
 import { addTexts, createMessages, type Locale, type Plain } from './catalog'
 import { loadTexts } from './index'
+import type * as fieldSettings from './texts/field-settings'
+import type * as itemWorkflow from './texts/item-workflow'
+import type * as panoramas from './texts/panoramas'
 import type * as organization from './texts/organization'
 import type * as applications from './texts/applications'
 import type * as planningTeams from './texts/planning-teams'
@@ -11,6 +14,7 @@ import type * as events from './texts/automation-events'
 import type * as automation from './texts/automation'
 import type * as identity from './texts/identity'
 import type * as inbox from './texts/inbox'
+import type * as metrics from './texts/metrics'
 import type * as identitySettings from './texts/identity-settings'
 import type * as inboxPreferences from './texts/inbox-preferences'
 import type * as projectSettings from './texts/project-settings'
@@ -116,6 +120,9 @@ type StoryVariables = {
   actionListActionsOf: { name: string }
 }
 type Product = applications.Variables &
+  fieldSettings.Variables &
+  itemWorkflow.Variables &
+  panoramas.Variables &
   planningTeams.Variables &
   organization.Variables &
   workCalendar.Variables &
@@ -125,6 +132,7 @@ type Product = applications.Variables &
   automation.Variables &
   identity.Variables &
   inbox.Variables &
+  metrics.Variables &
   identitySettings.Variables &
   inboxPreferences.Variables &
   projectSettings.Variables &
@@ -136,6 +144,9 @@ type Product = applications.Variables &
   web.Variables &
   workItems.Variables
 export type Message =
+  | fieldSettings.Message
+  | itemWorkflow.Message
+  | panoramas.Message
   | organization.Message
   | applications.Message
   | planningTeams.Message
@@ -145,6 +156,7 @@ export type Message =
   | automation.Message
   | identity.Message
   | inbox.Message
+  | metrics.Message
   | identitySettings.Message
   | inboxPreferences.Message
   | projectSettings.Message

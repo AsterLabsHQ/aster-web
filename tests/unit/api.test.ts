@@ -70,6 +70,18 @@ import {
 import { callImports, importAnswers, importId } from './import-requests'
 import { batchId, callHandover, handoverAnswers } from './handover-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
+import {
+  boardId,
+  callMetricBoards,
+  chartId,
+  metricAnswers,
+  metricRequest,
+} from './metric-requests'
+import {
+  callPanoramas,
+  panoramaAnswers,
+  panoramaRequest,
+} from './panorama-requests'
 import { accessAnswers, accessQueries, callAccess } from './access-requests'
 import {
   callOrganization,
@@ -297,7 +309,30 @@ const recycledProject = {
   deletedByMemberId: 'maya',
 }
 const messages = [...someMessages, ...otherMessages.map(([, one]) => one)]
+const businessLines = {
+  revision: 1,
+  items: [
+    {
+      id: 'studio',
+      name: 'Studio',
+      routingKey: 'design',
+      position: 0,
+      active: true,
+      effectiveActive: true,
+    },
+  ],
+}
+const workflowSelectionRules = [
+  {
+    id: 'urgent',
+    workflowId: 'default',
+    conditions: [{ fieldId: 'urgent', equals: true }],
+  },
+  { id: 'design', workflowId: 'default', businessLineKey: 'design' },
+]
 const businessLine = {
+  directoryRevision: businessLines.revision,
+  options: businessLines.items,
   createMode: 'optional',
   requiredWhen: { fieldId: 'urgent', equals: true },
 }
@@ -353,13 +388,27 @@ const choice = {
   kind: 'select',
   options: choices,
 }
+const effortField = {
+  id: 'f',
+  name: 'F',
+  kind: 'number',
+  numberFormat: { decimals: 0, grouping: true, style: 'percent', unit: 'net' },
+}
 const nodeFlow = {
   nodeFlow: {
-    nodes: [{ id: 'plan', name: 'Plan', completion: 'any', formId: 'effort' }],
+    nodes: [
+      {
+        id: 'plan',
+        name: 'Plan',
+        completion: 'any',
+        completionTips: 'Share the plan.',
+        formId: 'effort',
+      },
+    ],
     edges: [{ from: 'plan', to: 'build' }],
   },
   forms: {
-    effort: { fields: [{ id: 'f', name: 'F', kind: 'number' }, choice] },
+    effort: { fields: [effortField, choice] },
   },
   nodes: [
     {
@@ -440,12 +489,20 @@ const workTimeSummaryRaw = {
 const configuration = {
   fields: [
     { id: 'goal', key: 'goal', name: 'Goal', kind: 'text', unit: 'x' },
+    { ...effortField, key: 'f' },
+    {
+      id: 'lines',
+      key: 'lines',
+      name: 'Lines',
+      kind: 'compound',
+      children: [effortField, choice],
+    },
     {
       ...choice,
       key: choice.id,
       options: [
         ...choices,
-        { id: 'new', label: 'New', color: 'mint', extra: { keep: true } },
+        { id: 'new', label: 'New', color: 'red', extra: { keep: true } },
       ],
     },
   ],
@@ -457,6 +514,8 @@ const configuration = {
       fieldBindings: [],
       roleIds: [],
       workflowIds: ['default'],
+      workflowSelectionRules,
+      defaultWorkflowId: 'default',
       icon: 'book',
     },
   ],
@@ -484,7 +543,9 @@ const configuration = {
       key: 'default',
       name: 'Default',
       initialStatusId: 'open',
-      statuses: [{ id: 'open', name: 'Open', category: 'todo', color: 'x' }],
+      statuses: [
+        { id: 'open', name: 'Open', category: 'todo', color: 'brown' },
+      ],
       transitions: [],
     },
   ],
@@ -550,6 +611,8 @@ const answers = new Map<string, unknown>([
   ...lifecycleAnswers,
   ...fileAnswers,
   ...sprintAnswers,
+  ...metricAnswers,
+  ...panoramaAnswers,
   ...accessAnswers,
   ...groupAnswers,
   ...handoverAnswers,
@@ -683,6 +746,7 @@ const answers = new Map<string, unknown>([
     'publishProjectConfiguration',
     { revision: 5, modules: navigation, types: [] },
   ],
+  ['getProjectBusinessLines', businessLines],
   ['getProjectDefinitionDraft', { ...definitionDraft, projectId: 'apollo' }],
   ['saveProjectDefinitionDraft', { ...definitionDraft, revision: 1 }],
   ['restoreProjectDefinitionDraft', { ...definitionDraft, revision: 2 }],
@@ -777,7 +841,10 @@ const answers = new Map<string, unknown>([
       crossSpaceFields: [
         { fieldId: 'shot', name: 'Shot', required: true, relation: 'shots' },
       ],
-      businessLine: { ...businessLine, directoryRevision: 1, options: [] },
+      businessLine,
+      workflowSelectionRules,
+      defaultWorkflowId: 'default',
+      workflows: [{ id: 'default', name: 'Default' }],
     },
   ],
   ['createRecord', record],
@@ -815,6 +882,8 @@ function serve() {
       ([, item]) =>
         item.path
           .replace('{spaceId}', 'design')
+          .replace('{boardId}', boardId)
+          .replace('{chartId}', chartId)
           .replace('{installationId}', installationId)
           .replace('{teamId}', teamId)
           .replace('{region}', 'CN')
@@ -964,6 +1033,8 @@ function serve() {
                                   : (accessQueries.get(id) ??
                                     groupQueries.get(id) ??
                                     automationRequest(id, body) ??
+                                    metricRequest(id, body) ??
+                                    panoramaRequest(id, body) ??
                                     organizationRequest(id, body) ??
                                     peopleRequest(id, body) ??
                                     channelRequest(id, body) ??
@@ -1191,10 +1262,12 @@ it('sends every listed operation as the contract describes it', async () => {
     nextCursor: 'second',
   })
   await callSprints(api.token, signal)
+  await callMetricBoards(api.token, signal)
   await callAccess(api.token, signal)
   await callGroups(api.token, signal)
   await callHandover(api.token, signal)
   await callAutomation(api.token, signal)
+  await callPanoramas(api.token, signal)
   await callOrganization(api.token, signal)
   await callPeopleSettings(api.token, signal)
   await callChannels(api.token, signal)
@@ -1557,6 +1630,7 @@ it('sends every listed operation as the contract describes it', async () => {
     conditionValues: { urgent: false },
     crossSpaceFields: [{ name: 'Shot', required: true }],
     businessLine,
+    workflowSelectionRules,
     fields: createForms.story.fields.map(({ id }) => ({ id })),
   })
   await api.createRecord('apollo', 'key', {
@@ -1569,6 +1643,9 @@ it('sends every listed operation as the contract describes it', async () => {
     schedule: { startDate: '2027-03-05' },
   })
   expect(await api.readProjectRevision('apollo', signal)).toBe(4)
+  expect(await api.readBusinessLines('apollo', signal)).toStrictEqual(
+    businessLines,
+  )
   const draft = await api.readDraft('apollo', signal)
   expect(draft).toStrictEqual(definitionDraft)
   expect(await api.readCurrentRelease('apollo', signal)).toEqual({
@@ -1810,6 +1887,7 @@ it('checks option metadata even when a field has settings added elsewhere', asyn
   const api = connectDefinition(() => 'csrf')
   for (const invalid of [
     { color: 42 },
+    { color: 'mint' },
     { color: '' },
     { disabled: 'false' },
     { parentId: '../area' },

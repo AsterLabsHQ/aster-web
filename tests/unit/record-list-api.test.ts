@@ -397,7 +397,7 @@ it('requires complete, unique group counts and a pinned status identity', async 
     ...grouped,
     groups: [{ ...status, statusColor: 'future_hue' }],
   }
-  expect(await readStatus(newHue)).toEqual(newHue)
+  await expect(readStatus(newHue)).rejects.toThrow()
   for (const wrong of [
     { total: 3 },
     { total: 1 },

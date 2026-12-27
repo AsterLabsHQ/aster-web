@@ -27,22 +27,46 @@ export const amountKeys = ({
   { name: limit, tone: 'limit' },
 ]
 
-const widest = 24
+export const widest = 24
 const corner = 4
 // Between the part that fits and the part above it.
-const gap = 2
+export const gap = 2
 
 // A bar with round corners at its end. The other end stands on the axis or on another bar.
-function bar(x: number, width: number, top: number, bottom: number) {
-  const tall = bottom - top
-  if (tall <= 0) return ''
+export function bar(
+  x: number,
+  width: number,
+  top: number,
+  bottom: number,
+  horizontal = false,
+) {
+  const tall = Math.abs(bottom - top)
+  if (tall === 0 || width <= 0) return ''
   const round = Math.min(corner, tall, width / 2)
   const r = String(rounded(round))
+  const sign = top < bottom ? -1 : 1
+  const point = (a: number, b: number) =>
+    horizontal
+      ? String(rounded(b)) + ' ' + String(rounded(a))
+      : String(rounded(a)) + ' ' + String(rounded(b))
+  const across = horizontal ? 'v' : 'h'
+  const along = horizontal ? 'H' : 'V'
+  const sweep = horizontal === sign > 0 ? '1' : '0'
+  const arc = 'a' + r + ' ' + r + ' 0 0 ' + sweep + ' '
   return (
-    `M${String(rounded(x))} ${String(rounded(bottom))}` +
-    `V${String(rounded(top + round))}a${r} ${r} 0 0 1 ${r} -${r}` +
-    `h${String(rounded(width - 2 * round))}a${r} ${r} 0 0 1 ${r} ${r}` +
-    `V${String(rounded(bottom))}Z`
+    'M' +
+    point(x, bottom) +
+    along +
+    String(rounded(top - sign * round)) +
+    arc +
+    point(round, sign * round) +
+    across +
+    String(rounded(width - 2 * round)) +
+    arc +
+    point(round, -sign * round) +
+    along +
+    String(rounded(bottom)) +
+    'Z'
   )
 }
 

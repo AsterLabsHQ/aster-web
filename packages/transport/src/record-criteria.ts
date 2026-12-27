@@ -123,27 +123,34 @@ const leaf = z
   ])
   .check(z.refine(validOperand))
 
-export type Filter =
-  { all: Filter[] } | { any: Filter[] } | z.output<typeof leaf>
-function filterAt(level: number): z.ZodMiniType<Filter> {
-  if (level === 4) return leaf
-  const children = z
-    .array(filterAt(level + 1))
-    .check(z.minLength(1), z.maxLength(64))
-  return z.union([
-    z.strictObject({ all: children }),
-    z.strictObject({ any: children }),
-    leaf,
-  ])
+export type Conditions<Leaf> =
+  { all: Conditions<Leaf>[] } | { any: Conditions<Leaf>[] } | Leaf
+export type Filter = Conditions<z.output<typeof leaf>>
+
+// Lists, charts and views over several projects compare different things, with one tree and
+// the same limits.
+export function groupedFilter<Leaf extends { operator?: string }>(
+  predicate: z.ZodMiniType<Leaf>,
+) {
+  function filterAt(level: number): z.ZodMiniType<Conditions<Leaf>> {
+    if (level === 4) return predicate
+    const children = z
+      .array(filterAt(level + 1))
+      .check(z.minLength(1), z.maxLength(64))
+    return z.union([
+      z.strictObject({ all: children }),
+      z.strictObject({ any: children }),
+      predicate,
+    ])
+  }
+  function nodes(filter: Conditions<Leaf>): number {
+    const children =
+      'all' in filter ? filter.all : 'any' in filter ? filter.any : []
+    return children.reduce((total, item) => total + nodes(item), 1)
+  }
+  return filterAt(1).check(z.refine((filter) => nodes(filter) <= 64))
 }
-function nodes(filter: Filter): number {
-  const children =
-    'all' in filter ? filter.all : 'any' in filter ? filter.any : []
-  return children.reduce((total, item) => total + nodes(item), 1)
-}
-export const recordFilter = filterAt(1).check(
-  z.refine((filter) => nodes(filter) <= 64),
-)
+export const recordFilter = groupedFilter(leaf)
 const direction = z.enum(['asc', 'desc'])
 
 export const formulaSort = z.strictObject({ fieldId: id, direction })

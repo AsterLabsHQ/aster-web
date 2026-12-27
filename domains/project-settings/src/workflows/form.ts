@@ -1,4 +1,6 @@
 import type { Definition, Move, Status, Workflow } from '../api'
+import { same } from '../changes'
+import { savedColor, savedColors, withColor } from '../colors'
 import { nameProblem } from '../limits'
 import { firstFlow } from '../nodes/first-flow'
 import { keyOf } from '../new-key'
@@ -7,6 +9,7 @@ import { freeMoves, isFree, mostMoves, movesAmong, unreachable } from './moves'
 
 // What a person enters about a workflow.
 export type WorkflowValues = {
+  readonly opened?: Workflow
   readonly name: string
   readonly typeIds: readonly string[]
   readonly statuses: readonly Status[]
@@ -49,6 +52,7 @@ export function valuesOf(
     }
   const { name, statuses, transitions, initialStatusId, nodeFlow } = workflow
   return {
+    opened: workflow,
     name,
     typeIds: typesWith(definition, workflow.id).map(({ id }) => id),
     statuses,
@@ -70,6 +74,10 @@ export function withStatuses(
   return {
     ...values,
     statuses,
+    fresh: values.fresh.map((item) => {
+      const status = statuses.find(({ id }) => id === item.id)
+      return status ? withColor(item, status.color) : item
+    }),
     moves: movesAmong(statuses, values.moves),
     initialId: statuses.some(({ id }) => id === values.initialId)
       ? values.initialId
@@ -92,7 +100,7 @@ export function problemsOf(
   values: WorkflowValues,
 ): ReadonlySet<WorkflowProblem> {
   const { statuses, initialId, nodes } = values
-  // There is nothing about them in the form.
+  // Node workflows have fixed statuses. Only their colors can change.
   if (nodes) return new Set()
   const moves = movesOf(values)
   const hasInitial = statuses.some(({ id }) => id === initialId)
@@ -113,17 +121,26 @@ export function problemsOf(
 // Only a status that ends the work can send items to the archive, and no item starts there.
 function statusOf(
   status: Status,
+  opened: Status | undefined,
   before: Status | undefined,
   initialId: string,
 ): Status {
-  const { archiveOnEnter, ...rest } = before ?? status
+  const { archiveOnEnter, ...rest } = withColor(
+    before ?? status,
+    savedColor(opened, status, before),
+  )
+  const category =
+    before && opened?.category === status.category
+      ? before.category
+      : status.category
   return {
     ...rest,
     id: status.id,
-    name: status.name.trim(),
-    category: status.category,
+    name:
+      before && opened?.name === status.name ? before.name : status.name.trim(),
+    category,
     ...(archiveOnEnter !== undefined &&
-      status.category === 'done' &&
+      category === 'done' &&
       status.id !== initialId && { archiveOnEnter }),
   }
 }
@@ -146,9 +163,20 @@ export function workflowOf(
   // Of the first node.
   firstNode: string,
 ): Workflow {
-  const name = values.name.trim()
-  // The nodes say everything else.
-  if (before?.nodeFlow) return { ...before, name }
+  const name =
+    before && values.opened?.name === values.name
+      ? before.name
+      : values.name.trim()
+  if (before?.nodeFlow)
+    return {
+      ...before,
+      name,
+      statuses: savedColors(
+        values.opened?.statuses,
+        values.statuses,
+        before.statuses,
+      ),
+    }
   const id = before?.id ?? newId()
   const start = before ?? { id, key: keyOf('workflow', id) }
   if (values.nodes) {
@@ -162,24 +190,33 @@ export function workflowOf(
       nodeFlow: firstFlow(statuses, firstNode, newId),
     }
   }
+  const initialStatusId =
+    before && values.opened?.initialStatusId === values.initialId
+      ? before.initialStatusId
+      : values.initialId
+  const moves = movesOf(values)
   return {
     ...start,
     name,
-    initialStatusId: values.initialId,
+    initialStatusId,
     statuses: values.statuses.map((status) =>
       statusOf(
         status,
+        values.opened?.statuses.find((one) => one.id === status.id),
         before?.statuses.find((one) => one.id === status.id),
-        values.initialId,
+        initialStatusId,
       ),
     ),
-    transitions: movesOf(values).map((move) =>
-      moveOf(
-        move,
-        before?.transitions.find(
-          (one) => one.from === move.from && one.to === move.to,
-        ),
-      ),
-    ),
+    transitions:
+      before && same(moves, values.opened?.transitions)
+        ? before.transitions
+        : moves.map((move) =>
+            moveOf(
+              move,
+              before?.transitions.find(
+                (one) => one.from === move.from && one.to === move.to,
+              ),
+            ),
+          ),
   }
 }

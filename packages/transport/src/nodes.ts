@@ -1,4 +1,5 @@
 import * as z from 'zod/mini'
+import { completionTips } from './workflow-settings'
 import { changedValues, field, type FormField } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
@@ -15,7 +16,7 @@ const revision = z.string().check(z.regex(/^[0-9a-f]{64}$/))
 const outcome = z.enum(['passed', 'failed', 'neutral'])
 type Definition = Pick<
   Schemas['ProjectWorkflowNode'],
-  'id' | 'name' | 'milestone' | 'formId'
+  'id' | 'name' | 'milestone' | 'formId' | 'completionTips'
 > &
   // The server leaves out a default value, which the generated type does not say.
   Partial<Pick<Schemas['ProjectWorkflowNode'], 'completion'>> & {
@@ -26,6 +27,7 @@ const definition: z.ZodMiniType<Definition> = z.object({
   id,
   name: z.string(),
   milestone: z.exactOptional(z.boolean()),
+  completionTips,
   completion: z.exactOptional(z.enum(['any', 'all', 'automatic'])),
   formId: z.exactOptional(id),
   conclusion: z.exactOptional(

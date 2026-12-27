@@ -1,4 +1,6 @@
+export { useAnswers } from './answers'
 export { defer, useDeferred, type Deferred } from './deferred'
+export { formatNumber, type NumberFormat } from './number-format'
 export { queryScope, type Principal } from './query-cache'
 export { ResourceOwner, type CancellationSignal } from './resource-owner'
 export {

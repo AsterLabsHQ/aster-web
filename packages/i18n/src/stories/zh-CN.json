@@ -784,5 +784,19 @@
   "filesFilm": "影片.mp4",
   "filesLongName": "第三季度合同-最终修订版（法务已确认）.csv",
   "filesReadOnly": "不能修改的附件",
-  "filesRequired": "已签合同"
+  "filesRequired": "已签合同",
+  "metricExampleOther": "其他",
+  "metricExampleCategory": "类别",
+  "metricExampleEmpty": "还没有统计数据",
+  "metricExampleMissing": "缺少数值",
+  "metricExampleTable": "查看表格",
+  "metricExampleChart": "查看图表",
+  "metricExampleOne": "一次迭代",
+  "metricExampleMany": "最近 40 次迭代",
+  "metricExampleOwners": "按负责人统计工时",
+  "metricExampleGroups": "按团队统计工时",
+  "metricExampleUnknown": "各阶段的工作项",
+  "metricExampleAccurate": "精确数值",
+  "tagFeedback": "待反馈",
+  "tagPending": "已搁置"
 }

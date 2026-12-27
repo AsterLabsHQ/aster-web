@@ -1,4 +1,5 @@
 import * as z from 'zod/mini'
+import { statusColor } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
 import {
   displayKind,
@@ -34,11 +35,10 @@ const question = z.strictObject({
 
 type Page = Schemas['MyWorkPage']
 type Item = Page['items'][number]
-type Row = Pick<Item, 'typeName' | 'statusName' | 'dueDate'> & {
+type Row = Pick<Item, 'typeName' | 'statusName' | 'dueDate' | 'statusColor'> & {
   project: Pick<Item['project'], 'id' | 'name' | 'spaceId'>
   record: Pick<Item['record'], 'id' | 'title' | 'displayCode'>
   statusCategory?: string
-  statusColor?: string
   reasons: (Omit<Item['reasons'][number], 'kind' | 'handlingState'> & {
     kind: string
     handlingState?: string
@@ -71,7 +71,7 @@ const item: z.ZodMiniType<Row> = z.object({
   typeName: z.string(),
   statusName: z.exactOptional(z.string()),
   statusCategory: z.exactOptional(displayKind),
-  statusColor: z.exactOptional(displayKind),
+  statusColor,
   dueDate,
   reasons: z.array(reason).check(z.minLength(1)),
 })

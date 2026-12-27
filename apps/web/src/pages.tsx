@@ -4,6 +4,7 @@ import {
   useAddress,
   usePath,
   moduleAddress,
+  panoramaAddress,
   viewAddress,
   type Address,
   type PlaceAt,
@@ -89,6 +90,14 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
     Page: later(async () => (await import('./my-work')).MyWorkRoute),
     rail: { entry: 'myWork' },
   },
+  '/views': {
+    Page: later(async () => (await import('./panoramas')).ViewsRoute),
+    rail: { entry: 'panoramas' },
+  },
+  [panoramaAddress]: {
+    Page: later(async () => (await import('./panoramas')).PanoramaRoute),
+    rail: { entry: 'panoramas', below: true },
+  },
   '/my-work/time': {
     Page: later(async () => (await import('./my-time')).MyTimeRoute),
     rail: { entry: 'myWork', below: true },
@@ -130,6 +139,12 @@ const pages: { readonly [At in Address]: PageAt<At> } = {
   },
   '/s/$spaceId/p/$projectId/sprints': {
     Page: later(async () => (await import('./sprints')).SprintsRoute),
+  },
+  '/s/$spaceId/p/$projectId/boards': {
+    Page: later(async () => (await import('./metrics')).BoardsRoute),
+  },
+  '/s/$spaceId/p/$projectId/boards/$boardId': {
+    Page: later(async () => (await import('./metrics')).BoardRoute),
   },
   '/s/$spaceId/p/$projectId/sprints/$sprintId': {
     Page: later(async () => (await import('./sprints')).SprintRoute),

@@ -437,7 +437,7 @@ it('opens a draft with an unexpected default so the person can repair it', async
   const option = {
     id: 'low',
     label: 'Low',
-    color: 'green',
+    color: 'green' as const,
     disabled: true,
     parentId: 'risk',
   }

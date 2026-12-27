@@ -13,6 +13,18 @@ const organizationAreas = new Map([
 
 // A part can have a separate bundle for pages that open later.
 export function textArea(file) {
+  if (
+    /^domains\/project-settings\/src\/(color-picker\.tsx|colors\.ts|fields\/format-editor\.tsx|nodes\/tip-editor\.tsx)$/.test(
+      file,
+    )
+  )
+    return 'field-settings'
+  if (
+    /^domains\/work-items\/src\/(create\/line-picker|nodes\/tip-confirmation)\.tsx$/.test(
+      file,
+    )
+  )
+    return 'item-workflow'
   if (file === 'apps/web/src/organization-sections.ts') return 'organization'
   if (file.startsWith('domains/organization/src/'))
     return organizationAreas.get(file.split('/')[3]) ?? 'organization'
@@ -44,6 +56,8 @@ export function textArea(file) {
 }
 function domainOf(part) {
   if ([...organizationAreas.values()].includes(part)) return 'organization'
+  if (part === 'field-settings') return 'project-settings'
+  if (part === 'item-workflow') return 'work-items'
   if (part === 'automation' || part === 'automation-events')
     return 'project-settings'
   if (part === 'identity-settings') return 'identity'

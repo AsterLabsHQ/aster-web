@@ -5,14 +5,19 @@ import {
 } from '@aster/spaces/recycle-bin'
 import type { ConfirmDialogProps } from '@aster/ui'
 import { useState } from 'react'
+import { part } from './part'
 import { openRecycleBin } from './server/recycle-bin'
 import { useFrame, type Surroundings } from './surroundings'
 
-// Spaces and projects in the recycle bin, for their administrators.
+const Views = part(async () => (await import('./panorama-bin')).ViewsInBin)
 export function RecycleBinRoute() {
   const { places, api } = useFrame()
   const [bin] = useState(() => openRecycleBin(api.server))
-  return <RecycleBinPage places={places} api={bin} />
+  return (
+    <RecycleBinPage places={places} api={bin}>
+      <Views waiting={null}>{(Section) => <Section />}</Views>
+    </RecycleBinPage>
+  )
 }
 
 export function RecycleProjectDialog({

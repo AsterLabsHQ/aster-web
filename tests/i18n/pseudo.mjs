@@ -292,6 +292,17 @@ try {
   let found = true
   // The names of the server are marked as well, so only untranslated text is left.
   const project = { id: 'test', name: mark('shellProjects'), spaceId: 'demo' }
+  const panorama = {
+    id: 'roadmap',
+    name: mark('panoShared'),
+    visibility: 'shared',
+    accessMode: 'space',
+    revision: 'a'.repeat(64),
+    spaceId: project.spaceId,
+    canManageAccess: true,
+    canEdit: true,
+    canDelete: true,
+  }
   const mainView = {
     id: 'main',
     name: mark('savedViews'),
@@ -325,6 +336,19 @@ try {
   const recordPath = '/open/v1/projects/test/records/' + recordId
   const archivedId = recordId.replace(/.$/, '3')
   const archivedPath = '/open/v1/projects/test/records/' + archivedId
+  const boardId = recordId.replace(/.$/, '8')
+  const boardPath = '/open/v1/metric-boards/' + boardId
+  const metricBoard = {
+    id: boardId,
+    spaceId: 'demo',
+    projectId: 'test',
+    name: mark('mbName'),
+    accessMode: 'restricted',
+    canEdit: true,
+    canDelete: true,
+    canManageAccess: true,
+    revision: 1,
+  }
   const sprintId = recordId.replace(/.$/, '7')
   const sprintPath = '/open/v1/projects/test/records/' + sprintId
   const workflow = {
@@ -384,6 +408,12 @@ try {
     expiresAt: '2020-03-12T12:00:00Z',
   }
   const importPath = imports + '/' + upload.id
+  const importing = {
+    ...upload,
+    status: 'running',
+    validRows: 2,
+    createdRows: 1,
+  }
   messages.unshift(upload.fileName)
   const file = {
     id: '01981f3e-7b52-7d3a-9c41-3f2b6a1d5f01',
@@ -978,6 +1008,16 @@ try {
       name: mark('brand'),
       revision: 1,
     },
+    '/open/v1/panorama-views': { items: [panorama] },
+    '/open/v1/panorama-views/roadmap': {
+      ...panorama,
+      sources: [{ projectId: project.id, typeId: 'story' }],
+    },
+    '/open/v1/panorama-views/roadmap/records:query': {
+      viewRevision: 'b'.repeat(64),
+      items: [],
+    },
+    '/open/v1/spaces/demo/panorama-view-recycle-bin': { items: [] },
     '/open/v1/spaces/recycle-bin': {
       items: [
         {
@@ -1071,6 +1111,9 @@ try {
         targetTypeId: 'story',
       })),
     },
+    '/open/v1/projects/test/metric-boards': { items: [metricBoard] },
+    [boardPath]: metricBoard,
+    [boardPath + '/charts']: { items: [] },
     '/open/v1/projects/test/sprints': { items: [sprint] },
     [sprintPath + '/sprint-report']: sprintReport,
     '/open/v1/projects/test/views': { items: [mainView] },
@@ -1090,12 +1133,7 @@ try {
       rowErrors: [],
       previewHash: 'a'.repeat(64),
     },
-    [importPath]: {
-      ...upload,
-      status: 'running',
-      validRows: 2,
-      createdRows: 1,
-    },
+    [importPath]: importing,
     '/open/v1/projects/test/records:query': {
       items: [
         {
@@ -1223,6 +1261,19 @@ try {
         },
       ],
     },
+    '/open/v1/projects/test/business-lines': {
+      revision: 1,
+      items: [
+        {
+          id: 'team',
+          name: mark('project'),
+          position: 0,
+          active: true,
+          effectiveActive: true,
+          routingKey: 'core',
+        },
+      ],
+    },
     '/open/v1/projects/test/definition-draft': {
       revision: 1,
       baseProjectRevision: 1,
@@ -1235,6 +1286,7 @@ try {
             fieldBindings: [{ fieldId: 'size' }],
             roleIds: [],
             workflowIds: ['flow'],
+            defaultWorkflowId: 'flow',
           },
         ],
         fields: [
@@ -1561,6 +1613,7 @@ try {
           id,
           name: mark('modules'),
           completion: 'all',
+          completionTips: mark('flowTip'),
           conclusion: {
             options: [{ id: 'pass', name: mark('modules'), outcome: 'passed' }],
           },
@@ -1736,6 +1789,17 @@ try {
       })
     if (url.pathname === handovers)
       return route.fulfill({ status: 202, json: handover })
+    // An open list asks for changes again and again.
+    if (url.pathname.endsWith('/records:changes'))
+      return route.fulfill({
+        json: {
+          cursor: 'here',
+          hasMore: false,
+          configRevision: 1,
+          items: [],
+          unavailableIds: [],
+        },
+      })
     if (url.pathname === imports)
       return route.fulfill({ status: 201, json: upload })
     if (url.pathname === importPath + ':apply')
@@ -1747,6 +1811,11 @@ try {
       return route.fulfill(
         found ? { json: places[url.pathname] } : { status: 503 },
       )
+    if (url.pathname === '/open/v1/spaces/other/access-availability')
+      return route.fulfill({
+        status: 404,
+        json: { code: 'space_not_found', message: '' },
+      })
     if (url.pathname.startsWith('/open/v1/auth/password-setup:'))
       return route.fulfill({
         status: 404,
@@ -1877,6 +1946,8 @@ try {
     '/member/settings': ['/settings', 'personalSettings'],
     '/member/organization': ['/organization', 'organizationSettings'],
     '/member/inbox': ['/inbox', 'inbox'],
+    '/member/views': ['/views', 'panoTitle'],
+    '/member/views/$viewId': ['/views/roadmap', 'panoShared'],
     '/member/my-work': ['/my-work', 'shellWork'],
     '/member/my-work/time': ['/my-work/time', 'myTimeTitle'],
     '/member/members': ['/members', 'directory'],
@@ -1910,6 +1981,14 @@ try {
     '/member/s/$spaceId/p/$projectId/v/$viewId': [
       '/s/demo/p/test/v/main',
       'requirement',
+    ],
+    '/member/s/$spaceId/p/$projectId/boards': [
+      '/s/demo/p/test/boards',
+      'mbBoards',
+    ],
+    '/member/s/$spaceId/p/$projectId/boards/$boardId': [
+      '/s/demo/p/test/boards/' + boardId,
+      'mbName',
     ],
     '/member/s/$spaceId/p/$projectId/sprints': [
       '/s/demo/p/test/sprints',
@@ -2111,6 +2190,8 @@ try {
       await button('importCheck').click()
       await button('importApply_other').waitFor()
       await check('import preview')
+      // The dialogs are opened more than once, and each import starts anew.
+      places[importPath] = importing
       await button('importApply_other').click()
       await button('importCancel').waitFor()
       await check('import progress')
@@ -2240,6 +2321,19 @@ try {
           .getByRole('grid')
           .getByRole('button', { name: mark('timelineBarName') })
           .waitFor()
+      } else if (keys.includes('panoTitle')) {
+        await page
+          .getByRole('link', { name: mark('panoShared'), exact: true })
+          .waitFor()
+        await page.getByRole('button', { name: mark('panoNew') }).click()
+        await page
+          .getByRole('textbox', { name: mark('panoViewName') })
+          .waitFor()
+        await check('new cross-project view')
+        await page.keyboard.press('Escape')
+        await page.getByRole('dialog').waitFor({ state: 'hidden' })
+      } else if (keys.includes('panoShared')) {
+        await page.getByText(mark('panoGridNone'), { exact: true }).waitFor()
       } else if (keys.includes('inbox')) {
         await page.getByRole('button', { name: mark('inboxRead') }).waitFor()
       } else if (keys.includes('organizationSettings')) {
@@ -2251,6 +2345,19 @@ try {
           .getByRole('switch', { name: mark('preferenceAssigned') })
           .waitFor()
         await page.getByRole('radiogroup').waitFor()
+      } else if (path.endsWith(boardId)) {
+        const addChart = page.getByRole('button', {
+          name: mark('mcNew'),
+          exact: true,
+        })
+        await addChart.waitFor()
+        await page.getByText(mark('mbNoCharts')).waitFor()
+        await addChart.click()
+        const dialog = page.getByRole('dialog', { name: mark('mcNew') })
+        await dialog.getByRole('textbox', { name: mark('mcName') }).waitFor()
+        await check('new chart')
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'hidden' })
       } else if (path.endsWith(sprintId)) {
         await sprintStates()
       } else if (keys.includes('shellWork')) {
@@ -2545,7 +2652,10 @@ try {
     await page
       .getByRole('button', { name: mark('flowComplete'), exact: true })
       .click()
-    await page.getByRole('dialog').waitFor()
+    await page
+      .getByRole('dialog')
+      .getByText(mark('flowTip'), { exact: true })
+      .waitFor()
     await check('complete a node')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
@@ -2678,7 +2788,11 @@ try {
     await check('channel message step')
     await page.getByRole('combobox', { name: mark('autoEvent') }).click()
     await page.getByRole('option', { name: mark('whenDwell') }).click()
-    await page.getByRole('textbox', { name: mark('planMinutes') }).waitFor()
+    // It starts with a number. A text in its place also shows what the field asks for.
+    await page
+      .getByRole('textbox', { name: mark('planMinutes') })
+      .fill(mark('title'))
+    await page.getByText(mark('planMinutesRange')).waitFor()
     await check('automation dwell time')
     await page.keyboard.press('Escape')
     await page.getByRole('alertdialog').waitFor()
@@ -2691,6 +2805,16 @@ try {
       .click()
     await page.getByRole('radiogroup').waitFor()
     await check('new type')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page
+      .getByRole('button', { name: mark('fieldEdit'), exact: true })
+      .click()
+    await page.getByRole('button', { name: mark('flowRuleAdd') }).click()
+    await page
+      .getByRole('combobox', { name: mark('workflowRuleLine') })
+      .waitFor()
+    await check('workflow routing and the default for new items')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await visit('/s/demo/p/test/settings?section=workflows')
@@ -2820,7 +2944,9 @@ try {
       .getByRole('button', { name: mark('fieldChange'), exact: true })
       .click()
     await page.getByRole('switch').first().waitFor()
-    await check('edit a node')
+    await page.getByRole('textbox', { name: mark('flowTip') }).waitFor()
+    await page.getByText(mark('flowTipHelp'), { exact: true }).waitFor()
+    await check('edit a node and its completion message')
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     // The first node decides about its ways.
@@ -2883,6 +3009,21 @@ try {
       await page.getByRole('button', { name: mark(name), exact: true }).click()
       const dialog = page.getByRole(role)
       await dialog.getByText(mark(waitFor), { exact: true }).first().waitFor()
+      if (name === 'fieldEdit') {
+        await dialog.getByRole('combobox', { name: mark('colorOf') }).click()
+        await page.getByRole('option', { name: mark('colorPink') }).waitFor()
+        await check('named option colors')
+        await page.keyboard.press('Escape')
+        await page.getByRole('listbox').waitFor({ state: 'hidden' })
+      }
+      if (name === 'fieldNew') {
+        await dialog.getByRole('combobox', { name: mark('fieldKind') }).click()
+        await page.getByRole('option', { name: mark('kindNumber') }).click()
+        await dialog
+          .getByRole('checkbox', { name: mark('numberGrouping') })
+          .click()
+        await check('number format and example')
+      }
       await check('project settings ' + name)
       await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })

@@ -24,7 +24,11 @@
     "./work-items": "./src/texts/work-items/index.ts",
     "./stories": "./src/stories.ts",
     "./identity-settings": "./src/texts/identity-settings/index.ts",
-    "./inbox-preferences": "./src/texts/inbox-preferences/index.ts"
+    "./inbox-preferences": "./src/texts/inbox-preferences/index.ts",
+    "./panoramas": "./src/texts/panoramas/index.ts",
+    "./metrics": "./src/texts/metrics/index.ts",
+    "./field-settings": "./src/texts/field-settings/index.ts",
+    "./item-workflow": "./src/texts/item-workflow/index.ts"
   },
   "dependencies": {
     "i18next": "catalog:",

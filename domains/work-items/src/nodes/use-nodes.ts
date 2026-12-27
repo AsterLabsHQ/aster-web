@@ -9,31 +9,10 @@ import {
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { RecordPlace } from '../record/api'
 import type { Flow, NodeAnswer, NodesApi, NodeState } from './api'
-import { isDone, type Submitted } from './graph'
+import { advance, idle, phaseOf, type Wait } from './progress'
 import { nodeRefusalText } from './texts'
 
 const same = (flow: Flow) => flow
-// After so many readings without a change, nobody has to wait any longer.
-const patience = 12
-
-type Wait = Submitted & {
-  // The count of readings when the server took it. Until then it is on its way there.
-  readonly since?: number
-}
-type Progress = {
-  // Counts what was asked of the server, also when no answer came.
-  readonly reads: number
-  readonly waits: ReadonlyMap<string, Wait>
-  // The nodes that the server moved, one after the other.
-  readonly done: readonly string[]
-}
-const idle: Progress = { reads: 0, waits: new Map(), done: [] }
-
-function phaseOf({ since }: Wait, reads: number) {
-  if (since === undefined) return 'sending'
-  return reads - since > patience ? 'late' : 'working'
-}
-
 // The flow of an item, and what a person does in it. The server takes an action first
 // and carries it out later, so the flow is read again until the node moved. Several nodes
 // can be on their way at the same time.
@@ -46,7 +25,7 @@ export function useNodes(api: NodesApi, place: RecordPlace, me: string) {
   const [unsure, setUnsure] = useState<
     ReadonlyMap<string, { readonly content: string; readonly key: string }>
   >(new Map())
-  const { reads, waits, done } = progress
+  const { reads, waits, turns, count } = progress
   const phases = [...waits.values()].map((wait) => phaseOf(wait, reads))
   const reading: Reading<Flow> = {
     kind: 'detail',
@@ -65,19 +44,10 @@ export function useNodes(api: NodesApi, place: RecordPlace, me: string) {
   const answer = useAnswer({ ...reading, select: same })
   const kept = useKept(reading)
   const now = answer.state === 'ready' ? answer.value : undefined
-  const moved = [...waits].flatMap(([nodeId, wait]) => {
-    const phase = phaseOf(wait, reads)
-    const state = now?.nodes.find((one) => one.nodeId === nodeId)
-    return now && phase !== 'sending' && isDone(wait, state, me, phase)
-      ? [nodeId]
-      : []
-  })
-  if (moved.length > 0)
-    setProgress({
-      ...progress,
-      waits: new Map([...waits].filter(([nodeId]) => !moved.includes(nodeId))),
-      done: [...done, ...moved],
-    })
+  if (now) {
+    const next = advance(progress, now, me)
+    if (next !== progress) setProgress(next)
+  }
   function wait(nodeId: string, next: (reads: number) => Wait | undefined) {
     setProgress((current) => {
       const all = new Map(current.waits)
@@ -90,7 +60,6 @@ export function useNodes(api: NodesApi, place: RecordPlace, me: string) {
   const refreshItem = useEffectEvent(() => {
     void refresh()
   })
-  const count = done.length
   useEffect(() => {
     // The status and the fields of the item moved with the node.
     if (count > 0) refreshItem()
@@ -98,7 +67,7 @@ export function useNodes(api: NodesApi, place: RecordPlace, me: string) {
   return {
     answer,
     // How often the server moved a node because of this person.
-    turnOf: (nodeId: string) => done.filter((id) => id === nodeId).length,
+    turnOf: (nodeId: string) => turns.get(nodeId) ?? 0,
     // `late`: it takes longer than usual.
     phaseOf: (nodeId: string) => {
       const one = waits.get(nodeId)

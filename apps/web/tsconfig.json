@@ -25,8 +25,9 @@
     {
       "path": "../../domains/inbox"
     },
+    { "path": "../../domains/metrics" },
     {
-      "path": "../../domains/organization"
+      "path": "../../domains/panoramas"
     },
     {
       "path": "../../domains/project-settings"
@@ -39,6 +40,9 @@
     },
     {
       "path": "../../domains/work-items"
+    },
+    {
+      "path": "../../domains/organization"
     }
   ]
 }

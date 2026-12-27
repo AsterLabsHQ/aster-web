@@ -1,6 +1,8 @@
 import { useMessages } from '@aster/i18n/project-settings'
 import { Input, Select } from '@aster/ui'
 import type { Status } from '../api'
+import { ColorPicker } from '../color-picker'
+import { withColor } from '../colors'
 import { OrderedEditor, type EntryControls } from '../ordered-editor'
 import { allStages, stageOf, stageText, statusNameAt } from './kinds'
 
@@ -67,6 +69,14 @@ function StatusRow({
           focusRequest={focusRequest}
         />
       </div>
+      <ColorPicker
+        name={name}
+        color={item.color}
+        disabled={disabled}
+        onChange={(color) => {
+          onChange(withColor(item, color))
+        }}
+      />
       <div className="w-full min-w-0">
         <Select
           label={t('stageFor', { name })}

@@ -9,6 +9,7 @@ import {
   type Choice,
 } from '@aster/ui'
 import { useId, useState } from 'react'
+import { canSendFilter } from './number-input'
 import {
   addCondition,
   changeField,
@@ -115,6 +116,7 @@ export function FilterPanel(props: PanelProps) {
   function update(next: DraftFilter, target?: Target) {
     setPanel({ draft: next, focus: target })
     const result = toFilter(next)
+    if (!canSendFilter(result)) return
     const key = filterKey(result)
     if (key !== sent) {
       onFilterChange(result)

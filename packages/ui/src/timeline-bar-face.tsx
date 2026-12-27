@@ -46,6 +46,8 @@ const edgeHue = cva('shrink-0 self-stretch border-l-3', {
       teal: 'border-option-teal',
       red: 'border-option-red',
       yellow: 'border-option-yellow',
+      pink: 'border-option-pink',
+      brown: 'border-option-brown',
     },
   },
 })
@@ -76,6 +78,8 @@ const markHue = cva('', {
       teal: 'bg-option-teal',
       red: 'bg-option-red',
       yellow: 'bg-option-yellow',
+      pink: 'bg-option-pink',
+      brown: 'bg-option-brown',
     },
   },
 })

@@ -10,8 +10,10 @@ import {
   FormValue,
   SearchSelect,
   Select,
+  Tag,
   entryIconName,
   isWeekend,
+  optionHue,
 } from '@aster/ui'
 import { useState } from 'react'
 import { FilesScope } from '../files/scope'
@@ -35,21 +37,27 @@ function Choice({
   change,
 }: {
   label: string
-  options: TypePreview['availableWorkflows']
+  options: TypePreview['availableStatuses']
   value: string
   disabled: boolean
   change: (id: string) => void
 }) {
   const t = useMessages()
-  if (!options.length) return null
+  const first = options[0]
+  if (!first) return null
+  const hue = optionHue(first.color)
   return options.length === 1 ? (
     <FormValue label={label} emptyText={t('gridBlank')}>
-      {options[0]?.name}
+      {hue === undefined ? first.name : <Tag hue={hue}>{first.name}</Tag>}
     </FormValue>
   ) : (
     <Select
       label={label}
-      options={options.map(({ id, name }) => ({ value: id, label: name }))}
+      options={options.map(({ id, name, color }) => ({
+        value: id,
+        label: name,
+        hue: optionHue(color),
+      }))}
       value={value}
       disabled={disabled}
       onValueChange={change}

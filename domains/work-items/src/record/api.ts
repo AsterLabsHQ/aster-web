@@ -1,6 +1,7 @@
+import type { TagProps } from '@aster/ui'
 import type { ComposerMessage } from '@aster/editor'
 import type { RecordFile } from '../files/api'
-import type { CancellationSignal } from '@aster/platform'
+import type { CancellationSignal, NumberFormat } from '@aster/platform'
 
 export type RecordPlace = {
   readonly projectId: string
@@ -43,6 +44,7 @@ export type RecordField = {
   readonly id: string
   readonly name: string
   readonly kind: RecordFieldKind
+  readonly numberFormat?: NumberFormat
   readonly required?: boolean
   readonly readOnly: boolean
   readonly options?: readonly {
@@ -78,7 +80,7 @@ type RecordWorkflow = {
     readonly id: string
     readonly name: string
     readonly category: 'todo' | 'in_progress' | 'done'
-    readonly color?: string
+    readonly color?: TagProps['hue']
   }[]
   readonly transitions: readonly RecordTransition[]
 }
@@ -125,8 +127,8 @@ export type RecordSnapshot = {
   readonly typeId: string
   readonly title: string
   readonly status: string
-  // Answers to changes do not have it.
-  readonly statusColor?: string
+  // Null when read without a color. Answers to changes omit the color entirely.
+  readonly statusColor?: string | null
   // By field. A field without a value, or one that this person may not see, has none.
   readonly values: Readonly<Record<string, unknown>>
   readonly schedule?: RecordSchedule
@@ -141,6 +143,7 @@ export type RecordSnapshot = {
   readonly roleAssignments?: RoleAssignments
   // Its nodes move the status forward.
   readonly hasNodeFlow?: boolean
+  readonly workflowId?: string
   readonly workflow?: RecordWorkflow
   // The same steps, with what a person fills in on the way.
   readonly flowTransitions?: readonly (RecordTransition & {
@@ -353,6 +356,10 @@ type RecordTab = {
 
 export type RecordDetail = {
   readonly record: RecordSnapshot
+  readonly publishedWorkflow?: {
+    readonly id: string
+    readonly statuses: RecordWorkflow['statuses']
+  }
   readonly followed: boolean
   readonly followerCount: number
   readonly lifecycleActions: readonly (
@@ -390,6 +397,15 @@ export type RecordCreateForm = {
   }[]
   readonly businessLine?: {
     readonly createMode: 'optional' | 'required' | 'hidden'
+    readonly options: readonly {
+      readonly id: string
+      readonly name: string
+      readonly parentId?: string
+    }[]
+    readonly directoryRevision: number
+    readonly assignmentOnly?: true
+    readonly defaultIssue?:
+      'business_line_default_unavailable' | 'business_line_default_ambiguous'
     readonly defaultBusinessLineId?: string
     readonly requiredWhen?: FieldCondition
   }
@@ -413,7 +429,11 @@ export type NewRecord = {
   readonly change: Pick<
     RecordChange,
     'values' | 'schedule' | 'assigneeIds' | 'roleAssignments'
-  >
+  > & {
+    readonly expectedBusinessLineDirectoryRevision?: number
+    readonly businessLineId?: string
+    readonly skipBusinessLineDefault?: true
+  }
 }
 
 export type RecordChange = {

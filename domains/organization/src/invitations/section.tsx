@@ -1,4 +1,4 @@
-import { currentDay, useLocale, useMomentTexts } from '@aster/i18n'
+import { currentDay, useListText, useMomentTexts } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/invitations'
 import {
   ActionList,
@@ -29,7 +29,7 @@ function Directory({ api, pages }: Props & { readonly pages: Pages }) {
   const t = useMessages()
   const [today] = useState(currentDay)
   const when = useMomentTexts(today)
-  const labels = new Intl.ListFormat(useLocale(), { type: 'unit' })
+  const list = useListText()
   const [createButton] = useState<NonNullable<ButtonProps['triggerRef']>>({
     current: null,
   })
@@ -53,7 +53,7 @@ function Directory({ api, pages }: Props & { readonly pages: Pages }) {
         role: roleName(t, grant),
       }),
     )
-    const detail = labels.format([
+    const detail = list([
       ...(pending ? [t('inviteExpires', { date: end })] : []),
       ...roles,
     ])

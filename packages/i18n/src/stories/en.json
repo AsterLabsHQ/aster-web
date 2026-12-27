@@ -784,5 +784,19 @@
   "filesFilm": "film.mp4",
   "filesLongName": "Contract for the third quarter, final version.csv",
   "filesReadOnly": "Files that nobody can change",
-  "filesRequired": "Signed contract"
+  "filesRequired": "Signed contract",
+  "metricExampleOther": "Other",
+  "metricExampleCategory": "Category",
+  "metricExampleEmpty": "No measurements yet",
+  "metricExampleMissing": "No value",
+  "metricExampleTable": "Show table",
+  "metricExampleChart": "Show chart",
+  "metricExampleOne": "One sprint",
+  "metricExampleMany": "Last 40 sprints",
+  "metricExampleOwners": "Time by assignee",
+  "metricExampleGroups": "Hours by team",
+  "metricExampleUnknown": "Items by stage",
+  "metricExampleAccurate": "Exact figures",
+  "tagFeedback": "Feedback",
+  "tagPending": "On hold"
 }

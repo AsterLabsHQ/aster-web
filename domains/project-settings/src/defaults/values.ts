@@ -69,7 +69,13 @@ export function availableOptions(
     }
     return purpose === 'write' && current.disabled === true
       ? []
-      : [{ id: option.id, label: path.join(' / ') }]
+      : [
+          {
+            id: option.id,
+            label: path.join(' / '),
+            ...(option.color && { color: option.color }),
+          },
+        ]
   })
 }
 

@@ -31,7 +31,7 @@ export type ViewField = {
 
 export type ViewFieldType =
   | { readonly kind: 'text' }
-  | { readonly kind: 'number' }
+  | { readonly kind: 'number'; readonly format?: (value: string) => string }
   | { readonly kind: 'date' }
   | {
       readonly kind: 'options'

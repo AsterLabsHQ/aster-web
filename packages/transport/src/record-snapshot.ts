@@ -34,12 +34,13 @@ export const roleAssignments = z.exactOptional(
     .record(id, owners)
     .check(z.refine((roles) => Object.keys(roles).length <= 80)),
 )
-const moveReference: z.ZodMiniType<Schemas['RecordMoveReference']> = z.object({
-  projectId: id,
-  recordId,
-  title: z.string(),
-  displayCode: z.exactOptional(z.string()),
-})
+export const moveReference: z.ZodMiniType<Schemas['RecordMoveReference']> =
+  z.object({
+    projectId: id,
+    recordId,
+    title: z.string(),
+    displayCode: z.exactOptional(z.string()),
+  })
 export const record = z.object({
   ...recordFields,
   movedFrom: z.exactOptional(moveReference),
@@ -52,6 +53,7 @@ export const record = z.object({
   roleAssignments,
   hasNodeFlow: z.exactOptional(z.boolean()),
   hasNewWorkflowVersion: z.boolean(),
+  workflowId: z.exactOptional(id),
   workflow: z.exactOptional(workflow),
   flowTransitions: z.exactOptional(
     z.array(
@@ -75,6 +77,7 @@ export const record = z.object({
     | 'roleAssignments'
     | 'hasNodeFlow'
     | 'hasNewWorkflowVersion'
+    | 'workflowId'
   > &
     Roles & {
       workflow?: Workflow

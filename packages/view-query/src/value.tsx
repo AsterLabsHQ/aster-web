@@ -9,8 +9,8 @@ import {
   type CalendarDate,
 } from '@aster/ui'
 import { useState } from 'react'
+import { canSendNumber } from './number-input'
 import {
-  isDecimal,
   type DraftCondition,
   type FilterPeriod,
   type FilterValue,
@@ -282,7 +282,7 @@ export function ConditionValue(value: ValueProps & { field: ViewField }) {
           delay={{
             closed,
             validate: (text) =>
-              text !== '' && !isDecimal(text)
+              text !== '' && !canSendNumber(text)
                 ? labels.invalidNumber
                 : undefined,
           }}

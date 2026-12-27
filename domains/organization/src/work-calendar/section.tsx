@@ -1,4 +1,4 @@
-import { currentDay, useLocale } from '@aster/i18n'
+import { currentDay, useListText, useLocale } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/work-calendar'
 import {
   BlockForm,
@@ -26,6 +26,7 @@ function SavedCalendar({ current }: { readonly current: Published }) {
   const t = useMessages()
   const locale = useLocale()
   const region = useRegionName()
+  const list = useListText()
   const saved = calendarDraft(current)
   const names = weekdayNames(locale, 1)
     .filter((_, index) => saved.weekdays.includes(index + 1))
@@ -34,7 +35,7 @@ function SavedCalendar({ current }: { readonly current: Published }) {
     <FormGroup label={t('workCurrent')}>
       <Description>
         {t('workCurrentDays', {
-          days: new Intl.ListFormat(locale, { type: 'unit' }).format(names),
+          days: list(names),
         })}
       </Description>
       <Description>

@@ -43,6 +43,12 @@ function referencePairs(expanded) {
   requirePairs('input faint-foreground', fields, 3)
   requirePairs('ring', fields + ' shell', 3)
   assert.equal(baseline.size, 114)
+  for (const fill of ['option-pink', 'option-brown']) {
+    requirePairs(fill + '-text', fill + '-subtle')
+    requirePairs('option-foreground', fill)
+    requirePairs(fill, fields + ' accent', 3)
+    requirePairs('ring timeline-critical', fill + '-subtle', 3)
+  }
   requirePairs('input', rows, 3)
   requirePairs('popover-foreground', 'popover accent')
   requirePairs('selected-foreground', 'selected-hover')

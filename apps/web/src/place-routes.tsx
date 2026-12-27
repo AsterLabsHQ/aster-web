@@ -147,6 +147,11 @@ export function ProjectRoute({
         const home = workspace.project.spaceId
         return (
           <>
+            <IconButton
+              icon="ChartColumn"
+              label={t('projectBoards')}
+              onClick={places.links.projectBoards(home, projectId).onFollow}
+            />
             {workspace.types.some(({ isSprint = false }) => isSprint) && (
               <IconButton
                 icon="Rocket"

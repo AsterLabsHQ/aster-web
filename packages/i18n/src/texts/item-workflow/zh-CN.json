@@ -1,0 +1,10 @@
+{
+  "nodeCompleteQuestion": "确认完成“{{name}}”吗？",
+  "lineLabel": "业务线",
+  "lineNone": "不选业务线",
+  "lineUnavailable": "所选业务线已不可用，请重新选择。",
+  "lineRequired": "请选择业务线。",
+  "lineDefaultIssue": "默认业务线不可用或有多个匹配项。请选择其他业务线，或联系项目管理员。",
+  "createLineUpdated": "你选择了“{{name}}”。创建前请核对当前业务线。",
+  "lineUseCurrent": "使用当前设置"
+}

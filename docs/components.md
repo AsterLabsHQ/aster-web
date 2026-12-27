@@ -81,6 +81,7 @@ Status: **done**, **batch N** (scheduled), or **later**.
 | `FactLine`                                                     | A state, a few short facts and an action above the content of a page                           | done   |
 | `ProgressBar`                                                  | How much of something is done. The text beside it says the same                                | done   |
 | `TrendChart`                                                   | [Counts over the days](#trendchart-trend-charttsx) as lines, with a line to aim at             | done   |
+| `MetricChart`, `MetricGrid`, `MetricTile`                      | [Charts and their table view](design-system.md#metric-charts) in responsive cards              | done   |
 | `AmountChart`                                                  | [Amounts of each day](#amountchart-amount-charttsx) as bars, against what fits                 | done   |
 | `PlainTable`                                                   | A small table of numbers, such as those of a chart. It has no controls                         | done   |
 | `ActionList`                                                   | Bordered row list with a link, a trailing action, busy/error state and focus recovery          | done   |
@@ -190,6 +191,8 @@ Pass a `FieldList` as children. In an owner field, give `NodeOwners` a list of i
 ### ConfirmDialog
 
 Use the APG Alert Dialog pattern for a decision that must be made before work continues. Control `open` with `onOpenChange`. Ask a question in `title`. Say what changes and what stays in `description`. Give both buttons clear verbs with `cancelLabel` and `confirmLabel`.
+
+Both `ConfirmDialog` and `FormDialog` announce the description when they open. Descriptions preserve line breaks and scroll when space is tight, keeping the buttons in reach.
 
 The last button confirms. It gets focus for the default primary tone. For `tone="destructive"`, cancel gets focus. Tab stays inside. Escape or cancel closes the dialog. A press outside leaves it open. Use `returnFocus` for a persistent target when the opener disappears.
 
@@ -350,7 +353,8 @@ type TagProps = {
 ```
 
 - `inline-flex h-control-xs max-w-full items-center gap-1 rounded-xs px-1.5 text-caption`. The label truncates with an ellipsis (`title` is omitted on the native `<span>` because `tooling/deps/capabilities.mjs` restricts native attributes; when `truncated` is true, the label wraps in `Tooltip` so short tags create no tab stop; automatic DOM overflow measurement is blocked in `packages/ui/*` by `tooling/conflicts/host.mjs` `ARCH-DOM` and `tooling/deps/capabilities.mjs` `ARCH-NETWORK`).
-- Subtle: `bg-option-<hue>-subtle text-option-<hue>-text`. Solid: `bg-option-<hue> text-option-foreground`. All sixteen combinations are static `cva` variants in one compound variant table.
+- The subtle variant uses `bg-option-<hue>-subtle text-option-<hue>-text`. The solid variant uses `bg-option-<hue> text-option-foreground`. All twenty combinations are static `cva` variants in one compound variant table.
+- For a choice or a workflow status, `optionHue(color)` returns the matching hue of the generated palette. When no color is configured, it returns `undefined` so the caller can keep the usual presentation.
 - A subtle purple tag on a selected row or card has a thin inset line in its text color to separate the two fills.
 - `remove` renders a 24 px Base UI `Button` with a 16 px hover face, the `X` glyph at `xs` and `aria-label={remove.label}`. The label and remove button each reserve at least 24 × 24. A −3 px offset keeps both 2 px outlines inside the 22 px fill. They inherit the verified text color, including `option-foreground` over solid fills.
 - Tag values are bounded option labels. The passive hint assumes the whole label fits in the available popup area. Focus stays on the trigger, so a keyboard user cannot scroll a hint that exceeds this bound. Use a details surface for long content.
@@ -765,6 +769,7 @@ APG select-only combobox. For short lists that need no search, such as an operat
 type SelectOption = {
   readonly value: string
   readonly label: string
+  readonly hue?: OptionHue | undefined
   readonly disabled?: boolean | undefined
 }
 type SelectProps = {
@@ -784,6 +789,7 @@ type SelectProps = {
 
 - A new `focusRequest` object focuses either select trigger. Set `restoreFocus={false}` on `SearchSelect` to move focus elsewhere after a choice. Use `onDismiss` on a new field to discard the row when the list closes without a choice.
 - Both selects start open when `defaultOpen` is true. `onOpenChange` reports opening and closing.
+- A choice with a `hue` shows its label on a colored Tag in the list and on the trigger. Type-ahead, the accessible name and the check mark work the same for every choice.
 - **Trigger:** the border and surface of `Input`, the label of the chosen option, and a `ChevronDown` at `sm`. It is as wide as its container. A long label is cut with an ellipsis.
 - **Popup:** the surface and motion of `Menu`, below the trigger and at least as wide. A check at the end of the row marks the chosen option. Opening it scrolls to that option.
 - Typing a letter, arrows, `Home`, `End` and `Escape` come from Base UI. Closing returns the focus to the trigger.

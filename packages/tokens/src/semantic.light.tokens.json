@@ -1,6 +1,14 @@
 {
   "semantic": {
     "color": {
+      "chart-1": { "$type": "color", "$value": "{primitive.chart.light.1}" },
+      "chart-2": { "$type": "color", "$value": "{primitive.chart.light.2}" },
+      "chart-3": { "$type": "color", "$value": "{primitive.chart.light.3}" },
+      "chart-4": { "$type": "color", "$value": "{primitive.chart.light.4}" },
+      "chart-5": { "$type": "color", "$value": "{primitive.chart.light.5}" },
+      "chart-6": { "$type": "color", "$value": "{primitive.chart.light.6}" },
+      "chart-7": { "$type": "color", "$value": "{primitive.chart.light.7}" },
+      "chart-8": { "$type": "color", "$value": "{primitive.chart.light.8}" },
       "background": { "$type": "color", "$value": "{primitive.gray.light.2}" },
       "foreground": { "$type": "color", "$value": "{primitive.gray.light.12}" },
       "shell": { "$type": "color", "$value": "{primitive.gray.light.3}" },
@@ -236,6 +244,30 @@
       "option-yellow-text": {
         "$type": "color",
         "$value": "{primitive.yellow.light.11}"
+      },
+      "option-pink": {
+        "$type": "color",
+        "$value": "{primitive.pink.light.9}"
+      },
+      "option-pink-subtle": {
+        "$type": "color",
+        "$value": "{primitive.pink.light.3}"
+      },
+      "option-pink-text": {
+        "$type": "color",
+        "$value": "{primitive.pink.light.11}"
+      },
+      "option-brown": {
+        "$type": "color",
+        "$value": "{primitive.brown.light.9}"
+      },
+      "option-brown-subtle": {
+        "$type": "color",
+        "$value": "{primitive.brown.light.3}"
+      },
+      "option-brown-text": {
+        "$type": "color",
+        "$value": "{primitive.brown.light.11}"
       },
       "avatar-1": {
         "$type": "color",

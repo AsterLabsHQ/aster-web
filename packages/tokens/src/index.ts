@@ -9,6 +9,14 @@ export const layoutClasses = [
   'gap-8',
 ] as const
 export const colors = [
+  'chart-1',
+  'chart-2',
+  'chart-3',
+  'chart-4',
+  'chart-5',
+  'chart-6',
+  'chart-7',
+  'chart-8',
   'background',
   'foreground',
   'shell',
@@ -98,6 +106,12 @@ export const colors = [
   'option-yellow',
   'option-yellow-subtle',
   'option-yellow-text',
+  'option-pink',
+  'option-pink-subtle',
+  'option-pink-text',
+  'option-brown',
+  'option-brown-subtle',
+  'option-brown-text',
   'avatar-1',
   'avatar-1-foreground',
   'avatar-2',
@@ -128,6 +142,8 @@ export const optionHues = [
   'teal',
   'red',
   'yellow',
+  'pink',
+  'brown',
 ] as const
 export type OptionHue = (typeof optionHues)[number]
 export const avatarTints = [1, 2, 3, 4, 5, 6] as const

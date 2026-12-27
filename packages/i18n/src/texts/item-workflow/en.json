@@ -1,0 +1,10 @@
+{
+  "nodeCompleteQuestion": "Complete {{name}}?",
+  "lineLabel": "Business line",
+  "lineNone": "No business line",
+  "lineUnavailable": "The business line you chose is no longer available. Choose again.",
+  "lineRequired": "Choose a business line.",
+  "lineDefaultIssue": "The default business line is unavailable or ambiguous. Choose another line or ask a project administrator.",
+  "createLineUpdated": "You chose “{{name}}”. Check the current business line before creating this item.",
+  "lineUseCurrent": "Use the current setting"
+}

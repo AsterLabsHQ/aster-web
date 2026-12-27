@@ -149,7 +149,7 @@ it('shows the fields of the form with their values', () => {
 })
 
 it('paints every status in the color that the project published last', () => {
-  const published = {
+  const published: RecordType = {
     ...story,
     workflow: {
       ...record.workflow,
@@ -181,11 +181,11 @@ it('paints every status in the color that the project published last', () => {
   ).toEqual(['gray', 'blue'])
 })
 
-it('uses available tag colors and keeps the usual hints for other colors', () => {
+it('shows the configured colors and keeps gray for uncolored options', () => {
   const options = [
     { id: 'a', label: 'A', color: 'yellow' },
     { id: 'b', label: 'B', color: 'pink' },
-    { id: 'c', label: 'C', color: 'mint' },
+    { id: 'c', label: 'C' },
   ]
   const form = withField({ kind: 'multi_select', options }, ['b', 'c'])
   const workflow = {
@@ -203,10 +203,10 @@ it('uses available tag colors and keeps the usual hints for other colors', () =>
     false,
   )
   expect(fields.at(0)?.type).toMatchObject({
-    options: [{ hue: 'yellow' }, { hue: 'gray' }, { hue: 'gray' }],
+    options: [{ hue: 'yellow' }, { hue: 'pink' }, { hue: 'gray' }],
   })
   expect(item.values.get('field/f')).toEqual({ kind: 'ids', ids: ['b', 'c'] })
-  expect(statuses.map(({ hue }) => hue)).toEqual(['red', 'green'])
+  expect(statuses.map(({ hue }) => hue)).toEqual(['red', 'brown'])
 })
 
 it('takes every editor from a person who may only read', () => {

@@ -10,7 +10,7 @@ import { currentDay, momentTexts } from './moments'
 import startEn from './start/en.json'
 import startZh from './start/zh-CN.json'
 
-export { LocaleProvider, useLocale } from './catalog'
+export { LocaleProvider, useListText, useLocale } from './catalog'
 export type { Locale } from './catalog'
 type Groups = Awaited<ReturnType<typeof loadTexts>>['later']
 export type Texts = Catalog<Parameters<Groups['get']>[0]>
@@ -45,6 +45,36 @@ export async function loadTexts(locale: Locale, failed: () => Error) {
     )
   }
   const later = new Map([
+    [
+      'metrics',
+      group('on-demand', () =>
+        locale === 'en' ? import('./en-metrics') : import('./zh-CN-metrics'),
+      ),
+    ],
+    [
+      'item-workflow',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-item-workflow')
+          : import('./zh-CN-item-workflow'),
+      ),
+    ],
+    [
+      'field-settings',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-field-settings')
+          : import('./zh-CN-field-settings'),
+      ),
+    ],
+    [
+      'panoramas',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-panoramas')
+          : import('./zh-CN-panoramas'),
+      ),
+    ],
     [
       'organization',
       group('on-demand', () =>

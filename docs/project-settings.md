@@ -21,6 +21,8 @@ The server says what publishing would do: what is new, changed or removed, how m
 - **A new type** needs a name. It uses the workflow that every project has until it gets one of its own. With several of its own, it says which one new items use. Its entry in the navigation of the project is not part of the draft.
 - **Item or task** stays once the type is published, because items already stand somewhere.
 - **Retiring** a type keeps its items. Removing it works only while there are none, and no entry in the navigation leads to it. Its forms and its relations go too.
+- **Choosing the workflow** uses up to 40 ordered rules. Each names a workflow and requires a business line, one to eight field conditions, or both. Conditions use public yes or no fields and enabled single choices. A line appears by its name in the directory. The draft keeps its routing key, including keys that no longer have a name here. The first rule whose conditions all match wins. The default workflow comes last.
+- **Concurrent changes** to the order or conditions can change the result. If two people change the rules, the dialog shows the latest draft alongside the local changes and asks which list to keep. An unrelated change keeps the latest rules and their metadata.
 - **Its fields** are the same choice as the types of a field, seen from the other side. `bindings.ts` changes both, with the forms.
 
 A type can be a **sprint type**. People then plan the items of other types into its items, see [sprints](sprints.md). The form offers the relations that give each item one sprint at most, and each type only once, in all sprint types together. Tasks and types with nodes cannot be sprints, and the switch says so. A relation that fills sprints cannot be removed, and its limit stays, until the type says something else.
@@ -31,12 +33,14 @@ A type can be a **sprint type**. People then plan the items of other types into 
 - **A new field** needs a name and a kind. The app makes its `id` and its `key`. Nobody types the key, though formulas and the public API show it.
 - **The kind** stays once the field is published, because items may hold values.
 - **Options** keep their `id`, so a new name reaches all items. Renaming or moving an option keeps its color, disabled flag and parent from the latest draft. Enter goes on to the next one, and empty ones are left out. The server refuses to publish without an option that items still use.
+- **Colors** sit beside option and status names. The keyboard picker pairs each swatch with its name. “No color” removes the override. A conflicting edit shows the current colors. If another administrator changed the order or membership, reopen the list before saving.
+- **Number formats** apply to numbers and numeric formulas. Pick zero to six decimal places or keep the digits as entered, group thousands, show a percentage or append a unit or currency of up to 16 characters. The example updates as you edit. These choices also apply to numbers and select options inside an existing compound field.
 - **The types** that use a field also show it on the pages of their items. A type that starts to use it gets it at the end of its page. One that stops loses it in all of its forms. A type that keeps the field keeps its forms as they are: somebody may have left the field out of one on purpose.
 - `fields/kinds.ts` holds everything these pages know about the kinds. Compound fields and formulas have parts that need an editor of their own, so nobody can make them here yet. They can get a new name, help text and types.
 
 ## Workflows
 
-A workflow has statuses in an order, one of them for new items, and the ways from one status to another. Editing a status keeps its configured color. Several types can use the same one. A type without any uses the standard workflow of the server.
+A workflow has statuses in an order, one of them for new items, and the ways from one status to another. Editing a status keeps its configured color until someone chooses another color or clears it. Several types can use the same one. A type without any uses the standard workflow of the server.
 
 - **Moves** are free at first: every status can follow every other, also one that comes later. Whoever switches that off starts with all moves and takes some away. A move that stays keeps what the server knows about it, such as the form that it asks for.
 - **Moves for some people only** name the roles of the item that may make them. The other moves are for everybody who can change the item. When the role of such a move is removed, the form asks for another one, so the move never opens to everybody by accident.
@@ -52,6 +56,7 @@ The nodes of a workflow open below its row. `NodeFlow` draws them as people see 
 
 - **A node after** another takes over its ways on. Ways with a condition stay with the node that decides them. **A node beside** another has the same nodes before and after it, so people work on both at the same time.
 - **"Comes after"** offers only nodes that make no loop. **"Work can go back to"** offers what comes before the node.
+- **Message before completion** holds up to 1,000 characters of plain text for a node that people finish. Once published, the message appears at the top of the dialog before someone completes the node. Line breaks stay in place. Clearing the message removes it. An untouched message follows the latest draft.
 - **Owners** come from the roles of the item, are chosen for each item among people with a role, or can be anybody. The form offers the roles that every type of the workflow has.
 - **Removing** a node joins what came before it with what came after. Two ways to the same node become one. A node stays if items could not go on without it or if removing it would lose a rule about its ways.
 - **Duration and review** are set here for nodes with owners that keep their own settings. Duration can stay empty or be a whole number from 1 to 366 workdays. A milestone has only a due date, so making a node a milestone removes its duration.

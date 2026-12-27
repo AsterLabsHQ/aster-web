@@ -9,6 +9,7 @@ import {
   type TaskFieldNames,
 } from '../record/definition'
 import { rulesOn } from '../record/conditions'
+import { lineChange, type LineChoice } from './lines'
 import { roleField } from '../record/roles'
 import type { WorkItemField, WorkItemValue } from '../types'
 import { datesValue, textOf, type FieldValues } from '../values'
@@ -156,9 +157,8 @@ export function describeCreateForm(
       ]
     },
     lacksRole: roles.lacking,
-    lacksBusinessLine: (current: FieldValues) =>
+    needsBusinessLine: (current: FieldValues) =>
       line !== undefined &&
-      line.defaultBusinessLineId === undefined &&
       (line.createMode === 'required' ||
         rulesIn(current).met(line.requiredWhen)),
   }
@@ -166,10 +166,16 @@ export function describeCreateForm(
 
 // The request for a new item. `undefined`: a range of dates lacks one of its days.
 export function toNewRecord(
-  { configRevision, fields, roleDefinitions = [] }: RecordCreateForm,
+  {
+    configRevision,
+    fields,
+    roleDefinitions = [],
+    businessLine,
+  }: RecordCreateForm,
   type: RecordType,
   // Only what differs from the suggestions. The project fills in the rest.
   changed: FieldValues,
+  line?: LineChoice,
 ): NewRecord | undefined {
   const change = toRecordChange(
     { record: { status: '', roleDefinitions }, fields },
@@ -183,6 +189,7 @@ export function toNewRecord(
     configRevision,
     title: textOf({ values: changed }, title),
     change: {
+      ...lineChange(businessLine, line),
       ...(values && { values }),
       ...(schedule && { schedule }),
       ...(assigneeIds && { assigneeIds }),

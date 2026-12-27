@@ -1,6 +1,12 @@
 import { useLocale } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/work-items'
-import { FormDialog, Select, Textarea, type FormDialogProps } from '@aster/ui'
+import {
+  Description,
+  FormDialog,
+  Select,
+  Textarea,
+  type FormDialogProps,
+} from '@aster/ui'
 import { useState } from 'react'
 import type { EditorPage } from '../fields'
 import { FormField } from '../form-fields'
@@ -17,6 +23,7 @@ import {
   type Question,
 } from './questions'
 import { actionTexts, questionTexts } from './texts'
+import { TipConfirmation } from './tip-confirmation'
 
 const mostText = 1000
 
@@ -145,7 +152,7 @@ export function NodeActionDialog({
 } & Pick<FormDialogProps, 'open' | 'onClosed' | 'returnFocus'>) {
   const t = useMessages()
   const locale = useLocale()
-  const { form, questions, ends } = needs
+  const { form, questions, ends, dialog } = needs
   const own = useQuestions(questions)
   const stays = staysOpen(step, kind, questions, own.answers)
   const fields = stays ? [] : form.fields
@@ -154,7 +161,7 @@ export function NodeActionDialog({
     'idle' | 'pending' | { readonly refusal: string }
   >('idle')
   const pending = request === 'pending'
-  const over = !pending && ended
+  const over = !pending && (ended || !dialog)
   const lacking = stays ? [] : form.lacking
   function answer(): NodeAnswer | undefined {
     const reason = own.textOf('reason')
@@ -182,7 +189,13 @@ export function NodeActionDialog({
         }
       : { ...result, action: kind, reason }
   }
-  async function submit() {
+  async function send(next: NodeAnswer) {
+    setRequest('pending')
+    const refusal = await onSubmit(next)
+    setRequest(refusal === undefined ? 'idle' : { refusal })
+    if (refusal === undefined) onClose()
+  }
+  function submit() {
     const answered = own.accept()
     // Everything that is wrong shows, and only the first one takes the focus.
     const filled = entry.accept(answered)
@@ -192,14 +205,39 @@ export function NodeActionDialog({
       setRequest({ refusal: t('nodeStale') })
       return
     }
-    setRequest('pending')
-    const refusal = await onSubmit(next)
-    setRequest(refusal === undefined ? 'idle' : { refusal })
-    if (refusal === undefined) onClose()
+    void send(next)
   }
   function forget() {
     if (typeof request === 'object') setRequest('idle')
   }
+  const error = over
+    ? t('nodeOver')
+    : lacking.length > 0
+      ? t('nodeLacking', {
+          fields: new Intl.ListFormat(locale).format(lacking),
+        })
+      : typeof request === 'object'
+        ? request.refusal
+        : undefined
+  const sending = pending ? t('nodeSending') : undefined
+  if (dialog?.kind === 'confirm')
+    return (
+      <TipConfirmation
+        open={open}
+        onOpenChange={onClose}
+        onClosed={onClosed}
+        returnFocus={returnFocus}
+        name={step.definition.name}
+        description={dialog.tip}
+        confirmLabel={t('flowComplete')}
+        pending={sending}
+        error={error}
+        blocked={over}
+        onConfirm={() => {
+          void send({ action: 'confirm' })
+        }}
+      />
+    )
   const people = peopleOf(detail.members, me)
   const mentions = detail.members.map(toMention)
   const { title, description, submitLabel } = actionTexts(
@@ -215,26 +253,15 @@ export function NodeActionDialog({
       onClosed={onClosed}
       returnFocus={returnFocus}
       title={title}
-      description={description}
+      description={dialog?.tip ?? description}
       submitLabel={submitLabel}
       cancelLabel={t('stepCancel')}
-      pending={pending ? t('nodeSending') : undefined}
-      error={
-        over
-          ? t('nodeOver')
-          : lacking.length > 0
-            ? t('nodeLacking', {
-                fields: new Intl.ListFormat(locale).format(lacking),
-              })
-            : typeof request === 'object'
-              ? request.refusal
-              : undefined
-      }
+      pending={sending}
+      error={error}
       blocked={over || lacking.length > 0}
-      onSubmit={() => {
-        void submit()
-      }}
+      onSubmit={submit}
     >
+      {dialog?.tip !== undefined && <Description>{description}</Description>}
       {questions.map((question) => (
         <NodeQuestion
           key={question.id}

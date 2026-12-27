@@ -1,4 +1,5 @@
 {
+  "railPanoramas": "跨项目视图",
   "savedMissing": "此视图不可用",
   "savedOpenAll": "查看全部",
   "shellSkip": "跳到正文",
@@ -35,6 +36,7 @@
   "workTimeTab": "工时",
   "sprintTab": "迭代概览",
   "sprints": "迭代",
+  "projectBoards": "度量看板",
   "sprintNew": "新建迭代",
   "invitationPage": "邀请",
   "projectSettingsAdminOnly": "只有项目管理员可以修改设置",
