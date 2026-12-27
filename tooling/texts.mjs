@@ -5,6 +5,18 @@ import { json, read } from './run.mjs'
 
 // A part can have a separate bundle for pages that open later.
 export function textArea(file) {
+  if (
+    /^domains\/project-settings\/src\/(color-picker\.tsx|colors\.ts|fields\/format-editor\.tsx|nodes\/tip-editor\.tsx)$/.test(
+      file,
+    )
+  )
+    return 'field-settings'
+  if (
+    /^domains\/work-items\/src\/(create\/line-picker|nodes\/tip-confirmation)\.tsx$/.test(
+      file,
+    )
+  )
+    return 'item-workflow'
   if (file === 'apps/web/src/organization-sections.ts') return 'organization'
   if (file.startsWith('domains/organization/src/applications/'))
     return 'applications'
@@ -37,6 +49,8 @@ export function textArea(file) {
   return file.split('/')[1]
 }
 function domainOf(part) {
+  if (part === 'field-settings') return 'project-settings'
+  if (part === 'item-workflow') return 'work-items'
   if (part === 'applications' || part === 'planning-teams')
     return 'organization'
   if (part === 'automation' || part === 'automation-events')

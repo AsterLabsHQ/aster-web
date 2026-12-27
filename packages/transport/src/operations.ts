@@ -3,6 +3,7 @@ import type { components, operations } from './contract'
 import type { Operation } from './index'
 
 export type Schemas = components['schemas']
+export type Input<Value> = { readonly [Key in keyof Value]: Input<Value[Key]> }
 export type Query<Id extends keyof operations> = operations[Id] extends {
   parameters: { query?: infer Parameters }
 }
@@ -32,6 +33,9 @@ export const spaceIconKey = z.enum([
   'rocket',
   'shapes',
 ])
+export const project: z.ZodMiniType<
+  Pick<Schemas['Project'], 'id' | 'name' | 'spaceId'>
+> = z.object({ id, name: z.string(), spaceId: id })
 export const projectRole = z.enum(['admin', 'editor', 'viewer'])
 export const spaceRole = z.enum(['admin', 'member'])
 export const moduleIcons = [

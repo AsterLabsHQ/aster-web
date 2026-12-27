@@ -94,8 +94,11 @@ export const summaryOf = (all: readonly Work[]) =>
     ]),
   )
 
-export async function serveMyWork(page: Page) {
-  const { state: detail } = await serveRecord(page)
+export async function serveMyWork(
+  page: Page,
+  existing?: Awaited<ReturnType<typeof serveRecord>>['state'],
+) {
+  const detail = existing ?? (await serveRecord(page)).state
   detail.record.status = plan.record.status
   detail.record.assigneeIds = plan.record.assigneeIds
   const state = {

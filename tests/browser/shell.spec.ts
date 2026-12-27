@@ -13,12 +13,17 @@ import { developmentFlows } from './development-flows'
 import { groupFlows } from './group-flows'
 import { linkFlows } from './link-flows'
 import { liveFlows } from './live-flows'
+import { completionFlows } from './completion-flows'
+import { fieldLooksFlows } from './field-looks-flows'
+import { workflowSelectionFlows } from './workflow-selection-flows'
 import { nodeFlows } from './node-flows'
+import { panoramaFlows } from './panorama-flows'
 import { inboxFlows } from './inbox-flows'
 import { memberFlows } from './member-flows'
 import { handoverFlows } from './handover-flows'
 import { myTimeFlows } from './my-time-flows'
 import { myWorkFlows } from './my-work-flows'
+import { metricFlows } from './metric-flows'
 import { sprintFlows } from './sprint-flows'
 import { passwordFlows } from './password-flows'
 import { reportUnfinished } from './unfinished'
@@ -336,6 +341,9 @@ for (const [name, role, run] of [
   ...settingsFlows,
   ...groupFlows,
   ...projectSettingsFlows,
+  ...fieldLooksFlows,
+  ...workflowSelectionFlows,
+  ...completionFlows,
   ...automationFlows,
   ...channelFlows,
   ...automationScheduleFlows,
@@ -349,8 +357,10 @@ for (const [name, role, run] of [
   ...nodeFlows,
   ...recycleFlows,
   ...inboxFlows,
+  ...panoramaFlows,
   ...myWorkFlows,
   ...myTimeFlows,
+  ...metricFlows,
   ...sprintFlows,
   ...searchFlows,
   ...passwordFlows,

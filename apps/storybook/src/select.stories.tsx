@@ -1,7 +1,7 @@
 import { useMessages } from '@aster/i18n/stories'
 import { Select } from '@aster/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, waitFor } from 'storybook/test'
+import { expect, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
 import {
   formArgs,
@@ -13,7 +13,7 @@ import {
 
 function Selects() {
   const t = useMessages()
-  const { options } = useFormChoices()
+  const { options, statuses } = useFormChoices()
   const [status, setStatus] = useState('active')
   const [stage, setStage] = useState('review')
   const [approval, setApproval] = useState('confirm')
@@ -21,7 +21,10 @@ function Selects() {
     <>
       <Select
         label={t('gridStatus')}
-        options={options}
+        options={options.map((option) => ({
+          ...option,
+          hue: statuses.find(({ id }) => id === option.value)?.hue,
+        }))}
         value={status}
         onValueChange={setStatus}
       />
@@ -81,11 +84,21 @@ export const All: StoryObj<typeof meta> = {
     await waitFor(async () => {
       await expect(selected).toBeVisible()
     })
+    await expect(
+      within(selected).getByText(zh ? '进行中' : 'In progress', {
+        selector: '[data-subtle-tag="blue"] span',
+      }),
+    ).toBeVisible()
     await userEvent.keyboard('{End}{ArrowUp}{ArrowUp}{Enter}')
     await waitFor(async () => {
       await expect(trigger).toHaveFocus()
     })
     await expect(trigger).toHaveTextContent(zh ? '评审中' : 'In review')
+    await expect(
+      within(trigger).getByText(zh ? '评审中' : 'In review', {
+        selector: '[data-subtle-tag="purple"] span',
+      }),
+    ).toBeVisible()
     await userEvent.keyboard('{Enter}')
     await canvas.findByRole('listbox')
     await userEvent.keyboard('{Home}{Escape}')

@@ -1,7 +1,6 @@
 import * as z from 'zod/mini'
 import {
   distinct,
-  optionColor,
   recordFields,
   recordRevision,
   statusCategory,
@@ -129,10 +128,7 @@ export const recordGrouping = z
     ),
   ) satisfies z.ZodMiniType<GroupInput>
 
-// A new color is still a readable group. Its category and key carry the meaning.
-type Group = Omit<Schemas['RecordGroup'], 'statusColor'> & {
-  statusColor?: string
-}
+type Group = Schemas['RecordGroup']
 type Groups = Omit<
   Schemas['RecordGroupResult'],
   'groups' | 'swimlanes' | 'columnLimits'
@@ -151,7 +147,7 @@ const groupResult: z.ZodMiniType<Groups> = z.object({
         ...entry,
         statusName: z.exactOptional(z.string().check(z.minLength(1))),
         statusCategory: z.exactOptional(statusCategory),
-        statusColor: optionColor,
+        statusColor,
       }),
     )
     .check(z.maxLength(1000)),

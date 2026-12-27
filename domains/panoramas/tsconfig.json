@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": ".types", "rootDir": ".", "lib": ["ES2023"] },
+  "include": ["src"],
+  "references": [
+    { "path": "../../packages/grid" },
+    { "path": "../../packages/i18n" },
+    { "path": "../../packages/platform" },
+    { "path": "../../packages/ui" },
+    { "path": "../../packages/view-query" }
+  ]
+}

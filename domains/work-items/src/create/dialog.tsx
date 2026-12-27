@@ -1,6 +1,6 @@
 import { currentDay, useLocale } from '@aster/i18n'
 import { useMessages } from '@aster/i18n/work-items'
-import { useAnswer, useKept, useSendKey, type Reading } from '@aster/platform'
+import { useAnswer, useKept, useSendKey } from '@aster/platform'
 import {
   Checkbox,
   EmptyState,
@@ -20,8 +20,6 @@ import { formPlace, useFileDesk } from '../files/use-desk'
 import { FormField } from '../form-fields'
 import type {
   RecordCreateForm,
-  RecordMember,
-  RecordRefusal,
   RecordsApi,
   RecordSnapshot,
   RecordType,
@@ -30,6 +28,8 @@ import { peopleOf, toMention } from '../record/members'
 import { useFieldForm } from '../use-field-form'
 import { datesValue, textOf, textValue } from '../values'
 import type { WorkItemDays, WorkItemPreset } from '../types'
+import { LinePicker, useLineChoice } from './line-picker'
+import { formReading, useRefusals, type Needed } from './reading'
 import { describeCreateForm, titleField, toNewRecord } from './definition'
 
 // Items that come one after the other differ in their texts and files.
@@ -55,52 +55,6 @@ export type NewItemProps = {
   // `stays`: the dialog is there for the next one, and names this one itself.
   readonly onCreated: (record: RecordSnapshot, stays: boolean) => void
 } & Pick<FormDialogProps, 'returnFocus'>
-
-type Needed = {
-  readonly form: RecordCreateForm
-  readonly members: readonly RecordMember[]
-}
-
-function formReading(
-  { readCreateForm, members }: NewItemProps['api'],
-  projectId: string,
-  typeId: string,
-): Reading<Needed> {
-  return {
-    kind: 'detail',
-    name: ['create-form', projectId, typeId],
-    staleTime: 0,
-    read: async (signal) => {
-      const [form, people] = await Promise.all([
-        readCreateForm(projectId, typeId, signal),
-        members(projectId, signal),
-      ])
-      return { form, members: people }
-    },
-  }
-}
-
-function useRefusals() {
-  const t = useMessages()
-  return (refusal: RecordRefusal) => {
-    switch (refusal) {
-      case 'stale':
-        return t('createStale')
-      case 'forbidden':
-        return t('createForbidden')
-      case 'incomplete':
-        return t('createIncomplete')
-      case 'closed':
-        return t('recordClosed')
-      case 'invalid':
-        return t('recordInvalid')
-      case 'gone':
-        return t('placeGone')
-      case 'failed':
-        return t('recordFailed')
-    }
-  }
-}
 
 // Asks for what a new item needs, as the project defines it for the type.
 export function NewItemDialog({
@@ -138,6 +92,11 @@ export function NewItemDialog({
     title,
     ...(described?.fieldsFor(values) ?? []),
   ])
+  const line = useLineChoice(
+    type.id,
+    needed?.form.businessLine,
+    described?.needsBusinessLine(entry.values) === true,
+  )
   const desk = useFileDesk(api.files, projectId)
   const [request, setRequest] = useState<
     'idle' | 'pending' | 'done' | { readonly refusal: string }
@@ -150,6 +109,7 @@ export function NewItemDialog({
   if (open && request === 'done') {
     // The last one stays to be seen while the dialog fades out. The next one starts empty.
     entry.clear()
+    line.clear()
     forget()
     setRequest('idle')
     setCanStart(true)
@@ -183,7 +143,7 @@ export function NewItemDialog({
   }
   const lacking = [
     ...(described?.missingFor(entry.values) ?? []),
-    ...(described?.lacksBusinessLine(entry.values) === true
+    ...(line.state.missing && line.state.items.length === 0
       ? [t('createLine')]
       : []),
   ]
@@ -202,8 +162,8 @@ export function NewItemDialog({
     if (typeof request === 'object') setRequest('idle')
   }
   async function submit(form: RecordCreateForm) {
-    if (!entry.accept()) return
-    const item = toNewRecord(form, type, entry.changed())
+    if (!entry.accept() || !line.accept()) return
+    const item = toNewRecord(form, type, entry.changed(), line.choice)
     if (!item) return
     setRequest('pending')
     const result = await api.create(projectId, keyFor(item), item)
@@ -288,6 +248,9 @@ export function NewItemDialog({
             }}
           />
         )}
+        {needed &&
+          (needed.form.businessLine !== undefined ||
+            line.choice !== undefined) && <LinePicker line={line} />}
         {answer.state === 'failed' ? (
           <EmptyState
             icon="CircleAlert"

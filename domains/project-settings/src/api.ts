@@ -1,5 +1,5 @@
-import type { CancellationSignal, Reading } from '@aster/platform'
-import type { EntryIconKey } from '@aster/ui'
+import type { CancellationSignal, NumberFormat, Reading } from '@aster/platform'
+import type { EntryIconKey, TagProps } from '@aster/ui'
 
 export type FieldKindName =
   | 'text'
@@ -22,8 +22,17 @@ export type FieldKindName =
 export type Option = {
   readonly id: string
   readonly label: string
+  readonly color?: TagProps['hue']
   readonly disabled?: boolean
   readonly parentId?: string
+}
+
+export type Child = {
+  readonly id: string
+  readonly name: string
+  readonly kind: Exclude<FieldKindName, 'formula' | 'compound' | 'attachment'>
+  readonly options?: readonly Option[]
+  readonly numberFormat?: NumberFormat
 }
 
 export type Field = {
@@ -34,6 +43,11 @@ export type Field = {
   readonly kind: FieldKindName
   readonly helpText?: string
   readonly options?: readonly Option[]
+  readonly numberFormat?: NumberFormat
+  readonly formula?: {
+    readonly resultKind: 'number' | 'text' | 'boolean' | 'date'
+  }
+  readonly children?: readonly Child[]
 }
 
 export type FieldBinding = {
@@ -97,6 +111,21 @@ export type TerminationReason = {
   readonly disabled?: boolean
 }
 
+export type WorkflowSelectionRule = {
+  readonly id: string
+  readonly workflowId: string
+  readonly businessLineKey?: string
+  readonly conditions?: readonly Condition[]
+}
+
+export type BusinessLine = {
+  readonly id: string
+  readonly name: string
+  readonly parentId?: string
+  readonly routingKey?: string
+  readonly effectiveActive: boolean
+}
+
 export type ItemType = {
   readonly id: string
   // The public API calls the type by it. It never changes.
@@ -127,6 +156,7 @@ export type ItemType = {
   readonly workflowIds: readonly string[]
   // The one for a new item, unless a rule of the type says something else.
   readonly defaultWorkflowId?: string
+  readonly workflowSelectionRules?: readonly WorkflowSelectionRule[]
 }
 
 // Who somebody is for an item, such as its owner. What they may do there depends on it.
@@ -144,6 +174,7 @@ export type Status = {
   readonly id: string
   readonly name: string
   readonly category: Stage
+  readonly color?: TagProps['hue']
   // An item that gets there goes to the archive.
   readonly archiveOnEnter?: boolean
 }
@@ -190,6 +221,7 @@ export type FlowNode = {
   readonly restricted?: boolean
   // Who has to say that it is done: one of its owners, all of them, or nobody.
   readonly completion?: 'any' | 'all' | 'automatic'
+  readonly completionTips?: string
   // Where its owners come from. Without it, everybody with one of its roles.
   readonly assigneeMode?: '' | 'role_linked' | 'direct' | 'role_scope'
   readonly roleIds?: readonly string[]
@@ -413,6 +445,12 @@ export type Refusal =
   | 'gone'
   | 'invalidDefault'
   | 'invalidGroups'
+  | 'invalidField'
+  | 'invalidOption'
+  | 'invalidStatus'
+  | 'invalidNode'
+  | 'invalidWorkflowRule'
+  | 'invalidWorkflowCondition'
   // It breaks a rule of the server, or something else needs what would go.
   | 'refused'
   | 'failed'
@@ -447,6 +485,10 @@ export type Basics = {
 }
 
 export type ProjectSettingsApi = {
+  readonly listBusinessLines: (
+    projectId: string,
+    signal: CancellationSignal,
+  ) => Promise<readonly BusinessLine[] | null>
   readonly listGroups: (
     projectId: string,
     signal: CancellationSignal,

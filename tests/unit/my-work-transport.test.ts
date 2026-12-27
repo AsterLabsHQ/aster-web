@@ -17,7 +17,7 @@ afterEach(() => {
 it('keeps the sort, finished choice and opaque cursor and strips unused fields', async () => {
   const item = {
     ...workItems[0],
-    statusColor: 'silver',
+    statusColor: 'teal',
     statusCategory: 'paused',
     reasons: [
       {
@@ -46,7 +46,7 @@ it('keeps the sort, finished choice and opaque cursor and strips unused fields',
   expect(result).toMatchObject({
     items: [
       {
-        statusColor: 'silver',
+        statusColor: 'teal',
         statusCategory: 'paused',
         reasons: item.reasons,
       },

@@ -1,0 +1,17 @@
+{
+  "name": "@aster/panoramas",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@aster/grid": "workspace:*",
+    "@aster/i18n": "workspace:*",
+    "@aster/platform": "workspace:*",
+    "@aster/ui": "workspace:*",
+    "@aster/view-query": "workspace:*",
+    "react": "catalog:"
+  }
+}

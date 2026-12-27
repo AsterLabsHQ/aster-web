@@ -4,10 +4,14 @@ export function watchMessages() {
     for (const entry of entries) listeners.get(entry.target)?.()
   }
   const observer = new ResizeObserver(measure)
-  return function watch(element: HTMLElement, listener: () => void) {
+  return function watch(
+    element: HTMLElement,
+    listener: () => void,
+    initial = true,
+  ) {
     listeners.set(element, listener)
     observer.observe(element)
-    listener()
+    if (initial) listener()
     return () => {
       listeners.delete(element)
       observer.unobserve(element)

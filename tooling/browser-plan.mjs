@@ -148,6 +148,17 @@ const shell = [
   'an administrator orders the navigation of a project',
   'a draft survives other administrators and refusals',
   'an editor cannot change what a project tracks',
+  'an administrator colors choices and statuses from the keyboard',
+  'number formats keep exact values through a draft conflict',
+  'an item displays configured numbers and edits plain values',
+  'an administrator orders workflows for new items',
+  'a new item leaves the workflow choice to the project',
+  'a new item keeps its input across a business line conflict',
+  'an administrator changes and clears a completion message',
+  'a completion tip opens above the conclusions and stays on refusal',
+  'a tip alone asks for confirmation in the My work drawer',
+  'a menu override shows the completion tip with the reason',
+  'a node without questions or a tip completes in one step',
   'a new automation rule saves its condition and reordered steps',
   'a date rule keeps its repeat and sends a channel message',
   'a missing channel stays selected until an administrator replaces it',
@@ -191,6 +202,11 @@ const shell = [
   'the inbox goes on without its page',
   'the inbox goes on after a failure',
   'the inbox notices new messages',
+  'cross-project views open items and continue a server query',
+  'cross-project views suggest mappings and keep edits after a conflict',
+  'cross-project views manage grants and remove fixed items',
+  'cross-project views hide grants when access is revoked and reloading fails',
+  'cross-project views confirm deletion and restore in their home space',
   'my work counts whole groups by due date',
   'my work continues projects across pages',
   'my work shows what waits for the member',
@@ -198,6 +214,13 @@ const shell = [
   'my work retries a failed read and shows an empty list',
   'my work time stands against the available time',
   'my work time moves through the weeks',
+  'an administrator creates a board and a chart',
+  'a conflicting chart edit keeps the draft until a decision',
+  'a bar opens its items at the displayed revisions',
+  'a failed chart retries independently of its neighbours',
+  'a board viewer sees no editing commands',
+  'an unsupported chart stays intact when resized',
+  'a stale drilldown refreshes its chart',
   'sprints lead from their list to how each one goes',
   'a sprint hands on what is not finished',
   'the items of a sprint open beside it',
@@ -312,6 +335,10 @@ const textSections = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
     ['rest', 'editing', 'states', 'narrow'].map(
       (name) => 'text-section-' + name + '-' + cell,
     ),
+)
+const metricCharts = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
+  (cell) =>
+    ['kinds', 'extremes'].map((name) => 'metric-chart-' + name + '-' + cell),
 )
 const workItems = ['light-comfortable-zh-CN', 'dark-compact-en'].flatMap(
   (cell) =>
@@ -838,6 +865,7 @@ const baselines = engines.flatMap((engine) => [
     ...markdown,
     ...composer,
     ...textSections,
+    ...metricCharts,
     ...workItems,
     ...entry,
     ...agent,
@@ -899,6 +927,7 @@ function plan(matrix) {
           ...markdown,
           ...composer,
           ...textSections,
+          ...metricCharts,
           ...workItems,
           ...entry,
           ...agent,
@@ -961,6 +990,7 @@ function comparisons(matrix, engine, spec) {
     markdown.includes(spec.title) ||
     composer.includes(spec.title) ||
     textSections.includes(spec.title) ||
+    metricCharts.includes(spec.title) ||
     workItems.includes(spec.title) ||
     entry.includes(spec.title) ||
     agent.includes(spec.title) ||
@@ -1195,6 +1225,7 @@ export function fixtures() {
                 markdown.length +
                 composer.length +
                 textSections.length +
+                metricCharts.length +
                 workItems.length +
                 entry.length +
                 agent.length +
@@ -1215,6 +1246,7 @@ export function fixtures() {
             markdown.length +
             composer.length +
             textSections.length +
+            metricCharts.length +
             workItems.length +
             entry.length +
             agent.length +

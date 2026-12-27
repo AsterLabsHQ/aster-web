@@ -7,6 +7,8 @@
 @source '../../../domains/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 /* The API uses this word for the form of a workflow step. */
 @source not inline('transition');
+/* A negated name in code is no utility, and important ones are not allowed. */
+@source not inline('!{block,filter,grid,hidden,inline,table,visible}');
 
 @custom-variant can-hover (@media (hover: hover) and (pointer: fine));
 
@@ -393,8 +395,26 @@
     border-radius: var(--aster-radius-full);
     background: var(--primary);
   }
-  [data-metric-cards] {
+  [data-metric-cards],
+  [data-metric-grid] {
     container-type: inline-size;
+  }
+  [data-metric-grid] > * {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-metric-ring] {
+    aspect-ratio: 1;
+  }
+  [data-metric-mark] {
+    fill: currentColor;
+  }
+  [data-metric-mark='line'] {
+    fill: none;
+    stroke: currentColor;
+  }
+  [data-metric-pending] {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(64 * var(--spacing));
   }
   @container (width >= theme(--container-field-list)) {
     [data-metric-cards] > * {
@@ -482,6 +502,9 @@
     display: none;
   }
   @container (width >= theme(--container-toolbar)) {
+    [data-metric-grid] > * {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     [data-sections-frame] {
       grid-template-columns: calc(44 * var(--spacing)) minmax(0, 1fr);
       gap: calc(6 * var(--spacing));

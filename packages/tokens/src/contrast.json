@@ -12,7 +12,9 @@
       "option-purple-subtle",
       "option-teal-subtle",
       "option-red-subtle",
-      "option-yellow-subtle"
+      "option-yellow-subtle",
+      "option-pink-subtle",
+      "option-brown-subtle"
     ]
   },
   "text": {
@@ -76,7 +78,9 @@
         "option-purple",
         "option-teal",
         "option-red",
-        "option-yellow"
+        "option-yellow",
+        "option-pink",
+        "option-brown"
       ],
       "iconButtonPressed": [
         "selected-foreground",
@@ -162,8 +166,14 @@
       "gridPendingDot": ["info-text", "fields", "rows", "selected"]
     },
     "on": {
+      "chart-1": ["card"],
+      "chart-6": ["card"],
+      "chart-7": ["card"],
+      "chart-8": ["card"],
       "input": ["fields", "rows"],
       "option-yellow-text": ["card"],
+      "option-pink": ["fields", "accent"],
+      "option-brown": ["fields", "accent"],
       "selected-foreground": ["border", "muted", "muted-hover", "accent"],
       "faint-foreground": ["fields", "rows", "sidebar", "accent"],
       "ring": [

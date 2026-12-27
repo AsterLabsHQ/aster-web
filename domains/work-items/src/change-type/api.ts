@@ -26,7 +26,7 @@ export type TypePreview = {
   readonly targetWorkflowId: string
   readonly targetStatusId: string
   readonly availableWorkflows: readonly Named[]
-  readonly availableStatuses: readonly Named[]
+  readonly availableStatuses: readonly (Named & { readonly color?: string })[]
   readonly fields: readonly FieldResult[]
   readonly missingFieldIds: readonly string[]
   readonly droppedLinks: readonly {

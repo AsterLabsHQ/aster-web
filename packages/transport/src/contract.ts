@@ -652,6 +652,11 @@ export interface components {
       /** @description Portable routing key for this exact line. The value is independent of its parents and its local line ID. */
       routingKey?: components['schemas']['Id']
     }
+    BusinessLineDirectory: {
+      /** @description Parent-first tree order. Siblings sort by position, then ID. */
+      items: components['schemas']['BusinessLine'][]
+      revision: components['schemas']['BusinessLineDirectoryRevision']
+    }
     /** Format: int64 */
     BusinessLineDirectoryRevision: number
     /** @description A list of local line IDs or portable routing keys. Including descendants follows the current space hierarchy. Retired lines remain queryable. An unmapped selector matches no assigned records. When enabled, includeUnassigned also matches records with no business line. */
@@ -742,6 +747,7 @@ export interface components {
       /** @default private */
       visibility: components['schemas']['ApplicationVisibility']
     }
+    CreateMetricBoardChartInput: components['schemas']['MetricBoardChartInput']
     CreateNotificationChannelInput: {
       /** @default true */
       enabled: boolean
@@ -776,6 +782,11 @@ export interface components {
        * @description Pin a specific published template revision. Omit or pass zero for the latest published revision. Built-in templates accept revision 1.
        */
       templateRevision?: number
+    }
+    CreateProjectMetricBoardInput: {
+      access?: components['schemas']['ViewAccessSettings']
+      filters?: components['schemas']['MetricBoardFilters']
+      name: string
     }
     CreateRecord: {
       /** @description Project members assigned to the work item. */
@@ -1753,11 +1764,124 @@ export interface components {
       triggerActor?: components['schemas']['MemberNotificationActor']
     }
     MemberWorkItemNotificationActions: unknown
+    MetricBoard: {
+      /** @enum {string} */
+      accessMode: 'space' | 'project' | 'restricted'
+      canDelete: boolean
+      canEdit: boolean
+      canManageAccess: boolean
+      /** @description Nonempty saved filters are returned to board editors. */
+      filters?: components['schemas']['MetricBoardFilters']
+      id: components['schemas']['MetricBoardIdentifier']
+      name: string
+      /** @description Present for project boards. */
+      projectId?: components['schemas']['Id']
+      revision: components['schemas']['Revision']
+      /** @description The board's space, including the home space of a project board. */
+      spaceId: components['schemas']['Id']
+    }
+    MetricBoardChart: {
+      available: boolean
+      display?: components['schemas']['MetricChartDisplay']
+      id: components['schemas']['MetricChartIdentifier']
+      layout?: components['schemas']['MetricBoardChartLayout']
+      name: string
+      owner: components['schemas']['MetricChartOwner'] & {
+        /** @constant */
+        kind?: 'metric_board'
+      }
+      query?: components['schemas']['PanoramaMetricQueryInput']
+      revision: components['schemas']['Revision']
+      source?: components['schemas']['MetricBoardChartSource']
+      updateMode: components['schemas']['MetricChartUpdateMode']
+    }
+    MetricBoardChartDrilldownInput: {
+      boardRevision: components['schemas']['Revision']
+      chartRevision: components['schemas']['Revision']
+      cursor?: string
+      /** @description Full ordered bucket keys from the aggregate. Use an empty array for an ungrouped total. */
+      keys: (string | null)[]
+      /** @default 50 */
+      limit: number
+      measureId: components['schemas']['Id']
+      sourceRevision: components['schemas']['MetricBoardChartSourceRevision']
+    }
+    MetricBoardChartDrilldownPage: {
+      boardRevision: components['schemas']['Revision']
+      chartRevision: components['schemas']['Revision']
+      items: components['schemas']['MetricChartDrilldownItem'][]
+      nextCursor?: string
+      /** @description Present when current reader permissions can narrow the result. */
+      permissionFiltered?: boolean
+      sourceRevision: components['schemas']['MetricBoardChartSourceRevision']
+    }
+    MetricBoardChartInput: {
+      display: components['schemas']['MetricChartDisplay']
+      layout?: components['schemas']['MetricBoardChartLayout']
+      name: string
+      /** @description Work item columns use field IDs for direct project and project view sources. Cross-project and panorama view sources use their logical column mappings. */
+      query: components['schemas']['PanoramaMetricQueryInput']
+      rebindFields?: components['schemas']['MetricChartRebindFields']
+      revision?: components['schemas']['Revision']
+      source: components['schemas']['MetricBoardChartSource']
+      /** @default live */
+      updateMode: components['schemas']['MetricChartUpdateMode']
+    }
+    /** @description Opaque chart placement and size settings. The server stores the JSON object without interpreting its properties. The encoded layout is limited to 8 KiB. */
+    MetricBoardChartLayout: Record<string, never>
+    MetricBoardChartList: {
+      items: components['schemas']['MetricBoardChart'][]
+    }
+    MetricBoardChartResult: {
+      boardRevision: components['schemas']['Revision']
+      buckets: components['schemas']['PanoramaMetricBucket'][]
+      chartRevision: components['schemas']['Revision']
+      /** @description Present when current reader permissions can narrow the result. */
+      permissionFiltered?: boolean
+      pivot?: components['schemas']['MetricChartPivotResult']
+      snapshot?: components['schemas']['MetricChartSnapshotSummary']
+      sourceRevision: components['schemas']['MetricBoardChartSourceRevision']
+    }
+    MetricBoardChartSource: {
+      columns?: components['schemas']['PanoramaViewColumn'][]
+      /**
+       * @description A project view source must support flat query criteria.
+       * @enum {string}
+       */
+      kind: 'project' | 'cross_project' | 'project_view' | 'panorama_view'
+      projectId?: components['schemas']['Id']
+      sources?: components['schemas']['PanoramaViewSource'][]
+      viewId?: components['schemas']['Id']
+    }
+    /** @description Opaque data source revision from the chart query. Pass it back unchanged with every drilldown request for that result. */
+    MetricBoardChartSourceRevision: string
+    MetricBoardFilters: {
+      /** @description Include work items assigned to any of these members. An empty list applies no assignee filter. */
+      assigneeMemberIds?: components['schemas']['Id'][]
+      /**
+       * Format: date-time
+       * @description Exclusive work item creation timestamp, normalized to UTC.
+       */
+      createdBefore?: string
+      /**
+       * Format: date-time
+       * @description Inclusive work item creation timestamp, normalized to UTC.
+       */
+      createdFrom?: string
+      /** @description Include one of these project and type pairs. An empty list applies no type filter. */
+      workItemTypes?: {
+        projectId: components['schemas']['Id']
+        typeId: components['schemas']['Id']
+      }[]
+    }
     /**
      * Format: uuid
      * @description Canonical lowercase UUIDv7 of a metric board.
      */
     MetricBoardIdentifier: string
+    MetricBoardList: {
+      items: components['schemas']['MetricBoard'][]
+    }
     MetricChartDimensionIndex: number
     /**
      * @description Empty or omitted mappings inherit the query's dimensions or measures in query order.
@@ -1788,14 +1912,55 @@ export interface components {
         | 'table'
         | 'pivot'
     }
+    MetricChartDrilldownItem: components['schemas']['MetricSourceRecord'] & {
+      /** @description Exact decimal text of the object's contribution to a base measure. Counts use the string "1". Numeric measures use the object's readable numeric value. */
+      contribution?: string
+      /** @description Returned for formula drilldown. Keys identify distinct transitive base measures to which this object contributed. Values are exact decimal strings. A count contributes "1". */
+      contributions?: Record<string, string>
+      /** @description Included for node, subtask, contributor and scheduling metrics. The record is the parent summary for node-based metrics, the child summary for subtask-based metrics, or the record that contributes the work-item workload. Mapped record values and assignees are excluded from these summaries. */
+      object?: components['schemas']['PanoramaMetricDrilldownObject']
+    }
     /** Format: uuid */
     MetricChartIdentifier: string
+    MetricChartOwner: {
+      id: components['schemas']['Id']
+      /** @enum {string} */
+      kind:
+        | 'panorama_view'
+        | 'project_view'
+        | 'metric_board'
+        | 'work_item_type_detail'
+      projectId?: components['schemas']['Id']
+    }
     /** @description Axes contain disjoint query dimension indices and together cover all query dimensions. Each axis preserves its configured order. */
     MetricChartPivot: {
       columnDimensions: components['schemas']['MetricChartPivotAxis']
       rowDimensions: components['schemas']['MetricChartPivotAxis']
     }
     MetricChartPivotAxis: components['schemas']['MetricChartDimensionIndex'][]
+    MetricChartPivotCell: {
+      /** @description Zero-based position in columns. */
+      column: number
+      /** @description Zero-based position in rows. */
+      row: number
+      /** Format: int64 */
+      rowCount: number
+      values: Record<string, string | null>
+    }
+    MetricChartPivotKeys: (string | null)[]
+    MetricChartPivotResult: {
+      /** @description One cell per matching row and column tuple. Combinations with no bucket are absent. */
+      cells: components['schemas']['MetricChartPivotCell'][]
+      columns: components['schemas']['MetricChartPivotKeys'][]
+      rows: components['schemas']['MetricChartPivotKeys'][]
+    }
+    /**
+     * @description Update only. New work item queries bind logical columns to project, type and field IDs and select operands to option IDs, including conditional measures.
+     *     Edits to the title, search, display or measures preserve existing columns and operands. Added columns and operands are resolved independently. Set true to bind the query again against the current mappings and option names.
+     *     Stale bindings make the chart unavailable. Reading or exporting its data returns 409 metric_chart_unavailable until repaired.
+     * @default false
+     */
+    MetricChartRebindFields: boolean
     MetricChartRef: {
       boardId?: components['schemas']['MetricBoardIdentifier']
       chartId: components['schemas']['MetricChartIdentifier']
@@ -1830,6 +1995,39 @@ export interface components {
      */
     MetricChartUpdateMode: 'live' | 'snapshot'
     MetricDigestChartRef: components['schemas']['MetricChartRef']
+    MetricSourceRecord: {
+      /** @description Display labels for visible mapped choice fields and exact decimal text for visible numeric fields, keyed by panorama column ID. */
+      displayValues?: Record<string, string>
+      /** @description A grouping value when grouped, including a normalized decimal for number and percentage or the option label for a choice. Omitted for missing values or ungrouped queries. */
+      groupValue?: string
+      project?: components['schemas']['Project']
+      /** @description Only the source project ID is returned to application identities in chart drilldown. */
+      projectId?: components['schemas']['Id']
+      /** @description Visible record summary. Values use panorama column IDs. Open the source project to edit. */
+      record: components['schemas']['WorkItemQuerySnapshot']
+      /** @description Empty when the reader has project access without direct membership in its space. */
+      spaceName: string
+      /** @enum {string} */
+      statusCategory?: 'todo' | 'in_progress' | 'done'
+      /**
+       * @description Named color of the status in the published workflow, so that a new color appears on all work items at once. The version that the work item uses decides for a status that is no longer published. Absent when no color was chosen.
+       * @enum {string}
+       */
+      statusColor?:
+        | 'gray'
+        | 'red'
+        | 'orange'
+        | 'yellow'
+        | 'green'
+        | 'teal'
+        | 'blue'
+        | 'purple'
+        | 'pink'
+        | 'brown'
+      /** @description Status caption resolved from the work item's pinned workflow. */
+      statusName?: string
+      typeName: string
+    }
     MoveSprintItemsInput: {
       /** @description Omit to move every item that is not done. */
       recordIds?: components['schemas']['WorkItemId'][]
@@ -2269,6 +2467,19 @@ export interface components {
       endDate: components['schemas']['WorkTimeDate']
       startDate: components['schemas']['WorkTimeDate']
     }
+    PanoramaMetricBucket: {
+      /** @description Project ID or mapped column group key for the single-dimension form. A grand total or an empty mapped value has a null key. Null is also returned with the dimensions array form. */
+      key: string | null
+      /** @description Returned only for the dimensions array form. Values match the dimension order, with null for an empty mapped value. */
+      keys?: (string | null)[]
+      /**
+       * Format: int64
+       * @description Number of readable objects matching the common query and grouping before any measure-specific filter.
+       */
+      rowCount: number
+      /** @description Results keyed by measure ID. Counts and other numeric values are decimal text up to 4096 bytes. A numeric aggregate with no readable numeric values, a formula with a null operand, or division by zero yields null. */
+      values: Record<string, string | null>
+    }
     /**
      * @description Inclusive date range for allocating estimated minutes, from 1 to 3660 days. End date must be on or after start date. Applies to node, subtask and scheduling metrics.
      *     The allocated share uses overlapping working days divided by working days in the object's planned schedule, using the tenant work calendar. If the schedule has no working days, both counts use calendar days.
@@ -2314,6 +2525,52 @@ export interface components {
            */
           property: 'created_at' | 'updated_at' | 'start_date' | 'due_date'
         }
+    PanoramaMetricDrilldownObject: {
+      /**
+       * Format: int64
+       * @description Aggregate actual minutes for this object. It is always returned for contributor rows. For ordinary node and subtask rows it is omitted unless the query references actualMinutes and the caller has access to the value. The response contains no individual ledger entries.
+       */
+      actualMinutes?: number
+      /** @description Decimal text of the estimated minutes allocated to the requested range. Omitting the range uses the original estimate. An undefined value is omitted. */
+      allocatedMinutes?: string
+      /**
+       * Format: int64
+       * @description Number of qualifying non-voided entries, returned only for contributor rows.
+       */
+      entryCount?: number
+      /** @description Estimated minutes available to the caller. Omitted when no estimate is available. */
+      estimatedMinutes?: number
+      /** @description The node ID, subtask ID, or contributing record ID for work-item workloads. For contributor and scheduling rows, use the project ID, record ID, object ID and memberId together to identify the row. */
+      id: components['schemas']['Id']
+      /** @enum {string} */
+      kind:
+        | 'node'
+        | 'subtask'
+        | 'node_contributor'
+        | 'subtask_contributor'
+        | 'node_personal_plan'
+        | 'node_personal_workload'
+        | 'node_team_workload'
+        | 'work_item_personal_workload'
+        | 'work_item_team_workload'
+      /** @description The contributor for an actual-time row, the authenticated member for a personal scheduling row, or the authorized member represented by a team workload row. */
+      memberId?: components['schemas']['Id']
+      name: string
+      /** @description The parent work item ID. Directly selected work-item workloads use the selected record's own ID. A task found only by expansion uses its current parent ID and keeps its own ID in object.id and record.id. */
+      parentRecordId: components['schemas']['WorkItemId']
+      /**
+       * Format: date
+       * @description The effective scheduled due date when available. For node workload, the upper bound of the member's known task and node dates when a due date is present.
+       */
+      plannedDueDate?: string
+      /**
+       * Format: date
+       * @description The effective scheduled start date when available. For node workload, the lower bound of the member's known task and node dates when a start date is present.
+       */
+      plannedStartDate?: string
+      /** @description Current node state or the selected record's workflow status identifier. */
+      status: string
+    }
     /** @description Combines two operands within the same bucket. A null operand or a zero divisor yields null. Formula chains use exact intermediate values. Finite decimals are preserved exactly and repeating decimals are rounded to 12 fractional digits in the response. */
     PanoramaMetricFormula: {
       left: components['schemas']['PanoramaMetricFormulaOperand']
@@ -2427,12 +2684,208 @@ export interface components {
       /** @description Omit for presence predicates. Dates use YYYY-MM-DD. Choice comparisons use the source option's displayed label. */
       value?: string | number | boolean
     }
+    /** @description Opaque revision of the effective settings and authorized sources for this read. It is stable across pages of the same query and cannot be used to update settings. */
+    PanoramaReadRevision: string
+    /** @description Current deleted view revision from this caller's recycle bin. */
+    PanoramaRecycleRevision: string
+    /** @description Opaque revision of settings visible to this caller. */
+    PanoramaSettingsRevision: string
+    PanoramaView: {
+      accessMode?: components['schemas']['PanoramaViewAccessMode']
+      /** @description The caller can delete this view. */
+      canDelete: boolean
+      /** @description The caller can save view settings subject to current source permissions. */
+      canEdit: boolean
+      /** @description The caller can read and replace the shared view's access settings. */
+      canManageAccess: boolean
+      columns?: components['schemas']['PanoramaViewColumn'][]
+      /** @description Saved defaults when available under the caller's current access. List summaries omit these settings. */
+      defaultOperations?: components['schemas']['PanoramaViewOperations']
+      /** @description Indicates that the caller can use the saved workload preferences. */
+      readonly hasWorkloadTimelineDefaults?: boolean
+      id: components['schemas']['Id']
+      name: string
+      revision: components['schemas']['PanoramaSettingsRevision']
+      /** @description Fixed scope is explicit. Omitted scope means condition. */
+      scope?: components['schemas']['PanoramaViewScope']
+      sort?: components['schemas']['RecordQuerySort']
+      sources?: components['schemas']['PanoramaViewSource'][]
+      spaceId: components['schemas']['Id']
+      /** @enum {string} */
+      visibility: 'private' | 'shared'
+      /** @description Present when this view is published in the workload navigation of its home space. */
+      readonly workloadNavigationPublished?: boolean
+      /** @description Saved timeline preferences visible under the caller's current access. List summaries omit the settings. */
+      workloadTimelineDefaults?: components['schemas']['PanoramaWorkloadTimelineDefaults']
+    }
+    PanoramaViewAccessInput: {
+      grants: components['schemas']['ViewAccessGrants']
+      /** @description Omission preserves the current permission group grants. An empty array clears them. */
+      groupGrants?: components['schemas']['ViewAccessGroupGrants']
+      mode: components['schemas']['PanoramaViewAccessMode']
+      revision: string
+    }
+    /**
+     * @description Space mode admits effective home-space members. Restricted mode admits current home-space administrators and effective home-space members with a direct or permission group grant.
+     * @enum {string}
+     */
+    PanoramaViewAccessMode: 'space' | 'restricted'
+    PanoramaViewAccessResponse: components['schemas']['PanoramaViewAccessInput']
+    PanoramaViewAccessSettings: {
+      grants: components['schemas']['ViewAccessGrants']
+      /** @description Optional permission group grants at creation. Omission starts with an empty array. */
+      groupGrants?: components['schemas']['ViewAccessGroupGrants']
+      mode: components['schemas']['PanoramaViewAccessMode']
+    }
+    PanoramaViewColumn: {
+      /** @description Stable logical column ID. Project and work item type mappings use field IDs. Reusing a field key never replaces a retired mapping. */
+      id: components['schemas']['Id']
+      /** @description Map at most one field per data source. All mapped fields in a column use the same kind. */
+      mappings?: {
+        fieldId: components['schemas']['Id']
+        projectId: components['schemas']['Id']
+        typeId: components['schemas']['Id']
+      }[]
+      name: string
+      /**
+       * @description Available in view detail when the column supports reader filter, sort and grouping. Depends on currently accessible source definitions.
+       * @enum {string}
+       */
+      readonly operationsKind?:
+        'text' | 'number' | 'percentage' | 'date' | 'boolean' | 'select'
+      /** @description True for an editor administering a source with a broken mapping. Only accessible mappings are returned. Submit a replacement field ID in columns to repair the mapping. */
+      readonly unavailable?: boolean
+    }
+    PanoramaViewEditInput: {
+      /** @description Desired visible columns. Omit to retain existing columns. */
+      columns?: {
+        /** @description Existing visible column ID. Omit when adding a column. */
+        id?: components['schemas']['Id']
+        /** @description Visible mappings to retain or replace. Omit to preserve existing mappings. */
+        mappings?: {
+          fieldId: components['schemas']['Id']
+          projectId: components['schemas']['Id']
+          typeId: components['schemas']['Id']
+        }[]
+        name?: string
+      }[]
+      defaultOperations?: components['schemas']['PanoramaViewOperations']
+      name?: string
+      /**
+       * @description Set true with defaultOperations to resolve unchanged operands against current accessible mappings and option names. Hidden mappings retain their bindings. Rebinding a view leaves existing chart bindings unchanged.
+       * @default false
+       */
+      rebindFields: boolean
+      revision: components['schemas']['PanoramaSettingsRevision']
+      sort?: components['schemas']['RecordQuerySort']
+      /** @description Desired visible sources. Omit to retain existing sources. */
+      sources?: components['schemas']['PanoramaViewSource'][]
+      workloadTimelineDefaults?: components['schemas']['PanoramaWorkloadTimelineDefaults']
+    }
+    PanoramaViewInput: {
+      /** @description Create-only access settings for a shared panorama view. Omission uses space access with empty grant rosters. */
+      access?: components['schemas']['PanoramaViewAccessSettings']
+      columns?: components['schemas']['PanoramaViewColumn'][]
+      /** @description Saved mapped-column operations for readers. */
+      defaultOperations?: components['schemas']['PanoramaViewOperations']
+      name: string
+      /** @description Create-only seed for a fixed panorama view. References must name active, readable work items from configured sources. */
+      records?: components['schemas']['PanoramaViewRecordRef'][]
+      /** @description Omission means condition scope. */
+      scope?: components['schemas']['PanoramaViewScope']
+      sort?: components['schemas']['RecordQuerySort']
+      /** @description Distinct project and work item type pairs. A project may supply multiple types. */
+      sources: components['schemas']['PanoramaViewSource'][]
+      spaceId: components['schemas']['Id']
+      /** @enum {string} */
+      visibility: 'private' | 'shared'
+      /** @description Saved workload timeline personnel, node filtering and display preferences. These preferences are used when a timeline query opts in. A node filter source must be configured and readable when saved, or the write returns invalid_panorama_workload_defaults (400). */
+      workloadTimelineDefaults?: components['schemas']['PanoramaWorkloadTimelineDefaults']
+    }
+    PanoramaViewItem: components['schemas']['MetricSourceRecord']
+    /** @description The combined number of distinct projectId and recordId pairs must be between 1 and 500. The two lists must be disjoint. */
+    PanoramaViewMembershipInput: {
+      addRecords?: components['schemas']['PanoramaViewRecordRef'][]
+      removeRecords?: components['schemas']['PanoramaViewRecordRef'][]
+      revision: string
+    }
+    /**
+     * @description Saving new defaults resolves logical columns to project, type and field IDs. Select comparisons bind the matching option IDs per source.
+     *     Renaming options preserves membership in saved filters. Display, grouping and ordering use current labels.
+     *     Unchanged columns and operands keep their bindings across edits, including changes to sorting and grouping. New operands resolve only in the editor's accessible sources.
+     *     An operand a partial editor could not resolve requires a rebind by an editor with access to the source. Explicitly mapping an additional source extends the bindings to it.
+     */
+    PanoramaViewOperations: {
+      filter?: components['schemas']['PanoramaQueryFilter']
+      groupColumnId?: components['schemas']['Id']
+      sortColumnId?: components['schemas']['Id']
+      /**
+       * @default asc
+       * @enum {string}
+       */
+      sortDirection: 'asc' | 'desc'
+    }
+    PanoramaViewPage: {
+      items: components['schemas']['PanoramaViewItem'][]
+      nextCursor?: string
+      viewRevision: components['schemas']['PanoramaReadRevision']
+    }
+    PanoramaViewRecordRef: {
+      projectId: components['schemas']['Id']
+      recordId: components['schemas']['WorkItemId']
+    }
+    PanoramaViewRecycleBinPage: {
+      items: {
+        /** Format: date-time */
+        deletedAt: string
+        deletedByMemberId?: components['schemas']['Id']
+        id: components['schemas']['Id']
+        name: string
+        revision: components['schemas']['PanoramaRecycleRevision']
+        /** @enum {string} */
+        visibility: 'private' | 'shared'
+      }[]
+      nextCursor?: string
+    }
+    PanoramaViewRecycleBinRestoreInput: {
+      revision: components['schemas']['PanoramaRecycleRevision']
+    }
+    /** @enum {string} */
+    PanoramaViewScope: 'condition' | 'fixed'
+    PanoramaViewSource: {
+      /** @description A filter over eligible stored fields on this type. Field definitions with read restrictions cannot be used in a saved panorama filter. */
+      filter?: components['schemas']['RecordQueryFilter']
+      projectId: components['schemas']['Id']
+      typeId: components['schemas']['Id']
+      /** @description True when an editor who administers the source can repair an invalid native filter. The invalid filter is withheld. Supply sources with a replacement filter or remove the source. */
+      readonly unavailable?: boolean
+    }
     /** @description Calendar date window of 1 to 366 days, with both endpoints included and the start no later than the end. */
     PanoramaWorkloadTimelineDateRange: {
       /** Format: date */
       endDate: string
       /** Format: date */
       startDate: string
+    }
+    /** @description Preset for personnel scope and timeline presentation. An empty object clears the preset. Dates, search, and pagination are supplied to each query. */
+    PanoramaWorkloadTimelineDefaults: {
+      /** @default false */
+      includeDirectSubtasks: boolean
+      /** @default false */
+      includeNodeTasks: boolean
+      /** @default false */
+      includeUnscheduled: boolean
+      memberIds?: components['schemas']['Id'][]
+      memberSort?: components['schemas']['PanoramaWorkloadTimelineMemberSort']
+      nodeFilters?: components['schemas']['PanoramaWorkloadTimelineNodeFilters']
+      /** @default false */
+      onlyScheduledMembers: boolean
+      /**
+       * @default personal
+       * @enum {string}
+       */
+      scope: 'personal' | 'team'
+      teamIds?: components['schemas']['PlanningTeamUUID'][]
     }
     PanoramaWorkloadTimelineItem: {
       /** @description Decimal planned minutes allocated to the requested window. Omitted when the allocation is undefined. */
@@ -6287,6 +6740,12 @@ export interface components {
       mutedKinds: components['schemas']['MutableNotificationKind'][]
       mutedProjectIds: components['schemas']['Id'][]
     }
+    UpdateMetricBoardChartInput: components['schemas']['MetricBoardChartInput']
+    UpdateMetricBoardInput: {
+      filters?: components['schemas']['MetricBoardFilters']
+      name: string
+      revision: components['schemas']['Revision']
+    }
     UpdateNotificationChannelInput: {
       enabled?: boolean
       endpointUrl?: components['schemas']['NotificationChannelEndpoint']
@@ -6760,6 +7219,16 @@ export interface components {
         'application/json': components['schemas']['AutomationRule']
       }
     }
+    /** @description The current space directory, including retired lines for resolving historical assignments. */
+    BusinessLineDirectoryResult: {
+      headers: {
+        'X-Request-ID': components['headers']['RequestId']
+        [name: string]: unknown
+      }
+      content: {
+        'application/json': components['schemas']['BusinessLineDirectory']
+      }
+    }
     /** @description Request failed. The response body contains a machine-readable code. */
     Error: {
       headers: {
@@ -6786,6 +7255,15 @@ export interface components {
       headers: Record<string, unknown>
       content: {
         'application/json': components['schemas']['TenantPermissionGroup']
+      }
+    }
+    /** @description Permission group metadata available in the requested scope. */
+    PermissionGroupSummaries: {
+      headers: Record<string, unknown>
+      content: {
+        'application/json': {
+          items: components['schemas']['TenantPermissionGroupSummary'][]
+        }
       }
     }
     /** @description Ordered field projection for the current caller and project configuration. */
@@ -6846,6 +7324,8 @@ export interface components {
     /** @description Opaque nextCursor returned by the previous page for the same caller and scope. */
     FollowerPageCursor: string
     InstallationId: components['schemas']['Id']
+    MetricBoardId: components['schemas']['MetricBoardIdentifier']
+    MetricChartId: components['schemas']['MetricChartIdentifier']
     /** @description Scope notifications to one kind. */
     NotificationKindFilter:
       | 'space_access_review'
@@ -6868,6 +7348,7 @@ export interface components {
       | 'project_access_result'
     /** @description Scope notifications to one project. */
     NotificationProjectFilter: components['schemas']['Id']
+    PanoramaViewId: components['schemas']['Id']
     /** @description Revision of a project-owned definition release. */
     ProjectDefinitionRevision: components['schemas']['Revision']
     ProjectId: components['schemas']['Id']
@@ -7735,6 +8216,281 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  getMetricBoard: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        boardId: components['parameters']['MetricBoardId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The visible metric board. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MetricBoard']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateMetricBoard: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        boardId: components['parameters']['MetricBoardId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateMetricBoardInput']
+      }
+    }
+    responses: {
+      /** @description The updated metric board. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MetricBoard']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  deleteMetricBoard: {
+    parameters: {
+      query: {
+        revision: components['schemas']['Revision']
+      }
+      header?: never
+      path: {
+        boardId: components['parameters']['MetricBoardId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Board moved to the recycle bin. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listMetricBoardCharts: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        boardId: components['parameters']['MetricBoardId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The board's charts and individually evaluated availability. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MetricBoardChartList']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createMetricBoardChart: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        boardId: components['parameters']['MetricBoardId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateMetricBoardChartInput']
+      }
+    }
+    responses: {
+      /** @description The saved chart. */
+      201: {
+        headers: {
+          Location?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MetricBoardChart']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updateMetricBoardChart: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        boardId: components['parameters']['MetricBoardId']
+        chartId: components['parameters']['MetricChartId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateMetricBoardChartInput']
+      }
+    }
+    responses: {
+      /** @description The updated chart. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MetricBoardChart']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  deleteMetricBoardChart: {
+    parameters: {
+      query: {
+        revision: components['schemas']['Revision']
+      }
+      header?: never
+      path: {
+        boardId: components['parameters']['MetricBoardId']
+        chartId: components['parameters']['MetricChartId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Chart moved to the recycle bin. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  drilldownMetricBoardChart: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        boardId: components['parameters']['MetricBoardId']
+        chartId: components['parameters']['MetricChartId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MetricBoardChartDrilldownInput']
+      }
+    }
+    responses: {
+      /** @description The authorized work items or metric objects that contribute to the selected bucket. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MetricBoardChartDrilldownPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The chart is unavailable, the board or chart revision changed, the source revision changed (stale_metric_board_source), or the continuation cursor is stale. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  queryMetricBoardChart: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        boardId: components['parameters']['MetricBoardId']
+        chartId: components['parameters']['MetricChartId']
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json': Record<string, never>
+      }
+    }
+    responses: {
+      /** @description Authorized aggregate result with current board, chart and source revisions. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MetricBoardChartResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listMyWork: {
     parameters: {
       query?: {
@@ -7808,6 +8564,251 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listPanoramaViews: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description View summaries in accessible home spaces. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['PanoramaView'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  createPanoramaView: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PanoramaViewInput']
+      }
+    }
+    responses: {
+      /** @description Created view with the caller's settings revision. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaView']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  getPanoramaView: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description View metadata. Source settings and column mappings are available to editors with the corresponding source access. Fixed membership references are omitted. Workload timeline settings are projected under the caller's current access. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaView']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  updatePanoramaView: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PanoramaViewEditInput']
+      }
+    }
+    responses: {
+      /** @description Saved view configuration and revision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaView']
+        }
+      }
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  deletePanoramaView: {
+    parameters: {
+      query: {
+        revision: components['schemas']['PanoramaSettingsRevision']
+      }
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description View moved to the space recycle bin. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getPanoramaViewAccess: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current access settings. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaViewAccessResponse']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updatePanoramaViewAccess: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PanoramaViewAccessInput']
+      }
+    }
+    responses: {
+      /** @description Resulting access settings and opaque access revision. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaViewAccessResponse']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  updatePanoramaViewMembership: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PanoramaViewMembershipInput']
+      }
+    }
+    responses: {
+      /** @description Saved panorama metadata and its resulting revision. The fixed membership roster is omitted. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaView']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  queryPanoramaViewRecords: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        viewId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Continue the same search and requested operations. Changes to effective settings, accessible sources, visible fixed membership, or the mapped pagination anchor can invalidate the cursor. */
+          cursor?: string
+          filter?: components['schemas']['PanoramaQueryFilter']
+          /** @description Mapped column with an operationsKind. Groups appear in ascending order, followed by the empty group. The requested sort applies within each group. */
+          groupColumnId?: components['schemas']['Id']
+          /** @default 50 */
+          limit?: number
+          search?: string
+          /**
+           * @description Use the source filters and the supplied mapped-column operations only. Explicit mapped-column operations already override the saved defaults.
+           * @default false
+           */
+          skipViewDefaults?: boolean
+          /** @description Mapped column with an operationsKind. Missing values appear last. Equal values and queries without a mapped sort use the view's saved work item order. */
+          sortColumnId?: components['schemas']['Id']
+          /**
+           * @default asc
+           * @enum {string}
+           */
+          sortDirection?: 'asc' | 'desc'
+        }
+      }
+    }
+    responses: {
+      /** @description Merged authorized records and optional continuation cursor. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['PanoramaViewPage']
+        }
+      }
+      409: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -8497,6 +9498,25 @@ export interface operations {
     responses: {
       200: components['responses']['AutomationRuleResult']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getProjectBusinessLines: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['BusinessLineDirectoryResult']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -9382,6 +10402,66 @@ export interface operations {
       403: components['responses']['Error']
       404: components['responses']['Error']
       409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listProjectMetricBoards: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Metric boards visible under the current credentials. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MetricBoardList']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createProjectMetricBoard: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateProjectMetricBoardInput']
+      }
+    }
+    responses: {
+      /** @description The new metric board. */
+      201: {
+        headers: {
+          Location?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MetricBoard']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -12465,6 +13545,91 @@ export interface operations {
       404: components['responses']['Error']
       409: components['responses']['Error']
       503: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listPanoramaViewRecycleBin: {
+    parameters: {
+      query?: {
+        /** @description Opaque nextCursor returned by the previous page of this query. */
+        cursor?: components['parameters']['RecordPageCursor']
+        limit?: components['parameters']['RecordPageLimit']
+      }
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current member's eligible deleted panorama views. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PanoramaViewRecycleBinPage']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  restorePanoramaViewFromRecycleBin: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+        viewId: components['parameters']['PanoramaViewId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PanoramaViewRecycleBinRestoreInput']
+      }
+    }
+    responses: {
+      /** @description Restored view projected under the caller's current access, with a settings revision. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PanoramaView']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  listSpacePermissionGroups: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        spaceId: components['parameters']['SpaceId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: components['responses']['PermissionGroupSummaries']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }

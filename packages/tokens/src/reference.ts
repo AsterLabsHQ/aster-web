@@ -1,6 +1,38 @@
 // Generated from generate.mjs
 export const colorReference = {
   light: {
+    'chart-1': {
+      alias: '{primitive.chart.light.1}',
+      value: '#684aff',
+    },
+    'chart-2': {
+      alias: '{primitive.chart.light.2}',
+      value: '#f47230',
+    },
+    'chart-3': {
+      alias: '{primitive.chart.light.3}',
+      value: '#00b894',
+    },
+    'chart-4': {
+      alias: '{primitive.chart.light.4}',
+      value: '#f2a600',
+    },
+    'chart-5': {
+      alias: '{primitive.chart.light.5}',
+      value: '#ee7fac',
+    },
+    'chart-6': {
+      alias: '{primitive.chart.light.6}',
+      value: '#008a17',
+    },
+    'chart-7': {
+      alias: '{primitive.chart.light.7}',
+      value: '#257de0',
+    },
+    'chart-8': {
+      alias: '{primitive.chart.light.8}',
+      value: '#ec4647',
+    },
     background: {
       alias: '{primitive.gray.light.2}',
       value: '#f7f8fa',
@@ -357,6 +389,30 @@ export const colorReference = {
       alias: '{primitive.yellow.light.11}',
       value: '#715300',
     },
+    'option-pink': {
+      alias: '{primitive.pink.light.9}',
+      value: '#be4089',
+    },
+    'option-pink-subtle': {
+      alias: '{primitive.pink.light.3}',
+      value: '#fbe6f2',
+    },
+    'option-pink-text': {
+      alias: '{primitive.pink.light.11}',
+      value: '#9a2668',
+    },
+    'option-brown': {
+      alias: '{primitive.brown.light.9}',
+      value: '#986544',
+    },
+    'option-brown-subtle': {
+      alias: '{primitive.brown.light.3}',
+      value: '#f6ece2',
+    },
+    'option-brown-text': {
+      alias: '{primitive.brown.light.11}',
+      value: '#774426',
+    },
     'avatar-1': {
       alias: '{semantic.color.option-blue-subtle}',
       value: '#e5efff',
@@ -435,6 +491,38 @@ export const colorReference = {
     },
   },
   dark: {
+    'chart-1': {
+      alias: '{primitive.chart.dark.1}',
+      value: '#8b74ff',
+    },
+    'chart-2': {
+      alias: '{primitive.chart.dark.2}',
+      value: '#e76624',
+    },
+    'chart-3': {
+      alias: '{primitive.chart.dark.3}',
+      value: '#00a888',
+    },
+    'chart-4': {
+      alias: '{primitive.chart.dark.4}',
+      value: '#d28e05',
+    },
+    'chart-5': {
+      alias: '{primitive.chart.dark.5}',
+      value: '#e24d8b',
+    },
+    'chart-6': {
+      alias: '{primitive.chart.dark.6}',
+      value: '#0aac23',
+    },
+    'chart-7': {
+      alias: '{primitive.chart.dark.7}',
+      value: '#338ced',
+    },
+    'chart-8': {
+      alias: '{primitive.chart.dark.8}',
+      value: '#eb6263',
+    },
     background: {
       alias: '{primitive.gray.dark.2}',
       value: '#131519',
@@ -790,6 +878,30 @@ export const colorReference = {
     'option-yellow-text': {
       alias: '{primitive.yellow.dark.11}',
       value: '#e9c964',
+    },
+    'option-pink': {
+      alias: '{primitive.pink.dark.9}',
+      value: '#be4089',
+    },
+    'option-pink-subtle': {
+      alias: '{primitive.pink.dark.3}',
+      value: '#3e1c32',
+    },
+    'option-pink-text': {
+      alias: '{primitive.pink.dark.11}',
+      value: '#fba7d3',
+    },
+    'option-brown': {
+      alias: '{primitive.brown.dark.9}',
+      value: '#986544',
+    },
+    'option-brown-subtle': {
+      alias: '{primitive.brown.dark.3}',
+      value: '#33251d',
+    },
+    'option-brown-text': {
+      alias: '{primitive.brown.dark.11}',
+      value: '#e9b898',
     },
     'avatar-1': {
       alias: '{semantic.color.option-blue-subtle}',

@@ -3,9 +3,26 @@ import type { connectLifecycle } from '@aster/transport/records'
 import { record, recordId } from '../browser/records'
 
 const projectId = 'apollo'
+const fields = [
+  {
+    id: 'effort',
+    key: 'effort',
+    name: 'Effort',
+    kind: 'number',
+    required: false,
+  },
+]
+const publicFilterFieldIds = ['effort']
 const place = { projectId, recordId }
 const { revision, typeId, title, displayCode } = record
 const reason = { id: 'replaced', name: 'Replaced' }
+const workflows = [
+  {
+    id: 'review',
+    initialStatusId: 'open',
+    statuses: [{ id: 'open', name: 'Open', category: 'todo', color: 'pink' }],
+  },
+]
 const terminationReasons = [
   reason,
   { id: 'retired', name: 'Other', disabled: true },
@@ -42,8 +59,9 @@ export const lifecycleAnswers: [string, unknown][] = [
           name: 'Story',
           isTask: false,
           visibility: 'project',
-          fields: [],
-          workflows: [],
+          fields,
+          publicFilterFieldIds,
+          workflows,
           terminationReasons,
         },
       ],
@@ -104,7 +122,17 @@ export async function exerciseLifecycle(
 ) {
   expect(await api.getProjectRecordSchema(projectId, signal)).toEqual({
     configRevision: 4,
-    types: [{ id: typeId, name: 'Story', terminationReasons }],
+    types: [
+      {
+        id: typeId,
+        name: 'Story',
+        isTask: false,
+        workflows,
+        fields,
+        publicFilterFieldIds,
+        terminationReasons,
+      },
+    ],
   })
   await api.followWorkItem(place)
   expect(await api.listRecordFollowers(place, cursor, signal)).toEqual(

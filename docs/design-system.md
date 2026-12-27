@@ -105,12 +105,12 @@ Use `timeline-link` for quiet 1 px routes and `timeline-critical` for 2 px route
 
 ## 3. Option colors
 
-Single- and multi-select options use one of eight hues: `gray`, `blue`, `green`, `orange`, `purple`, `teal`, `red` and `yellow`. Each hue has three roles:
+Single- and multi-select options and workflow statuses share ten hues. The names are `gray`, `blue`, `green`, `orange`, `purple`, `teal`, `red`, `yellow`, `pink` and `brown`. Each hue has three roles.
 
 - `option-<hue>-subtle` with `option-<hue>-text`: the default tag;
 - `option-<hue>` with `option-foreground`: the solid tag, for terminal states such as "已上线".
 
-The hue of an option comes from the field configuration. The UI maps the hue key to roles and never derives a color from the option text. The status field uses the same palette, so workflow states look like any other option.
+`optionHue` from `@aster/ui` looks up a configured color in the generated palette. An option with no color keeps the gray tag. A status with no color keeps the cue for its category. The name stays visible alongside a swatch or inside a tag, including in the keyboard-accessible color picker. The Tag and Badge stories show every hue in both themes.
 
 ## 4. Work item types
 
@@ -407,9 +407,23 @@ Use `GroupedLinkList` for groups of destinations with a short summary each. Foll
 ### Charts
 
 - A chart answers one question. It has one axis that starts at zero, lines of 2 px and a quiet grid in `border-subtle`.
-- The line that answers the question is `primary`. Everything that helps to read it is gray. Never use a hue of a status for a line.
-- Every chart has a table with the same numbers, a legend for two lines or more, and the numbers of a day under the pointer.
+- The main line of a trend is `primary`. Supporting lines are gray. A metric chart uses `chart-1` through `chart-8` in their fixed order. Never assign a status hue to a line.
+- Every chart has a table with the same numbers, a legend for two series or more, and the numbers of a category on pointer hover and keyboard focus.
 - A gap means that nobody knows the value. Never draw a guess.
+
+#### Metric charts
+
+`MetricChart` takes a `kind`, an accessible `label`, category names and a list of `MetricSeries`. Each series has an `id`, a `name` and one number or `null` per category. The chart keeps colors by ID while it is mounted. Supply just a `placeholder` while fetching another revision to keep those colors without showing the old numbers. Set a zero-based `slot` to retain a position across mounts. A ninth swatch in `option-gray` represents the sum of the remaining series. A donut takes one nonnegative series and shows at most six slices, combining entries after the fifth when necessary. The original order and all values remain in the table.
+
+Use `format` for the axis and the hints, and `showValues` to keep values beside the category labels. Supply `exact` on each series for the full text in the table. When the exact text has no safe numeric value, give it a null value. The chart then opens directly as a table. A table is also the reading for an unknown kind, or a donut with a negative value or no positive total. Pass the six `labels` for the table and chart actions, the category column, Other, missing values and the empty state.
+
+Bars are at most 24 px across, with a 2 px gap and 4 px corners at the value end. Negative bars extend below zero or to its left. Names truncate first and a hint reveals the full name. Category bands scroll inside the chart when they would otherwise shrink below the pointer targets. Labels always use text roles. In light mode `chart-2` through `chart-5` are below 3:1 on `card`. Every number is available without distinguishing colors, through the category hint and the full table.
+
+The category controls follow the APG toolbar pattern. Tab enters once. Left and Right move across columns, Up and Down between horizontal bars. Focus and hover reveal the values. A click, Enter or Space selects the value. Overlapping points, categories with several keyboard choices and Other open the table with focus on the first matching number. Each table number, indicator and donut key follows the APG button pattern when selectable. The optional `onSelect` receives the original category index, series index and a focus target for the returning dialog.
+
+Place each `Block` inside a `MetricTile` in a `MetricGrid`. At the `toolbar` container width the grid makes room for two tiles per row. A `wide` tile spans both columns. With a `placeholder`, the tile waits for the browser to lay out its content before mounting the block. The placeholder reserves 64 spacing steps and the grid releases its observation as soon as the block mounts.
+
+The kind list in `packages/ui/src/metric-chart/index.tsx` pairs each kind with its file. The axis, bar corners and line segments share the same drawing code as the amount and trend charts. See the MetricChart stories for the seven kinds and edge cases.
 
 ### Workflow node graph
 

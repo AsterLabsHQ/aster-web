@@ -1,13 +1,20 @@
 import { useMessages } from '@aster/i18n/project-settings'
+import { defer } from '@aster/platform'
+import { Later } from '../later'
 import { PartList } from '../part-list'
 import type { SectionProps } from '../section-props'
-import { TypeDialog } from './dialog'
 import { dropType } from './edit'
 import { kindOfType, lookOfKind } from './kinds'
 
+async function loadTypeDialog() {
+  return (await import('./dialog')).TypeDialog
+}
+const typeDialog = defer(loadTypeDialog)
+
 // The types of work items of a project.
 export function TypesSection({
-  api: { newId },
+  api,
+  projectId,
   settings: { published, draft },
   save,
 }: SectionProps) {
@@ -39,12 +46,17 @@ export function TypesSection({
       }}
       save={save}
       renderDialog={(dialog) => (
-        <TypeDialog
-          dialog={dialog}
-          definition={definition}
-          newId={newId}
-          save={save}
-        />
+        <Later deferred={typeDialog}>
+          {(TypeDialog) => (
+            <TypeDialog
+              dialog={dialog}
+              definition={definition}
+              api={api}
+              projectId={projectId}
+              save={save}
+            />
+          )}
+        </Later>
       )}
     />
   )

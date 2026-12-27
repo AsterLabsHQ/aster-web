@@ -58,6 +58,32 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('retains the selected workflow and rejects invalid IDs or published status colors', async () => {
+  const workflowId = 'review'
+  answer({ ...record, workflowId, statusColor: 'brown' })
+  expect(await records.readRecord(place, signal)).toMatchObject({
+    workflowId,
+    statusColor: 'brown',
+  })
+  answer({ ...record, workflowId: '../another' })
+  await expect(records.readRecord(place, signal)).rejects.toThrow()
+  const value = schema([reason])
+  const workflows = [
+    {
+      id: workflowId,
+      initialStatusId: 'first',
+      statuses: [
+        { id: 'first', name: 'First', category: 'todo', color: 'taupe' },
+      ],
+    },
+  ]
+  answer({
+    ...value,
+    types: value.types.map((type) => ({ ...type, workflows })),
+  })
+  await expect(api.getProjectRecordSchema(projectId, signal)).rejects.toThrow()
+})
+
 it('requires the member detail fields and recognizes only distinct lifecycle rights', async () => {
   const form = {
     ...recordForm,

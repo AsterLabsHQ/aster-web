@@ -1,4 +1,5 @@
 {
+  "railPanoramas": "Cross-project views",
   "savedMissing": "This view isn’t available",
   "savedOpenAll": "Open All",
   "shellSkip": "Skip to content",
@@ -35,6 +36,7 @@
   "workTimeTab": "Work time",
   "sprintTab": "Sprint",
   "sprints": "Sprints",
+  "projectBoards": "Metric boards",
   "sprintNew": "New sprint",
   "invitationPage": "Invitation",
   "projectSettingsAdminOnly": "Only project administrators can change settings",

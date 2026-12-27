@@ -32,6 +32,11 @@ const fieldKinds: Readonly<Record<FieldKindName, FieldKind>> = {
 }
 export const kindOf = (kind: FieldKindName) => fieldKinds[kind]
 export const isComputed = ({ kind }: Field) => kindOf(kind).computed === true
+export const hasNumberFormat = (
+  kind: FieldKindName,
+  formula?: Field['formula'],
+) =>
+  kind === 'number' || (kind === 'formula' && formula?.resultKind === 'number')
 
 // The kinds that a person can make here, in the order of the list. The others have parts
 // that need an editor of their own, and stay as they are.

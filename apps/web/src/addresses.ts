@@ -8,6 +8,7 @@ import {
 
 // The addresses that the router knows. `pages.tsx` says what each of them shows.
 export const moduleAddress = '/s/$spaceId/p/$projectId/m/$moduleId'
+export const panoramaAddress = '/views/$viewId'
 export const viewAddress = '/s/$spaceId/p/$projectId/v/$viewId'
 
 export type Address = Exclude<
@@ -39,6 +40,8 @@ export const usePath = () =>
   useMatches({ select: (matches) => matches.at(-1)?.pathname })
 
 export type AppLinks = Places['links'] & {
+  readonly panoramas: NavTarget
+  readonly panorama: (viewId: string) => NavTarget
   readonly inbox: NavTarget
   readonly projectAccess: (projectId: string, review: boolean) => NavTarget
   readonly spaceMembers: (spaceId: string) => NavTarget
@@ -51,6 +54,12 @@ export type AppLinks = Places['links'] & {
   readonly projectArchive: (spaceId: string, projectId: string) => NavTarget
   readonly projectMembers: (spaceId: string, projectId: string) => NavTarget
   readonly projectSprints: (spaceId: string, projectId: string) => NavTarget
+  readonly projectBoards: (spaceId: string, projectId: string) => NavTarget
+  readonly projectBoard: (
+    spaceId: string,
+    projectId: string,
+    boardId: string,
+  ) => NavTarget
   readonly projectSprint: (
     spaceId: string,
     projectId: string,
@@ -87,6 +96,15 @@ export function useLinks(onFollowed: () => void): AppLinks {
     )
   return {
     inSpace,
+    panoramas: link(router.buildLocation({ to: '/views' })),
+    panorama: (viewId) =>
+      link(
+        router.buildLocation({
+          to: panoramaAddress,
+          params: { viewId },
+          search: {},
+        }),
+      ),
     inbox: link(router.buildLocation({ to: '/inbox' })),
     projectAccess: (projectId, review) =>
       link(
@@ -125,6 +143,20 @@ export function useLinks(onFollowed: () => void): AppLinks {
         router.buildLocation({
           to: '/s/$spaceId/p/$projectId/members',
           params: { spaceId, projectId },
+        }),
+      ),
+    projectBoards: (spaceId, projectId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/p/$projectId/boards',
+          params: { spaceId, projectId },
+        }),
+      ),
+    projectBoard: (spaceId, projectId, boardId) =>
+      link(
+        router.buildLocation({
+          to: '/s/$spaceId/p/$projectId/boards/$boardId',
+          params: { spaceId, projectId, boardId },
         }),
       ),
     projectSprints: (spaceId, projectId) =>

@@ -46,6 +46,36 @@ export async function loadTexts(locale: Locale, failed: () => Error) {
   }
   const later = new Map([
     [
+      'metrics',
+      group('on-demand', () =>
+        locale === 'en' ? import('./en-metrics') : import('./zh-CN-metrics'),
+      ),
+    ],
+    [
+      'item-workflow',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-item-workflow')
+          : import('./zh-CN-item-workflow'),
+      ),
+    ],
+    [
+      'field-settings',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-field-settings')
+          : import('./zh-CN-field-settings'),
+      ),
+    ],
+    [
+      'panoramas',
+      group('on-demand', () =>
+        locale === 'en'
+          ? import('./en-panoramas')
+          : import('./zh-CN-panoramas'),
+      ),
+    ],
+    [
       'organization',
       group('on-demand', () =>
         locale === 'en'

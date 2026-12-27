@@ -19,6 +19,12 @@ export type Variables = {
   optionName: { name: string }
   optionRemove: { name: string }
   typeFields: { count: number }
+  workflowCondition: { name: string; number: number }
+  workflowRuleField: { name: string }
+  workflowRuleValue: { name: string }
+  workflowRuleMissing: { number: number }
+  workflowConditionMissing: { number: number }
+  workflowRuleEquals: { field: string; value: string }
   typeReasonCount: { count: number }
   typeReasonsEdit: { type: string }
   typeReasonNumber: { number: number }

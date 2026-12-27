@@ -186,7 +186,7 @@ export function stepsOf(
         {
           kind: 'options',
           multiple: false,
-          options: statusesIn(detail.record, type),
+          options: statusesIn(detail.record, type, detail.publishedWorkflow),
         },
         idIn(data.previousStatus),
         idIn(data.status),
