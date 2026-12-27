@@ -10,7 +10,7 @@ import {
   Stack,
 } from '@aster/ui'
 import type { Team } from './api'
-import { teamChoices, type TeamChoices } from './choices'
+import { chosen, teamChoices, type TeamChoices } from './choices'
 import type { Problem, useTeamEditor } from './data'
 
 type Editor = ReturnType<typeof useTeamEditor>
@@ -121,7 +121,7 @@ export function TeamFields({ editor }: { editor: Editor }) {
 
   function picker(field: ReturnType<typeof teamLists>[number]) {
     const { key, label, placeholder, search, error } = field
-    const { items, selected } = choices.pick(key, draft[key])
+    const { items, selected } = choices.pick(key, draft)
     return (
       <Stack key={key} className="gap-1">
         <SearchSelect
@@ -132,7 +132,7 @@ export function TeamFields({ editor }: { editor: Editor }) {
           items={items}
           value={selected}
           onValueChange={(next) => {
-            change({ [key]: next.map(({ id }) => id) })
+            change(chosen(key, next))
           }}
           disabled={pending}
           error={error}

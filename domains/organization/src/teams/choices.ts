@@ -89,9 +89,15 @@ export function teamChoices(
   }
   return {
     ...lists,
-    pick: (list: keyof typeof lists, ids: readonly string[]) =>
-      lists[list].choices(ids),
+    pick: (list: List, chosen: Readonly<Record<List, readonly string[]>>) =>
+      lists[list].choices(chosen[list]),
   }
+}
+
+type List = 'memberIds' | 'departmentIds' | 'spaceIds'
+
+export function chosen(list: List, choices: readonly Choice[]) {
+  return { [list]: choices.map(({ id }) => id) }
 }
 
 export type TeamChoices = ReturnType<typeof teamChoices>
