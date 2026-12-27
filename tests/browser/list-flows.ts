@@ -1,18 +1,19 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { serveCreating } from './creates'
+import {
+  button,
+  openDialog,
+  pick,
+  row,
+  selectionBar,
+  story,
+  table,
+} from './list-page'
 import { record, recordId } from './records'
 import { listTypes, rowsInAll, serveList } from './record-list'
 import { member, modules, projects } from './session'
 import { sprints } from './sprints'
 
-const button = (scope: Page | Locator, name: string | RegExp) =>
-  scope.getByRole('button', { name, exact: typeof name === 'string' })
-const table = (page: Page) => page.getByRole('grid', { name: 'Work items' })
-const row = (page: Page, name: string) =>
-  table(page)
-    .getByRole('row')
-    .filter({ has: page.getByRole('rowheader', { name, exact: true }) })
-const story = (number: number) => 'Story number ' + String(number)
 // Cells beyond the edge of the table do not exist.
 async function cell(page: Page, name: string, column: string) {
   const index = await table(page)
@@ -253,15 +254,18 @@ async function edits(page: Page) {
 async function together(page: Page) {
   const { state } = await open(page)
   await page.setViewportSize({ width: 1440, height: 900 })
-  const check = (name: string) =>
-    row(page, name).getByRole('checkbox', { name: /^Select/ })
+  const check = (name: string) => pick(page, name)
   await check(story(1)).click()
   await check(story(4)).click()
-  const bar = page.getByRole('toolbar', { name: 'Bulk actions' })
+  const bar = selectionBar(page)
   await button(bar, 'Mark done').click()
   await expect(row(page, story(1))).toContainText('Closed')
   await expect(row(page, story(4))).toContainText('Closed')
   await expect(check(story(1))).not.toBeChecked()
+  await expect(check(story(4))).not.toBeChecked()
+  await expect(bar).toBeHidden()
+  await expect(table(page)).toBeFocused()
+  await expect(page.getByText('2 items changed', { exact: true })).toBeVisible()
   expect(
     state.batches.map((batch) => batch.map(({ status }) => status)),
   ).toEqual([['closed', 'closed']])
@@ -295,7 +299,11 @@ async function together(page: Page) {
     tenth.revision = 'b'.repeat(64)
   }
   await button(bar, 'Mark done').click()
-  await expect(page.getByText(/don’t have permission/).first()).toBeVisible()
+  await expect(openDialog(page)).toContainText('don’t have permission')
+  await expect(button(openDialog(page), 'Apply changes')).toBeDisabled()
+  expect(state.previews).toHaveLength(2)
+  expect(state.batches).toHaveLength(1)
+  await page.keyboard.press('Escape')
   await expect(check(tenth.title)).toBeChecked()
   await expect(check(story(7))).toBeChecked()
   await expect(row(page, story(7))).toContainText('In progress')
@@ -303,13 +311,17 @@ async function together(page: Page) {
   expect(state.previews).toHaveLength(2)
   expect(state.batches).toHaveLength(1)
 
-  // Row one is complete already. The command and its confirmation count only row seven.
+  // Row one is complete already. Only row seven is submitted and counted.
   await check(tenth.title).click()
   await check(story(1)).click()
   await button(bar, 'Mark done').click()
   await expect(row(page, story(7))).toContainText('Closed')
+  await expect(check(story(1))).not.toBeChecked()
+  await expect(check(story(7))).not.toBeChecked()
+  await expect(table(page)).toBeFocused()
   await expect(page.getByText('1 item changed', { exact: true })).toBeVisible()
   expect(state.batches.at(-1)?.map(({ id }) => id)).toEqual([state.rows[6]?.id])
+  expect(state.previews.at(-1)).toEqual(state.batches.at(-1))
 }
 
 async function tasks(page: Page) {
@@ -349,14 +361,12 @@ async function tasks(page: Page) {
   }))
   for (const task of picked)
     await row(page, task.title).getByRole('checkbox').click()
-  await button(
-    page.getByRole('toolbar', { name: 'Bulk actions' }),
-    'Assign to me',
-  ).click()
+  await button(selectionBar(page), 'Assign to me').click()
   await expect.poll(() => state.batches).toEqual([assignments])
   expect(state.previews).toEqual(state.batches)
   for (const task of picked)
     await expect(row(page, task.title).getByRole('checkbox')).not.toBeChecked()
+  await expect(table(page)).toBeFocused()
   await expect(estimate).toHaveText('2.25 h')
 
   const tabs = page.getByRole('tablist', { name: 'View tabs' })

@@ -1,5 +1,5 @@
 import type { RecordRow } from '../record/api'
-import { fieldPrefix, task } from '../record/definition'
+import { fieldPrefix, task } from '../record/names'
 import { itemAccess } from '../record/access'
 import type { WorkItemChange } from '../types'
 
@@ -37,6 +37,10 @@ export function writable(row: RecordRow, field: string) {
     field.startsWith(fieldPrefix) &&
     row.writableFieldIds.includes(field.slice(fieldPrefix.length))
   )
+}
+
+export function soleOwner(row: RecordRow, member: string) {
+  return row.assigneeIds.length === 1 && row.assigneeIds[0] === member
 }
 
 // Already completed rows need no transition, even with an older pinned status ID.

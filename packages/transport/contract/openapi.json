@@ -427,6 +427,182 @@
         }
       }
     },
+    "/open/v1/tenant/invitations": {
+      "get": {
+        "operationId": "listTenantInvitations",
+        "tags": ["Member Identity"],
+        "summary": "List invitations",
+        "description": "Requires an organization administrator.",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 512 }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of invitations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TenantInvitation"
+                      },
+                      "description": "Newest first."
+                    },
+                    "nextCursor": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createTenantInvitations",
+        "tags": ["Member Identity"],
+        "summary": "Invite people by e-mail",
+        "description": "Creates all invitations or none. A link is valid for 7 days. Requires an organization administrator. 409 already_tenant_member and 409 invitation_pending name the address in details.target. 429 invitation_rate_limited means that the organization sent 200 invitations in the last 24 hours. 409 identity_key_not_configured means that the deployment does not send mail.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["targets"],
+                "properties": {
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 254
+                    },
+                    "description": "E-mail addresses.",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "uniqueItems": true
+                  },
+                  "roleGrants": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/InvitationRoleGrant"
+                    },
+                    "description": "Roles that everyone in targets gets a few seconds after accepting. The caller must be able to give each role now and at that time.",
+                    "maxItems": 20
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The invitations. The mails follow within seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TenantInvitation"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/invitations/{invitationId}:resend": {
+      "post": {
+        "operationId": "resendTenantInvitation",
+        "tags": ["Member Identity"],
+        "summary": "Send an invitation again",
+        "description": "The new link is valid for 7 days, and the old one stops working. Requires an organization administrator. 409 invitation_not_open means that the invitation is closed or expired. 429 invitation_resend_rate_limited means that the last mail is less than 60 seconds old. 429 invitation_rate_limited means that the organization sent 200 invitations in the last 24 hours. 409 identity_key_not_configured means that the deployment does not send mail.",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invitation with its new end.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TenantInvitation" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/invitations/{invitationId}": {
+      "delete": {
+        "operationId": "revokeTenantInvitation",
+        "tags": ["Member Identity"],
+        "summary": "Withdraw an open invitation",
+        "description": "Requires an organization administrator. 409 invitation_not_open means that the invitation is closed or expired.",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": { "description": "The link stopped working." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/tenant/organization-directory": {
       "get": {
         "operationId": "getOrganizationDirectory",
@@ -2038,6 +2214,278 @@
           "403": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/work-calendar": {
+      "get": {
+        "operationId": "getTenantWorkCalendar",
+        "summary": "Read the active tenant work calendar",
+        "description": "Active tenant members can read the calendar. An unconfigured tenant uses Monday through Friday at revision 0 with 480 standard minutes per working day and no daily registration limit.",
+        "responses": {
+          "200": {
+            "description": "Current calendar revision and rules.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TenantWorkCalendar" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "updateTenantWorkCalendar",
+        "summary": "Publish a work calendar revision",
+        "description": "Requires a tenant administrator and the current revision. Rule order determines precedence. Equivalent updates return the current revision.\nOmission of standardDailyMinutes or dailyWorkTimeLimitMinutes preserves the corresponding current value. Set dailyWorkTimeLimitMinutes to zero to remove the cap.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantWorkCalendarInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Published calendar.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TenantWorkCalendar" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/work-calendar:preview": {
+      "post": {
+        "operationId": "previewTenantWorkCalendar",
+        "summary": "Resolve working and nonworking days for a date range",
+        "description": "The inclusive date range may contain up to 366 days. Tenant administrators may preview draft rules.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["startDate", "endDate"],
+                "properties": {
+                  "startDate": { "type": "string", "format": "date" },
+                  "endDate": { "type": "string", "format": "date" },
+                  "calendar": {
+                    "$ref": "#/components/schemas/TenantWorkCalendarInput"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resolved days in ascending date order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["revision", "days"],
+                  "properties": {
+                    "revision": {
+                      "$ref": "#/components/schemas/WorkCalendarRevision"
+                    },
+                    "holidayRegion": {
+                      "$ref": "#/components/schemas/HolidayRegion"
+                    },
+                    "holidayDataMissing": {
+                      "type": "boolean",
+                      "description": "True when a holidayRegion is configured and at least one year in the preview range lacks imported holiday data."
+                    },
+                    "missingHolidayYears": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1970,
+                        "maximum": 2100
+                      }
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["date", "working", "source"],
+                        "properties": {
+                          "date": { "type": "string", "format": "date" },
+                          "working": { "type": "boolean" },
+                          "source": {
+                            "type": "string",
+                            "enum": ["weekday", "holiday", "rule"],
+                            "description": "Precedence source determining working status (enterprise rule > regional holiday > weekly weekday)."
+                          },
+                          "holidayName": {
+                            "type": "string",
+                            "description": "Regional holiday name when source is holiday."
+                          }
+                        }
+                      },
+                      "maxItems": 366
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/tenant/members/{memberId}/work-time": {
+      "get": {
+        "operationId": "getMemberWorkTime",
+        "summary": "Get the working time and absences of a member",
+        "description": "A member without own settings is at revision 0 and uses the calendar of the organization. Members use their own id. Administrators of the organization can use the id of any active member. Everybody else gets 404 tenant_member_not_found.",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The working time.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MemberWorkTime" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "operationId": "replaceMemberWorkTime",
+        "summary": "Replace the working time and absences of a member",
+        "description": "Workload timelines then compare the plans of the member with this time. Days off of the organization stay days off. Members use their own id. Administrators of the organization can use the id of any active member. Everybody else gets 404 tenant_member_not_found. 400 invalid_member_work_time names the first value that cannot be used, and 409 stale_member_work_time_revision means that expectedRevision is not current.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["expectedRevision", "absences"],
+                "properties": {
+                  "expectedRevision": { "type": "integer", "minimum": 0 },
+                  "dailyMinutes": {
+                    "type": "integer",
+                    "description": "Minutes on each working day of the organization. Omit it to use the standard of the organization.",
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "absences": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/MemberWorkTimeAbsence"
+                    },
+                    "description": "Periods with other working time, such as leave, in date order. They do not overlap.",
+                    "maxItems": 200
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The saved working time.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MemberWorkTime" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/holiday-calendars": {
+      "get": {
+        "operationId": "listHolidayCalendars",
+        "summary": "List platform regional holiday calendars",
+        "description": "Active tenant members can list imported region-year holiday calendar datasets.",
+        "responses": {
+          "200": {
+            "description": "Imported regional holiday calendar summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["calendars"],
+                  "properties": {
+                    "calendars": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HolidayCalendarSummary"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/holiday-calendars/{region}/{year}": {
+      "parameters": [
+        {
+          "name": "region",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/HolidayRegion" },
+          "required": true
+        },
+        {
+          "name": "year",
+          "in": "path",
+          "schema": { "type": "integer", "minimum": 1970, "maximum": 2100 },
+          "required": true
+        }
+      ],
+      "get": {
+        "operationId": "getHolidayCalendar",
+        "summary": "Read a platform holiday calendar for a region and year",
+        "description": "Active tenant members can read an imported region-year holiday calendar.",
+        "responses": {
+          "200": {
+            "description": "Imported holiday calendar entries.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HolidayCalendar" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -5966,6 +6414,246 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records/batch-node-action:preview": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "previewRecordBatchNodeAction",
+        "tags": ["Records"],
+        "summary": "Preview node confirmations and returns for selected work items",
+        "description": "Checks the current project configuration, work item visibility, BatchUpdate and Transition\npermissions, and the ability to submit for the pinned attempt. Checks supplied values and\nstaged upload scope. The per-item result and hash authorize submission of exactly this batch.\nThe preview has no write effects and does not evaluate workflow gates or predict node completion.\nBrowser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchNodeActionInput" },
+                  { "not": { "required": ["previewHash"] } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-item decisions and a confirmation hash when every item passes.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatchUpdatePreview"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The expected project configuration revision is stale.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-node-action:apply": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "applyRecordBatchNodeAction",
+        "tags": ["Records"],
+        "summary": "Submit a batch of node actions as one atomic group",
+        "description": "Send the items and hash from the admission preview. The worker rechecks each authorizing\nscope, attempt and workflow gate. All item writes, attachment claims and events commit\natomically. The response is the original immutable admission receipt for this group.\nRead the relevant node flows for committed state. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchNodeActionInput" },
+                  { "required": ["previewHash"] }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "required": true,
+            "description": "Retry identical input to receive the original receipt after current visibility checks."
+          }
+        ],
+        "responses": {
+          "202": { "$ref": "#/components/responses/RecordNodeIntentAccepted" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "A missing, invalid, or stale confirmation hash (invalid_record_batch_preview), a stale configuration or scoped submission revision, an idempotency conflict, or an invalid visible attempt.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-lifecycle:preview": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "previewRecordBatchLifecycle",
+        "tags": ["Records"],
+        "summary": "Preview batch work item lifecycle changes",
+        "description": "Checks selected work items against current permissions and dependencies without making changes. Each item requires visibility, BatchUpdate permission, and authorization for the requested archive, restore, delete, or recover action. Restore returns archived items to active state. Recover returns deleted work items from the recycle bin to their prior archive state.\nThe preview supplies the order of changes. Archiving puts children before their parents. Restoring from archive puts parents before their children. Deletion puts selected children and successors before their owners and predecessors. Recovery puts selected owners and predecessors before their children and successors. Other lifecycle dependencies still apply. Archive and deletion follow the current rule of the type and, without one, direct administration of this project. A caller who is not an administrator gets record_archive_blocked, record_delete_blocked, record_unarchive_blocked or record_restore_blocked for any dependency.\nA valid selection has a confirmation hash bound to the member and project. For archive and restore, a fully authorized selection already in the desired state has a hash and no execution order. Deletion requires a visible active or archived item. Recovery requires a visible and recoverable deleted item. Unavailable items return the per-item code record_not_found. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchLifecycleInput" },
+                  { "not": { "required": ["previewHash"] } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-item decisions, execution order when applicable, and a confirmation hash when every item passes.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatchLifecyclePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, action, selection or revisions.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "description": "The expected project configuration revision is stale.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/records/batch-lifecycle:apply": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "applyRecordBatchLifecycle",
+        "tags": ["Records"],
+        "summary": "Commit batch work item lifecycle changes",
+        "description": "Resend the preview request's action, expected configuration revision, and item IDs and revisions with the returned preview hash. The project transaction rechecks permissions and revisions before evaluating dependencies, then applies changes in dependency order. Any failure rolls back all item changes and events.\nFor archive and restore, items already in the desired state still require authorization and receive no direct update. Resulting revisions include any workflow changes triggered by restoring archived items. Browser session requests require the current CSRF token.\n",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/RecordBatchLifecycleInput" },
+                  { "required": ["previewHash"] }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": { "$ref": "#/components/schemas/Id" },
+            "description": "Retry the same confirmed batch and receive its original result if current project, item visibility and action policies still authorize all items."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resulting revisions for all selected items.",
+            "headers": {
+              "Cache-Control": {
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatchLifecycleResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, action, selection, revisions or idempotency key.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": {
+            "description": "The project or a selected work item is unavailable. This includes a work item outside the source state for delete or recover.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Confirmation failed with invalid_record_batch_lifecycle_preview, stale_config_revision, stale_revision, idempotency_conflict, or a lifecycle conflict.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records/{recordId}/followers": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -7139,6 +7827,35 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/records:select": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "operationId": "selectRecords",
+        "tags": ["Records"],
+        "summary": "Select the IDs and revisions of the work items of a query",
+        "description": "Fixes the result of a query for a batch command, for \"select all\" and for a range of rows that is not loaded yet. Items that match later are not part of the selection. Remove unwanted items and send the rest to a batch command in parts of at most 500; each part is applied completely or not at all, and an item that changed after the selection is rejected as stale. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordSelectionInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The selected items, read in one snapshot.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordSelection" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/records:changes": {
       "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
       "post": {
@@ -7304,6 +8021,53 @@
         }
       }
     },
+    "/open/v1/projects/{projectId}/record-batches": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "operationId": "listRecordBatches",
+        "tags": ["Records"],
+        "summary": "List the current member's batches of a project",
+        "description": "The latest 20 batches that have not expired, newest first. Batches of other members are never listed.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The member's batches.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordBatchList" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createRecordBatch",
+        "tags": ["Records"],
+        "summary": "Change many work items in the background",
+        "description": "Answers at once with a queued batch. Up to 5000 items are then changed with the member's permissions at that moment, in groups of 50. Each item is accepted or rejected by itself with the rules of the direct batch operations; a rejected item does not stop the others. An item whose revision changed since it was read is rejected with a conflict, so a repeated request changes nothing twice. A member can have 3 unfinished batches in a project. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordBatchInput" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The queued batch.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordBatch" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/open/v1/projects/{projectId}/record-batches/{batchId}": {
       "parameters": [
         { "$ref": "#/components/parameters/ProjectId" },
@@ -7357,6 +8121,35 @@
                 "schema": {
                   "$ref": "#/components/schemas/RecordBatchRejectionList"
                 }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/open/v1/projects/{projectId}/record-batches/{batchId}:cancel": {
+      "parameters": [
+        { "$ref": "#/components/parameters/ProjectId" },
+        {
+          "name": "batchId",
+          "in": "path",
+          "schema": { "$ref": "#/components/schemas/WorkItemId" },
+          "required": true
+        }
+      ],
+      "post": {
+        "operationId": "cancelRecordBatch",
+        "tags": ["Records"],
+        "summary": "Cancel a batch",
+        "description": "Stops a queued or running batch. A group of items that is being changed at that moment is rolled back; the changes made before stay. A finished batch is returned as it is. When using a member session cookie, send its CSRF header.",
+        "security": [{ "bearerAuth": [] }, { "memberSessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "The batch after the call.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RecordBatch" }
               }
             }
           },
@@ -8912,6 +9705,55 @@
         "minLength": 3,
         "maxLength": 254,
         "description": "Managed login. The server trims and lowercases the value. It starts with an ASCII letter and contains ASCII letters, digits, periods, underscores, plus signs or hyphens."
+      },
+      "TenantInvitation": {
+        "type": "object",
+        "required": [
+          "id",
+          "target",
+          "roleGrants",
+          "invitedBy",
+          "status",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "target": { "type": "string" },
+          "roleGrants": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/InvitationRoleGrant" }
+          },
+          "invitedBy": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "$ref": "#/components/schemas/Id" },
+              "name": { "type": "string" }
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "expired", "accepted", "declined", "revoked"]
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "InvitationRoleGrant": {
+        "type": "object",
+        "required": ["role"],
+        "properties": {
+          "spaceId": { "$ref": "#/components/schemas/Id" },
+          "projectId": { "$ref": "#/components/schemas/Id" },
+          "role": {
+            "type": "string",
+            "enum": ["admin", "member", "editor", "viewer"],
+            "description": "Spaces allow admin or member. Projects allow admin, editor or viewer."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [{ "required": ["spaceId"] }, { "required": ["projectId"] }]
       },
       "OrganizationDirectory": {
         "type": "object",
@@ -12734,6 +13576,186 @@
         ],
         "unevaluatedProperties": false
       },
+      "TenantWorkCalendar": {
+        "$ref": "#/components/schemas/TenantWorkCalendarSettings",
+        "properties": {
+          "dailyWorkTimeLimitMinutes": {
+            "$ref": "#/components/schemas/DailyWorkTimeLimitMinutes"
+          },
+          "canEdit": {
+            "type": "boolean",
+            "description": "Whether the current member is a tenant administrator.",
+            "readOnly": true
+          }
+        },
+        "unevaluatedProperties": false,
+        "required": ["standardDailyMinutes"]
+      },
+      "TenantWorkCalendarSettings": {
+        "type": "object",
+        "required": ["revision", "workingWeekdays"],
+        "properties": {
+          "revision": { "$ref": "#/components/schemas/WorkCalendarRevision" },
+          "standardDailyMinutes": {
+            "$ref": "#/components/schemas/StandardDailyMinutes"
+          },
+          "holidayRegion": {
+            "type": "string",
+            "description": "Optional platform holiday region code (empty string clears the region)."
+          },
+          "workingWeekdays": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 1, "maximum": 7 },
+            "description": "ISO weekdays, Monday as 1 through Sunday as 7.",
+            "minItems": 1,
+            "maxItems": 7,
+            "uniqueItems": true
+          },
+          "rules": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkCalendarRule" },
+            "description": "The first rule matching a date overrides regional holidays and the weekly baseline.",
+            "maxItems": 100
+          }
+        }
+      },
+      "WorkCalendarRevision": {
+        "type": "integer",
+        "format": "int64",
+        "minimum": 0,
+        "description": "Revision zero denotes the built-in Monday through Friday calendar."
+      },
+      "StandardDailyMinutes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1440,
+        "description": "Standard minutes per working day. The fallback for an unconfigured tenant or older revision is 480 minutes."
+      },
+      "WorkCalendarRule": {
+        "type": "object",
+        "required": ["date", "working"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "working": { "type": "boolean" },
+          "repeatEveryDays": {
+            "type": "integer",
+            "description": "Repeat from the given date every N days. Omission sets a one-time rule.",
+            "minimum": 1,
+            "maximum": 366
+          },
+          "untilDate": {
+            "type": "string",
+            "description": "Inclusive ending date for a repeat rule.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": { "untilDate": ["repeatEveryDays"] }
+      },
+      "DailyWorkTimeLimitMinutes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1440,
+        "description": "Configured limit for total minutes per member and work date across all tenant projects. Omitted when uncapped."
+      },
+      "TenantWorkCalendarInput": {
+        "$ref": "#/components/schemas/TenantWorkCalendarSettings",
+        "properties": {
+          "dailyWorkTimeLimitMinutes": {
+            "type": "integer",
+            "description": "Set a positive daily limit in minutes or 0 to disable it. Omit to retain the current value.",
+            "minimum": 0,
+            "maximum": 1440
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "HolidayRegion": {
+        "type": "string",
+        "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,10})?$",
+        "description": "Platform holiday calendar region code such as CN or CN-HK."
+      },
+      "MemberWorkTime": {
+        "type": "object",
+        "required": ["memberId", "absences", "revision"],
+        "properties": {
+          "memberId": { "$ref": "#/components/schemas/Id" },
+          "dailyMinutes": {
+            "type": "integer",
+            "description": "Minutes on each working day of the organization. Omitted when the member uses the standard of the organization.",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "absences": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MemberWorkTimeAbsence" },
+            "description": "Periods with other working time, such as leave, in date order. They do not overlap.",
+            "maxItems": 200
+          },
+          "revision": {
+            "type": "integer",
+            "description": "0 until the working time was saved for the first time.",
+            "minimum": 0
+          },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "MemberWorkTimeAbsence": {
+        "type": "object",
+        "required": ["startDate", "endDate", "minutes"],
+        "properties": {
+          "startDate": { "type": "string", "format": "date" },
+          "endDate": {
+            "type": "string",
+            "description": "Inclusive, at most 366 days in one period.",
+            "format": "date"
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "Minutes that remain on each working day of the period, 0 for a whole day off. Never more than the daily minutes count.",
+            "minimum": 0,
+            "maximum": 1440
+          }
+        }
+      },
+      "HolidayCalendarSummary": {
+        "type": "object",
+        "required": ["region", "year", "revision", "dayCount", "updatedAt"],
+        "properties": {
+          "region": { "$ref": "#/components/schemas/HolidayRegion" },
+          "year": { "type": "integer", "minimum": 1970, "maximum": 2100 },
+          "revision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "dayCount": { "type": "integer", "minimum": 0, "maximum": 366 },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "HolidayCalendar": {
+        "type": "object",
+        "required": ["region", "year", "revision", "updatedAt", "days"],
+        "properties": {
+          "region": { "$ref": "#/components/schemas/HolidayRegion" },
+          "year": { "type": "integer", "minimum": 1970, "maximum": 2100 },
+          "revision": { "type": "integer", "format": "int64", "minimum": 1 },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "days": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/HolidayCalendarDay" },
+            "maxItems": 366
+          }
+        },
+        "additionalProperties": false
+      },
+      "HolidayCalendarDay": {
+        "type": "object",
+        "required": ["date", "working", "name"],
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "working": { "type": "boolean" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 }
+        },
+        "additionalProperties": false
+      },
       "PlanningTeamSummary": {
         "type": "object",
         "required": [
@@ -12965,24 +13987,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "WorkCalendarRevision": {
-        "type": "integer",
-        "format": "int64",
-        "minimum": 0,
-        "description": "Revision zero denotes the built-in Monday through Friday calendar."
-      },
-      "StandardDailyMinutes": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 1440,
-        "description": "Standard minutes per working day. The fallback for an unconfigured tenant or older revision is 480 minutes."
-      },
-      "DailyWorkTimeLimitMinutes": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 1440,
-        "description": "Configured limit for total minutes per member and work date across all tenant projects. Omitted when uncapped."
       },
       "WorkTimeSaturationPercent": {
         "type": "string",
@@ -22037,6 +23041,167 @@
         },
         "additionalProperties": false
       },
+      "RecordBatchNodeActionInput": {
+        "type": "object",
+        "required": ["expectedConfigRevision", "items"],
+        "properties": {
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordBatchNodeActionItem"
+            },
+            "description": "Each work item ID may occur once.",
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "additionalProperties": false
+      },
+      "RecordBatchNodeActionItem": {
+        "type": "object",
+        "required": ["id", "nodeId", "revision", "attempt", "action"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "nodeId": { "$ref": "#/components/schemas/Id" },
+          "revision": { "$ref": "#/components/schemas/RecordNodeRevision" },
+          "attempt": { "type": "integer", "minimum": 1 },
+          "action": { "type": "string", "enum": ["confirm", "return"] },
+          "targetNodeId": { "$ref": "#/components/schemas/Id" },
+          "reason": {
+            "type": "string",
+            "description": "Return reason, between 1 and 1000 characters after trimming surrounding whitespace.",
+            "pattern": "\\S"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Completion form values for this item's pinned node, accepted when the confirmation completes the node.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          }
+        },
+        "additionalProperties": false,
+        "if": { "properties": { "action": { "const": "return" } } },
+        "then": {
+          "required": ["targetNodeId", "reason"],
+          "not": { "required": ["values"] }
+        },
+        "else": {
+          "not": {
+            "anyOf": [
+              { "required": ["targetNodeId"] },
+              { "required": ["reason"] }
+            ]
+          }
+        }
+      },
+      "RecordNodeIntentReceipt": {
+        "type": "object",
+        "required": ["id", "acceptedAt"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "acceptedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": {
+            "type": "string",
+            "description": "The processing deadline for an expiring submission. Round-bound countersignatures omit this field.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordBatchLifecycleInput": {
+        "type": "object",
+        "required": ["action", "expectedConfigRevision", "items"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["archive", "restore", "delete", "recover"]
+          },
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemBatchItem" },
+            "description": "Each work item ID may occur once.",
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "additionalProperties": false
+      },
+      "RecordBatchLifecyclePreview": {
+        "type": "object",
+        "required": ["action", "configRevision", "canApply", "items"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["archive", "restore", "delete", "recover"]
+          },
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "canApply": { "type": "boolean" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "allowed"],
+              "properties": {
+                "id": { "$ref": "#/components/schemas/WorkItemId" },
+                "allowed": { "type": "boolean" },
+                "willChange": {
+                  "type": "boolean",
+                  "description": "True when confirmation will directly change the item's lifecycle state."
+                },
+                "code": { "type": "string" },
+                "message": { "type": "string" }
+              }
+            }
+          },
+          "executionOrder": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemId" },
+            "description": "IDs of items whose lifecycle state will change, in execution order.",
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "previewHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        },
+        "if": { "properties": { "canApply": { "const": true } } },
+        "then": { "required": ["previewHash"] },
+        "else": { "not": { "required": ["previewHash"] } }
+      },
+      "RecordBatchLifecycleResult": {
+        "type": "object",
+        "required": ["action", "configRevision", "items"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["archive", "restore", "delete", "recover"]
+          },
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkItemBatchLifecycleItem"
+            }
+          }
+        }
+      },
+      "WorkItemBatchLifecycleItem": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/WorkItemId" },
+          "revision": {
+            "allOf": [{ "$ref": "#/components/schemas/WorkItemRevision" }],
+            "description": "Current scoped revision after the operation. Omitted when the caller loses current visibility of the selected work item."
+          }
+        },
+        "additionalProperties": false
+      },
       "RecordFollowerPage": {
         "type": "object",
         "required": ["items"],
@@ -23874,6 +25039,47 @@
           }
         }
       },
+      "RecordSelectionInput": {
+        "type": "object",
+        "properties": {
+          "query": { "$ref": "#/components/schemas/RecordSetQuery" },
+          "offset": {
+            "type": "integer",
+            "description": "The first position to select, counted from 0.",
+            "minimum": 0,
+            "maximum": 1000000,
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "default": 5000
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordSelection": {
+        "type": "object",
+        "required": ["configRevision", "total", "items"],
+        "properties": {
+          "configRevision": { "$ref": "#/components/schemas/Revision" },
+          "viewRevision": {
+            "$ref": "#/components/schemas/ProjectViewReadRevision"
+          },
+          "total": {
+            "type": "integer",
+            "description": "The number of items that match the query, which can be more than were selected.",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemBatchItem" },
+            "description": "The selected items in query order.",
+            "maxItems": 5000
+          }
+        }
+      },
       "RecordChangeInput": {
         "type": "object",
         "properties": {
@@ -24055,6 +25261,18 @@
         },
         "additionalProperties": false
       },
+      "RecordBatchList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RecordBatch" },
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false
+      },
       "RecordBatch": {
         "type": "object",
         "required": [
@@ -24099,6 +25317,57 @@
           }
         },
         "description": "A change of many work items that runs in the background. It belongs to the member who created it; nobody else can see it.",
+        "additionalProperties": false
+      },
+      "RecordBatchInput": {
+        "type": "object",
+        "required": ["action", "expectedConfigRevision", "items"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["update", "transition", "archive", "delete"],
+            "description": "update needs values, assigneeIds or schedule. transition needs status and accepts transitionValues. archive and delete accept no other member."
+          },
+          "expectedConfigRevision": { "$ref": "#/components/schemas/Revision" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/WorkItemBatchItem" },
+            "description": "The work items with the revisions that the member saw, for example from the selection of a query. Each ID may occur once.",
+            "minItems": 1,
+            "maxItems": 5000
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Field values for every item. A null value clears an optional field. Attachments can only be cleared.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          },
+          "assigneeIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "Replace the assignees of every item. An empty array clears them."
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule",
+            "description": "Replace the schedule of every item. An empty object clears it."
+          },
+          "status": {
+            "$ref": "#/components/schemas/RecordStatus",
+            "description": "The status to move every item to."
+          },
+          "transitionValues": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NullableFieldValue"
+            },
+            "description": "Field values for the transition form of every item.",
+            "maxProperties": 80,
+            "propertyNames": { "$ref": "#/components/schemas/Id" }
+          }
+        },
         "additionalProperties": false
       },
       "RecordBatchRejectionList": {
@@ -25995,20 +27264,6 @@
           "then": { "required": ["reason"] },
           "else": { "not": { "required": ["reason"] } }
         }
-      },
-      "RecordNodeIntentReceipt": {
-        "type": "object",
-        "required": ["id", "acceptedAt"],
-        "properties": {
-          "id": { "$ref": "#/components/schemas/WorkItemId" },
-          "acceptedAt": { "type": "string", "format": "date-time" },
-          "expiresAt": {
-            "type": "string",
-            "description": "The processing deadline for an expiring submission. Round-bound countersignatures omit this field.",
-            "format": "date-time"
-          }
-        },
-        "additionalProperties": false
       }
     },
     "responses": {
@@ -26107,6 +27362,19 @@
           }
         }
       },
+      "RecordNodeIntentAccepted": {
+        "description": "The member's immutable submission receipt.",
+        "headers": {
+          "Cache-Control": {
+            "schema": { "type": "string", "const": "no-store" }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/RecordNodeIntentReceipt" }
+          }
+        }
+      },
       "RecordFormResult": {
         "description": "Ordered field projection for the current caller and project configuration.",
         "content": {
@@ -26139,19 +27407,6 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/RecordNodeFlow" }
-          }
-        }
-      },
-      "RecordNodeIntentAccepted": {
-        "description": "The member's immutable submission receipt.",
-        "headers": {
-          "Cache-Control": {
-            "schema": { "type": "string", "const": "no-store" }
-          }
-        },
-        "content": {
-          "application/json": {
-            "schema": { "$ref": "#/components/schemas/RecordNodeIntentReceipt" }
           }
         }
       }

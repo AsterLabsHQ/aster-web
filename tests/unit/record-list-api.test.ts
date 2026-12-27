@@ -95,7 +95,7 @@ it('locates without fetching rights and joins a window to its own grants and gro
     ...(index === 0 ? updates : grant),
     id,
   }))
-  const steps = ids.slice(1).map((id) => ({ ...step, id }))
+  const steps = ids.map((id) => ({ ...step, id }))
   const { list, sent } = serve([
     { configRevision, items: [row], position: 0 },
     { configRevision, items: rows, total: 152 },
@@ -123,8 +123,8 @@ it('locates without fetching rights and joins a window to its own grants and gro
     },
     { path: query, body: { ...criteria, ...range, includeTotal: true } },
     { path: capabilities, body: { recordIds: ids } },
-    { path: targets, body: { recordIds: ids.slice(1, 51) } },
-    { path: targets, body: { recordIds: ids.slice(51) } },
+    { path: targets, body: { recordIds: ids.slice(0, 50) } },
+    { path: targets, body: { recordIds: ids.slice(50) } },
   ])
   expect(result).toEqual({
     configRevision,

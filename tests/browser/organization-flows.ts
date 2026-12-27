@@ -20,7 +20,7 @@ async function restricted(page: Page) {
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname
     if (
-      /^\/open\/v1\/(?:application|planning-team|tenant\/organization)/.test(
+      /^\/open\/v1\/(?:application|planning-team|holiday-calendars|tenant\/(?:organization|invitations|members|work-calendar))/.test(
         path,
       )
     )
@@ -40,6 +40,9 @@ async function restricted(page: Page) {
   for (const path of [
     '/organization',
     '/organization?section=planning-teams',
+    '/organization?section=work-calendar',
+    '/organization?section=member-hours',
+    '/organization?section=invitations',
   ]) {
     await open(page, path)
     await expect(

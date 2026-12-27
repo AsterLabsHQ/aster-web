@@ -10,15 +10,21 @@ export function selectionSize(selection: GridSelection, total: number) {
 
 // One item can have more than one position. A batch still names it only once.
 export async function selectedRows(
-  list: RecordWindows,
+  list: Pick<RecordWindows, 'visible' | 'get' | 'total' | 'range' | 'rowAt'> & {
+    readonly sections:
+      readonly { readonly id: string; readonly total: number }[] | undefined
+  },
   selection: GridSelection,
   current?: () => boolean,
   ordered = false,
+  refreshed = false,
 ) {
   const count = selectionSize(selection, list.total)
-  if (selection.mode === 'some') {
+  if (selection.mode === 'some' && count <= windowSize) {
     const ids = Array.from(selection.ids)
-    const rows = ids.flatMap((id) => list.visible(id) ?? list.get(id) ?? [])
+    const rows = ids.flatMap(
+      (id) => (refreshed ? undefined : list.visible(id)) ?? list.get(id) ?? [],
+    )
     if (rows.length === ids.length) {
       if (!ordered) return rows
       const positions = new Map(ids.map((id) => [id, list.rowAt(id)]))
@@ -29,15 +35,13 @@ export async function selectedRows(
     }
   }
   const picked = new Map<string, RecordRow>()
-  const sections = list.grouped
-    ? list.columns
-    : [{ id: undefined, count: list.total }]
+  const sections = list.sections ?? [{ id: undefined, total: list.total }]
   for (const section of sections) {
-    for (let start = 0; start < section.count; start += windowSize) {
+    for (let start = 0; start < section.total; start += windowSize) {
       if (current && !current()) return []
       const rows = await list.range(
         start,
-        Math.min(section.count, start + windowSize),
+        Math.min(section.total, start + windowSize),
         section.id,
       )
       for (const row of rows)

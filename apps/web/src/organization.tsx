@@ -20,7 +20,7 @@ export function OrganizationRoute() {
       ? organizationSections[0]
       : organizationSections.find(({ id }) => id === section)
   if (!current) return <PageFailure error={badSection} />
-  const { Part, id } = current
+  const { Part, Layout, id } = current
   const title = t('organizationSettings')
   return (
     <PlacePage
@@ -38,15 +38,20 @@ export function OrganizationRoute() {
           current={id}
           linkTo={places.links.organization}
         >
-          <Part key={id} waiting={<PlaceSkeleton label={t('placesLoading')} />}>
-            {(Section) => (
-              <Section
-                onLost={() => {
-                  setLost(true)
-                }}
-              />
-            )}
-          </Part>
+          <Layout>
+            <Part
+              key={id}
+              waiting={<PlaceSkeleton label={t('placesLoading')} />}
+            >
+              {(Section) => (
+                <Section
+                  onLost={() => {
+                    setLost(true)
+                  }}
+                />
+              )}
+            </Part>
+          </Layout>
         </OrganizationPage>
       )}
     </PlacePage>

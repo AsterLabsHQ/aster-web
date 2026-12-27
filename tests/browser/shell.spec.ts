@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { organizationFlows } from './organization-flows'
+import { workCalendarFlows } from './work-calendar-flows'
+import { memberHoursFlows } from './member-hours-flows'
+import { invitationFlows } from './invitation-flows'
 import { accountFlows } from './account-flows'
 import { accessFlows } from './access-flows'
 import { auditFlows } from './audit-flows'
@@ -40,6 +43,8 @@ import { fileFlows } from './file-flows'
 import { lifecycleFlows } from './lifecycle-flows'
 import { itemCommandFlows } from './item-command-flows'
 import { exportFlows } from './export-flows'
+import { bulkFlows } from './bulk-flows'
+import { quickFlows } from './quick-flows'
 import { importFlows } from './import-flows'
 import { itemMoveFlows } from './item-move-flows'
 import { recycleFlows } from './recycle-flows'
@@ -326,6 +331,8 @@ for (const [name, role, run] of [
   ...lifecycleFlows,
   ...itemCommandFlows,
   ...exportFlows,
+  ...bulkFlows,
+  ...quickFlows,
   ...importFlows,
   ...itemMoveFlows,
   ...timeFlows,
@@ -351,6 +358,9 @@ for (const [name, role, run] of [
   ...auditFlows,
   ...directoryFlows,
   ...organizationFlows,
+  ...workCalendarFlows,
+  ...memberHoursFlows,
+  ...invitationFlows,
   ...linkFlows,
   ...liveFlows,
   ...developmentFlows,

@@ -1,4 +1,6 @@
 {
+  "directoryInvitePeople": "邀请成员",
+  "directoryHours": "工作时长",
   "passwordChangeDetail": "修改后，其他设备上的登录会自动退出。",
   "passwordChangeCurrent": "当前密码",
   "passwordChangeCurrentRequired": "请输入当前密码",

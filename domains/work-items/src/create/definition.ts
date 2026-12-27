@@ -2,12 +2,11 @@ import type { CalendarDate } from '@aster/ui'
 import type { NewRecord, RecordCreateForm, RecordType } from '../record/api'
 import {
   describeField,
-  fieldPrefix,
-  task,
   taskFields,
   toRecordChange,
   type TaskFieldNames,
 } from '../record/definition'
+import { fieldPrefix, task } from '../record/names'
 import { rulesOn } from '../record/conditions'
 import { lineChange, type LineChoice } from './lines'
 import { roleField } from '../record/roles'

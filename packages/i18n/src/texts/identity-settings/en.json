@@ -1,4 +1,6 @@
 {
+  "directoryInvitePeople": "Invite people",
+  "directoryHours": "Working hours",
   "passwordChangeDetail": "Other devices signed in to this account will be signed out.",
   "passwordChangeCurrent": "Current password",
   "passwordChangeCurrentRequired": "Enter your current password",

@@ -8,12 +8,22 @@ import { applicationRefusal } from '../../apps/web/src/server/application-refusa
 it('keeps organization sections on the account page and private form data out of links', () => {
   expect(pageAt('/organization').rail).toEqual({ entry: 'account' })
   const address = { pathname: '/organization', hash: '' }
-  for (const search of ['', '?section=applications', '?section=planning-teams'])
+  for (const search of [
+    '',
+    '?section=applications',
+    '?section=planning-teams',
+    '?section=work-calendar',
+    '?section=member-hours',
+    '?section=invitations',
+  ])
     expect(validAddress({ ...address, search })).toBe(true)
   for (const search of [
     '?section=applications&section=planning-teams',
     '?clientSecret=secret',
     '?section=applications&draft=1',
+    '?section=invitations&targets=private',
+    '?section=member-hours&memberId=maya',
+    '?section=work-calendar&draft=1',
     '?section=../',
   ])
     expect(validAddress({ ...address, search })).toBe(false)

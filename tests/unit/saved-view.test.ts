@@ -3,7 +3,7 @@ import type {
   RecordFilter,
   RecordType,
 } from '../../domains/work-items/src/record/api'
-import { task } from '../../domains/work-items/src/record/definition'
+import { task } from '../../domains/work-items/src/record/names'
 import {
   canFilter,
   forDays,

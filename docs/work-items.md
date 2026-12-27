@@ -34,12 +34,12 @@ type WorkItemsPageProps = {
 | `rows`                           | The answer for the table and the Gantt chart, in the order of the server                                                                                                              |
 | `board`                          | The answer for the board: columns, optional lanes, cards, the targets of a move and the move itself                                                                                   |
 | `onChange(changes)`              | Saves fields of one or more items. It resolves to `undefined`, or to the reason when the server refuses. If the server took a part of a large change before, `saved` names that part. |
-| `onBulkChange(selection, patch)` | Changes every item in a selection. A selection of all rows holds for the answered query.                                                                                              |
+| `onBulkChange(selection, patch)` | Supplies simulated saves to the standalone work item stories. Project lists use the selection command registry.                                                                       |
 | `onCreate(start, opener)`        | Creates an item, on the board with the column and the lane, in the calendar with the day where the person pressed. The focus goes back to `opener`.                                   |
 | `days`                           | The items of the days that a person looks at in the calendar. `onRangeChange` tells the caller which days these are.                                                                  |
 | `detail`, `onOpen(id)`           | The open item with its workflow, activity, comments and draft. `onOpen(undefined)` closes the drawer.                                                                                 |
 
-Without `board` the page has no board, without `days` no calendar, without `onCreate` no button for a new item, and without `onBulkChange` a selection has no actions. `schema.abilities` says what the server can do with a field of a query. The toolbar and the headers of the table offer nothing else. An item with `readOnly` opens no editor.
+Without `board` the page has no board, without `days` no calendar, and without `onCreate` no button for a new item. `schema.abilities` says what the server can do with a field of a query. The toolbar and the headers of the table offer nothing else. An item with `readOnly` opens no editor.
 
 An owner that `schema.people.find` does not know shows as an unknown value, not as nobody. In a group of the board, `blank` marks the items without a value.
 
@@ -49,7 +49,7 @@ The package also exports the hooks that turn the message catalog into the labels
 
 ## Exporting a list
 
-Choose **Export** beside **New** or in the actions of a selection. The list sends its search, filters and order, including saved views and quick filters, without a page or a column projection. Selecting all uses the answered query. Individual selections send up to 5,000 IDs. The API cannot exclude individual IDs from a query, so a selection with exceptions has no export action.
+Choose **Export** beside **New** or in the actions of a selection. The list sends its search, filters and order, including saved views and quick filters, without a page or a column projection. Export from the list menu uses the answered query. Export from the selection bar sends the fixed set of up to 5,000 IDs, including any changes to the selection.
 
 Excel is the first choice. CSV is also available. Start with the table columns and choose and order up to 84. **Can be imported again** includes field IDs and adds the item code if neither identifier is present.
 
@@ -122,7 +122,27 @@ The files in `domains/work-items/src/views/` are the only ones in the domain tha
 
 The Gantt chart and the calendar read and save dates through `views/schedule.ts`. Both take their scale and color from `display`, which the caller owns and a saved view keeps. `view-display.ts` says what a color stands for. The dates of the chart and the day of the calendar stay in `view-preferences.ts` until the page closes. The layout registry lives in `view-looks.ts`.
 
-A selection offers "Mark done", and "Assign to me" for a type with an owner. When the query changes, a selection of all rows ends and a selection of single rows stays. Leaving a view ends its selection.
+## Changing a selection
+
+In a project list, select rows or cards to show the action bar. It gives priority to **Edit fields**, **Mark done** and **Assign to me** when available. **More** holds the other actions and the ones that no longer fit. The list registry in `records/registry.ts` loads the dialogs. Each entry in `bulk/registry.ts` specifies the label, icon, group and when an action applies. The English and Chinese messages load with the feature.
+
+**Mark done** and **Assign to me** start with one click. Their registry entries load a preparation function with the corresponding editor. The selection bar names the action while it runs. The server previews only the rows that need a change. If every requested change is allowed and there is nothing to decide, the same review code applies that preview immediately. A notice gives the number changed. The list takes focus again and any newer selection stays intact.
+
+A refusal opens the existing preview. A conflict shows the latest rows and requires a fresh review before another write. A form, a choice between finished statuses, different destinations across workflows or a required conclusion opens the workflow step. A transition that also archives an item and a change that needs a background job wait for confirmation. Leaving the page before the preview returns cancels the action.
+
+**Select all** sends the answered query and quick filters to `selectRecords`. The selection keeps those item IDs and revisions. A later match stays out. The list can retrieve more windows to show the items, their names and rights. The same card in two groups counts once. A changed revision requires checking the selection again. A selection of all rows ends on a query change. Leaving a view ends its selection.
+
+- **Edit fields** adds fields one at a time. Enter a replacement or choose **Clear field** for an optional field. An empty editor cannot erase a field. Changing the dates of a task preserves its estimate and changing its estimate preserves its dates. **Assign to me** replaces the assignee list with the current person. An item already assigned solely to that person stays unchanged. The API has no incremental add or remove operation on a list of values, no sprint assignment and only clearing for attachments.
+- **Change status** and **Act on nodes** show common choices by type and workflow, the current status and any forms or reasons required. A list currently queries one type. Pinned versions can differ within that type. **Mark done** leaves completed items alone and uses the same workflow forms when a decision is needed. A confirmation that ends a node shows the message of that node first, as on the item. A node submission confirms admission only. Gates and completion are decided later by the workflow.
+- **Archive items** and **Move items to the recycle bin** show dependency refusals and the order the server will use. Moving items to the bin needs a second confirmation with the count. The [archive and recycle bin](app-shell.md#project-archive-and-recycle-bin) also support selections. Undo appears only if every changed item has a returned revision and the server permits the whole reverse action.
+
+### Review and progress
+
+For up to 500 edits or 50 transitions, node actions or lifecycle changes, the server reviews the exact revisions of the submitted items. **Edit fields**, **Change status**, node actions and lifecycle changes always show the review. One refusal blocks the entire write. Return to the form to keep the values and check current items. Apply uses the reviewed hash and a key for that request. A conflict needs another review and confirmation. Lists and open items refresh through change events and query invalidation.
+
+Up to 5,000 items can share one background edit, transition, archive or deletion. Review shows how many actions will be submitted and which items are left out. The server checks and commits items individually. It provides no preview hash or idempotency key for starting a job. If the response is lost, check **List actions → Bulk changes** before starting again. Changes that need different payloads per item, node actions, restore and recovery are limited to direct requests. The page never splits them into a sequence of writes.
+
+Progress stays in the frame across navigation. Returning to a project list or archive discovers running jobs again. **Cancel bulk change** leaves saved changes in place. **View results** shows counts and the disclosed refusals. Follow a link or choose **Select refused items** to work with that set. A refusal has no title in the response. The list supplies known names and other links are numbered. The server reports changed totals without a list of changed IDs.
 
 ## Saving
 
@@ -228,7 +248,7 @@ The list reads `listSavedViews` alongside project metadata. For a saved address 
 - **Several items change together.** Selection actions require the batch rights of the selected rows. The list checks the whole change before sending anything. An edit batch holds up to 500 items with their own IDs, revisions and changes. A separate transition batch holds up to 50 and requires permission to move each item in a batch. The server previews each request. Apply sends those same items with the preview hash and an idempotency key. A refusal changes none of that request's rows. Earlier accepted batches stay, and only the refused cells show the reason.
 - **The item in the drawer** stands in the address as `?record=<item>`. If the list does not have its window yet, it asks for the place of the item and goes there. Going back closes the drawer, and closing it goes back. If the address was opened directly, closing stays on the list.
 - **When the first answer fails,** a message stands in place of the rows and offers another try. Later the rows stay, and the toolbar offers the try.
-- **A viewer** sees no editors and no actions for a selection. The same is true for a single item that the person may not change.
+- **A viewer** sees no editors and no write actions for a selection. The same is true for a single item that the person may not change.
 - **When somebody changes the types of the project,** the next answer has a newer version of them, and the page reads the project again.
 
 ## The nodes of an item
@@ -304,6 +324,8 @@ Open **My work** after Inbox in the rail. Choose [Cross-project views](panoramas
 `apps/web/src/my-work.tsx` loads the list separately from the drawer. Unit tests cover week boundaries, counts, reasons and transport. The browser flows cover paging, regrouping, the drawer, a completed item leaving the list, and recovery after a failed reading.
 
 ## My work time
+
+Saving [working hours or the work calendar](organization.md#working-hours) invalidates both the My work time and people schedule queries. Both pages read the server’s latest capacity when opened.
 
 The button "My work time" on My work leads to `/my-work/time`. `MyTimePage` from `@aster/work-items/my-time` reads `listMyWorkTime`: what the member logged on all items they can read, for a year at most.
 

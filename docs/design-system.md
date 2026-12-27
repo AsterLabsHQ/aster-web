@@ -475,6 +475,14 @@ A toast reports the result of an action when the place of the action does not sh
 - Editing happens inline on click and keeps the same row height.
 - Group fields under `text-title-sm` headings, such as 基本信息 and 人员安排. Use two columns when the drawer is at least 560 wide.
 
+### Calendar preview
+
+`CalendarPreviewLayout` places the supplied form beside its preview and wraps the preview below the form when the columns no longer fit. `CalendarMonth` takes a civil month, locale, week start and all days in date order with a date, label, optional detail and off-day flag. The navigation shared with `CalendarFrame` disables steps beyond the first and last years. A step calls `onMonthChange` with the next civil date. Passing an empty list leaves navigation available during a request.
+
+The widget follows the APG data grid with one tab stop. As in the date picker, focus moves between real day buttons so the browser reveals the active button. Arrow keys move by a day or week within the month. Home and End move to the first and last available dates in a row. Control with Home or End moves to the bounds of the month. Page Up and Page Down reach the first or last date because a page is one month. Use the header buttons to change months.
+
+Every cell shows its date and status in words. The full date, status and holiday name form the accessible name. Selecting a date with the keyboard or pointer repeats these below the grid, including any detail clipped in a narrow cell. Off days use the sunken surface. Selection and keyboard focus use their own standard indicators. See the light and dark examples in `UI/CalendarMonth`.
+
 ### Date ranges
 
 Use one month with six weeks of seven equal columns. Each day has a target of at least 28 CSS px in both densities and uses tabular figures. Mute adjacent-month and non-working days while keeping them selectable. The localized month and year sit between previous and next icon buttons. Month changes are instant. Only the popup uses overlay motion.
@@ -547,3 +555,9 @@ The structure prevents style drift; review only confirms it.
 - Value changes go through the token files and the generator. The contrast gate and the visual baselines must pass in both themes and both densities.
 - A new role, pattern or glyph updates this document and the matching story in the same pull request.
 - Visual baselines live under `tests/browser/baselines/<engine>/` and are verified on `windows-2025` in CI with snapshot updates disabled. The test browsers name their fonts, so a picture made on Windows 11 is right there too. When it is not, look for the cause; do not commit the picture of the runner.
+
+### Selection actions
+
+The selection bar follows the APG Toolbar pattern. Arrow keys move between controls. Home and End reach the first and last controls. Escape returns to the data view. The overflow button opens the APG Menu Button pattern. When a focused action moves into the menu, focus follows it to the trigger.
+
+Supply actions in priority order. A grouped bar shows at most three inline actions, measures the available width and reserves room for the menu whenever necessary. Actions in the same group stay together in the menu. Destructive actions always go last behind a separator. The count and clear control remain reachable as the bar narrows.

@@ -1,9 +1,6 @@
 import type { RecordCreateForm, RecordType } from '../record/api'
-import {
-  describeField,
-  fieldPrefix,
-  toRecordChange,
-} from '../record/definition'
+import { describeField, toRecordChange } from '../record/definition'
+import { fieldPrefix } from '../record/names'
 import { rulesOn } from '../record/conditions'
 import type { FieldValues } from '../values'
 import type { TypeInput, TypePreview } from './api'

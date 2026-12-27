@@ -7,6 +7,9 @@ import type * as panoramas from './texts/panoramas'
 import type * as organization from './texts/organization'
 import type * as applications from './texts/applications'
 import type * as planningTeams from './texts/planning-teams'
+import type * as workCalendar from './texts/work-calendar'
+import type * as memberHours from './texts/member-hours'
+import type * as invitations from './texts/invitations'
 import type * as events from './texts/automation-events'
 import type * as automation from './texts/automation'
 import type * as identity from './texts/identity'
@@ -16,6 +19,7 @@ import type * as identitySettings from './texts/identity-settings'
 import type * as inboxPreferences from './texts/inbox-preferences'
 import type * as projectSettings from './texts/project-settings'
 import type * as recordFiles from './texts/record-files'
+import type * as bulk from './texts/bulk'
 import type * as search from './texts/search'
 import type * as shared from './texts/shared'
 import type * as spaces from './texts/spaces'
@@ -122,6 +126,10 @@ type Product = applications.Variables &
   itemWorkflow.Variables &
   panoramas.Variables &
   planningTeams.Variables &
+  organization.Variables &
+  workCalendar.Variables &
+  memberHours.Variables &
+  invitations.Variables &
   events.Variables &
   automation.Variables &
   identity.Variables &
@@ -131,6 +139,7 @@ type Product = applications.Variables &
   inboxPreferences.Variables &
   projectSettings.Variables &
   recordFiles.Variables &
+  bulk.Variables &
   search.Variables &
   shared.Variables &
   spaces.Variables &
@@ -144,6 +153,9 @@ export type Message =
   | organization.Message
   | applications.Message
   | planningTeams.Message
+  | workCalendar.Message
+  | memberHours.Message
+  | invitations.Message
   | automation.Message
   | identity.Message
   | inbox.Message
@@ -152,6 +164,7 @@ export type Message =
   | inboxPreferences.Message
   | projectSettings.Message
   | recordFiles.Message
+  | bulk.Message
   | search.Message
   | shared.Message
   | spaces.Message

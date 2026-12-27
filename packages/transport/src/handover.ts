@@ -1,16 +1,8 @@
 import * as z from 'zod/mini'
+import { batchReads, handoverJob, rejections } from './batch-reading'
 import { distinct, previewHash } from './fields'
 import { createTransport, type Cancellation, type Token } from './index'
-import {
-  id,
-  moment,
-  read,
-  recordId,
-  send,
-  type Body,
-  type Registry,
-  type Schemas,
-} from './operations'
+import { id, send, type Body, type Registry, type Schemas } from './operations'
 
 type Selection = Omit<Body<'previewMemberHandover'>, 'previewHash'>
 type Start = Body<'createMemberHandover'> & { previewHash: string }
@@ -34,14 +26,7 @@ const start: z.ZodMiniType<Start> = z
   .strictObject({ ...fields, previewHash })
   .check(z.refine(different))
 
-const uuid = recordId.check(z.lowercase())
 const count = z.int().check(z.nonnegative())
-const rejection: z.ZodMiniType<Schemas['RecordBatchRejection']> =
-  z.strictObject({ id: uuid, code: z.string(), message: z.string() })
-const rejections = z.array(rejection).check(z.maxLength(5000))
-const list: z.ZodMiniType<Schemas['RecordBatchRejectionList']> = z.strictObject(
-  { items: rejections },
-)
 const preview: z.ZodMiniType<Schemas['MemberHandoverPreview']> = z
   .strictObject({
     assigneeItems: count,
@@ -56,32 +41,8 @@ const preview: z.ZodMiniType<Schemas['MemberHandoverPreview']> = z
   })
   .check(z.refine((plan) => plan.rejections.length <= plan.blockedItems))
 
-// Other batches share this endpoint. Only handovers filter hidden rejections.
-const batch: z.ZodMiniType<Schemas['RecordBatch']> = z
-  .strictObject({
-    id: uuid,
-    action: z.literal('update'),
-    handover: z.literal(true),
-    status: z.enum(['queued', 'running', 'completed', 'failed', 'canceled']),
-    totalItems: z.int().check(z.positive()),
-    changedItems: count,
-    rejectedItems: count,
-    errorCode: z.exactOptional(z.string()),
-    errorMessage: z.exactOptional(z.string()),
-    createdAt: moment,
-    finishedAt: z.exactOptional(moment),
-    expiresAt: moment,
-  })
-  .check(
-    z.refine(({ changedItems, rejectedItems, totalItems, status }) => {
-      const tried = changedItems + rejectedItems
-      return status === 'completed' ? tried === totalItems : tried <= totalItems
-    }),
-  )
-
 const project = '/open/v1/projects/{projectId}'
 const path = project + '/member-handovers'
-const job = project + '/record-batches/{batchId}'
 const registry: Registry = [
   ['previewMemberHandover', send('POST', path + ':preview', selection)],
   [
@@ -95,13 +56,12 @@ const registry: Registry = [
       },
     },
   ],
-  ['getRecordBatch', read(job)],
-  ['listRecordBatchRejections', read(job + '/rejections')],
 ]
 
 export function connectHandover(token: Token) {
   const request = createTransport(registry, token)
   return {
+    ...batchReads(token, handoverJob),
     previewMemberHandover: async (
       projectId: string,
       body: Selection,
@@ -119,29 +79,7 @@ export function connectHandover(token: Token) {
         params: { projectId },
         body,
       })
-      return batch.parse(value)
-    },
-    getRecordBatch: async (
-      projectId: string,
-      batchId: string,
-      signal: Cancellation,
-    ) => {
-      const { value } = await request('getRecordBatch', {
-        params: { projectId, batchId: uuid.parse(batchId) },
-        signal,
-      })
-      return batch.check(z.refine((item) => item.id === batchId)).parse(value)
-    },
-    listRecordBatchRejections: async (
-      projectId: string,
-      batchId: string,
-      signal: Cancellation,
-    ) => {
-      const { value } = await request('listRecordBatchRejections', {
-        params: { projectId, batchId: uuid.parse(batchId) },
-        signal,
-      })
-      return list.parse(value).items
+      return handoverJob.parse(value)
     },
   }
 }

@@ -6,125 +6,36 @@ import {
   type RecordListPageProps,
   useSavedViews,
 } from '@aster/work-items'
-import {
-  Navigate,
-  useLocation,
-  useNavigate,
-  useRouter,
-  useSearch,
-} from '@tanstack/react-router'
+import { Navigate } from '@tanstack/react-router'
+import { useListAddress, type ListPlace } from './list-address'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { moduleAddress, viewAddress, type PlaceAt } from './addresses'
+import { viewAddress } from './addresses'
 import { creationTypes } from './creation'
 import { NewItemPart } from './new-item'
 import { PlaceLoading } from './page-states'
 import { part } from './part'
+import { openBulk } from './server/bulk'
+import { openNodes } from './server/nodes'
 import { openChanges } from './server/changes'
 import { openFiles } from './server/files'
 import { openExport } from './server/export'
 import { openImport } from './server/import'
-import { openRecordList, openSavedViews } from './server/record-list'
+import { openSavedViews } from './server/saved-views'
+import { openRecordList } from './server/record-list'
 import { openEdits } from './server/records'
 import { openSprintChoices } from './server/sprint-choices'
 import { useFrame, type Project } from './surroundings'
-
-type ListPlace = PlaceAt<typeof moduleAddress> | PlaceAt<typeof viewAddress>
-type Module = Project['modules'][number]
 
 // The table needs no reader of Markdown, so the item loads by itself.
 const bring = async () => (await import('./work')).WorkDrawer
 const Later = part(bring)
 
-function useListAddress(place: ListPlace) {
-  const { spaceId, projectId } = place
-  const search = useSearch({
-    from:
-      'viewId' in place ? `/member${viewAddress}` : `/member${moduleAddress}`,
-  })
-  const { record } = search
-  const all = 'all' in search ? search.all : undefined
-  const quickFilterIds =
-    'quickFilterIds' in search ? search.quickFilterIds : undefined
-  const navigate = useNavigate()
-  const { history } = useRouter()
-  const { listBehind, focusView } = useLocation({
-    select: ({ state }) => state,
-  })
-  // Going back takes a moment. A second press must not go back twice.
-  const [leaving, setLeaving] = useState(false)
-  if (leaving && record === undefined) setLeaving(false)
-  function open(next: string | undefined) {
-    if (next === undefined && listBehind === true) {
-      if (!leaving) history.back()
-      setLeaving(true)
-      return
-    }
-    // Going back leaves the drawer at once, however many items it showed.
-    const options = {
-      replace: record !== undefined,
-      state: {
-        listBehind:
-          next !== undefined && (record === undefined || listBehind === true),
-      },
-    }
-    if ('viewId' in place)
-      void navigate({
-        ...options,
-        to: viewAddress,
-        params: place,
-        search: { quickFilterIds, record: next },
-      })
-    else
-      void navigate({
-        ...options,
-        to: moduleAddress,
-        params: place,
-        search: { all, record: next },
-      })
-  }
-  function showView(viewId: string) {
-    void navigate({
-      to: viewAddress,
-      params: { spaceId, projectId, viewId },
-      search: {},
-      state: { focusView: true },
-    })
-  }
-  function showAll(module: Module) {
-    void navigate({
-      to: moduleAddress,
-      params: { spaceId, projectId, moduleId: module.id },
-      search: module.defaultViewId === undefined ? {} : { all: '1' },
-      state: { focusView: true },
-    })
-  }
-  function changeQuickFilters(ids: readonly string[]) {
-    if ('viewId' in place)
-      void navigate({
-        to: viewAddress,
-        params: place,
-        search: {
-          quickFilterIds: ids.length > 0 ? ids.join(',') : undefined,
-          record,
-        },
-        replace: record !== undefined,
-      })
-  }
-  return {
-    record,
-    open,
-    showView,
-    showAll,
-    all,
-    focusView,
-    quick: quickFilterIds?.split(',') ?? [],
-    changeQuickFilters,
-  }
-}
-
 export function ListRoute({ place }: { place: ListPlace }) {
   const { places, api, runBeside } = useFrame()
-  const [records] = useState(() => ({
+  const [connections] = useState(() => ({
+    bulk: openBulk(api.server),
+    nodes: openNodes(api.server),
+    watch: runBeside,
     exports: openExport(api.server, runBeside),
     imports: openImport(api.server, runBeside),
     ...openEdits(api.server),
@@ -134,6 +45,11 @@ export function ListRoute({ place }: { place: ListPlace }) {
     ...openRecordList(api.server),
     ...openSavedViews(api.server),
   }))
+  const records = {
+    ...connections,
+    linkTo: (id: string) =>
+      places.links.record(place.spaceId, place.projectId, id),
+  }
   const views = useSavedViews(
     records,
     place.projectId,

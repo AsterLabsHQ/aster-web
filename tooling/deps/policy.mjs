@@ -54,6 +54,7 @@ const matrix = {
     '@aster/spaces/members',
     '@aster/spaces/recycle-bin',
     '@aster/spaces/settings',
+    '@aster/work-items/archive',
     '@aster/work-items/development',
     '@aster/work-items/links',
     '@aster/work-items/my-time',
@@ -145,6 +146,14 @@ const matrix = {
   fields: model,
   'view-model': model,
 }
+// A settings section has one route and type-only imports in its server adapter.
+const organizationEntries = new Map([
+  ['applications', ['applications', 'application-refusal']],
+  ['teams', ['planning-teams', 'team-refusal']],
+  ['work-calendar', ['work-calendar', 'calendar-refusal']],
+  ['member-hours', ['member-hours', 'hours-refusal']],
+  ['invitations', ['invitations', 'invitation-refusal']],
+])
 const loaders = new Map([
   ['apps/web/src/handover.tsx', ['./handover-dialog']],
   ['apps/web/src/project-settings.tsx', ['./server/automation']],
@@ -207,7 +216,9 @@ const loaders = new Map([
   ['apps/web/src/composition.ts', ['./server/renewal']],
   [
     'apps/web/src/organization-sections.ts',
-    ['./organization-applications', './organization-teams'],
+    [...organizationEntries.keys()].map(
+      (section) => './organization-' + section,
+    ),
   ],
   [
     'apps/web/src/personal-sections.ts',
@@ -225,6 +236,12 @@ const loaders = new Map([
   ['domains/panoramas/src/page.tsx', ['./views/table']],
   ['domains/panoramas/src/dialogs.tsx', ['./edit/dialog', './access/dialog']],
   ['apps/web/src/list.tsx', ['./work']],
+  ['apps/web/src/archive.tsx', ['./archive-selection']],
+  [
+    'domains/work-items/src/bulk/selections.ts',
+    ['./edit', './workflow-dialog', './lifecycle'],
+  ],
+  ['domains/work-items/src/bulk/jobs/watch.tsx', ['./dialog']],
   ['apps/web/src/my-time.tsx', ['./work']],
   ['apps/web/src/my-work.tsx', ['./work']],
   ['apps/web/src/new-item.tsx', ['./create']],
@@ -405,22 +422,16 @@ export function edge(file, spec, dynamic = false, types = false) {
       file === 'apps/web/src/organization.tsx'
     )
       return
-    if (
-      spec === '@aster/organization/applications' &&
-      (file === 'apps/web/src/organization-applications.tsx' ||
-        (types &&
-          (file === 'apps/web/src/server/applications.ts' ||
-            file === 'apps/web/src/server/application-refusal.ts')))
-    )
-      return
-    if (
-      spec === '@aster/organization/teams' &&
-      (file === 'apps/web/src/organization-teams.tsx' ||
-        (types &&
-          (file === 'apps/web/src/server/planning-teams.ts' ||
-            file === 'apps/web/src/server/team-refusal.ts')))
-    )
-      return
+    for (const [section, adapters] of organizationEntries)
+      if (
+        spec === '@aster/organization/' + section &&
+        (file === 'apps/web/src/organization-' + section + '.tsx' ||
+          (types &&
+            adapters.some(
+              (name) => file === 'apps/web/src/server/' + name + '.ts',
+            )))
+      )
+        return
     if (
       spec === '@aster/inbox/preferences' &&
       (file === 'apps/web/src/personal-notifications.tsx' ||

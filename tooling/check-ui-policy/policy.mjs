@@ -192,7 +192,7 @@ export function scan(file, text) {
         return
       // The value of a type is never a class.
       if (parent?.type === 'TSLiteralType') return
-      // The API calls the form of a workflow step so.
+      // The API calls the form of a workflow step so, and a change of many statuses.
       if (
         value === 'transition' &&
         ((file.startsWith('packages/transport/src/') &&
@@ -201,7 +201,9 @@ export function scan(file, text) {
             parent?.type === 'Property' &&
             parent.value === n &&
             !parent.computed &&
-            parent.key.name === 'context'))
+            (parent.key.name === 'context' ||
+              (parent.key.name === 'action' &&
+                file === 'domains/work-items/src/bulk/model.ts'))))
       )
         return
       for (const token of value.split(/\s+/)) {

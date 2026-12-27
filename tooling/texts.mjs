@@ -3,6 +3,14 @@ import { isDeepStrictEqual } from 'node:util'
 import { parseSync } from 'oxc-parser'
 import { json, read } from './run.mjs'
 
+const organizationAreas = new Map([
+  ['applications', 'applications'],
+  ['teams', 'planning-teams'],
+  ['work-calendar', 'work-calendar'],
+  ['member-hours', 'member-hours'],
+  ['invitations', 'invitations'],
+])
+
 // A part can have a separate bundle for pages that open later.
 export function textArea(file) {
   if (
@@ -18,10 +26,8 @@ export function textArea(file) {
   )
     return 'item-workflow'
   if (file === 'apps/web/src/organization-sections.ts') return 'organization'
-  if (file.startsWith('domains/organization/src/applications/'))
-    return 'applications'
-  if (file.startsWith('domains/organization/src/teams/'))
-    return 'planning-teams'
+  if (file.startsWith('domains/organization/src/'))
+    return organizationAreas.get(file.split('/')[3]) ?? 'organization'
   if (
     /^domains\/project-settings\/src\/automation\/(triggers\/|triggers\.ts$|schedule-lines\.ts$|scheduled-events\.ts$)/.test(
       file,
@@ -36,6 +42,7 @@ export function textArea(file) {
     )
   )
     return 'identity-settings'
+  if (file.startsWith('domains/work-items/src/bulk/')) return 'bulk'
   if (file.startsWith('domains/inbox/src/preferences/'))
     return 'inbox-preferences'
   if (/^domains\/work-items\/src\/(import|export)\//.test(file))
@@ -49,15 +56,14 @@ export function textArea(file) {
   return file.split('/')[1]
 }
 function domainOf(part) {
+  if ([...organizationAreas.values()].includes(part)) return 'organization'
   if (part === 'field-settings') return 'project-settings'
   if (part === 'item-workflow') return 'work-items'
-  if (part === 'applications' || part === 'planning-teams')
-    return 'organization'
   if (part === 'automation' || part === 'automation-events')
     return 'project-settings'
   if (part === 'identity-settings') return 'identity'
   if (part === 'inbox-preferences') return 'inbox'
-  if (part === 'record-files') return 'work-items'
+  if (part === 'record-files' || part === 'bulk') return 'work-items'
   if (part === 'space-settings') return 'spaces'
   return part
 }

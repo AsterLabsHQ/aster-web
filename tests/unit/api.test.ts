@@ -69,6 +69,7 @@ import {
 } from './channel-requests'
 import { callImports, importAnswers, importId } from './import-requests'
 import { batchId, callHandover, handoverAnswers } from './handover-requests'
+import { bulkAnswers, callBulk } from './bulk-requests'
 import { callSprints, sprintAnswers, sprintQueries } from './sprint-requests'
 import {
   boardId,
@@ -90,6 +91,12 @@ import {
   organizationRequest,
   teamId,
 } from './organization-requests'
+import {
+  callPeopleSettings,
+  invitationId,
+  peopleAnswers,
+  peopleRequest,
+} from './organization-people-requests'
 import {
   automationAnswers,
   automationRequest,
@@ -187,8 +194,9 @@ function shapeOf(schema: Schema = {}): {
   properties: string[]
 } {
   const named = schema.$ref?.split('/').at(-1)
-  if (named !== undefined) return shapeOf(schemas[named])
   const parts = (schema.allOf ?? []).map(shapeOf)
+  // OpenAPI 3.1 properties beside a reference extend the referenced object.
+  if (named !== undefined) parts.push(shapeOf(schemas[named]))
   return {
     required: [
       ...(schema.required ?? []),
@@ -609,7 +617,9 @@ const answers = new Map<string, unknown>([
   ...accessAnswers,
   ...groupAnswers,
   ...handoverAnswers,
+  ...bulkAnswers,
   ...organizationAnswers,
+  ...peopleAnswers,
   ...automationAnswers,
   ...channelAnswers,
   ['getMemberSession', session],
@@ -878,6 +888,9 @@ function serve() {
           .replace('{chartId}', chartId)
           .replace('{installationId}', installationId)
           .replace('{teamId}', teamId)
+          .replace('{region}', 'CN')
+          .replace('{year}', '2026')
+          .replace('{invitationId}', invitationId)
           .replace('{groupId}', groupId)
           .replace('{channelId}', channelId)
           .replace('{ruleId}', ruleId)
@@ -1025,6 +1038,7 @@ function serve() {
                                     metricRequest(id, body) ??
                                     panoramaRequest(id, body) ??
                                     organizationRequest(id, body) ??
+                                    peopleRequest(id, body) ??
                                     channelRequest(id, body) ??
                                     sprintQueries.get(id) ??
                                     lifecycleRequest(id, init, body)),
@@ -1254,9 +1268,11 @@ it('sends every listed operation as the contract describes it', async () => {
   await callAccess(api.token, signal)
   await callGroups(api.token, signal)
   await callHandover(api.token, signal)
+  await callBulk(api.token, signal)
   await callAutomation(api.token, signal)
   await callPanoramas(api.token, signal)
   await callOrganization(api.token, signal)
+  await callPeopleSettings(api.token, signal)
   await callChannels(api.token, signal)
   const time = await api.listMyWorkTime(
     { startDate: '2026-12-21', endDate: '2026-12-22' },

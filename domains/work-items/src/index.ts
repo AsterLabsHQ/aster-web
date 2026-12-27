@@ -1,4 +1,5 @@
 export { WorkItemsPage } from './page'
+export type { BulkApi } from './bulk/api'
 export type { ExportApi } from './export/api'
 export type { ChangesApi } from './live/api'
 export type { SprintChoicesApi } from './sprints/choices'

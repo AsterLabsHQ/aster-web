@@ -358,6 +358,14 @@ try {
     statuses: [{ id: 'open', name: mark('title'), category: 'todo' }],
     transitions: [],
   }
+  const storyFlow = {
+    ...workflow,
+    statuses: [
+      ...workflow.statuses,
+      { id: 'closed', name: mark('bulkMark'), category: 'done' },
+    ],
+    transitions: [{ from: 'open', to: 'closed' }],
+  }
   const otherId = recordId.replace(/.$/, '1')
   // The day of the app is that of the person, not that of UTC.
   const today = new Intl.DateTimeFormat('sv-SE').format(new Date())
@@ -553,6 +561,7 @@ try {
   let timeState = 'ready'
   let workState = 'ready'
   let waitForWork
+  let waitForPreview
   function myWorkAnswer(params) {
     if (workState === 'failed')
       return { status: 503, json: { code: 'busy', message: '' } }
@@ -666,6 +675,19 @@ try {
     '/open/v1/applications': { items: [] },
     '/open/v1/application-installations': { items: [] },
     '/open/v1/planning-teams': { items: [] },
+    '/open/v1/holiday-calendars': { calendars: [] },
+    '/open/v1/tenant/work-calendar': {
+      revision: 0,
+      workingWeekdays: [1, 2, 3, 4, 5],
+      standardDailyMinutes: 480,
+      canEdit: true,
+    },
+    '/open/v1/tenant/members/maya/work-time': {
+      memberId: 'maya',
+      revision: 0,
+      absences: [],
+    },
+    '/open/v1/tenant/invitations': { items: [] },
     '/open/v1/tenant/organization-directory': {
       revision: 1,
       departments: [
@@ -1080,7 +1102,7 @@ try {
             { id: 'effort', name: mark('space'), kind: 'number' },
             { id: 'urgent', name: mark('project'), kind: 'boolean' },
           ],
-          workflow,
+          workflow: storyFlow,
         },
         {
           id: 'sprint',
@@ -1144,12 +1166,18 @@ try {
       total: 1,
       configRevision: 1,
     },
+    '/open/v1/projects/test/record-batches': { items: [] },
+    '/open/v1/projects/test/records:select': {
+      items: [{ id: recordId, revision: '1'.repeat(64) }],
+      configRevision: 1,
+      total: 1,
+    },
     '/open/v1/projects/test/records:capabilities': {
       configRevision: 1,
       items: [
         {
           id: recordId,
-          actions: ['update'],
+          actions: ['update', 'batchUpdate', 'archive', 'transition'],
           writableFieldIds: ['reviewer', 'urgent', 'effort'],
         },
       ],
@@ -1157,7 +1185,12 @@ try {
     '/open/v1/projects/test/records/batch-transition:targets': {
       configRevision: 1,
       items: [
-        { id: recordId, status: 'open', batchAllowed: true, targets: [] },
+        {
+          id: recordId,
+          status: 'open',
+          batchAllowed: true,
+          targets: [{ status: 'closed', allowed: true }],
+        },
       ],
     },
     '/open/v1/projects/test/records:group': {
@@ -1550,7 +1583,9 @@ try {
           isTask: false,
           visibility: 'project',
           fields: [],
-          workflows: [],
+          workflows: [
+            { initialStatusId: 'open', statuses: storyFlow.statuses },
+          ],
           terminationReasons: [{ id: 'duplicate', name: mark('modules') }],
         },
       ],
@@ -1727,6 +1762,20 @@ try {
       })
     if (url.pathname === '/open/v1/my-work/time-entries')
       return route.fulfill(myTimeAnswer(url.searchParams))
+    if (url.pathname === '/open/v1/tenant/work-calendar:preview') {
+      const { startDate, endDate } = route.request().postDataJSON()
+      const days = []
+      const day = new Date(startDate)
+      while (day.toISOString().slice(0, 10) <= endDate) {
+        days.push({
+          date: day.toISOString().slice(0, 10),
+          working: true,
+          source: 'weekday',
+        })
+        day.setUTCDate(day.getUTCDate() + 1)
+      }
+      return route.fulfill({ json: { revision: 0, days } })
+    }
     if (url.pathname === '/open/v1/my-work') {
       await waitForWork
       return route.fulfill(myWorkAnswer(url.searchParams))
@@ -1762,6 +1811,25 @@ try {
           ],
         },
       })
+    if (
+      url.pathname === '/open/v1/projects/test/records/batch-transition:preview'
+    ) {
+      await waitForPreview
+      return route.fulfill({
+        json: {
+          configRevision: 1,
+          canApply: false,
+          items: [
+            {
+              id: recordId,
+              allowed: false,
+              code: 'record_frozen',
+              message: 'SERVER_ONLY',
+            },
+          ],
+        },
+      })
+    }
     if (url.pathname === handovers)
       return route.fulfill({ status: 202, json: handover })
     // An open list asks for changes again and again.
@@ -1823,6 +1891,42 @@ try {
   async function check(path) {
     assert.deepEqual(await violations(page), [], path)
     assert.deepEqual(errors, [])
+  }
+  // The calendar exposes civil dates and weekday names formatted by the browser.
+  async function checkMonth(path, language, iso, durations = []) {
+    const labels = await page.evaluate(
+      ([locale, date]) => {
+        const day = new Date(date)
+        day.setUTCDate(1)
+        const format = (options) =>
+          new Intl.DateTimeFormat(locale, {
+            ...options,
+            timeZone: 'UTC',
+            calendar: 'gregory',
+          })
+        const full = format({ dateStyle: 'full' })
+        const long = format({ weekday: 'long' })
+        const short = format({ weekday: 'short' })
+        const month = day.getUTCMonth()
+        const values = new Set([
+          format({ month: 'long', year: 'numeric' }).format(day),
+          String(day.getUTCFullYear()),
+        ])
+        while (day.getUTCMonth() === month) {
+          values.add(full.format(day))
+          values.add(long.format(day))
+          values.add(short.format(day))
+          values.add(String(day.getUTCDate()))
+          day.setUTCDate(day.getUTCDate() + 1)
+        }
+        return [...values].sort((a, b) => b.length - a.length)
+      },
+      [language, iso],
+    )
+    const start = messages.length
+    messages.push(...durations, ...labels)
+    await check(path)
+    messages.splice(start)
   }
   await visit('/examples')
   await page.waitForFunction(() => typeof window.examples === 'function')
@@ -2112,6 +2216,34 @@ try {
         .getByRole('menuitem', { name: mark('exportTitle'), exact: true })
         .click()
       await inspect('exportTitle')
+      await button('listActions').click()
+      await page
+        .getByRole('menuitem', { name: mark('jobHistory'), exact: true })
+        .click()
+      await inspect('jobHistory')
+      const grid = page.getByRole('grid', { name: mark('gridItemsTitle') })
+      await grid.getByRole('checkbox', { name: mark('gridSelectAll') }).click()
+      await button('jobUpdate').click()
+      await dialog
+        .getByRole('combobox', { name: mark('bulkAddField') })
+        .waitFor()
+      await inspect('jobUpdate')
+      const pending = Promise.withResolvers()
+      waitForPreview = pending.promise
+      try {
+        await button('bulkMark').click()
+        await page
+          .getByRole('toolbar', { name: mark('bulkLabel') })
+          .getByRole('status', { name: mark('bulkRunning') })
+          .waitFor()
+        await check('checking a quick action')
+      } finally {
+        pending.resolve()
+        waitForPreview = undefined
+      }
+      await dialog.getByText(mark('bulkFrozen'), { exact: true }).waitFor()
+      await inspect('bulkMark')
+      await button('gridClearSelection').click()
       await button('listActions').click()
       await page
         .getByRole('menuitem', { name: mark('importTitle'), exact: true })
@@ -2547,6 +2679,25 @@ try {
       .click()
     await page.getByRole('textbox', { name: mark('teamName') }).waitFor()
     await check('new planning team')
+    await visit('/organization?section=work-calendar')
+    await page.getByRole('grid').getByRole('button').first().waitFor()
+    await checkMonth('work calendar', locale, today, ['8:00', '0:00'])
+    await visit('/organization?section=member-hours')
+    await page.getByRole('button', { name: mark('hoursOpen') }).waitFor()
+    await check('working hours picker')
+    await visit('/organization?section=invitations')
+    await page.getByRole('button', { name: mark('invitePeople') }).click()
+    await page.getByRole('textbox', { name: mark('inviteAddresses') }).waitFor()
+    await check('invite people')
+    await visit('/members')
+    await page
+      .getByRole('list', { name: mark('directory'), exact: true })
+      .getByRole('button', { name: mark('directoryActionsOf') })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: mark('directoryHours') }).click()
+    await page.getByRole('button', { name: mark('hoursAdd') }).waitFor()
+    await check('working hours editor')
     await visit('/members')
     await page
       .getByRole('button', { name: mark('directoryAdd'), exact: true })
@@ -3031,7 +3182,13 @@ try {
     await page.locator('#root > *').first().waitFor()
     // The editor replaces its start while the two trees are read.
     await page.locator('[data-composer-start]').waitFor({ state: 'detached' })
-    await check(story.id)
+    if (story.importPath === './src/calendar-month.stories.tsx')
+      await checkMonth(
+        story.id,
+        story.exportName === 'Dark' ? 'zh-CN' : 'en',
+        '2026-05-01',
+      )
+    else await check(story.id)
     await dialogs(story.id)
   }
   const count = Object.keys(routes).length

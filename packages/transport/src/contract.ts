@@ -1301,10 +1301,45 @@ export interface components {
       /** @description Present on a member's suggestions request with no keyword, even when empty. */
       recentItems?: components['schemas']['RecentSearchItem'][]
     }
+    HolidayCalendar: {
+      days: components['schemas']['HolidayCalendarDay'][]
+      region: components['schemas']['HolidayRegion']
+      /** Format: int64 */
+      revision: number
+      /** Format: date-time */
+      updatedAt: string
+      year: number
+    }
+    HolidayCalendarDay: {
+      /** Format: date */
+      date: string
+      name: string
+      working: boolean
+    }
+    HolidayCalendarSummary: {
+      dayCount: number
+      region: components['schemas']['HolidayRegion']
+      /** Format: int64 */
+      revision: number
+      /** Format: date-time */
+      updatedAt: string
+      year: number
+    }
+    /** @description Platform holiday calendar region code such as CN or CN-HK. */
+    HolidayRegion: string
     Id: string
     InstallApplication: {
       applicationId: components['schemas']['Id']
       scopes: components['schemas']['ApplicationScopes']
+    }
+    InvitationRoleGrant: {
+      projectId?: components['schemas']['Id']
+      /**
+       * @description Spaces allow admin or member. Projects allow admin, editor or viewer.
+       * @enum {string}
+       */
+      role: 'admin' | 'member' | 'editor' | 'viewer'
+      spaceId?: components['schemas']['Id']
     }
     Link: {
       relationId: components['schemas']['Id']
@@ -1764,6 +1799,28 @@ export interface components {
       triggerActor?: components['schemas']['MemberNotificationActor']
     }
     MemberWorkItemNotificationActions: unknown
+    MemberWorkTime: {
+      /** @description Periods with other working time, such as leave, in date order. They do not overlap. */
+      absences: components['schemas']['MemberWorkTimeAbsence'][]
+      /** @description Minutes on each working day of the organization. Omitted when the member uses the standard of the organization. */
+      dailyMinutes?: number
+      memberId: components['schemas']['Id']
+      /** @description 0 until the working time was saved for the first time. */
+      revision: number
+      /** Format: date-time */
+      updatedAt?: string
+    }
+    MemberWorkTimeAbsence: {
+      /**
+       * Format: date
+       * @description Inclusive, at most 366 days in one period.
+       */
+      endDate: string
+      /** @description Minutes that remain on each working day of the period, 0 for a whole day off. Never more than the daily minutes count. */
+      minutes: number
+      /** Format: date */
+      startDate: string
+    }
     MetricBoard: {
       /** @enum {string} */
       accessMode: 'space' | 'project' | 'restricted'
@@ -4371,6 +4428,82 @@ export interface components {
       /** @enum {string} */
       property?: 'title' | 'assignees' | 'schedule'
     }
+    RecordBatchInput: {
+      /**
+       * @description update needs values, assigneeIds or schedule. transition needs status and accepts transitionValues. archive and delete accept no other member.
+       * @enum {string}
+       */
+      action: 'update' | 'transition' | 'archive' | 'delete'
+      /** @description Replace the assignees of every item. An empty array clears them. */
+      assigneeIds?: components['schemas']['Id'][]
+      expectedConfigRevision: components['schemas']['Revision']
+      /** @description The work items with the revisions that the member saw, for example from the selection of a query. Each ID may occur once. */
+      items: components['schemas']['WorkItemBatchItem'][]
+      /** @description Replace the schedule of every item. An empty object clears it. */
+      schedule?: components['schemas']['Schedule']
+      /** @description The status to move every item to. */
+      status?: components['schemas']['RecordStatus']
+      /** @description Field values for the transition form of every item. */
+      transitionValues?: Record<
+        string,
+        components['schemas']['NullableFieldValue']
+      >
+      /** @description Field values for every item. A null value clears an optional field. Attachments can only be cleared. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+    }
+    RecordBatchLifecycleInput: {
+      /** @enum {string} */
+      action: 'archive' | 'restore' | 'delete' | 'recover'
+      expectedConfigRevision: components['schemas']['Revision']
+      /** @description Each work item ID may occur once. */
+      items: components['schemas']['WorkItemBatchItem'][]
+      previewHash?: string
+    }
+    RecordBatchLifecyclePreview: {
+      /** @enum {string} */
+      action: 'archive' | 'restore' | 'delete' | 'recover'
+      canApply: boolean
+      configRevision: components['schemas']['Revision']
+      /** @description IDs of items whose lifecycle state will change, in execution order. */
+      executionOrder?: components['schemas']['WorkItemId'][]
+      items: {
+        allowed: boolean
+        code?: string
+        id: components['schemas']['WorkItemId']
+        message?: string
+        /** @description True when confirmation will directly change the item's lifecycle state. */
+        willChange?: boolean
+      }[]
+      previewHash?: string
+    }
+    RecordBatchLifecycleResult: {
+      /** @enum {string} */
+      action: 'archive' | 'restore' | 'delete' | 'recover'
+      configRevision: components['schemas']['Revision']
+      items: components['schemas']['WorkItemBatchLifecycleItem'][]
+    }
+    RecordBatchList: {
+      items: components['schemas']['RecordBatch'][]
+    }
+    RecordBatchNodeActionInput: {
+      expectedConfigRevision: components['schemas']['Revision']
+      /** @description Each work item ID may occur once. */
+      items: components['schemas']['RecordBatchNodeActionItem'][]
+      previewHash?: string
+    }
+    RecordBatchNodeActionItem: {
+      /** @enum {string} */
+      action: 'confirm' | 'return'
+      attempt: number
+      id: components['schemas']['WorkItemId']
+      nodeId: components['schemas']['Id']
+      /** @description Return reason, between 1 and 1000 characters after trimming surrounding whitespace. */
+      reason?: string
+      revision: components['schemas']['RecordNodeRevision']
+      targetNodeId?: components['schemas']['Id']
+      /** @description Completion form values for this item's pinned node, accepted when the confirmation completes the node. */
+      values?: Record<string, components['schemas']['NullableFieldValue']>
+    }
     RecordBatchRejection: {
       /** @description The code that the direct batch operation gives for this item. record_not_found also stands for an item that the member cannot see. */
       code: string
@@ -5765,6 +5898,24 @@ export interface components {
       name?: string
       statuses: components['schemas']['WorkflowStatus'][]
     }
+    RecordSelection: {
+      configRevision: components['schemas']['Revision']
+      /** @description The selected items in query order. */
+      items: components['schemas']['WorkItemBatchItem'][]
+      /** @description The number of items that match the query, which can be more than were selected. */
+      total: number
+      viewRevision?: components['schemas']['ProjectViewReadRevision']
+    }
+    RecordSelectionInput: {
+      /** @default 5000 */
+      limit: number
+      /**
+       * @description The first position to select, counted from 0.
+       * @default 0
+       */
+      offset: number
+      query?: components['schemas']['RecordSetQuery']
+    }
     /** @description The conditions and the order of a record query, without its paging members. */
     RecordSetQuery: components['schemas']['RecordQueryInput']
     /** @description A stable status ID in the record's workflow. */
@@ -6631,6 +6782,22 @@ export interface components {
       workItemTypeId?: components['schemas']['Id']
       workItemTypeName?: string
     }
+    TenantInvitation: {
+      /** Format: date-time */
+      createdAt: string
+      /** Format: date-time */
+      expiresAt: string
+      /** Format: uuid */
+      id: string
+      invitedBy: {
+        id: components['schemas']['Id']
+        name: string
+      }
+      roleGrants: components['schemas']['InvitationRoleGrant'][]
+      /** @enum {string} */
+      status: 'pending' | 'expired' | 'accepted' | 'declined' | 'revoked'
+      target: string
+    }
     TenantMember: {
       active: boolean
       /**
@@ -6709,6 +6876,18 @@ export interface components {
       revision: components['schemas']['Revision']
       /** @description Owning space for a space user group. Omission denotes a tenant-wide group. */
       spaceId?: components['schemas']['Id']
+    }
+    TenantWorkCalendar: components['schemas']['TenantWorkCalendarSettings']
+    TenantWorkCalendarInput: components['schemas']['TenantWorkCalendarSettings']
+    TenantWorkCalendarSettings: {
+      /** @description Optional platform holiday region code (empty string clears the region). */
+      holidayRegion?: string
+      revision: components['schemas']['WorkCalendarRevision']
+      /** @description The first rule matching a date overrides regional holidays and the weekly baseline. */
+      rules?: components['schemas']['WorkCalendarRule'][]
+      standardDailyMinutes?: components['schemas']['StandardDailyMinutes']
+      /** @description ISO weekdays, Monday as 1 through Sunday as 7. */
+      workingWeekdays: number[]
     }
     TerminationReason: {
       /**
@@ -6865,6 +7044,18 @@ export interface components {
      * @description Revision zero denotes the built-in Monday through Friday calendar.
      */
     WorkCalendarRevision: number
+    WorkCalendarRule: {
+      /** Format: date */
+      date: string
+      /** @description Repeat from the given date every N days. Omission sets a one-time rule. */
+      repeatEveryDays?: number
+      /**
+       * Format: date
+       * @description Inclusive ending date for a repeat rule.
+       */
+      untilDate?: string
+      working: boolean
+    }
     Workflow: {
       /** @description ID of the status assigned to new records of this type. */
       initialStatusId: components['schemas']['Id']
@@ -6979,6 +7170,11 @@ export interface components {
     WorkItemBatchItem: {
       id: components['schemas']['WorkItemId']
       revision: components['schemas']['WorkItemRevision']
+    }
+    WorkItemBatchLifecycleItem: {
+      id: components['schemas']['WorkItemId']
+      /** @description Current scoped revision after the operation. Omitted when the caller loses current visibility of the selected work item. */
+      revision?: components['schemas']['WorkItemRevision']
     }
     WorkItemBatchResult: {
       configRevision: components['schemas']['Revision']
@@ -7755,6 +7951,50 @@ export interface operations {
           'application/json': components['schemas']['MemberSession']
         }
       }
+      default: components['responses']['Error']
+    }
+  }
+  listHolidayCalendars: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Imported regional holiday calendar summaries. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            calendars: components['schemas']['HolidayCalendarSummary'][]
+          }
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  getHolidayCalendar: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        region: components['schemas']['HolidayRegion']
+        year: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Imported holiday calendar entries. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['HolidayCalendar']
+        }
+      }
+      404: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -10516,6 +10756,52 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listRecordBatches: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The member's batches. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatchList']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  createRecordBatch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchInput']
+      }
+    }
+    responses: {
+      /** @description The queued batch. */
+      202: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatch']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
   getRecordBatch: {
     parameters: {
       query?: never
@@ -10529,6 +10815,28 @@ export interface operations {
     requestBody?: never
     responses: {
       /** @description The current state of the batch. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordBatch']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  cancelRecordBatch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        batchId: components['schemas']['WorkItemId']
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The batch after the call. */
       200: {
         headers: Record<string, unknown>
         content: {
@@ -11232,6 +11540,31 @@ export interface operations {
       204: {
         headers: Record<string, unknown>
         content?: never
+      }
+      default: components['responses']['Error']
+    }
+  }
+  selectRecords: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordSelectionInput']
+      }
+    }
+    responses: {
+      /** @description The selected items, read in one snapshot. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['RecordSelection']
+        }
       }
       default: components['responses']['Error']
     }
@@ -12392,6 +12725,181 @@ export interface operations {
       400: components['responses']['Error']
       401: components['responses']['Unauthorized']
       404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  applyRecordBatchLifecycle: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Retry the same confirmed batch and receive its original result if current project, item visibility and action policies still authorize all items. */
+        'Idempotency-Key'?: components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchLifecycleInput']
+      }
+    }
+    responses: {
+      /** @description Resulting revisions for all selected items. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordBatchLifecycleResult']
+        }
+      }
+      /** @description Invalid request, action, selection, revisions or idempotency key. */
+      400: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      401: components['responses']['Error']
+      403: components['responses']['Error']
+      /** @description The project or a selected work item is unavailable. This includes a work item outside the source state for delete or recover. */
+      404: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      /** @description Confirmation failed with invalid_record_batch_lifecycle_preview, stale_config_revision, stale_revision, idempotency_conflict, or a lifecycle conflict. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordBatchLifecycle: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchLifecycleInput']
+      }
+    }
+    responses: {
+      /** @description Per-item decisions, execution order when applicable, and a confirmation hash when every item passes. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordBatchLifecyclePreview']
+        }
+      }
+      /** @description Invalid request, action, selection or revisions. */
+      400: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      401: components['responses']['Error']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The expected project configuration revision is stale. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  applyRecordBatchNodeAction: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description Retry identical input to receive the original receipt after current visibility checks. */
+        'Idempotency-Key': components['schemas']['Id']
+      }
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchNodeActionInput']
+      }
+    }
+    responses: {
+      202: components['responses']['RecordNodeIntentAccepted']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description A missing, invalid, or stale confirmation hash (invalid_record_batch_preview), a stale configuration or scoped submission revision, an idempotency conflict, or an invalid visible attempt. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewRecordBatchNodeAction: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        projectId: components['parameters']['ProjectId']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordBatchNodeActionInput']
+      }
+    }
+    responses: {
+      /** @description Per-item decisions and a confirmation hash when every item passes. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store'
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RecordBatchUpdatePreview']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      /** @description The expected project configuration revision is stale. */
+      409: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['Error']
+        }
+      }
+      413: components['responses']['Error']
+      415: components['responses']['Error']
       default: components['responses']['Error']
     }
   }
@@ -14039,6 +14547,120 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listTenantInvitations: {
+    parameters: {
+      query?: {
+        cursor?: string
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description One page of invitations. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            /** @description Newest first. */
+            items: components['schemas']['TenantInvitation'][]
+            nextCursor?: string
+          }
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  createTenantInvitations: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Roles that everyone in targets gets a few seconds after accepting. The caller must be able to give each role now and at that time. */
+          roleGrants?: components['schemas']['InvitationRoleGrant'][]
+          /** @description E-mail addresses. */
+          targets: string[]
+        }
+      }
+    }
+    responses: {
+      /** @description The invitations. The mails follow within seconds. */
+      201: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            items: components['schemas']['TenantInvitation'][]
+          }
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      429: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  revokeTenantInvitation: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        invitationId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The link stopped working. */
+      204: {
+        headers: Record<string, unknown>
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  resendTenantInvitation: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        invitationId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The invitation with its new end. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['TenantInvitation']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      429: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   listTenantMembers: {
     parameters: {
       query?: never
@@ -14221,6 +14843,62 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  getMemberWorkTime: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        memberId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The working time. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MemberWorkTime']
+        }
+      }
+      404: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  replaceMemberWorkTime: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        memberId: components['schemas']['Id']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Periods with other working time, such as leave, in date order. They do not overlap. */
+          absences: components['schemas']['MemberWorkTimeAbsence'][]
+          /** @description Minutes on each working day of the organization. Omit it to use the standard of the organization. */
+          dailyMinutes?: number
+          expectedRevision: number
+        }
+      }
+    }
+    responses: {
+      /** @description The saved working time. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['MemberWorkTime']
+        }
+      }
+      400: components['responses']['Error']
+      404: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
   getOrganizationDirectory: {
     parameters: {
       query?: never
@@ -14233,6 +14911,97 @@ export interface operations {
       200: components['responses']['OrganizationDirectoryResult']
       401: components['responses']['Unauthorized']
       403: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  getTenantWorkCalendar: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Current calendar revision and rules. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['TenantWorkCalendar']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  updateTenantWorkCalendar: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TenantWorkCalendarInput']
+      }
+    }
+    responses: {
+      /** @description Published calendar. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': components['schemas']['TenantWorkCalendar']
+        }
+      }
+      400: components['responses']['Error']
+      409: components['responses']['Error']
+      default: components['responses']['Error']
+    }
+  }
+  previewTenantWorkCalendar: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          calendar?: components['schemas']['TenantWorkCalendarInput']
+          /** Format: date */
+          endDate: string
+          /** Format: date */
+          startDate: string
+        }
+      }
+    }
+    responses: {
+      /** @description Resolved days in ascending date order. */
+      200: {
+        headers: Record<string, unknown>
+        content: {
+          'application/json': {
+            days: {
+              /** Format: date */
+              date: string
+              /** @description Regional holiday name when source is holiday. */
+              holidayName?: string
+              /**
+               * @description Precedence source determining working status (enterprise rule > regional holiday > weekly weekday).
+               * @enum {string}
+               */
+              source: 'weekday' | 'holiday' | 'rule'
+              working: boolean
+            }[]
+            /** @description True when a holidayRegion is configured and at least one year in the preview range lacks imported holiday data. */
+            holidayDataMissing?: boolean
+            holidayRegion?: components['schemas']['HolidayRegion']
+            missingHolidayYears?: number[]
+            revision: components['schemas']['WorkCalendarRevision']
+          }
+        }
+      }
       default: components['responses']['Error']
     }
   }

@@ -12,6 +12,8 @@ export { HttpError, type Operation } from './request'
 // The signal of a caller that compiles without the DOM types.
 export type Cancellation = Pick<AbortSignal, 'aborted'>
 type RequestOptions = {
+  // Only the caller that knows the schema can use details. Never retain them on an error.
+  onRefusal?: (status: number, code: string, details: unknown) => void
   body?: unknown
   idempotencyKey?: string
   // One value for each name in braces in the path of the operation.
@@ -176,7 +178,14 @@ export function createTransport(
     const operation = operations[operationId]
     if (!Object.hasOwn(operations, operationId) || operation?.browser !== true)
       throw new Error('TRANSPORT_DENIED')
-    const { idempotencyKey, body, params, query, signal: caller } = options
+    const {
+      idempotencyKey,
+      body,
+      params,
+      query,
+      signal: caller,
+      onRefusal,
+    } = options
     if (caller !== undefined && !(caller instanceof AbortSignal))
       throw new Error('TRANSPORT_SIGNAL')
     const accept =
@@ -207,6 +216,7 @@ export function createTransport(
       signal,
       body: payload ?? null,
     })
+    const { status } = response
     if (!response.ok) {
       const error = await json(response)
       signal.throwIfAborted()
@@ -219,19 +229,18 @@ export function createTransport(
         (details !== undefined && !isObject(details))
       )
         throw new Error('TRANSPORT_ERROR')
+      onRefusal?.(status, code, details)
       const recovery = operation.conflicts[code]
       throw new HttpError(
-        response.status,
+        status,
         code,
-        response.status === 409 &&
-          Object.hasOwn(operation.conflicts, code) &&
-          recovery !== undefined
-          ? recovery
+        status === 409 && Object.hasOwn(operation.conflicts, code)
+          ? (recovery ?? null)
           : null,
         requestId,
       )
     }
-    if (!operation.statuses.includes(response.status))
+    if (!operation.statuses.includes(status))
       throw new Error('TRANSPORT_STATUS')
     let value: unknown
     switch (operation.response) {
@@ -262,7 +271,7 @@ export function createTransport(
     }
     signal.throwIfAborted()
     return {
-      state: response.status === 202 ? 'accepted' : 'confirmed',
+      state: status === 202 ? 'accepted' : 'confirmed',
       value: operation.decode(value),
     } as const
   }

@@ -194,7 +194,7 @@ Open "Personal settings" from the account menu. The rail stays in place. The pag
 
 ## Organization settings
 
-Open [Organization](organization.md) from the account menu. Applications opens first. Planning teams has its own link, and Back restores the previous section. The page loads the chosen section and its calls only for an organization administrator. The section registry lives in `apps/web/src/organization-sections.ts`.
+Open [Organization](organization.md) from the account menu. Applications opens first. Planning teams, Work calendar, Working hours and Invitations each have a link. Back restores the previous section. The page loads the chosen section and its calls only for an organization administrator. The section registry lives in `apps/web/src/organization-sections.ts`.
 
 ## Creating spaces and projects
 
@@ -237,6 +237,7 @@ The dialog and its server calls load on demand. The frame polls the batch every 
 
 ## Members of the organization
 
+- **Invite people** opens the [email invitation form](organization.md#invitations). After a successful batch the invitation list opens. **Working hours** in an active member’s menu opens [their hours and time away](organization.md#working-hours). Both actions load the same editors used in Organization settings.
 - **Access:** "Organization members" appears in the rail only when `tenantAdmin` is true on the session. Opening `/members` without permission shows the unavailable state.
 - **List:** `domains/identity/src/directory` loads on demand through `apps/web/src/directory.tsx`. It reuses `MemberList` with agent avatars, status tags ("Not activated", "Deactivated", "Left") and row action menus. Active members come first, then deactivated, then departed; each group sorts by name with `Intl.Collator`. The search filters by name or login.
 - **Roles and actions:** only an organization owner (determined from the caller's own `tenantRole` in the list) can change roles; administrators see roles as read-only text. Changing one's own role, deactivating a member, or making a new link asks with `ConfirmDialog` first, because a new link ends the one before. Only active members can get another login. Agents have no login or password-link actions; departed members have no actions. Mutations run through `useQueue`, revert on refusal, and show the reason inline. A refusal for missing rights reads the session again, so the entry in the rail goes too.
@@ -293,6 +294,8 @@ Under **Access requests**, a space administrator chooses up to 50 members who ca
 ## Project archive and recycle bin
 
 Open **More → Archive and recycle bin** in a project header. This page loads on demand. Each tab lists the newest entries first and has its own cursor. Rows show the title, code when assigned, type and time.
+
+Editors and administrators can select several entries, or all loaded entries. In the archive they can restore them or move them to the recycle bin. In the bin they can recover them. [Review the selection](work-items.md#changing-a-selection) to see which items can change and the order of the changes. A refused action keeps the selection. **Bulk changes** opens the progress and results of project jobs.
 
 - **Archived** lists both manually and automatically archived items. Each page comes from one archive request and shows when each item was archived. Project editors and administrators see **Restore**. The server checks the type’s restore rule when they select it. If the rule denies access, the item stays in the list with an explanation beside it.
 - **Recycle bin** lists all deleted items for project administrators. The server shows editors only items they may see and recover. Viewers see the access requirement. The project member list supplies the name of the person who deleted each item when available.

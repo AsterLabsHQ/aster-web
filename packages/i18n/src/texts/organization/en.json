@@ -1,6 +1,10 @@
 {
   "orgApplications": "Applications",
   "orgPlanningTeams": "Planning teams",
+  "orgWorkCalendar": "Work calendar",
+  "orgMemberHours": "Working hours",
+  "orgInvitations": "Invitations",
+  "orgDurationRange": "Enter hours and minutes (h:mm) from {{min}} to {{max}}.",
   "orgAdminOnly": "Only organization administrators can open these settings",
-  "orgAskAdmin": "Ask an organization administrator to manage applications or planning teams."
+  "orgAskAdmin": "Ask an organization administrator to change these settings."
 }
