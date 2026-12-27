@@ -27,7 +27,7 @@ import {
   type Options,
 } from './model'
 import { Parts } from './parts'
-import type { Executor, Rule } from './port'
+import type { Executor, Refusal, Rule } from './port'
 import { TryRule } from './preview'
 import { ruleLine } from './registry'
 
@@ -252,26 +252,42 @@ function WithMembers({ source, rule }: { source: Props; rule?: Rule }) {
   )
 }
 
+// A rule that cannot be opened says so where the person looks, not below the list.
+function Unopened({
+  dialog,
+  reason,
+  onRetry,
+}: Pick<Props, 'dialog'> & {
+  readonly reason: Refusal
+  readonly onRetry?: () => void
+}) {
+  const t = useMessages()
+  return (
+    <FormDialog
+      open={dialog.open}
+      onClosed={dialog.onClosed}
+      onOpenChange={dialog.onClose}
+      returnFocus={dialog.returnFocus}
+      title={dialog.value.name ?? t('autoRules')}
+      description={t(failureText(reason))}
+      submitLabel={t(onRetry ? 'drawerRetry' : 'close')}
+      onSubmit={onRetry ?? dialog.onClose}
+    >
+      {null}
+    </FormDialog>
+  )
+}
+
 function Existing({ source }: { source: Props }) {
   const { project, dialog, executors, actions } = source
   const answer = useRule(project, dialog.value.id, dialog.number)
-  const t = useMessages()
+  if (answer.state === 'failed')
+    return <Unopened dialog={dialog} reason="failed" onRetry={answer.onRetry} />
   return (
     <Reading answer={answer}>
       {(rule) =>
         typeof rule === 'string' ? (
-          <FormDialog
-            open={dialog.open}
-            onClosed={dialog.onClosed}
-            onOpenChange={dialog.onClose}
-            title={dialog.value.name ?? t('autoRules')}
-            description={t(failureText(rule))}
-            submitLabel={t('close')}
-            onSubmit={dialog.onClose}
-            returnFocus={dialog.returnFocus}
-          >
-            <Description>{t('autoImmediate')}</Description>
-          </FormDialog>
+          <Unopened dialog={dialog} reason={rule} />
         ) : canOpen(rule) ? (
           <WithMembers source={source} rule={rule} />
         ) : (
