@@ -46,7 +46,7 @@ catalog:
   'dependency-cruiser': '18.9.1'
   'eslint': '10.17.0'
   'eslint-plugin-better-tailwindcss': '4.12.0'
-  'i18next': '27.2.13'
+  'i18next': '27.2.17'
   'knip': '6.57.0'
   'lucide-react': '1.92.0'
   'msw': '2.15.0'
